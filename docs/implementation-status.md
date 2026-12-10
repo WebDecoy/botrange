@@ -28,7 +28,7 @@ Status meanings: `implemented` has working code plus focused or end-to-end evide
 | FR-03 ownership verification | implemented | DNS TXT and well-known JSON proofs bind a bounded nonce, exact scheme, host, port, subdomain authorization, posture, and expiry of at most 30 days. Unknown fields and trailing JSON fail closed under the published `ownership-proof.v1` schema. Scope is checked before proof fetch and again before every run. A resolver-backed integration test uses an actual loopback DNS server to answer address and TXT queries without contacting the represented target. | Exercise only against a separately authorized staging fixture in a future session. External target validation remains deliberately unexercised here. |
 | FR-04 fail-closed egress | partial | Exact scheme, host, port, repeated DNS answer, reserved range, NAT64, redirect, and gateway policy exist. Workers use an internal network and a dual-homed gateway. The local conformance command proves TCP, UDP, and TLS 1.3 QUIC fixture reachability on the target network and denial on the worker network. A separate scoped tcpdump container captures the QUIC control packets. Ambiguous request framing fails before upstream handling. An explicitly approved local HTTP proxy can be chained only after scope and budget enforcement. The gateway re-resolves and IP-pins the target before both HTTP and HTTPS CONNECT while preserving the target Host header and TLS server name inside the tunnel. | Independent human packet-capture and containment review remains outstanding. |
 | FR-05 caps | implemented | Aggregate and per-cell request, byte, mutation, concurrency, rate, and timeout ceilings are charged before forwarding. Redirects and retries are separately charged. CONNECT charges both directions and rejects an over-cap chunk before forwarding. Go and browser workers have 1 MiB decoded response safety caps. A real headed Chromium container stopped reading the local 2 MiB decoded gzip fixture after crossing the cap. | Independent resource-limit review remains outstanding. |
-| FR-06 scenario schema | implemented | Strict versioned YAML catalog, published JSON Schema, OAT validation, action allowlist, secret-like literal rejection, setup, cleanup, reset, budgets, and pass declarations are tested. The machine-readable compatibility matrix now covers every published schema contract. | Add contributor-facing scenario authoring examples. |
+| FR-06 scenario schema | implemented | Strict versioned YAML catalog, published JSON Schema, OAT validation, action allowlist, secret-like literal rejection, setup, cleanup, reset, budgets, and pass declarations are tested. `botrange scenario validate` applies schema and semantic checks to a bounded local file without traffic and reports its exact digest. The executable contributor example and authoring guide pass that command. The machine-readable compatibility matrix covers every published schema contract. | New catalog actions still require reviewed worker code and purpose-built fixture coverage; validation alone does not make a scenario runnable. |
 | FR-07 deterministic planner | implemented | Stable plan IDs, cell IDs, seeds, sorted dimensions, no-traffic planning, and manifest reconstruction are tested. The final 17-cell manifest reconstructed with identical plan ID, cells, seeds, and scenario hashes. | Add versioned golden manifests at release time. |
 | FR-08 isolated workers | partial | Docker launches one read-only, capability-dropped, no-new-privileges, PID, CPU, and memory-bounded container per cell on an internal network. Each worker receives only a temporary HMAC-derived cell evidence key. The live conformance command proved PID denial and an OOM kill inside scoped 64 MiB probe containers. | Podman is not installed or validated. Independent containment review remains outstanding. |
 | FR-09 ground-truth labels | partial | Cell identity reaches only the gateway through proxy authentication or the browser-only internal routing header, both stripped before target forwarding. Declared mode uses an explicit target-visible marker. A raw local target-wire test rejects cell ID, BotRange, proxy authorization, automation, identity, controller, and runtime labels in blind R0 traffic. | Add independent packet-capture review for R0 through R2. |
@@ -966,6 +966,23 @@ remaining scoped containers and networks=0
 The route binder accepts one to eight names matching a bounded identifier grammar and replaces each only with the escaped final segment of the scenario's predeclared synthetic path. It rejects malformed braces, control characters, overlong fixture values, too many parameters and a final path over 2,048 bytes. This does not invent a successful target response. A materialized path that the target does not serve remains real traffic evidence with its actual outcome.
 
 The first source-matching attempt, `20261210T195506Z-8ab57b7004d7`, proved the named path expansion but retained the final baseline as `invalid_run`. Exact 500 millisecond pacing against a strict two-request rolling window placed reset verification just inside the boundary and the gateway correctly denied it. The worker now adds a deterministic 10 millisecond guard band to the minimum interval derived from each rate cap. The repeated run above passed without relaxing the gateway cap. The failed attempt is not counted as successful run evidence.
+
+Contributor scenario validation:
+
+```text
+command=bin/botrange scenario validate docs/examples/scenario-read-only.yaml
+scenario_validation=passed
+schema=scenario.v1
+id=contributor-catalog-read
+version=1
+sha256=b72be2f6e4de6af6bc7e01af0d21e9e34c9697b0f3955a377943b7e49075fec3
+traffic sent=none
+
+go test ./internal/scenario ./internal/cli
+PASS
+```
+
+The file validator accepts only a regular file of at most 256 KiB, uses strict known-field YAML decoding, rejects a second YAML document, applies the published JSON Schema and semantic safety checks, and prints the exact source digest. [The authoring guide](scenario-authoring.md) explains posture, budgets, cleanup, registry-owned mappings and the code review required for new worker actions. The stale illustrative PRD snippet was corrected to the actual `scenario.v1` field names and compiled ceilings. This command validates source only. It does not dynamically load a scenario into a run or claim detector support.
 
 ## Licensing and history checkpoint
 

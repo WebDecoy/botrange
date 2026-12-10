@@ -251,37 +251,45 @@ Versioned schemas define the contract between BotRange, its adapters and anyone 
 A minimal scenario file that passes schema validation. Login attempts submit forms, so the scenario declares `standard` as its minimum posture and is skipped, with a reason, in an `observe` run:
 
 ```yaml
+schema: scenario.v1
+kind: attack
 id: cred-stuffing-basic
 version: 1
+title: Bounded synthetic credential stuffing
 oat: [OAT-008]
-owasp: [API2:2023]
+owasp: []
 safety_class: auth-attempts
 min_posture: standard
+capture_bodies: false
 capabilities: [login-flow, synthetic-accounts]
 target:
   selector: login-form
-credentials: synthetic
 budgets:
-  requests: 400
-  rate: 2/s
+  requests: 24
+  bytes: 262144
+  mutations: 20
   concurrency: 1
-  mutations: 0
-runtime: [R0, R1, R2]
-controller: script
-identity: undeclared
-setup: seed-synthetic-accounts
+  rate_per_second: 2
+  timeout_seconds: 30
+runtimes: [R0, R1, R2]
+controllers: [script]
+identities: [undeclared]
+setup:
+  - action: reset-reference
+  - action: seed-synthetic-accounts
 steps:
   - action: submit-login
-    repeat: 200
-cleanup: remove-synthetic-accounts
+    repeat: 8
+cleanup:
+  - action: remove-synthetic-accounts
 reset_assertion: no-synthetic-accounts-remain
 pass:
   classification: automation
-  action: [challenge, throttle, block]
-  within_requests: 20
+  actions: [challenge, throttle, block]
+  within_requests: 5
 ```
 
-The example's OWASP references are illustrative. A separately versioned mapping registry owns current ASVS and API Security references so scenario files cannot silently retain stale requirement IDs.
+A separately versioned mapping registry owns current ASVS and API Security references, so scenario files cannot silently retain stale requirement IDs.
 
 ## Non-functional requirements
 

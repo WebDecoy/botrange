@@ -1,9 +1,33 @@
 package scenario
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
+
+func TestContributorExamplePassesFileValidationAndTrailingDocumentFails(t *testing.T) {
+	value, digest, err := LoadFile("../../docs/examples/scenario-read-only.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value.ID != "contributor-catalog-read" || len(digest) != 64 {
+		t.Fatalf("unexpected contributor example: id=%q digest=%q", value.ID, digest)
+	}
+
+	data, err := os.ReadFile("../../docs/examples/scenario-read-only.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "multiple.yaml")
+	if err := os.WriteFile(path, append(data, []byte("\n---\nschema: scenario.v1\n")...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := LoadFile(path); err == nil || !strings.Contains(err.Error(), "multiple YAML documents") {
+		t.Fatalf("trailing YAML document was accepted: %v", err)
+	}
+}
 
 func TestScenarioRejectsRegistryOwnedOWASPReferences(t *testing.T) {
 	values, err := LoadCatalog()

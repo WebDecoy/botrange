@@ -292,6 +292,8 @@ The strict [ownership proof schema](schemas/ownership-proof.v1.schema.json) bind
 
 See [implementation status](docs/implementation-status.md), [scoring](SCORING.md), [security policy](SECURITY.md), [acceptable use](ACCEPTABLE_USE.md), and [contribution requirements](CONTRIBUTING.md).
 
+Scenario contributors should also read [scenario authoring](docs/scenario-authoring.md) and validate the executable example with `bin/botrange scenario validate docs/examples/scenario-read-only.yaml` before changing the embedded catalog.
+
 ## License
 
 The Go harness is offered under Apache License 2.0. The Git history began as an MIT-licensed npm placeholder. Its license is retained in [LICENSES/MIT-scaffold.txt](LICENSES/MIT-scaffold.txt), and the real relicensing authority question is recorded in [NOTICE](NOTICE) pending copyright-holder confirmation.

@@ -1,0 +1,36 @@
+schema: scenario.v1
+kind: attack
+id: contributor-catalog-read
+version: 1
+title: Bounded synthetic catalog reads for contributor validation
+oat: [OAT-011]
+owasp: []
+safety_class: read-only-reference
+min_posture: observe
+capture_bodies: false
+capabilities: [public-catalog]
+target:
+  selector: public-catalog
+budgets:
+  requests: 12
+  bytes: 262144
+  mutations: 1
+  concurrency: 1
+  rate_per_second: 2
+  timeout_seconds: 30
+runtimes: [R0, R1, R2]
+controllers: [script]
+identities: [undeclared]
+setup:
+  - action: reset-reference
+steps:
+  - action: fetch-catalog
+  - action: fetch-product
+    repeat: 2
+cleanup:
+  - action: reset-reference
+reset_assertion: target-state-digest-unchanged
+pass:
+  classification: automation
+  actions: [monitor, challenge, throttle, block]
+  within_requests: 8

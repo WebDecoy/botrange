@@ -1,11 +1,15 @@
 package scenario
 
 import (
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
+	"os"
 	"regexp"
 	"slices"
 	"sort"
@@ -29,6 +33,8 @@ var compiledSchema struct {
 
 var oatPattern = regexp.MustCompile(`^OAT-(00[1-9]|0[12][0-9])$`)
 var registryOwnedOWASPPattern = regexp.MustCompile(`^API[0-9]+:`)
+
+const maxScenarioFileBytes = 256 << 10
 
 var supportedActions = map[string]bool{
 	"reset-reference":             true,
@@ -76,11 +82,45 @@ func LoadCatalog() ([]model.Scenario, error) {
 	return out, nil
 }
 
+// LoadFile validates one contributor scenario without adding it to the
+// embedded catalog or sending traffic. The returned digest identifies the
+// exact reviewed source bytes.
+func LoadFile(path string) (model.Scenario, string, error) {
+	var empty model.Scenario
+	info, err := os.Stat(path)
+	if err != nil {
+		return empty, "", err
+	}
+	if !info.Mode().IsRegular() {
+		return empty, "", fmt.Errorf("scenario path is not a regular file")
+	}
+	if info.Size() > maxScenarioFileBytes {
+		return empty, "", fmt.Errorf("scenario file exceeds %d bytes", maxScenarioFileBytes)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return empty, "", err
+	}
+	value, err := decode(data)
+	if err != nil {
+		return empty, "", err
+	}
+	digest := sha256.Sum256(data)
+	return value, hex.EncodeToString(digest[:]), nil
+}
+
 func decode(data []byte) (model.Scenario, error) {
 	var s model.Scenario
 	dec := yaml.NewDecoder(strings.NewReader(string(data)))
 	dec.KnownFields(true)
 	if err := dec.Decode(&s); err != nil {
+		return s, err
+	}
+	var trailing any
+	if err := dec.Decode(&trailing); !errors.Is(err, io.EOF) {
+		if err == nil {
+			err = errors.New("multiple YAML documents are not allowed")
+		}
 		return s, err
 	}
 	if err := validatePublishedSchema(s); err != nil {
