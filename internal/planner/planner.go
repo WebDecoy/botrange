@@ -18,6 +18,7 @@ import (
 	"github.com/webdecoy/botrange/internal/config"
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/modelaction"
+	scenariopkg "github.com/webdecoy/botrange/internal/scenario"
 	"github.com/webdecoy/botrange/internal/secretprovider"
 	"github.com/webdecoy/botrange/internal/webbotauth"
 	owaspmap "github.com/webdecoy/botrange/mappings"
@@ -61,6 +62,7 @@ func Build(cfg model.Config, scenarios []model.Scenario, version string, now tim
 	agentFacts["owasp_asvs_version"] = registry.ASVSVersion
 	agentFacts["owasp_api_security_version"] = registry.APISecurityVersion
 	agentFacts["owasp_mapping_independent_review"] = registry.IndependentReview
+	agentFacts["target_lifecycle_mode"] = cfg.Target.Lifecycle.Mode
 	if cfg.AuthenticatedFlow != nil {
 		authenticatedFlow := *cfg.AuthenticatedFlow
 		authenticatedFlow.RecordingFile = ""
@@ -146,7 +148,7 @@ func Build(cfg model.Config, scenarios []model.Scenario, version string, now tim
 							OAT:           slices.Clone(s.OAT), Runtime: runtimeID, Controller: controller, Identity: identity,
 							Condition: condition, Posture: cfg.Posture, LabelMode: cfg.LabelMode,
 							ExpectedTrafficClass: "automation", Seed: binary.BigEndian.Uint64(sum[24:]),
-							Budget: config.EffectiveBudget(cfg.Budgets, s.Budgets), PlanState: state, PlanReason: reason,
+							Budget: effectiveCellBudget(cfg, s), PlanState: state, PlanReason: reason,
 						})
 					}
 				}
@@ -180,7 +182,7 @@ func Build(cfg model.Config, scenarios []model.Scenario, version string, now tim
 			ClockUTC: now.UTC(), OCICommand: cfg.Isolation.OCICommand, OCIAvailable: ociAvailable,
 			WorkerImage: cfg.Isolation.Image, Concurrency: cfg.Budgets.Concurrency, CorpusHashes: corpusHashes, AdditionalFacts: agentFacts,
 		},
-		Target:    model.TargetState{Mode: cfg.Target.Mode, BaseURL: cfg.Target.BaseURL, Build: "unobserved", StateDigest: "unobserved"},
+		Target:    model.TargetState{Mode: cfg.Target.Mode, BaseURL: cfg.Target.BaseURL, Build: "unobserved", StateDigest: "unobserved", Lifecycle: cfg.Target.Lifecycle},
 		Detector:  model.DetectorEnv{Adapter: cfg.Detector.Adapter, Version: "unobserved", ConfigDigest: digestMustJSON(cfg.Detector), Capabilities: []string{}, Options: cfg.Detector.Options},
 		Discovery: cloneDiscoveryPlan(discoveryPlan), Cells: cells, EvidenceHashes: []model.NamedHash{}, Model: modelState,
 	}
@@ -204,7 +206,7 @@ func baselineCells(cfg model.Config, s model.Scenario, bindings []model.RouteBin
 		key := strings.Join([]string{s.ID, fmt.Sprint(s.Version), item.stratum, item.runtime, item.identity, digestMustJSON(bindings)}, "\x00")
 		sum := sha256.Sum256([]byte(key))
 		state, reason := planState(cfg, s, item.runtime, bindingAvailable, bindingReason, discoveryApplied)
-		out = append(out, model.Cell{ID: hex.EncodeToString(sum[:12]), Kind: "baseline", CorpusStratum: item.stratum, ScenarioID: s.ID, ScenarioVersion: s.Version, RouteSelector: s.Target.Selector, RouteBindings: slices.Clone(bindings), OAT: slices.Clone(s.OAT), Runtime: item.runtime, Controller: "script", Identity: item.identity, Condition: condition, Posture: cfg.Posture, LabelMode: item.label, ExpectedTrafficClass: item.expected, Seed: binary.BigEndian.Uint64(sum[24:]), Budget: config.EffectiveBudget(cfg.Budgets, s.Budgets), PlanState: state, PlanReason: reason})
+		out = append(out, model.Cell{ID: hex.EncodeToString(sum[:12]), Kind: "baseline", CorpusStratum: item.stratum, ScenarioID: s.ID, ScenarioVersion: s.Version, RouteSelector: s.Target.Selector, RouteBindings: slices.Clone(bindings), OAT: slices.Clone(s.OAT), Runtime: item.runtime, Controller: "script", Identity: item.identity, Condition: condition, Posture: cfg.Posture, LabelMode: item.label, ExpectedTrafficClass: item.expected, Seed: binary.BigEndian.Uint64(sum[24:]), Budget: effectiveCellBudget(cfg, s), PlanState: state, PlanReason: reason})
 	}
 	return out
 }
@@ -229,6 +231,18 @@ func planState(cfg model.Config, scenario model.Scenario, runtimeID string, bind
 	if postureRank[cfg.Posture] < postureRank[scenario.MinimumPosture] {
 		return "skipped", "run posture is below scenario minimum posture"
 	}
+	switch cfg.Target.Lifecycle.Mode {
+	case "read_only":
+		if scenariopkg.RequiresManagedLifecycle(scenario) {
+			return "unavailable", "scenario can mutate target state but target.lifecycle supplies read_only capability only"
+		}
+	case "managed":
+		if cfg.Target.Lifecycle.Reset == nil || cfg.Target.Lifecycle.State == nil {
+			return "unavailable", "target.lifecycle managed reset and state_assertion capabilities are incomplete"
+		}
+	default:
+		return "unavailable", "target.lifecycle capability is missing or unsupported"
+	}
 	if slices.Contains(scenario.Capabilities, "challenge-token-adapter") && (cfg.TrafficAdapter == nil || cfg.TrafficAdapter.Kind != "challenge-token-oci") {
 		return "unavailable", "scenario requires a configured challenge-token-oci traffic adapter; no challenge result is fabricated"
 	}
@@ -250,6 +264,14 @@ func planState(cfg model.Config, scenario model.Scenario, runtimeID string, bind
 		return "unavailable", bindingReason
 	}
 	return "planned", ""
+}
+
+func effectiveCellBudget(cfg model.Config, value model.Scenario) model.Budget {
+	budget := config.EffectiveBudget(cfg.Budgets, value.Budgets)
+	if cfg.Target.Lifecycle.Mode == "read_only" && !scenariopkg.RequiresManagedLifecycle(value) {
+		budget.Mutations = 0
+	}
+	return budget
 }
 
 func validateDiscoveryPlan(plan *model.DiscoveryPlan) error {

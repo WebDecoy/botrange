@@ -30,7 +30,7 @@ Bot defenses change. Rules change. Your tests should tell you what changed with 
 **BotRange brings scenarios, isolated execution, detector observations, and evidence into one local workflow.** It is built for application-security engineers, platform teams, and detector developers who want to inspect how a defense handles automated traffic.
 
 > [!IMPORTANT]
-> **Development preview.** Start with the bundled local reference target. The [implementation audit](docs/audits/2026-12-10-prd-audit.md) identified open HTTPS enforcement, external-target, measurement, and CI gaps. Fixes are in progress. This is not yet a production-ready benchmark or a completed security certification.
+> **Development preview.** Start with the bundled local reference target. The [implementation audit](docs/audits/2026-12-10-prd-audit.md) identified HTTPS, external-target, measurement, and CI gaps; the [implementation ledger](docs/implementation-status.md) tracks fixes and remaining limits. This is not yet a production-ready benchmark or a completed security certification.
 
 ## Quickstart
 

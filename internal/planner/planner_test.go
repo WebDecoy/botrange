@@ -287,6 +287,36 @@ func TestDiscoveryBindingsAreDeterministicAndUnboundCellsRemainInDenominator(t *
 	}
 }
 
+func TestReadOnlyLifecyclePlansReadsWithZeroMutationsAndRetainsWritesUnavailable(t *testing.T) {
+	cfg := testConfig()
+	cfg.Target.Lifecycle = model.TargetLifecycleConfig{Mode: "read_only"}
+	cfg.Dimensions.Runtimes = []string{"R0"}
+	cfg.Dimensions.Identities = []string{"undeclared"}
+	read := model.Scenario{Schema: model.ScenarioSchema, Kind: "attack", ID: "read", Version: 1, OAT: []string{"OAT-011"}, MinimumPosture: "observe", Runtimes: []string{"R0"}, Controllers: []string{"script"}, Identities: []string{"undeclared"}, Setup: []model.Step{{Action: "reset-reference"}}, Steps: []model.Step{{Action: "fetch-catalog"}}, Budgets: model.Budget{Requests: 10, Bytes: 1024, Mutations: 1, Concurrency: 1, RatePerSec: 1, TimeoutSec: 10}}
+	write := read
+	write.ID = "write"
+	write.OAT = []string{"OAT-017"}
+	write.Steps = []model.Step{{Action: "synthetic-contact"}}
+	manifest, err := Build(cfg, []model.Scenario{read, write}, "test", time.Unix(100, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	states := map[string]model.Cell{}
+	for _, cell := range manifest.Cells {
+		states[cell.ScenarioID] = cell
+	}
+	if states["read"].PlanState != "planned" || states["read"].Budget.Mutations != 0 {
+		t.Fatalf("read-only cell was not safely planned: %+v", states["read"])
+	}
+	if states["write"].PlanState != "unavailable" || !strings.Contains(states["write"].PlanReason, "can mutate target state") {
+		t.Fatalf("stateful cell did not remain unavailable: %+v", states["write"])
+	}
+	if manifest.Target.Lifecycle.Mode != "read_only" || manifest.Environment.AdditionalFacts["target_lifecycle_mode"] != "read_only" {
+		t.Fatalf("lifecycle provenance missing: %+v %+v", manifest.Target, manifest.Environment.AdditionalFacts)
+	}
+}
+
 func testConfig() model.Config {
-	return model.Config{Schema: model.ConfigSchema, Target: model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://127.0.0.1:8787"}, Detector: model.DetectorConfig{Adapter: "reference-response"}, Selection: model.Selection{Scenarios: []string{"oat-011-catalog-scraping"}}, Dimensions: model.Dimensions{Runtimes: []string{"R0", "R1", "R2"}, Controllers: []string{"script"}, Identities: []string{"undeclared", "declared"}, Conditions: []model.Condition{{ID: "stable", Concurrency: 1, NetworkClass: "local", Fingerprint: "stable"}}}, Posture: "observe", LabelMode: "blind", Budgets: model.Budget{Requests: 100, Bytes: 1000000, Mutations: 10, Concurrency: 4, RatePerSec: 10, TimeoutSec: 100}, Evidence: model.EvidenceConfig{PrivateKeyFile: "key", MaxCapturedBodyByte: 1000}, Isolation: model.Isolation{Mode: "oci", OCICommand: "docker", Image: "test"}}
+	lifecycle := model.TargetLifecycleConfig{Mode: "managed", Reset: &model.TargetLifecycleRequest{Method: "POST", Path: "/_botrange/reset", ExpectedStatuses: []int{200}}, State: &model.TargetStateAssertion{Method: "GET", Path: "/_botrange/state", DigestHeader: "X-BotRange-State-Digest", ExpectedStatuses: []int{200}}}
+	return model.Config{Schema: model.ConfigSchema, Target: model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://127.0.0.1:8787", Lifecycle: lifecycle}, Detector: model.DetectorConfig{Adapter: "reference-response"}, Selection: model.Selection{Scenarios: []string{"oat-011-catalog-scraping"}}, Dimensions: model.Dimensions{Runtimes: []string{"R0", "R1", "R2"}, Controllers: []string{"script"}, Identities: []string{"undeclared", "declared"}, Conditions: []model.Condition{{ID: "stable", Concurrency: 1, NetworkClass: "local", Fingerprint: "stable"}}}, Posture: "observe", LabelMode: "blind", Budgets: model.Budget{Requests: 100, Bytes: 1000000, Mutations: 10, Concurrency: 4, RatePerSec: 10, TimeoutSec: 100}, Evidence: model.EvidenceConfig{PrivateKeyFile: "key", MaxCapturedBodyByte: 1000}, Isolation: model.Isolation{Mode: "oci", OCICommand: "docker", Image: "test"}}
 }

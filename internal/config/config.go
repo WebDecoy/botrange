@@ -119,6 +119,7 @@ func Validate(cfg model.Config) error {
 			problems = append(problems, errors.New("local_reference target.internal_base_url must be an absolute http URL for the isolated target network"))
 		}
 	}
+	problems = append(problems, validateTargetLifecycle(cfg.Target.Lifecycle)...)
 	if !slices.Contains([]string{"reference-response", "coraza-crs-response", "botd-response", "generic-response", "grpc-oci"}, cfg.Detector.Adapter) {
 		problems = append(problems, errors.New("detector.adapter is unsupported"))
 	}
@@ -297,6 +298,56 @@ func Validate(cfg model.Config) error {
 
 func safeSecretMetadata(value string) bool {
 	return safeBoundedText(value, 256)
+}
+
+func validateTargetLifecycle(lifecycle model.TargetLifecycleConfig) []error {
+	var problems []error
+	switch lifecycle.Mode {
+	case "read_only":
+		if lifecycle.Reset != nil || lifecycle.State != nil {
+			problems = append(problems, errors.New("target.lifecycle read_only mode must not configure reset or state_assertion hooks"))
+		}
+	case "managed":
+		if lifecycle.Reset == nil {
+			problems = append(problems, errors.New("target.lifecycle managed mode requires reset"))
+		} else {
+			problems = append(problems, validateLifecycleRequest("target.lifecycle.reset", lifecycle.Reset.Method, lifecycle.Reset.Path, lifecycle.Reset.ExpectedStatuses, []string{"POST", "PUT", "PATCH", "DELETE"})...)
+		}
+		if lifecycle.State == nil {
+			problems = append(problems, errors.New("target.lifecycle managed mode requires state_assertion"))
+		} else {
+			problems = append(problems, validateLifecycleRequest("target.lifecycle.state_assertion", lifecycle.State.Method, lifecycle.State.Path, lifecycle.State.ExpectedStatuses, []string{"GET", "HEAD"})...)
+			if !regexp.MustCompile(`^[A-Za-z0-9-]{1,128}$`).MatchString(lifecycle.State.DigestHeader) {
+				problems = append(problems, errors.New("target.lifecycle.state_assertion.digest_header must be a bounded HTTP header name"))
+			}
+		}
+	default:
+		problems = append(problems, errors.New("target.lifecycle.mode must be read_only or managed"))
+	}
+	return problems
+}
+
+func validateLifecycleRequest(prefix, method, requestPath string, statuses []int, allowedMethods []string) []error {
+	var problems []error
+	method = strings.ToUpper(method)
+	if !slices.Contains(allowedMethods, method) {
+		problems = append(problems, fmt.Errorf("%s.method must be one of %s", prefix, strings.Join(allowedMethods, ", ")))
+	}
+	parsed, err := url.ParseRequestURI(requestPath)
+	if err != nil || !strings.HasPrefix(requestPath, "/") || parsed.IsAbs() || parsed.Host != "" || parsed.RawQuery != "" || parsed.Fragment != "" || len(requestPath) > 2048 {
+		problems = append(problems, fmt.Errorf("%s.path must be a bounded absolute path without query or fragment", prefix))
+	}
+	if len(statuses) == 0 || len(statuses) > 16 {
+		problems = append(problems, fmt.Errorf("%s.expected_statuses must contain 1..16 values", prefix))
+	}
+	seen := map[int]bool{}
+	for _, status := range statuses {
+		if status < 200 || status > 299 || seen[status] {
+			problems = append(problems, fmt.Errorf("%s.expected_statuses contains invalid or duplicate status %d", prefix, status))
+		}
+		seen[status] = true
+	}
+	return problems
 }
 
 func safeSecretPath(value string) bool {

@@ -25,14 +25,27 @@ import (
 	"github.com/webdecoy/botrange/internal/ocirun"
 	"github.com/webdecoy/botrange/internal/proxyfixture"
 	"github.com/webdecoy/botrange/internal/schemaio"
+	"github.com/webdecoy/botrange/internal/targetfixture"
 	"github.com/webdecoy/botrange/internal/trafficadapter"
 	"github.com/webdecoy/botrange/internal/worker"
 )
 
 func newInternal() *cobra.Command {
 	root := &cobra.Command{Use: "internal", Hidden: true}
-	root.AddCommand(newInternalGateway(), newInternalWorker(), newInternalAdapterFixture(), newInternalAdapterDeclare(), newInternalChallengeAdapterFixture(), newInternalChallengeAdapterDeclare(), newInternalDiscovery(), newInternalAuthReplay(), newInternalContainmentProbe(), newInternalUDPFixture(), newInternalResourceProbe(), newInternalBrowserDecompressionProbe(), newInternalUpstreamProxyFixture(), newInternalValidateArtifact())
+	root.AddCommand(newInternalGateway(), newInternalWorker(), newInternalAdapterFixture(), newInternalAdapterDeclare(), newInternalChallengeAdapterFixture(), newInternalChallengeAdapterDeclare(), newInternalDiscovery(), newInternalAuthReplay(), newInternalContainmentProbe(), newInternalUDPFixture(), newInternalResourceProbe(), newInternalBrowserDecompressionProbe(), newInternalUpstreamProxyFixture(), newInternalOwnedTargetFixture(), newInternalValidateArtifact())
 	return root
+}
+
+func newInternalOwnedTargetFixture() *cobra.Command {
+	var listen string
+	cmd := &cobra.Command{Use: "owned-target-fixture", Hidden: true, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
+		ctx, cancel := signal.NotifyContext(cmd.Context(), syscall.SIGTERM, syscall.SIGINT)
+		defer cancel()
+		return targetfixture.Serve(ctx, listen, log)
+	}}
+	cmd.Flags().StringVar(&listen, "listen", "0.0.0.0:8080", "owned target fixture listen address")
+	return cmd
 }
 
 func newInternalUpstreamProxyFixture() *cobra.Command {

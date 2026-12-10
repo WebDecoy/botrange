@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"testing"
 )
 
@@ -60,5 +61,27 @@ func TestVerdictBusinessOutcomeCarriesIndependentProvenanceAndCounts(t *testing.
 	}
 	if err := ValidateFile(filepath.Join("..", "..", "schemas", "verdict.v1.schema.json"), valid); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestPublishedSchemasCompile(t *testing.T) {
+	schemas, err := filepath.Glob(filepath.Join("..", "..", "schemas", "*.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(schemas) == 0 {
+		t.Fatal("no published schemas found")
+	}
+	document := filepath.Join(t.TempDir(), "empty.json")
+	if err := os.WriteFile(document, []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, schema := range schemas {
+		t.Run(filepath.Base(schema), func(t *testing.T) {
+			err := ValidateFile(schema, document)
+			if err != nil && strings.Contains(err.Error(), "compile schema") {
+				t.Fatal(err)
+			}
+		})
 	}
 }

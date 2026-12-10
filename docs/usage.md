@@ -2,7 +2,7 @@
 
 [← Back to BotRange](../README.md)
 
-> Development reference. These commands describe the implementation, not a release-readiness guarantee. The [PRD audit](audits/2026-12-10-prd-audit.md) identifies open correctness and integration gaps, including HTTPS enforcement and external-target compatibility. Start with the bundled local fixture.
+> Development reference. These commands describe the implementation, not a release-readiness guarantee. The [PRD audit](audits/2026-12-10-prd-audit.md) and [implementation ledger](implementation-status.md) track completed fixes and remaining correctness and integration gaps. Start with the bundled local fixture.
 
 BotRange is a target-owned, vendor-neutral harness for measuring bot-defense behavior against labeled OWASP Automated Threat scenarios. This development branch contains the v0.1 private-alpha core and substantial v0.5 engineering from [the PRD](../docs/product/PRD.md). It is not release-ready because design-partner, counsel, accessibility, statistical, containment, and independent-adapter gates remain open.
 
@@ -315,12 +315,49 @@ The plan ID, cell IDs, and seeds are deterministic. The run ID and environment c
 
 ## External ownership verification
 
-Ownership verification exists, but external execution remains incomplete: workers still depend on reference-target lifecycle endpoints and browser instrumentation. HTTPS enforcement is also under audit remediation. A successful proof alone does not establish that a target can be tested correctly. Configure `target.mode: verified_external`, an exact scheme, host, and port, and a random nonce. Publish either:
+Ownership verification gates target scope, but a successful proof alone does not establish that a target can be tested correctly. Configure `target.mode: verified_external`, an exact scheme, host, and port, and a random nonce. Publish either:
 
 - a DNS TXT record at `_botrange.<host>` containing `botrange-verification=` followed by an `ownership-proof.v1` JSON object; or
 - the same JSON object at `/.well-known/botrange-verification.json`.
 
 The strict [ownership proof schema](../schemas/ownership-proof.v1.schema.json) binds a 16 to 256 byte nonce, exact scheme, host, port, subdomain choice, maximum posture, and an expiry no more than 30 days away. Unknown fields and trailing JSON are rejected. BotRange re-resolves and rechecks the proof before every run. Private, loopback, link-local, multicast, documentation, and metadata addresses are denied in external mode.
+
+Every target must also declare one lifecycle mode. Use `read_only` only for routes that cannot change target state:
+
+```yaml
+target:
+  mode: verified_external
+  base_url: https://staging.example.test
+  allow_subdomains: false
+  lifecycle:
+    mode: read_only
+```
+
+Read-only planning fails closed for mutating or unknown scenario actions, forces the per-cell mutation budget to zero, and does not send catalog reset directives. Results record reset verification as `not_applicable`, not `clean`.
+
+Use `managed` for any scenario that can change state. The target owner supplies bounded same-origin reset and state-assertion hooks rather than adopting BotRange reference paths:
+
+```yaml
+target:
+  mode: verified_external
+  base_url: https://staging.example.test
+  allow_subdomains: false
+  lifecycle:
+    mode: managed
+    reset:
+      method: POST
+      path: /test-control/reset
+      expected_statuses: [204]
+    state_assertion:
+      method: GET
+      path: /test-control/state
+      digest_header: X-Test-State-Digest
+      expected_statuses: [200]
+```
+
+The state hook is preflighted through the enforcement boundary before constructing the scenario runtime. A missing hook becomes `unavailable` before browser navigation or scenario traffic. After reset, BotRange captures the opaque digest and compares it after cleanup. A missing or changed final digest invalidates the run. BotD browser instrumentation is loaded only for the `botd-response` adapter; generic and other adapters do not require `/assets/botd.esm.js`.
+
+HTTPS workers trust only a per-run CA shared by the enforcement boundary. TLS terminates there so each decrypted request can be checked for method, scope, redirects, health and budgets before a separately pinned target connection. Reports identify the boundary as the transport subject and do not claim that its target-visible fingerprint belongs to the worker. This architecture has been exercised only with purpose-built local TLS and owned-target fixtures. No external target was contacted in the recorded validation.
 
 ## Honest alpha limitations
 

@@ -83,12 +83,32 @@ type ModelConfig struct {
 }
 
 type TargetConfig struct {
-	Mode              TargetMode `yaml:"mode" json:"mode"`
-	BaseURL           string     `yaml:"base_url" json:"base_url"`
-	InternalBaseURL   string     `yaml:"internal_base_url,omitempty" json:"internal_base_url,omitempty"`
-	VerificationFile  string     `yaml:"verification_file,omitempty" json:"verification_file,omitempty"`
-	VerificationNonce string     `yaml:"verification_nonce,omitempty" json:"verification_nonce,omitempty"`
-	AllowSubdomains   bool       `yaml:"allow_subdomains" json:"allow_subdomains"`
+	Mode              TargetMode            `yaml:"mode" json:"mode"`
+	BaseURL           string                `yaml:"base_url" json:"base_url"`
+	InternalBaseURL   string                `yaml:"internal_base_url,omitempty" json:"internal_base_url,omitempty"`
+	VerificationFile  string                `yaml:"verification_file,omitempty" json:"verification_file,omitempty"`
+	VerificationNonce string                `yaml:"verification_nonce,omitempty" json:"verification_nonce,omitempty"`
+	AllowSubdomains   bool                  `yaml:"allow_subdomains" json:"allow_subdomains"`
+	Lifecycle         TargetLifecycleConfig `yaml:"lifecycle" json:"lifecycle"`
+}
+
+type TargetLifecycleConfig struct {
+	Mode  string                  `yaml:"mode" json:"mode"`
+	Reset *TargetLifecycleRequest `yaml:"reset,omitempty" json:"reset,omitempty"`
+	State *TargetStateAssertion   `yaml:"state_assertion,omitempty" json:"state_assertion,omitempty"`
+}
+
+type TargetLifecycleRequest struct {
+	Method           string `yaml:"method" json:"method"`
+	Path             string `yaml:"path" json:"path"`
+	ExpectedStatuses []int  `yaml:"expected_statuses" json:"expected_statuses"`
+}
+
+type TargetStateAssertion struct {
+	Method           string `yaml:"method" json:"method"`
+	Path             string `yaml:"path" json:"path"`
+	DigestHeader     string `yaml:"digest_header" json:"digest_header"`
+	ExpectedStatuses []int  `yaml:"expected_statuses" json:"expected_statuses"`
 }
 
 type DetectorConfig struct {
@@ -311,14 +331,15 @@ type Environment struct {
 }
 
 type TargetState struct {
-	Mode             TargetMode      `json:"mode"`
-	BaseURL          string          `json:"base_url"`
-	Build            string          `json:"build"`
-	StateDigest      string          `json:"state_digest"`
-	FinalStateDigest string          `json:"final_state_digest,omitempty"`
-	VerifiedAt       *time.Time      `json:"verified_at,omitempty"`
-	VerificationKind string          `json:"verification_kind,omitempty"`
-	Topology         *TargetTopology `json:"topology,omitempty"`
+	Mode             TargetMode            `json:"mode"`
+	BaseURL          string                `json:"base_url"`
+	Build            string                `json:"build"`
+	StateDigest      string                `json:"state_digest"`
+	FinalStateDigest string                `json:"final_state_digest,omitempty"`
+	VerifiedAt       *time.Time            `json:"verified_at,omitempty"`
+	VerificationKind string                `json:"verification_kind,omitempty"`
+	Topology         *TargetTopology       `json:"topology,omitempty"`
+	Lifecycle        TargetLifecycleConfig `json:"lifecycle"`
 }
 
 type TargetTopology struct {

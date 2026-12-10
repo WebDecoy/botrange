@@ -198,6 +198,9 @@ func newBrowserExecutor(parent context.Context, input Input) (*browserExecutor, 
 	initialHeaders := model.NewHeaders(responseHeaders)
 	alteredBy := connectionAlteredBy(input.Config)
 	initial := model.HTTPObservation{Sequence: 1, Method: http.MethodGet, URL: input.TargetURL + "/", RequestHeaders: model.NewHeaders(map[string][]string{"X-BotRange-Cell": {input.Cell.ID}, "User-Agent": {ua}}), ResponseStatus: status, ResponseHeaders: initialHeaders, Transport: targetTransport(initialHeaders, finished, alteredBy), StartedAt: started, FinishedAt: finished, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "Chromium navigation worker", ImplementationVer: "1", CapturedAt: finished, ConnectionAltered: true, ConnectionAlteredBy: alteredBy, TransportAttribution: workerTransportAttribution(alteredBy, "browser events only; worker transport fingerprint unavailable")}}
+	if input.Config.Detector.Adapter != "botd-response" {
+		return &browserExecutor{ctx: ctx, cancel: cancel, base: base, cell: input.Cell, sequence: 1, xvfb: xvfb, userAgent: ua, initial: []model.HTTPObservation{initial}, signer: requestSigner, alteredBy: alteredBy}, nil
+	}
 	moduleURL := input.TargetURL + "/assets/botd.esm.js"
 	moduleJSON, _ := json.Marshal(moduleURL)
 	botDStarted := time.Now().UTC()
@@ -336,11 +339,10 @@ func (b *browserExecutor) Initial() []model.HTTPObservation {
 }
 
 func (b *browserExecutor) CaptureScreenshot(selectors []string) ([]byte, error) {
-	selectorJSON, err := json.Marshal(selectors)
+	redact, err := screenshotRedactionExpression(selectors)
 	if err != nil {
 		return nil, err
 	}
-	redact := fmt.Sprintf(`(()=>{for(const selector of %s){let nodes=[];try{nodes=document.querySelectorAll(selector)}catch(_){continue}for(const node of nodes){if("value" in node){node.value="[REDACTED]"}node.removeAttribute("src");node.removeAttribute("href");if(!["INPUT","TEXTAREA"].includes(node.tagName)){node.textContent="[REDACTED]"}}}return true})()`, selectorJSON)
 	applied, err := chromedp.Run(b.ctx, chromedp.Evaluate[bool](redact))
 	if err != nil {
 		return nil, fmt.Errorf("apply screenshot redaction: %w", err)
@@ -356,6 +358,17 @@ func (b *browserExecutor) CaptureScreenshot(selectors []string) ([]byte, error) 
 		return nil, errors.New("Chromium returned an invalid screenshot")
 	}
 	return screenshot, nil
+}
+
+func screenshotRedactionExpression(selectors []string) (string, error) {
+	if selectors == nil {
+		selectors = []string{}
+	}
+	selectorJSON, err := json.Marshal(selectors)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf(`(()=>{for(const selector of %s){let nodes=[];try{nodes=document.querySelectorAll(selector)}catch(_){continue}for(const node of nodes){if("value" in node){node.value="[REDACTED]"}node.removeAttribute("src");node.removeAttribute("href");if(!["INPUT","TEXTAREA"].includes(node.tagName)){node.textContent="[REDACTED]"}}}return true})()`, selectorJSON), nil
 }
 
 func (b *browserExecutor) Do(ctx context.Context, spec requestSpec) model.HTTPObservation {

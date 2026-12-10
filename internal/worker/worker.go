@@ -24,6 +24,7 @@ import (
 	"github.com/webdecoy/botrange/internal/evidence"
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/modelaction"
+	scenariopkg "github.com/webdecoy/botrange/internal/scenario"
 	"github.com/webdecoy/botrange/internal/trafficadapter"
 	"github.com/webdecoy/botrange/internal/webbotauth"
 )
@@ -119,6 +120,43 @@ func Run(ctx context.Context, input Input) Output {
 	}
 	ctx, cancel := context.WithTimeout(ctx, time.Duration(input.Cell.Budget.TimeoutSec)*time.Second)
 	defer cancel()
+	if err := validateLifecycleForScenario(input.Config.Target.Lifecycle, input.Scenario); err != nil {
+		result.Verdict = failureVerdict(input.Cell, "unavailable", err.Error())
+		result.FinishedAt = time.Now().UTC()
+		return Output{Result: result}
+	}
+	managedLifecycle := input.Config.Target.Lifecycle.Mode == "managed"
+	observations := []model.HTTPObservation{}
+	if managedLifecycle {
+		preflight, err := newHTTPExecutor(input)
+		if err != nil {
+			result.Verdict = failureVerdict(input.Cell, "unavailable", "target lifecycle preflight unavailable: "+err.Error())
+			result.FinishedAt = time.Now().UTC()
+			return Output{Result: result, Error: err.Error()}
+		}
+		_, stateObservations, stateErr := observeTargetState(ctx, preflight, input.Config.Target.Lifecycle)
+		_ = preflight.Close()
+		observations = append(observations, stateObservations...)
+		for index := range observations {
+			observations[index].Sequence = index + 1
+		}
+		if stateErr != nil {
+			result.Requests, result.Bytes, result.Mutations = observationTotals(observations)
+			result.Verdict = failureVerdict(input.Cell, "unavailable", stateErr.Error())
+			result.StateReset = "unverified"
+			result.StateResetReason = "managed target lifecycle capability was unavailable before scenario traffic"
+			result.FinishedAt = time.Now().UTC()
+			return Output{Result: result}
+		}
+		if err := waitForRateBudget(ctx, input.Cell.Budget.RatePerSec); err != nil {
+			result.Requests, result.Bytes, result.Mutations = observationTotals(observations)
+			result.Verdict = failureVerdict(input.Cell, "unavailable", "target lifecycle preflight pacing failed: "+err.Error())
+			result.StateReset = "unverified"
+			result.StateResetReason = "managed target lifecycle preflight did not complete"
+			result.FinishedAt = time.Now().UTC()
+			return Output{Result: result}
+		}
+	}
 	runner, err := newExecutor(ctx, input)
 	if err != nil {
 		result.Verdict = failureVerdict(input.Cell, "unavailable", "runner unavailable: "+err.Error())
@@ -126,12 +164,32 @@ func Run(ctx context.Context, input Input) Output {
 		return Output{Result: result, Error: err.Error()}
 	}
 	defer runner.Close()
-	observations := runner.Initial()
-	_, stateInitial := stateObservation(ctx, runner, len(observations)+1)
-	observations = append(observations, stateInitial...)
+	observations = append(observations, runner.Initial()...)
 	sequence := len(observations) + 1
 	appendSteps := func(steps []model.Step) error {
 		for _, step := range steps {
+			if scenariopkg.IsLifecycleAction(step.Action) {
+				if input.Config.Target.Lifecycle.Mode == "read_only" {
+					continue
+				}
+				var lifecycleObservations []model.HTTPObservation
+				var lifecycleErr error
+				switch step.Action {
+				case "reset-reference", "remove-synthetic-accounts":
+					lifecycleObservations, lifecycleErr = resetTarget(ctx, runner, input.Config.Target.Lifecycle)
+				case "assert-clean-reference":
+					_, lifecycleObservations, lifecycleErr = observeTargetState(ctx, runner, input.Config.Target.Lifecycle)
+				}
+				for _, observation := range lifecycleObservations {
+					observation.Sequence = sequence
+					sequence++
+					observations = append(observations, observation)
+				}
+				if lifecycleErr != nil {
+					return lifecycleErr
+				}
+				continue
+			}
 			if step.Action == "solve-synthetic-challenge" {
 				challengeObservations, err := executeSyntheticChallenge(ctx, runner, input, step)
 				for _, observation := range challengeObservations {
@@ -168,47 +226,77 @@ func Run(ctx context.Context, input Input) Output {
 	}
 	var setupErr error
 	baseline := ""
-	for _, step := range input.Scenario.Setup {
-		if setupErr = appendSteps([]model.Step{step}); setupErr != nil {
-			break
-		}
-		if step.Action == "reset-reference" {
-			var stateBaseline []model.HTTPObservation
-			baseline, stateBaseline = stateObservation(ctx, runner, sequence)
-			observations = append(observations, stateBaseline...)
-			sequence += len(stateBaseline)
-			if baseline == "" {
-				setupErr = errors.New("post-reset target state unavailable")
+	scenarioTrafficStarted := false
+	capabilityFailure := false
+	if setupErr == nil {
+		for _, step := range input.Scenario.Setup {
+			if !scenariopkg.IsLifecycleAction(step.Action) {
+				scenarioTrafficStarted = true
+			}
+			if setupErr = appendSteps([]model.Step{step}); setupErr != nil {
+				var lifecycleFailure lifecycleUnavailableError
+				capabilityFailure = !scenarioTrafficStarted && errors.As(setupErr, &lifecycleFailure)
 				break
+			}
+			if managedLifecycle && step.Action == "reset-reference" {
+				var stateBaseline []model.HTTPObservation
+				var stateErr error
+				baseline, stateBaseline, stateErr = observeTargetState(ctx, runner, input.Config.Target.Lifecycle)
+				for _, observation := range stateBaseline {
+					observation.Sequence = sequence
+					sequence++
+					observations = append(observations, observation)
+				}
+				if stateErr != nil {
+					setupErr = stateErr
+					capabilityFailure = !scenarioTrafficStarted
+					break
+				}
 			}
 		}
 	}
-	if setupErr == nil && baseline == "" {
+	if setupErr == nil && managedLifecycle && baseline == "" {
 		var stateBaseline []model.HTTPObservation
-		baseline, stateBaseline = stateObservation(ctx, runner, sequence)
-		observations = append(observations, stateBaseline...)
-		sequence += len(stateBaseline)
+		var stateErr error
+		baseline, stateBaseline, stateErr = observeTargetState(ctx, runner, input.Config.Target.Lifecycle)
+		for _, observation := range stateBaseline {
+			observation.Sequence = sequence
+			sequence++
+			observations = append(observations, observation)
+		}
+		if stateErr != nil {
+			setupErr = stateErr
+			capabilityFailure = !scenarioTrafficStarted
+		}
 	}
 	var runErr error
-	if setupErr == nil && baseline != "" {
+	if setupErr == nil {
+		scenarioTrafficStarted = true
 		if input.Cell.Controller == "model" {
 			runErr = appendSteps(modelSteps(input.ModelActions))
 		} else {
 			runErr = appendSteps(input.Scenario.Steps)
 		}
-	} else if setupErr == nil {
-		runErr = errors.New("post-setup target state unavailable")
 	}
-	cleanupErr := appendSteps(input.Scenario.Cleanup)
-	after, stateObservations := stateObservation(ctx, runner, sequence)
-	observations = append(observations, stateObservations...)
-	result.Requests = len(observations)
-	for _, observation := range observations {
-		result.Bytes += observation.RequestBytes + observation.ResponseBytes
-		if observation.Method != "GET" && observation.Method != "HEAD" && observation.Method != "OPTIONS" {
-			result.Mutations++
+	var cleanupErr error
+	if !capabilityFailure {
+		cleanupErr = appendSteps(input.Scenario.Cleanup)
+	}
+	after := ""
+	if managedLifecycle && !capabilityFailure {
+		var stateObservations []model.HTTPObservation
+		var stateErr error
+		after, stateObservations, stateErr = observeTargetState(ctx, runner, input.Config.Target.Lifecycle)
+		for _, observation := range stateObservations {
+			observation.Sequence = sequence
+			sequence++
+			observations = append(observations, observation)
+		}
+		if stateErr != nil {
+			cleanupErr = errors.Join(cleanupErr, stateErr)
 		}
 	}
+	result.Requests, result.Bytes, result.Mutations = observationTotals(observations)
 	adapt, adapterErr := adapter.New(input.Config.Detector.Adapter, input.Config.Detector.Options)
 	if adapterErr != nil {
 		result.Verdict = failureVerdict(input.Cell, "adapter_error", adapterErr.Error())
@@ -224,13 +312,22 @@ func Run(ctx context.Context, input Input) Output {
 	if setupErr != nil || runErr != nil {
 		failure := firstError(setupErr, runErr)
 		var adapterFailure trafficAdapterError
-		if errors.As(failure, &adapterFailure) {
+		var lifecycleFailure lifecycleUnavailableError
+		if capabilityFailure && errors.As(failure, &lifecycleFailure) {
+			result.Verdict = failureVerdict(input.Cell, "unavailable", lifecycleFailure.Error())
+		} else if errors.As(failure, &adapterFailure) {
 			result.Verdict = failureVerdict(input.Cell, "adapter_error", adapterFailure.Error())
 		} else {
 			result.Verdict = failureVerdict(input.Cell, "target_error", failure.Error())
 		}
 	}
-	if cleanupErr != nil || baseline == "" || after == "" || baseline != after {
+	if !managedLifecycle {
+		result.StateReset = "not_applicable"
+		result.StateResetReason = "read-only lifecycle enforced a zero mutation budget; target state hooks were not configured"
+	} else if capabilityFailure {
+		result.StateReset = "unverified"
+		result.StateResetReason = "managed target lifecycle capability was unavailable before scenario traffic"
+	} else if cleanupErr != nil || baseline == "" || after == "" || baseline != after {
 		result.StateReset = "dirty"
 		result.StateResetReason = firstNonEmpty(errorString(cleanupErr), "target state digest changed or was unavailable")
 		result.Verdict = failureVerdict(input.Cell, "invalid_run", "target reset verification failed")
@@ -548,6 +645,32 @@ func minimumRatePacing(ratePerSecond int) time.Duration {
 	return time.Second/time.Duration(ratePerSecond) + 10*time.Millisecond
 }
 
+func waitForRateBudget(ctx context.Context, ratePerSecond int) error {
+	delay := minimumRatePacing(ratePerSecond)
+	if delay == 0 {
+		return nil
+	}
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-timer.C:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func observationTotals(observations []model.HTTPObservation) (requests int, bytes int64, mutations int) {
+	requests = len(observations)
+	for _, observation := range observations {
+		bytes += observation.RequestBytes + observation.ResponseBytes
+		if observation.Method != http.MethodGet && observation.Method != http.MethodHead && observation.Method != http.MethodOptions {
+			mutations++
+		}
+	}
+	return requests, bytes, mutations
+}
+
 func captureBody(contentType string, data []byte, limit int64) *model.CapturedBody {
 	out := &model.CapturedBody{ContentType: contentType, Bytes: int64(len(data))}
 	if limit <= 0 || int64(len(data)) > limit {
@@ -566,10 +689,6 @@ func expand(step model.Step) ([]requestSpec, error) {
 	}
 	out := make([]requestSpec, 0, repeat)
 	switch step.Action {
-	case "reset-reference", "remove-synthetic-accounts":
-		for i := 0; i < repeat; i++ {
-			out = append(out, requestSpec{Method: http.MethodPost, Path: "/_botrange/reset", Action: step.Action})
-		}
 	case "seed-synthetic-accounts":
 		for i := 0; i < 3; i++ {
 			out = append(out, requestSpec{Method: http.MethodPost, Path: "/signup", Form: url.Values{"username": []string{fmt.Sprintf("synthetic-%d", i)}, "password": []string{fmt.Sprintf("fixture-%d", i)}}, Action: step.Action})
@@ -736,13 +855,58 @@ func materializeRoute(bindingPath, originalPath string) (string, url.Values, err
 	return value, parsed.Query(), nil
 }
 
-func stateObservation(ctx context.Context, runner executor, sequence int) (string, []model.HTTPObservation) {
-	observation := runner.Do(ctx, requestSpec{Method: http.MethodGet, Path: "/_botrange/state", Action: "state-check"})
-	observation.Sequence = sequence
-	if observation.Error != "" || observation.ResponseStatus != http.StatusOK {
-		return "", []model.HTTPObservation{observation}
+type lifecycleUnavailableError struct{ reason string }
+
+func (e lifecycleUnavailableError) Error() string { return e.reason }
+
+func validateLifecycleForScenario(lifecycle model.TargetLifecycleConfig, value model.Scenario) error {
+	switch lifecycle.Mode {
+	case "read_only":
+		if scenariopkg.RequiresManagedLifecycle(value) {
+			return lifecycleUnavailableError{reason: "scenario can mutate target state but target.lifecycle supplies read_only capability only"}
+		}
+	case "managed":
+		if lifecycle.Reset == nil || lifecycle.State == nil {
+			return lifecycleUnavailableError{reason: "target.lifecycle managed reset and state_assertion capabilities are incomplete"}
+		}
+	default:
+		return lifecycleUnavailableError{reason: "target.lifecycle capability is missing or unsupported"}
 	}
-	return observation.ResponseHeaders.Get("X-BotRange-State-Digest"), []model.HTTPObservation{observation}
+	return nil
+}
+
+func resetTarget(ctx context.Context, runner executor, lifecycle model.TargetLifecycleConfig) ([]model.HTTPObservation, error) {
+	if lifecycle.Reset == nil {
+		return nil, lifecycleUnavailableError{reason: "target lifecycle reset hook is not configured"}
+	}
+	request := lifecycle.Reset
+	observation := runner.Do(ctx, requestSpec{Method: strings.ToUpper(request.Method), Path: request.Path, Action: "target-lifecycle-reset"})
+	if observation.Error != "" {
+		return []model.HTTPObservation{observation}, lifecycleUnavailableError{reason: "target lifecycle reset hook failed: " + observation.Error}
+	}
+	if !slices.Contains(request.ExpectedStatuses, observation.ResponseStatus) {
+		return []model.HTTPObservation{observation}, lifecycleUnavailableError{reason: fmt.Sprintf("target lifecycle reset hook returned status %d, expected one of %v", observation.ResponseStatus, request.ExpectedStatuses)}
+	}
+	return []model.HTTPObservation{observation}, nil
+}
+
+func observeTargetState(ctx context.Context, runner executor, lifecycle model.TargetLifecycleConfig) (string, []model.HTTPObservation, error) {
+	if lifecycle.State == nil {
+		return "", nil, lifecycleUnavailableError{reason: "target lifecycle state assertion is not configured"}
+	}
+	assertion := lifecycle.State
+	observation := runner.Do(ctx, requestSpec{Method: strings.ToUpper(assertion.Method), Path: assertion.Path, Action: "target-state-assertion"})
+	if observation.Error != "" {
+		return "", []model.HTTPObservation{observation}, lifecycleUnavailableError{reason: "target lifecycle state assertion failed: " + observation.Error}
+	}
+	if !slices.Contains(assertion.ExpectedStatuses, observation.ResponseStatus) {
+		return "", []model.HTTPObservation{observation}, lifecycleUnavailableError{reason: fmt.Sprintf("target lifecycle state assertion returned status %d, expected one of %v", observation.ResponseStatus, assertion.ExpectedStatuses)}
+	}
+	digest := strings.TrimSpace(observation.ResponseHeaders.Get(assertion.DigestHeader))
+	if digest == "" {
+		return "", []model.HTTPObservation{observation}, lifecycleUnavailableError{reason: "target lifecycle state assertion omitted digest header " + assertion.DigestHeader}
+	}
+	return digest, []model.HTTPObservation{observation}, nil
 }
 func userAgent(runtime, labelMode string) string {
 	if labelMode == "declared" {

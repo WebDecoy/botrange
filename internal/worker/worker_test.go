@@ -8,6 +8,7 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -30,6 +31,14 @@ import (
 type syntheticChallengeExecutor struct {
 	challengeID string
 	specs       []requestSpec
+}
+
+func managedLifecycle(resetPath, statePath, digestHeader string) model.TargetLifecycleConfig {
+	return model.TargetLifecycleConfig{
+		Mode:  "managed",
+		Reset: &model.TargetLifecycleRequest{Method: "POST", Path: resetPath, ExpectedStatuses: []int{http.StatusOK}},
+		State: &model.TargetStateAssertion{Method: "GET", Path: statePath, DigestHeader: digestHeader, ExpectedStatuses: []int{http.StatusOK}},
+	}
 }
 
 func (e *syntheticChallengeExecutor) Do(_ context.Context, spec requestSpec) model.HTTPObservation {
@@ -191,7 +200,7 @@ func TestRunKeepsCompletedBusinessOutcomeWhenDetectorReportsBlock(t *testing.T) 
 		Steps:             []model.Step{{Action: "synthetic-checkout", Repeat: 1}},
 		OutcomeAssertions: []model.OutcomeAssertion{{ID: "checkout", Action: "synthetic-checkout", CompletedStatuses: []int{http.StatusCreated}, PartiallyCompletedStatuses: []int{}, PreventedStatuses: []int{http.StatusForbidden, http.StatusTooManyRequests}}},
 	}
-	cfg := model.Config{Detector: model.DetectorConfig{Adapter: "reference-response"}, Evidence: model.EvidenceConfig{PrivateKeyFile: keyPath, RedactHeaders: []string{"proxy-authorization"}}}
+	cfg := model.Config{Target: model.TargetConfig{Lifecycle: managedLifecycle("/_botrange/reset", "/_botrange/state", "X-BotRange-State-Digest")}, Detector: model.DetectorConfig{Adapter: "reference-response"}, Evidence: model.EvidenceConfig{PrivateKeyFile: keyPath, RedactHeaders: []string{"proxy-authorization"}}}
 	output := Run(context.Background(), Input{Config: cfg, Cell: cell, Scenario: scenario, TargetURL: target.URL, ProxyURL: proxy.URL, OutputDir: filepath.Join(dir, "evidence")})
 	if output.Error != "" {
 		t.Fatal(output.Error)
@@ -202,6 +211,131 @@ func TestRunKeepsCompletedBusinessOutcomeWhenDetectorReportsBlock(t *testing.T) 
 	}
 	if verdict.BusinessOutcome.Provenance.Observer != model.PlaneWorker || verdict.BusinessOutcome.Assertions[0].Completed != 1 {
 		t.Fatalf("business outcome=%+v", verdict.BusinessOutcome)
+	}
+}
+
+func TestReadOnlyLifecycleRunsGenericR0WithoutReferenceEndpoints(t *testing.T) {
+	var paths []string
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.URL.Path)
+		if r.URL.Path != "/catalog" {
+			http.NotFound(w, r)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer target.Close()
+	budget := model.Budget{Requests: 4, Bytes: 1 << 20, Mutations: 0, Concurrency: 1, RatePerSec: 10, TimeoutSec: 10}
+	cell := model.Cell{ID: "read-only-cell", Kind: "attack", ScenarioID: "read-only-fixture", Runtime: "R0", Controller: "script", LabelMode: "blind", Budget: budget, PlanState: "planned"}
+	gateway, err := egress.New(model.TargetConfig{Mode: model.TargetLocal, BaseURL: target.URL}, budget, []model.Cell{cell}, model.HealthGuard{MaxServerErrors: 3, MaxRateLimits: 3, MaxLatencyMs: 1000}, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	proxy := httptest.NewServer(gateway)
+	defer proxy.Close()
+	dir := t.TempDir()
+	keyPath := filepath.Join(dir, "evidence.key")
+	if err := os.WriteFile(keyPath, []byte(base64.StdEncoding.EncodeToString(make([]byte, 32))+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	value := model.Scenario{ID: cell.ScenarioID, Setup: []model.Step{{Action: "reset-reference"}}, Steps: []model.Step{{Action: "fetch-catalog"}}, OutcomeAssertions: []model.OutcomeAssertion{{ID: "catalog", Action: "fetch-catalog", CompletedStatuses: []int{http.StatusOK}}}}
+	cfg := model.Config{Target: model.TargetConfig{Lifecycle: model.TargetLifecycleConfig{Mode: "read_only"}}, Detector: model.DetectorConfig{Adapter: "generic-response"}, Evidence: model.EvidenceConfig{PrivateKeyFile: keyPath}}
+	output := Run(context.Background(), Input{Config: cfg, Cell: cell, Scenario: value, TargetURL: target.URL, ProxyURL: proxy.URL, OutputDir: filepath.Join(dir, "evidence")})
+	if output.Error != "" || output.Result.Verdict.State != "observed" || output.Result.Verdict.Action != "allow" {
+		t.Fatalf("generic read-only result=%+v error=%q", output.Result, output.Error)
+	}
+	if output.Result.StateReset != "not_applicable" || output.Result.Mutations != 0 || output.Result.Verdict.BusinessEffect != "completed" {
+		t.Fatalf("read-only lifecycle result=%+v", output.Result)
+	}
+	if len(paths) != 1 || paths[0] != "/catalog" {
+		t.Fatalf("reference-only endpoints were requested: %v", paths)
+	}
+}
+
+func TestManagedLifecycleUsesConfiguredHooksAndPreservesDirtyStateChecks(t *testing.T) {
+	state, resetCalls, stateCalls, contactCalls := 0, 0, 0, 0
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/fixture/reset":
+			resetCalls++
+			state = 0
+			w.WriteHeader(http.StatusOK)
+		case "/fixture/state":
+			stateCalls++
+			w.Header().Set("X-Fixture-State", fmt.Sprintf("state-%d", state))
+			w.WriteHeader(http.StatusOK)
+		case "/contact":
+			contactCalls++
+			state++
+			w.WriteHeader(http.StatusOK)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer target.Close()
+	budget := model.Budget{Requests: 30, Bytes: 1 << 20, Mutations: 10, Concurrency: 1, RatePerSec: 10, TimeoutSec: 10}
+	cell := model.Cell{ID: "managed-cell", Kind: "attack", ScenarioID: "managed-fixture", Runtime: "R0", Controller: "script", LabelMode: "blind", Budget: budget, PlanState: "planned"}
+	gateway, err := egress.New(model.TargetConfig{Mode: model.TargetLocal, BaseURL: target.URL}, budget, []model.Cell{cell}, model.HealthGuard{MaxServerErrors: 3, MaxRateLimits: 3, MaxLatencyMs: 1000}, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	proxy := httptest.NewServer(gateway)
+	defer proxy.Close()
+	dir := t.TempDir()
+	keyPath := filepath.Join(dir, "evidence.key")
+	if err := os.WriteFile(keyPath, []byte(base64.StdEncoding.EncodeToString(make([]byte, 32))+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	value := model.Scenario{ID: cell.ScenarioID, Setup: []model.Step{{Action: "reset-reference"}}, Steps: []model.Step{{Action: "synthetic-contact"}}, Cleanup: []model.Step{{Action: "reset-reference"}}, OutcomeAssertions: []model.OutcomeAssertion{{ID: "contact", Action: "synthetic-contact", CompletedStatuses: []int{http.StatusOK}}}}
+	cfg := model.Config{Target: model.TargetConfig{Lifecycle: managedLifecycle("/fixture/reset", "/fixture/state", "X-Fixture-State")}, Detector: model.DetectorConfig{Adapter: "generic-response"}, Evidence: model.EvidenceConfig{PrivateKeyFile: keyPath}}
+	output := Run(context.Background(), Input{Config: cfg, Cell: cell, Scenario: value, TargetURL: target.URL, ProxyURL: proxy.URL, OutputDir: filepath.Join(dir, "evidence")})
+	if output.Error != "" || output.Result.Verdict.State != "observed" || output.Result.StateReset != "clean" {
+		t.Fatalf("managed lifecycle result=%+v error=%q", output.Result, output.Error)
+	}
+	if resetCalls != 2 || stateCalls != 3 || contactCalls != 1 || state != 0 {
+		t.Fatalf("configured lifecycle calls reset=%d state=%d contact=%d final=%d", resetCalls, stateCalls, contactCalls, state)
+	}
+
+	state = 0
+	value.Cleanup = nil
+	output = Run(context.Background(), Input{Config: cfg, Cell: cell, Scenario: value, TargetURL: target.URL, ProxyURL: proxy.URL, OutputDir: filepath.Join(dir, "dirty-evidence")})
+	if output.Result.StateReset != "dirty" || output.Result.Verdict.State != "invalid_run" {
+		t.Fatalf("dirty target state was not invalidated: %+v", output.Result)
+	}
+}
+
+func TestMissingManagedLifecycleHookIsUnavailableBeforeScenarioTraffic(t *testing.T) {
+	catalogCalls := 0
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/catalog" {
+			catalogCalls++
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer target.Close()
+	budget := model.Budget{Requests: 6, Bytes: 1 << 20, Mutations: 2, Concurrency: 1, RatePerSec: 10, TimeoutSec: 10}
+	cell := model.Cell{ID: "missing-lifecycle-cell", Kind: "attack", ScenarioID: "missing-lifecycle-fixture", Runtime: "R0", Controller: "script", LabelMode: "blind", Budget: budget, PlanState: "planned"}
+	gateway, err := egress.New(model.TargetConfig{Mode: model.TargetLocal, BaseURL: target.URL}, budget, []model.Cell{cell}, model.HealthGuard{MaxServerErrors: 3, MaxRateLimits: 3, MaxLatencyMs: 1000}, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	proxy := httptest.NewServer(gateway)
+	defer proxy.Close()
+	dir := t.TempDir()
+	keyPath := filepath.Join(dir, "evidence.key")
+	if err := os.WriteFile(keyPath, []byte(base64.StdEncoding.EncodeToString(make([]byte, 32))+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	value := model.Scenario{ID: cell.ScenarioID, Setup: []model.Step{{Action: "reset-reference"}}, Steps: []model.Step{{Action: "fetch-catalog"}}}
+	cfg := model.Config{Target: model.TargetConfig{Lifecycle: managedLifecycle("/missing/reset", "/missing/state", "X-Missing-State")}, Detector: model.DetectorConfig{Adapter: "generic-response"}, Evidence: model.EvidenceConfig{PrivateKeyFile: keyPath}}
+	output := Run(context.Background(), Input{Config: cfg, Cell: cell, Scenario: value, TargetURL: target.URL, ProxyURL: proxy.URL, OutputDir: filepath.Join(dir, "evidence")})
+	if output.Result.Verdict.State != "unavailable" || !strings.Contains(output.Result.Verdict.Reason, "state assertion returned status 404") || output.Result.StateReset != "unverified" {
+		t.Fatalf("missing lifecycle hook result=%+v", output.Result)
+	}
+	if catalogCalls != 0 {
+		t.Fatalf("scenario traffic started despite missing lifecycle hook: %d", catalogCalls)
 	}
 }
 
@@ -390,7 +524,7 @@ func TestSyntheticAccountSetupReturnsToPostResetState(t *testing.T) {
 		Steps:   []model.Step{{Action: "submit-login", Repeat: 2}},
 		Cleanup: []model.Step{{Action: "remove-synthetic-accounts"}},
 	}
-	cfg := model.Config{Detector: model.DetectorConfig{Adapter: "reference-response"}, Evidence: model.EvidenceConfig{PrivateKeyFile: keyPath, RedactHeaders: []string{"proxy-authorization"}}}
+	cfg := model.Config{Target: model.TargetConfig{Lifecycle: managedLifecycle("/_botrange/reset", "/_botrange/state", "X-BotRange-State-Digest")}, Detector: model.DetectorConfig{Adapter: "reference-response"}, Evidence: model.EvidenceConfig{PrivateKeyFile: keyPath, RedactHeaders: []string{"proxy-authorization"}}}
 	output := Run(context.Background(), Input{Config: cfg, Cell: cell, Scenario: scenario, TargetURL: target.URL, ProxyURL: proxy.URL, OutputDir: filepath.Join(dir, "evidence")})
 	if output.Error != "" {
 		t.Fatal(output.Error)

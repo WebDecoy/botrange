@@ -60,7 +60,7 @@ Status meanings: `implemented` has working code plus focused or end-to-end evide
 | FR-35 privacy and retention | partial | Header, query, form, and recursive JSON redaction occurs before durable writes. Target-bound rules can add headers, query keys, body fields, and selectors only for an exact configured origin. Unsupported content types are omitted. Screenshots are masked before capture, private evidence uses per-cell authenticated encryption keys, and strict run-ID directories can be pruned. Shareable, HAR, and decrypted-private scans found no synthetic raw passwords in the opt-in capture run. Injected filesystem failure returns an error and removes partial evidence files. | Organizational backup deletion remains outside this local harness and must not be claimed. Human evidence review remains outstanding. |
 | FR-36 failure taxonomy | implemented | Observed, unavailable, not applicable, skipped, adapter error, target error, invalid run, and missing remain distinct. Seven verdict goldens and one all-failure report golden validate the published schemas. None is converted to a detector miss or pass. `compatibility.v1` enumerates 26 schema profiles, two gRPC protocols, and the scoring method, and rejects unsupported versions. | Update the matrix and fixtures whenever a schema, protocol, or scoring version changes. |
 | FR-37 environment manifest | implemented | Manifest records host OS and architecture, Go, locale, timezone, start and finish, OCI command and version, image digest, worker OS, Chromium version, concurrency, gateway IPs on worker and target networks, corpus and scenario hashes, target build and state, structured Caddy, Hono, Node.js, SQLite, Coraza, CRS, and BotD topology, detector evidence planes and applicability, config digest, evidence hashes, and the privacy-bounded run-event stream hash. Run `20261210T203148Z-5e95f138fd5d` passed the strict manifest schema with these fields. | Maintain structured compatibility when topology or detector declarations change. |
-| FR-38 setup, cleanup, reset | implemented | Setup and cleanup traverse the gateway. State is captured after reset setup and compared after cleanup. The final full matrix had identical initial and final target digests with no dirty cell. Operator interruption cleanup was also exercised. An injected cleanup test proves a missing resource is ignored, multiple real errors are returned together, and later resources are still attempted. Live OCI conformance forces a real attached-endpoint network-removal failure, proves later cleanup continues, and completes scoped fallback cleanup. | Add more cross-cell contamination fixtures as new stateful scenarios are introduced. Independent cleanup review remains outstanding. |
+| FR-38 setup, cleanup, reset | implemented | Setup and cleanup traverse the gateway. Targets declare either a fail-closed `read_only` lifecycle with a zero mutation budget or owner-configured `managed` reset and state-assertion hooks. Managed state capability is preflighted before runtime construction, state is captured after reset setup, and the opaque digest is compared after cleanup. Missing hooks are unavailable before scenario traffic; a missing or changed final digest invalidates the run. Local OCI coverage executed R0 and R2 reads against an ordinary owned fixture with no reference lifecycle or BotD endpoints and proved a missing managed hook caused no browser, scenario, or reset traffic. Existing interruption, injected cleanup, and attached-endpoint cleanup tests still pass. | Add more cross-cell contamination fixtures as new stateful scenarios are introduced. No external target was exercised. Independent cleanup review remains outstanding. |
 
 ## Independent audit disposition
 
@@ -71,7 +71,7 @@ The source audit at `docs/audits/2026-12-10-prd-audit.md` reviewed checkpoint `0
 | A01 HTTPS enforcement and blind labels | implemented, independently unaudited | Removed opaque CONNECT forwarding. CONNECT fails closed with `https-inspection-unavailable` unless a trusted boundary is loaded. OCI execution creates a short-lived per-run CA and stable server key in a `0700` temporary directory, mounts CA and server private keys only into the gateway, shares only the CA certificate and SPKI pin with workers, and issues an exact certificate after scope validation. Decrypted HTTP/1.1 and HTTP/2 requests re-enter request, mutation, concurrency, byte, scope, redirect and health enforcement. Blind internal headers are stripped. Approved proxy chaining occurs only after enforcement and target IP pinning. | `go test ./...` passed. Focused real TLS fixtures cover observe GET and forbidden POST, multiple requests on one connection, blind-label absence, browser-style identity binding, HTTP/2 protocol and concurrent streams, 429 and 500 health kills, redirect escape, approved proxy chaining, worker CA trust, dynamic subdomain certificate issuance and fail-closed missing credentials. Actual CLI and image builds passed. Local OCI run `20261210T222725Z-5e95f138fd5d` completed 7/7 observed, strict manifest, report, seven finding and seven encrypted-envelope schemas passed, its JWS verified, 25 evidence hashes verified, reconstruction passed, and scoped containers and networks were absent after cleanup. | TLS termination changes transport. The response and manifest state that worker TLS terminates at the gateway, the target connection originates there, and worker transport fingerprints are unavailable. The local reference OCI run still uses its internal HTTP origin, so trusted HTTPS container mounting is covered by source, argument and host TLS tests rather than a local HTTPS reference-stack run. Independent packet-capture review remains pending. | `dc7047e` |
 | A02 independent business outcomes | implemented, independently unaudited | Removed detector-action inference. `scenario.v1` now declares bounded target outcome assertions tied to scenario-step actions and disjoint HTTP status sets. The target runner records each observation's scenario action, evaluates every assertion independently, and writes per-assertion attempt, completed, partially completed, prevented and unobserved counts with worker-plane provenance. Any missing assertion, unknown status, transport error or mixed prevented and unknown evidence stays `unobserved`. | Unit coverage proves successful mutation plus a later block remains completed, unresolved challenge remains unobserved, absent assertions remain unobserved, and incomplete prevented evidence remains unobserved. An end-to-end worker fixture returns HTTP 201 while detector action is `block`; the final business effect is completed with separate provenance. Local OCI run `20261210T224204Z-42677d560c8e` completed 7/7 observed. Its OAT-008 cell recorded detector action `throttle` separately from business effect `completed`, with one completed and seven prevented synthetic login attempts. Strict manifest, report, seven finding and seven encrypted-envelope schemas passed and the final JWS verified. | Status-based assertions must be reviewed for each owned target route. They do not inspect private response bodies or infer completion from detector action. Independent measurement review remains pending. | `45845b5` |
 | A03 complete dimensional reports | implemented, independently unaudited | `report.v1` now emits every manifest cell in order with its full dimensions, plan state, outcome state and reason, detector component outcomes, independently observed business outcome, traffic counts, reset status and provenance when present. Attack metrics are separately keyed by OAT, scenario version, route selector, runtime, controller, identity, complete condition, posture and label mode. The offline HTML renders OAT component metrics, full attack strata and the complete planned-cell matrix before secondary evidence views. | Regression coverage mixes observed R0, unavailable R1 and observed plus missing R2 cells; proves no dimension pooling, preserves the R1 reason, reconciles all stratum cells to report coverage, and verifies 2/3 classification with a Wilson interval. The strict all-failure golden preserves unavailable, not applicable, skipped, adapter error, target error, invalid run and missing rows. Local OCI run `20261210T225353Z-e467dd66712f` completed 9/9 observed; its manifest and report passed strict schemas, all nine manifest cell IDs matched the report and HTML matrices, three attack identity strata reconciled to the attack-cell total, nine shareable findings and nine encrypted envelopes passed schemas, and the final manifest JWS verified. | A single local run has one sample per complete attack stratum, so those rates correctly remain unavailable below the minimum of three. The constructed three-sample regression validates interval rendering but is not a detector benchmark. Independent statistical and report-usability review remain pending. | `c7c9bd3` |
-| A04 external target coupling | open | No change yet. | Source verification and fixture reproduction pending after A03. | Remove reference-only endpoint requirements without weakening local reset validation. | pending |
+| A04 external target coupling | implemented, independently unaudited | Added an explicit target lifecycle contract to config and signed manifests. `read_only` accepts only known nonmutating actions, forces zero mutations and records reset as `not_applicable`. `managed` requires bounded owner-supplied reset and state-assertion methods, paths, expected statuses and digest header. The state hook is preflighted through the gateway before runtime construction; reset and final digest comparison preserve dirty-run invalidation. BotD module loading is now limited to `botd-response`. A generic adapter no longer requires reference browser instrumentation. | Unit tests cover lifecycle schema and semantic rejection, planner availability, read-only generic execution, custom managed hooks, dirty-state invalidation, and missing hooks before scenario traffic. A gated real Docker test ran R0 and headed Chromium R2 against a purpose-built owned fixture exposing only `/` and `/catalog`; both were observed and allowed with zero mutations and no reference lifecycle or BotD requests. The same test proved a missing managed state hook yielded unavailable after only the configured hook request. Managed local reference run `20261210T231834Z-49528b80df2c` completed 9/9 observed; strict manifest, report, nine finding and nine encrypted-envelope schemas passed and its JWS verified. | External ownership verification remains implemented but deliberately unexercised. Owner-supplied lifecycle semantics require target-owner review. HTTPS changes target-visible transport as documented under A01. Independent external-target and cleanup review remain pending. | pending |
 | A05 runtime claims | open | No change yet. | Source verification pending after A03. | Align runtime execution and claims using real implementation or honest unavailability. | pending |
 | A06 model trials | open | No change yet. | Source verification pending after A03. | Replace single prerecorded-action semantics with bounded repeated trial support and correct labels. | pending |
 | A07 baseline journeys and samples | open | No change yet. | Source verification pending after A03. | Implement meaningful repeated legitimate journeys without fabricating human evidence. | pending |
@@ -1313,6 +1313,54 @@ remaining scoped cell containers, gateways, worker networks, reference container
 
 The first evidence-validation command used the nonexistent top-level `run/evidence` path and is not counted. The corrected command validated `cells/*/evidence/shareable.json` and `cells/*/evidence/private.enc.json`, finding nine of each. The run used only the purpose-built local reference fixture. No external target, production service or live vendor integration was contacted.
 
+### A04 external target lifecycle checkpoint
+
+```text
+go test ./internal/worker ./internal/config ./internal/planner ./internal/scenario ./internal/targetfixture ./internal/ocirun
+PASS
+
+docker build --pull=false -t botrange:dev .
+image=sha256:7e12c74d7a56d60732393fd2bc5c507c2cd6bfd887a9516f3342b9f651bc70f9
+size=1,520,282,708 bytes
+
+BOTRANGE_OCI_INTEGRATION=1 go test -count=1 \
+  -run TestOCIReadOnlyR0AndR2RunAgainstOwnedTargetWithoutReferenceEndpoints \
+  -v ./internal/ocirun
+PASS in 12.45 seconds
+
+owned fixture R0=observed/allow, mutations=0, state_reset=not_applicable
+owned fixture R2=observed/allow, mutations=0, state_reset=not_applicable
+owned fixture requests to /_botrange/state, /_botrange/reset and /assets/botd.esm.js=0
+missing managed hook=unavailable
+missing-hook browser, scenario and reset requests=0
+
+go vet ./...
+PASS
+
+go test -race ./...
+PASS
+
+make build
+PASS
+
+go test -run TestPublishedSchemasCompile -v ./internal/schemaio
+25/25 published schemas compiled
+```
+
+The first R2 OCI attempt is not counted as success. It exposed nil screenshot selectors serialized as non-iterable JavaScript `null`; screenshot evidence failed and the cell became `invalid_run`. Selector normalization plus focused encoding coverage corrected it. The next attempt exposed an incidental Chromium favicon request consuming the enforced rate budget. The fixture now uses an inline favicon, and its unit test locks the network-silent page contract without weakening the budget. The first strict lifecycle schema validation is also not counted: it exposed unsupported large regular-expression repetition. A second config-schema compilation exposed older unsupported Unicode escapes in Keychain metadata patterns. Explicit length bounds, validator-supported patterns and the all-schema compilation regression corrected both defects.
+
+```text
+run_id=20261210T231834Z-49528b80df2c
+OAT-011 R0 attack identities plus six automated baseline strata
+9/9 observed, unavailable=0, invalid_run=0, errors=0, missing=0
+manifest.v1 and report.v1 strict schemas passed
+nine finding.v1 and nine encrypted-evidence.v1 documents passed
+final manifest JWS valid
+remaining scoped cell containers, gateways, worker networks, reference container and reference network=0
+```
+
+The lifecycle run used only the purpose-built local reference target. The separate owned fixture exposed ordinary read routes only and deliberately omitted BotRange reference and BotD endpoints. No external target, production service, credential list, payment flow or live vendor integration was contacted.
+
 ## Licensing and history checkpoint
 
 - Git history is preserved, including original scaffold commits, local engineering checkpoint `b02c667`, and independent audit commit `91c09a5`. Work remains on `build/botrange-harness`. The user authorized ordinary checkpoint pushes to this branch, but no merge, package, image, release or deployment publication.
@@ -1323,7 +1371,7 @@ The first evidence-validation command used the nonexistent top-level `run/eviden
 
 ## Resume checklist
 
-1. Continue the independent audit in priority order with A03 complete dimensional reports, then A04 through A11. Verify each source finding, fix root causes and add local regression evidence.
+1. Continue the independent audit in priority order with A05 runtime claims, then A06 through A11. Verify each source finding, fix root causes and add local regression evidence.
 2. Validate Podman on a supported host without weakening Docker isolation. Podman is not installed here.
 3. Resolve scanner `NOASSERTION` entries only with source-backed license evidence. Keep counsel review outstanding.
 4. The detached same-host clean-worktree quickstart passed. Still run from a clean supported second machine and conduct the five unassisted design-partner runs. Record failures honestly.

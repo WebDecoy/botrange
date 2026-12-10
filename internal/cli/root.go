@@ -238,6 +238,17 @@ target:
   base_url: http://%s
   internal_base_url: http://reference:8080
   allow_subdomains: false
+  lifecycle:
+    mode: managed
+    reset:
+      method: POST
+      path: /_botrange/reset
+      expected_statuses: [200]
+    state_assertion:
+      method: GET
+      path: /_botrange/state
+      digest_header: X-BotRange-State-Digest
+      expected_statuses: [200]
 detector:
   adapter: reference-response
 selection:

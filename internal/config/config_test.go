@@ -10,10 +10,18 @@ import (
 	"github.com/webdecoy/botrange/internal/model"
 )
 
+func testManagedLifecycle() model.TargetLifecycleConfig {
+	return model.TargetLifecycleConfig{
+		Mode:  "managed",
+		Reset: &model.TargetLifecycleRequest{Method: "POST", Path: "/_botrange/reset", ExpectedStatuses: []int{200}},
+		State: &model.TargetStateAssertion{Method: "GET", Path: "/_botrange/state", DigestHeader: "X-BotRange-State-Digest", ExpectedStatuses: []int{200}},
+	}
+}
+
 func TestBodyCaptureRequiresRedactionFields(t *testing.T) {
 	cfg := model.Config{
 		Schema:     model.ConfigSchema,
-		Target:     model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://127.0.0.1:8787", InternalBaseURL: "http://reference:8080"},
+		Target:     model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://127.0.0.1:8787", InternalBaseURL: "http://reference:8080", Lifecycle: testManagedLifecycle()},
 		Detector:   model.DetectorConfig{Adapter: "reference-response"},
 		Selection:  model.Selection{Scenarios: []string{"oat-011-catalog-scraping"}},
 		Dimensions: model.Dimensions{Runtimes: []string{"R0"}},
@@ -35,6 +43,7 @@ target:
   mode: local_reference
   base_url: http://127.0.0.1:8787
   internal_base_url: http://reference:8080
+  lifecycle: {mode: managed, reset: {method: POST, path: /_botrange/reset, expected_statuses: [200]}, state_assertion: {method: GET, path: /_botrange/state, digest_header: X-BotRange-State-Digest, expected_statuses: [200]}}
 detector: {adapter: reference-response}
 selection: {scenarios: [oat-011-catalog-scraping]}
 dimensions: {runtimes: [R0], controllers: [script], identities: [undeclared], conditions: [{id: local, concurrency: 1}]}
@@ -78,7 +87,7 @@ output_dir: runs
 func TestBodyCaptureAcceptsBoundedRedactionConfiguration(t *testing.T) {
 	cfg := model.Config{
 		Schema:     model.ConfigSchema,
-		Target:     model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://127.0.0.1:8787", InternalBaseURL: "http://reference:8080"},
+		Target:     model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://127.0.0.1:8787", InternalBaseURL: "http://reference:8080", Lifecycle: testManagedLifecycle()},
 		Detector:   model.DetectorConfig{Adapter: "reference-response"},
 		Selection:  model.Selection{Scenarios: []string{"oat-011-catalog-scraping"}},
 		Dimensions: model.Dimensions{Runtimes: []string{"R0"}},
@@ -93,10 +102,38 @@ func TestBodyCaptureAcceptsBoundedRedactionConfiguration(t *testing.T) {
 	}
 }
 
+func TestTargetLifecycleConfigurationFailsClosed(t *testing.T) {
+	cfg := model.Config{
+		Schema:   model.ConfigSchema,
+		Target:   model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://127.0.0.1:8787", InternalBaseURL: "http://reference:8080", Lifecycle: model.TargetLifecycleConfig{Mode: "read_only"}},
+		Detector: model.DetectorConfig{Adapter: "generic-response"}, Selection: model.Selection{Scenarios: []string{"oat-011-catalog-scraping"}},
+		Dimensions: model.Dimensions{Runtimes: []string{"R0"}, Controllers: []string{"script"}, Identities: []string{"undeclared"}, Conditions: []model.Condition{{ID: "local", Concurrency: 1, NetworkClass: "local", Fingerprint: "stable"}}},
+		Posture:    "observe", LabelMode: "blind", Budgets: model.Budget{Requests: 10, Bytes: 1024, Mutations: 1, Concurrency: 1, RatePerSec: 1, TimeoutSec: 10},
+		Health: model.HealthGuard{MaxServerErrors: 1, MaxRateLimits: 1, MaxLatencyMs: 1000}, Evidence: model.EvidenceConfig{PrivateKeyFile: "key", RetentionHours: 1, MaxCapturedBodyByte: 1024}, Isolation: model.Isolation{Mode: "oci", OCICommand: "docker", Image: "botrange:dev"},
+	}
+	if err := Validate(cfg); err != nil {
+		t.Fatalf("read-only lifecycle rejected: %v", err)
+	}
+	cfg.Target.Lifecycle = model.TargetLifecycleConfig{Mode: "managed"}
+	if err := Validate(cfg); err == nil || !strings.Contains(err.Error(), "requires reset") || !strings.Contains(err.Error(), "requires state_assertion") {
+		t.Fatalf("incomplete managed lifecycle accepted: %v", err)
+	}
+	cfg.Target.Lifecycle = testManagedLifecycle()
+	cfg.Target.Lifecycle.Reset.Path = "https://outside.invalid/reset"
+	if err := Validate(cfg); err == nil || !strings.Contains(err.Error(), "absolute path") {
+		t.Fatalf("absolute lifecycle URL accepted: %v", err)
+	}
+	cfg.Target.Lifecycle = testManagedLifecycle()
+	cfg.Target.Lifecycle.State.DigestHeader = "bad header"
+	if err := Validate(cfg); err == nil || !strings.Contains(err.Error(), "header name") {
+		t.Fatalf("invalid state digest header accepted: %v", err)
+	}
+}
+
 func TestGRPCOCIAdapterRequiresImmutableImageAndRejectsRuntimeOptions(t *testing.T) {
 	cfg := model.Config{
 		Schema:    model.ConfigSchema,
-		Target:    model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://127.0.0.1:8787", InternalBaseURL: "http://reference:8080"},
+		Target:    model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://127.0.0.1:8787", InternalBaseURL: "http://reference:8080", Lifecycle: testManagedLifecycle()},
 		Detector:  model.DetectorConfig{Adapter: "grpc-oci", Options: map[string]string{"image": "sha256:" + strings.Repeat("a", 64)}},
 		Selection: model.Selection{Scenarios: []string{"oat-011-catalog-scraping"}},
 		Dimensions: model.Dimensions{Runtimes: []string{"R0"}, Controllers: []string{"script"}, Identities: []string{"undeclared"}, Conditions: []model.Condition{{
@@ -125,7 +162,7 @@ func TestGRPCOCIAdapterRequiresImmutableImageAndRejectsRuntimeOptions(t *testing
 func TestChallengeTrafficAdapterRequiresKnownKindAndImmutableImage(t *testing.T) {
 	cfg := model.Config{
 		Schema:         model.ConfigSchema,
-		Target:         model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://127.0.0.1:8787", InternalBaseURL: "http://reference:8080"},
+		Target:         model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://127.0.0.1:8787", InternalBaseURL: "http://reference:8080", Lifecycle: testManagedLifecycle()},
 		Detector:       model.DetectorConfig{Adapter: "reference-response"},
 		TrafficAdapter: &model.TrafficAdapterConfig{Kind: "challenge-token-oci", Image: "sha256:" + strings.Repeat("a", 64)},
 		Selection:      model.Selection{Scenarios: []string{"oat-009-challenge-token-replay"}},
@@ -153,7 +190,7 @@ func TestChallengeTrafficAdapterRequiresKnownKindAndImmutableImage(t *testing.T)
 func TestApprovedUpstreamProxyRequiresExplicitSafeHTTPOrigin(t *testing.T) {
 	cfg := model.Config{
 		Schema:    model.ConfigSchema,
-		Target:    model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://127.0.0.1:8787", InternalBaseURL: "http://reference:8080"},
+		Target:    model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://127.0.0.1:8787", InternalBaseURL: "http://reference:8080", Lifecycle: testManagedLifecycle()},
 		Detector:  model.DetectorConfig{Adapter: "reference-response"},
 		Egress:    &model.EgressConfig{UpstreamProxy: &model.UpstreamProxyConfig{URL: "http://proxyfixture:8084", Approved: true}},
 		Selection: model.Selection{Scenarios: []string{"oat-011-catalog-scraping"}},
@@ -202,7 +239,7 @@ func TestLoadAuthenticatedFlowPinsSanitizedRecording(t *testing.T) {
 		t.Fatal(err)
 	}
 	configText := `schema: config.v1
-target: {mode: local_reference, base_url: 'http://127.0.0.1:8787', internal_base_url: 'http://reference:8080', allow_subdomains: false}
+target: {mode: local_reference, base_url: 'http://127.0.0.1:8787', internal_base_url: 'http://reference:8080', allow_subdomains: false, lifecycle: {mode: managed, reset: {method: POST, path: /_botrange/reset, expected_statuses: [200]}, state_assertion: {method: GET, path: /_botrange/state, digest_header: X-BotRange-State-Digest, expected_statuses: [200]}}}
 detector: {adapter: reference-response}
 authenticated_flow:
   recording_file: recording.json
