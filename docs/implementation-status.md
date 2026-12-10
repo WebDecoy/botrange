@@ -23,7 +23,7 @@ Status meanings: `implemented` has working code plus focused or end-to-end evide
 
 | Requirement | Status | Implementation and validation evidence | Remaining work |
 | --- | --- | --- | --- |
-| FR-01 distribution and first run | partial | Go CLI, pinned multi-stage Dockerfile, Makefile, and local quickstart work. A complete standard run finished in 1 minute 36 seconds after build on this host. | Validate from a clean supported host, produce release artifacts only after approval, and complete the five unassisted design-partner runs. |
+| FR-01 distribution and first run | partial | Go CLI, pinned multi-stage Dockerfile, Makefile, and local quickstart work. A complete standard run finished in 1 minute 36 seconds after build on this host. A detached clean worktree at `6023a55` completed build, image, init, default observe run, strict artifact validation, signature verification and reconstruction in 1 minute 36 seconds. | The detached worktree reused this host and Docker cache, so a clean supported second-host run, release artifacts after approval, and five unassisted design-partner runs remain outstanding. |
 | FR-02 local reference target | implemented | Restricted OCI reference target implements login, signup, checkout, search, catalog, API, a bounded synthetic challenge, reset, state digest, pinned BotD 2.0.0, TypeScript Hono 5, SQLite through sql.js, and Caddy with real Coraza CRS. Start, stop, restart, synthetic state transitions, rejection of non-synthetic accounts, challenge replay, health, and WAF blocking were exercised. | Add representative fixture content only in response to real design-partner feedback. |
 | FR-03 ownership verification | implemented | DNS TXT and well-known JSON proofs bind a bounded nonce, exact scheme, host, port, subdomain authorization, posture, and expiry of at most 30 days. Unknown fields and trailing JSON fail closed under the published `ownership-proof.v1` schema. Scope is checked before proof fetch and again before every run. A resolver-backed integration test uses an actual loopback DNS server to answer address and TXT queries without contacting the represented target. | Exercise only against a separately authorized staging fixture in a future session. External target validation remains deliberately unexercised here. |
 | FR-04 fail-closed egress | partial | Exact scheme, host, port, repeated DNS answer, reserved range, NAT64, redirect, and gateway policy exist. Workers use an internal network and a dual-homed gateway. The local conformance command proves TCP, UDP, and TLS 1.3 QUIC fixture reachability on the target network and denial on the worker network. A separate scoped tcpdump container captures the QUIC control packets. Ambiguous request framing fails before upstream handling. An explicitly approved local HTTP proxy can be chained only after scope and budget enforcement. The gateway re-resolves and IP-pins the target before both HTTP and HTTPS CONNECT while preserving the target Host header and TLS server name inside the tunnel. | Independent human packet-capture and containment review remains outstanding. |
@@ -109,8 +109,8 @@ superseded external-adapter image ID sha256:0b988621250cd4cfc7a8b78d44cdb24329a2
 superseded traffic-adapter image ID sha256:bb38c935caa2f2f0b16c9f0f321f7b646aad19fdd7b1ea011d2f63deb51e2704
 superseded authenticated-discovery image ID sha256:b156010d4536fb0d3687f15ac7662c40541cf3d76b4a1a16372829205c825635
 superseded initial-proxy image ID sha256:3e1b17587df3d8275fc2b625737d2247ab95ffe5eafb15925ad11767952e4ae2
-current image ID sha256:4ce414112a9bbb528b2b838f0969b312cb03435a81fa19452f40c76c36079303
-size 1,491,526,932 bytes, linux/arm64
+current image ID sha256:03772016dc00a92dd41541d01bb61c7d050fe53e1a56247ddbbaf2f4b2bcaf84
+size 1,491,528,521 bytes, linux/arm64
 
 docker run --rm --network none --entrypoint chromium botrange:dev --version
 Chromium 156.0.8078.129 built on Debian GNU/Linux 12 (bookworm)
@@ -984,6 +984,39 @@ PASS
 
 The file validator accepts only a regular file of at most 256 KiB, uses strict known-field YAML decoding, rejects a second YAML document, applies the published JSON Schema and semantic safety checks, and prints the exact source digest. [The authoring guide](scenario-authoring.md) explains posture, budgets, cleanup, registry-owned mappings and the code review required for new worker actions. The stale illustrative PRD snippet was corrected to the actual `scenario.v1` field names and compiled ceilings. This command validates source only. It does not dynamically load a scenario into a run or claim detector support.
 
+Detached clean-worktree quickstart on the same host:
+
+```text
+source checkpoint=6023a55
+worktree state=detached, no tracked or untracked files before quickstart
+Go=1.27.0 darwin/arm64
+Docker=29.3.0 build 5927d80c76
+worker image=sha256:03772016dc00a92dd41541d01bb61c7d050fe53e1a56247ddbbaf2f4b2bcaf84
+worker image size=1,491,528,521 bytes
+
+commands:
+make build
+make image
+bin/botrange init
+time bin/botrange run
+
+run_id=20261210T200241Z-7146f67f613e
+plan_id=7146f67f613e710578ebd3f0fc662f43aa715c6592345bd4e23342466321e5d9
+elapsed=1 minute 36.64 seconds
+planned=18, observed=15, skipped=3
+unavailable=0, invalid_run=0, errors=0
+three OAT-008 cells skipped because observe is below their standard minimum posture
+initial and final target digest=d849db38041effd2d49e4d7300114a7f7214b65659738c733b69d54b94f6dbb1
+manifest.v1, report.v1, 15 finding.v1 and 15 encrypted-evidence.v1 documents passed
+final manifest JWS valid
+evidence hashes checked=52, failures=0
+reconstruction plan ID, cells and scenario hashes equal
+remaining scoped containers and networks=0
+detached worktree and generated local state removed
+```
+
+This validation started from a clean checkout view but reused the same macOS host, local Docker daemon, layer cache and previously installed prerequisites. It is not clean-machine, second-host or unassisted design-partner evidence. No release artifact was published and no external target was contacted.
+
 ## Licensing and history checkpoint
 
 - Git history is preserved, including original scaffold commits and local engineering checkpoint `b02c667`. Work remains on local branch `build/botrange-harness` with no push.
@@ -996,7 +1029,7 @@ The file validator accepts only a regular file of at most 256 KiB, uses strict k
 
 1. Validate Podman on a supported host without weakening Docker isolation. Podman is not installed here.
 2. Resolve scanner `NOASSERTION` entries only with source-backed license evidence. Keep counsel review outstanding.
-3. Run the quickstart from a clean supported machine and conduct the five unassisted design-partner runs. Record failures honestly.
+3. The detached same-host clean-worktree quickstart passed. Still run from a clean supported second machine and conduct the five unassisted design-partner runs. Record failures honestly.
 4. Validate the completed interactive MFA, macOS Keychain source and attack-cell handoff on a second supported host. Add a non-Keychain pluggable secret-provider contract only with an independently reviewed threat model. Keep usability and independent credential-handling review pending.
 5. Obtain a real consented-human corpus and named consent review outside automation, then exercise `human-corpus.v1`. Do not create a sample that could be mistaken for real evidence.
 6. Continue v1 engineering and operational readiness without publishing: clean-host quickstart and documentation consistency. Live Docker cleanup-failure injection is now implemented and validated locally. Scoring freeze preparation now includes the ASVS 5.0 mapping registry and `0.1.0-alpha.3`, but still requires independent statistical and mapping review. The implemented pre-1.0 compatibility matrix and proposed stable window still require human operational approval. Public beta and v1 exits remain blocked on the explicit human gates above.
