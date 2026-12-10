@@ -23,23 +23,34 @@ const (
 )
 
 type Config struct {
-	Schema         string                `yaml:"schema" json:"schema"`
-	Target         TargetConfig          `yaml:"target" json:"target"`
-	Detector       DetectorConfig        `yaml:"detector" json:"detector"`
-	TrafficAdapter *TrafficAdapterConfig `yaml:"traffic_adapter,omitempty" json:"traffic_adapter,omitempty"`
-	Egress         *EgressConfig         `yaml:"egress,omitempty" json:"egress,omitempty"`
-	Selection      Selection             `yaml:"selection" json:"selection"`
-	Dimensions     Dimensions            `yaml:"dimensions" json:"dimensions"`
-	Posture        string                `yaml:"posture" json:"posture"`
-	LabelMode      string                `yaml:"label_mode" json:"label_mode"`
-	Budgets        Budget                `yaml:"budgets" json:"budgets"`
-	Health         HealthGuard           `yaml:"health" json:"health"`
-	Evidence       EvidenceConfig        `yaml:"evidence" json:"evidence"`
-	Signing        SigningConfig         `yaml:"signing,omitempty" json:"signing,omitempty"`
-	AgentIdentity  AgentIdentityConfig   `yaml:"agent_identity,omitempty" json:"agent_identity,omitempty"`
-	Model          ModelConfig           `yaml:"model,omitempty" json:"model,omitempty"`
-	Isolation      Isolation             `yaml:"isolation" json:"isolation"`
-	OutputDir      string                `yaml:"output_dir" json:"output_dir"`
+	Schema            string                   `yaml:"schema" json:"schema"`
+	Target            TargetConfig             `yaml:"target" json:"target"`
+	Detector          DetectorConfig           `yaml:"detector" json:"detector"`
+	TrafficAdapter    *TrafficAdapterConfig    `yaml:"traffic_adapter,omitempty" json:"traffic_adapter,omitempty"`
+	Egress            *EgressConfig            `yaml:"egress,omitempty" json:"egress,omitempty"`
+	AuthenticatedFlow *AuthenticatedFlowConfig `yaml:"authenticated_flow,omitempty" json:"authenticated_flow,omitempty"`
+	Selection         Selection                `yaml:"selection" json:"selection"`
+	Dimensions        Dimensions               `yaml:"dimensions" json:"dimensions"`
+	Posture           string                   `yaml:"posture" json:"posture"`
+	LabelMode         string                   `yaml:"label_mode" json:"label_mode"`
+	Budgets           Budget                   `yaml:"budgets" json:"budgets"`
+	Health            HealthGuard              `yaml:"health" json:"health"`
+	Evidence          EvidenceConfig           `yaml:"evidence" json:"evidence"`
+	Signing           SigningConfig            `yaml:"signing,omitempty" json:"signing,omitempty"`
+	AgentIdentity     AgentIdentityConfig      `yaml:"agent_identity,omitempty" json:"agent_identity,omitempty"`
+	Model             ModelConfig              `yaml:"model,omitempty" json:"model,omitempty"`
+	Isolation         Isolation                `yaml:"isolation" json:"isolation"`
+	OutputDir         string                   `yaml:"output_dir" json:"output_dir"`
+	CI                bool                     `yaml:"-" json:"ci,omitempty"`
+}
+
+type AuthenticatedFlowConfig struct {
+	RecordingFile   string   `yaml:"recording_file" json:"recording_file"`
+	SuccessSelector string   `yaml:"success_selector" json:"success_selector"`
+	InteractiveMFA  bool     `yaml:"interactive_mfa" json:"interactive_mfa"`
+	RecordingSHA256 string   `yaml:"-" json:"recording_sha256"`
+	NeedsMFA        bool     `yaml:"-" json:"needs_mfa"`
+	SecretNames     []string `yaml:"-" json:"-"`
 }
 
 type SigningConfig struct {

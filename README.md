@@ -148,7 +148,7 @@ bin/botrange discover \
   --confirm-escalate=standard
 ```
 
-The route map distinguishes `sent` from `blocked`. Here, `sent` means Chromium's interception allowed the request to continue. It is not evidence that the application received or accepted the request. The browser profile and cookies are destroyed with the worker. Interactive MFA still refuses before traffic because no user-visible pause-and-resume channel exists yet.
+The route map distinguishes `sent` from `blocked`. Here, `sent` means Chromium's interception allowed the request to continue. It is not evidence that the application received or accepted the request. The browser profile and cookies are destroyed with the worker. Authenticated discovery does not accept interactive MFA because its noninteractive crawl has no operator completion channel.
 
 An operator-approved local ZAP, Burp, or other HTTP proxy can be chained after BotRange's own egress enforcement:
 
@@ -179,7 +179,26 @@ bin/botrange auth validate recording.json --origin http://127.0.0.1:8787
 bin/botrange auth replay recording.json --success-selector '#authenticated'
 ```
 
-CI marks interactive MFA recordings skipped. Local interactive MFA completion remains unavailable until a genuine user UI channel exists, so BotRange refuses before traffic instead of pretending to resume.
+Add a `botrangeMFA` step with one bounded CSS selector at the one-time-code field. The recording must not contain a code. Local replay pauses exactly at that step, prompts without echo on a terminal, sends the value once through worker standard input, and resumes the same ephemeral browser:
+
+```sh
+bin/botrange auth replay recording.json \
+  --success-selector '#authenticated' \
+  --interactive-mfa
+```
+
+Without `--interactive-mfa`, BotRange refuses before traffic. `--ci` records an explicit skip. The one-time code is not placed in a command argument, environment variable, config, or BotRange artifact.
+
+An attack scenario declaring `authenticated-session` can replay the same flow inside its R2 browser before scenario steps. Put the config beside the reference runtime in `.botrange`, for example:
+
+```yaml
+authenticated_flow:
+  recording_file: ../testdata/auth-local-mfa-recorder.json
+  success_selector: '#auth-success'
+  interactive_mfa: true
+```
+
+The plan pins the recording SHA-256 digest instead of its host path. Only referenced environment-variable names and the read-only recording enter the one applicable worker. The session never leaves that browser process. Authentication requests consume the same cell and aggregate egress budgets but are not scored as detector observations. `botrange plan --ci` and `botrange run --ci` retain MFA-dependent cells as skipped with the reason. The purpose-built local example is `testdata/authenticated-flow-config.yaml`; its relative runtime location is for planning tests, so copy the authenticated-flow block into `.botrange/config.yaml` for a live reference run.
 
 The release diff and regression gate both require an exact baseline-manifest SHA-256 pin. Incompatible runs produce unavailable diff entries and never new or fixed labels. Findings export without new traffic:
 
@@ -245,7 +264,7 @@ The proof binds the nonce, exact scheme, host, port, subdomain choice, maximum p
 - R0, R1, and headed Chromium R2 runners exist. The local Caddy target reports the HTTP protocol it observed for the egress-boundary connection. That value is explicitly not attributed to the worker. Worker TLS, HTTP/2/3 fingerprint, and JA4 evidence remain unavailable.
 - The default baseline is automated fixture traffic. It is not a production-human false-positive estimate. Human-corpus reporting support exists, but the actual consented corpus and its review remain outstanding.
 - Docker and the local Caddy topology are validated. Podman is not installed on the validation host and remains unvalidated.
-- Finding replay, signed manifests, bounded Web Bot Auth verification and directory resolution, signed HTTP-worker and headed-browser traffic, model traces, authenticated discovery without MFA, non-MFA recorder replay, release diff, regression gates, SARIF, ZAP, three detector-adapter SDKs, and the synthetic OAT-009 traffic-adapter path are implemented and locally exercised. No real external Web Bot Auth directory or target was contacted. Interactive MFA, attack-cell session handoff, production-human collection, human-operated challenge solving, third-party adapters, and public scorecards remain unavailable or gated.
+- Finding replay, signed manifests, bounded Web Bot Auth verification and directory resolution, signed HTTP-worker and headed-browser traffic, model traces, authenticated discovery without MFA, Recorder replay with local terminal MFA, authenticated R2 attack-cell session handoff, release diff, regression gates, SARIF, ZAP, three detector-adapter SDKs, and the synthetic OAT-009 traffic-adapter path are implemented and locally exercised. No real external Web Bot Auth directory or target was contacted. OS keychain integration, pluggable secret providers, production-human collection, human-operated challenge solving, third-party adapters, and public scorecards remain unavailable or gated.
 - Counsel review, design-partner completion, independent conformance, statistical review, and public benchmark gates remain outstanding.
 
 See [implementation status](docs/implementation-status.md), [scoring](SCORING.md), [security policy](SECURITY.md), [acceptable use](ACCEPTABLE_USE.md), and [contribution requirements](CONTRIBUTING.md).

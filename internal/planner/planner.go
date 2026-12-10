@@ -49,6 +49,16 @@ func Build(cfg model.Config, scenarios []model.Scenario, version string, now tim
 	normalized.Evidence.RedactQuery = sortedUnique(cfg.Evidence.RedactQuery)
 	normalized.Evidence.RedactSelectors = sortedUnique(cfg.Evidence.RedactSelectors)
 	agentFacts := config.UpstreamProxyFacts(cfg)
+	if cfg.AuthenticatedFlow != nil {
+		authenticatedFlow := *cfg.AuthenticatedFlow
+		authenticatedFlow.RecordingFile = ""
+		normalized.AuthenticatedFlow = &authenticatedFlow
+		agentFacts["authenticated_flow_enabled"] = "true"
+		agentFacts["authenticated_flow_recording_sha256"] = cfg.AuthenticatedFlow.RecordingSHA256
+		agentFacts["authenticated_flow_interactive_mfa"] = fmt.Sprintf("%t", cfg.AuthenticatedFlow.NeedsMFA)
+		agentFacts["authenticated_flow_session_storage"] = "ephemeral-worker-browser-only"
+		agentFacts["authenticated_flow_scoring"] = "bootstrap-requests-budgeted-but-not-scored"
+	}
 	if cfg.AgentIdentity.Enabled {
 		keyID, validateErr := webbotauth.ValidateKeyPair(cfg.AgentIdentity.PrivateKeyFile, cfg.AgentIdentity.JWKSFile)
 		if validateErr != nil {
@@ -109,7 +119,7 @@ func Build(cfg model.Config, scenarios []model.Scenario, version string, now tim
 					for _, condition := range conditions {
 						key := strings.Join([]string{s.ID, fmt.Sprint(s.Version), runtimeID, controller, identity, condition.ID, cfg.Posture, cfg.LabelMode, digestMustJSON(bindings)}, "\x00")
 						sum := sha256.Sum256([]byte(key))
-						state, reason := planState(cfg, s, bindingAvailable, bindingReason, discoveryPlan != nil)
+						state, reason := planState(cfg, s, runtimeID, bindingAvailable, bindingReason, discoveryPlan != nil)
 						cells = append(cells, model.Cell{
 							ID: hex.EncodeToString(sum[:12]), Kind: "attack", ScenarioID: s.ID, ScenarioVersion: s.Version,
 							RouteSelector: s.Target.Selector,
@@ -173,7 +183,7 @@ func baselineCells(cfg model.Config, s model.Scenario, bindings []model.RouteBin
 		condition := model.Condition{ID: item.stratum, PacingMillis: 500, Concurrency: 1, NetworkClass: "local", Fingerprint: "stable"}
 		key := strings.Join([]string{s.ID, fmt.Sprint(s.Version), item.stratum, item.runtime, item.identity, digestMustJSON(bindings)}, "\x00")
 		sum := sha256.Sum256([]byte(key))
-		state, reason := planState(cfg, s, bindingAvailable, bindingReason, discoveryApplied)
+		state, reason := planState(cfg, s, item.runtime, bindingAvailable, bindingReason, discoveryApplied)
 		out = append(out, model.Cell{ID: hex.EncodeToString(sum[:12]), Kind: "baseline", CorpusStratum: item.stratum, ScenarioID: s.ID, ScenarioVersion: s.Version, RouteSelector: s.Target.Selector, RouteBindings: slices.Clone(bindings), OAT: slices.Clone(s.OAT), Runtime: item.runtime, Controller: "script", Identity: item.identity, Condition: condition, Posture: cfg.Posture, LabelMode: item.label, ExpectedTrafficClass: item.expected, Seed: binary.BigEndian.Uint64(sum[24:]), Budget: config.EffectiveBudget(cfg.Budgets, s.Budgets), PlanState: state, PlanReason: reason})
 	}
 	return out
@@ -195,12 +205,26 @@ func routeBindings(plan *model.DiscoveryPlan, selector string) ([]model.RouteBin
 	return []model.RouteBinding{}, false, "discovery artifact has no binding for the scenario selector; fixed denominator retained"
 }
 
-func planState(cfg model.Config, scenario model.Scenario, bindingAvailable bool, bindingReason string, discoveryApplied bool) (string, string) {
+func planState(cfg model.Config, scenario model.Scenario, runtimeID string, bindingAvailable bool, bindingReason string, discoveryApplied bool) (string, string) {
 	if postureRank[cfg.Posture] < postureRank[scenario.MinimumPosture] {
 		return "skipped", "run posture is below scenario minimum posture"
 	}
 	if slices.Contains(scenario.Capabilities, "challenge-token-adapter") && (cfg.TrafficAdapter == nil || cfg.TrafficAdapter.Kind != "challenge-token-oci") {
 		return "unavailable", "scenario requires a configured challenge-token-oci traffic adapter; no challenge result is fabricated"
+	}
+	if slices.Contains(scenario.Capabilities, "authenticated-session") {
+		if cfg.AuthenticatedFlow == nil {
+			return "unavailable", "scenario requires authenticated_flow; no authenticated result is fabricated"
+		}
+		if runtimeID != "R2" {
+			return "unavailable", "authenticated Recorder session handoff is supported only in the R2 browser runtime"
+		}
+		if cfg.AuthenticatedFlow.NeedsMFA && cfg.CI {
+			return "skipped", "interactive MFA is required and CI cannot supply a user completion channel"
+		}
+		if cfg.AuthenticatedFlow.NeedsMFA && !cfg.AuthenticatedFlow.InteractiveMFA {
+			return "unavailable", "recording requires MFA but authenticated_flow.interactive_mfa is not enabled"
+		}
 	}
 	if discoveryApplied && !bindingAvailable {
 		return "unavailable", bindingReason

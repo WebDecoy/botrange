@@ -133,3 +133,30 @@ test('Hono fixture exposes authenticated read and non-persisting write discovery
   assert.equal((await request('/api/account/profile')).status, 401)
   assert.equal((await request('/_botrange/reset', { method: 'POST' })).status, 200)
 })
+
+test('Hono fixture requires the synthetic session for expedited flows', async () => {
+  assert.equal((await request('/_botrange/reset', { method: 'POST' })).status, 200)
+  const denied = await request('/expedite', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'flow=synthetic-checkout&step=complete' })
+  assert.equal(denied.status, 401)
+  assert.equal((await request('/signup', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'username=synthetic-expedite&password=fixture-password' })).status, 201)
+  const login = await request('/login', { method: 'POST', headers: { accept: 'text/html', 'content-type': 'application/x-www-form-urlencoded' }, body: 'username=synthetic-expedite&password=fixture-password', redirect: 'manual' })
+  const cookie = login.headers.get('set-cookie').split(';')[0]
+  const accepted = await request('/expedite', { method: 'POST', headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: 'flow=synthetic-checkout&step=complete' })
+  assert.equal(accepted.status, 200)
+  assert.deepEqual(await accepted.json(), { accepted: true, step: 'complete' })
+  assert.equal((await request('/_botrange/reset', { method: 'POST' })).status, 200)
+})
+
+test('Hono fixture exposes a purpose-built two-step MFA flow', async () => {
+  assert.equal((await request('/_botrange/reset', { method: 'POST' })).status, 200)
+	const login = await request('/mfa-login', { method: 'POST', headers: { accept: 'text/html', 'content-type': 'application/x-www-form-urlencoded' }, body: 'username=synthetic-auth&password=fixture-password', redirect: 'manual' })
+  assert.equal(login.status, 303)
+  const pending = login.headers.get('set-cookie').split(';')[0]
+  assert.equal((await request('/mfa', { headers: { cookie: pending } })).status, 200)
+  const verified = await request('/mfa', { method: 'POST', headers: { cookie: pending, accept: 'text/html', 'content-type': 'application/x-www-form-urlencoded' }, body: 'code=246810', redirect: 'manual' })
+  assert.equal(verified.status, 200)
+  assert.match(await verified.text(), /auth-success/)
+  const session = verified.headers.get('set-cookie').split(';')[0]
+  assert.equal((await request('/account', { headers: { cookie: session } })).status, 200)
+  assert.equal((await request('/_botrange/reset', { method: 'POST' })).status, 200)
+})

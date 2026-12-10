@@ -4,7 +4,7 @@
   "title": "BotRange auth-replay.v1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema", "completed_at", "authenticated", "steps_executed", "final_path", "cookies_persisted", "limitations"],
+  "required": ["schema", "completed_at", "authenticated", "steps_executed", "final_path", "cookies_persisted", "interactive_mfa", "mfa_completed", "limitations"],
   "properties": {
     "schema": {"const": "auth-replay.v1"},
     "completed_at": {"type": "string", "format": "date-time"},
@@ -12,6 +12,8 @@
     "steps_executed": {"type": "integer", "minimum": 1, "maximum": 100},
     "final_path": {"type": "string", "pattern": "^/", "maxLength": 2048},
     "cookies_persisted": {"const": false},
+    "interactive_mfa": {"type": "boolean"},
+    "mfa_completed": {"type": "boolean"},
     "limitations": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}
   }
 }

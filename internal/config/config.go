@@ -1,6 +1,8 @@
 package config
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/url"
@@ -10,6 +12,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/webdecoy/botrange/internal/authflow"
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/scope"
 	"gopkg.in/yaml.v3"
@@ -55,6 +58,28 @@ func Load(path string) (model.Config, error) {
 	}
 	if cfg.Model.ActionTraceFile != "" && !filepath.IsAbs(cfg.Model.ActionTraceFile) {
 		cfg.Model.ActionTraceFile = filepath.Join(filepath.Dir(path), cfg.Model.ActionTraceFile)
+	}
+	if cfg.AuthenticatedFlow != nil && cfg.AuthenticatedFlow.RecordingFile != "" && !filepath.IsAbs(cfg.AuthenticatedFlow.RecordingFile) {
+		resolved, resolveErr := filepath.Abs(filepath.Join(filepath.Dir(path), cfg.AuthenticatedFlow.RecordingFile))
+		if resolveErr != nil {
+			return model.Config{}, fmt.Errorf("resolve authenticated_flow recording: %w", resolveErr)
+		}
+		cfg.AuthenticatedFlow.RecordingFile = resolved
+	}
+	if cfg.AuthenticatedFlow != nil {
+		recording, validation, readErr := authflow.Read(cfg.AuthenticatedFlow.RecordingFile, cfg.Target.BaseURL)
+		if readErr != nil {
+			return model.Config{}, fmt.Errorf("authenticated_flow recording: %w", readErr)
+		}
+		_ = recording
+		data, readErr := os.ReadFile(cfg.AuthenticatedFlow.RecordingFile)
+		if readErr != nil {
+			return model.Config{}, fmt.Errorf("authenticated_flow recording digest: %w", readErr)
+		}
+		digest := sha256.Sum256(data)
+		cfg.AuthenticatedFlow.RecordingSHA256 = hex.EncodeToString(digest[:])
+		cfg.AuthenticatedFlow.NeedsMFA = validation.NeedsMFA
+		cfg.AuthenticatedFlow.SecretNames = validation.SecretNames
 	}
 	if err := Validate(cfg); err != nil {
 		return model.Config{}, err
@@ -126,6 +151,17 @@ func Validate(cfg model.Config) error {
 		}
 		if !proxy.Approved {
 			problems = append(problems, errors.New("egress.upstream_proxy requires approved=true"))
+		}
+	}
+	if cfg.AuthenticatedFlow != nil {
+		if cfg.AuthenticatedFlow.RecordingFile == "" {
+			problems = append(problems, errors.New("authenticated_flow.recording_file is required"))
+		}
+		if err := authflow.ValidateSuccessSelector(cfg.AuthenticatedFlow.SuccessSelector); err != nil {
+			problems = append(problems, fmt.Errorf("authenticated_flow.success_selector: %w", err))
+		}
+		if !regexp.MustCompile(`^[a-f0-9]{64}$`).MatchString(cfg.AuthenticatedFlow.RecordingSHA256) {
+			problems = append(problems, errors.New("authenticated_flow recording digest is unavailable"))
 		}
 	}
 	if len(cfg.Selection.Scenarios) == 0 {

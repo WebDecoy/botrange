@@ -162,6 +162,52 @@ func TestChallengeScenarioRetainsUnavailableDenominatorWithoutAdapter(t *testing
 	}
 }
 
+func TestAuthenticatedScenarioRequiresPinnedR2SessionAndSkipsMFAInCI(t *testing.T) {
+	all, _ := scenario.LoadCatalog()
+	selected, err := scenario.Select(all, []string{"oat-006-expediting"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := testConfig()
+	cfg.Selection.Scenarios = []string{"oat-006-expediting"}
+	cfg.Posture = "standard"
+	cfg.Dimensions.Runtimes = []string{"R2"}
+	cfg.Dimensions.Identities = []string{"undeclared"}
+	manifest, err := Build(cfg, selected, "test", time.Unix(100, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(manifest.Cells) != 1 || manifest.Cells[0].PlanState != "unavailable" {
+		t.Fatalf("missing authenticated flow did not retain an unavailable cell: %+v", manifest.Cells)
+	}
+	cfg.AuthenticatedFlow = &model.AuthenticatedFlowConfig{RecordingFile: "/one/recording.json", RecordingSHA256: strings.Repeat("a", 64), SuccessSelector: "#auth-success"}
+	first, err := Build(cfg, selected, "test", time.Unix(100, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Cells[0].PlanState != "planned" || first.Environment.AdditionalFacts["authenticated_flow_recording_sha256"] != strings.Repeat("a", 64) {
+		t.Fatalf("authenticated flow was not planned and pinned: %+v %+v", first.Cells, first.Environment.AdditionalFacts)
+	}
+	cfg.AuthenticatedFlow.RecordingFile = "/different/host/path.json"
+	second, err := Build(cfg, selected, "test", time.Unix(200, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.PlanID != second.PlanID {
+		t.Fatal("host recording path affected deterministic plan identity")
+	}
+	cfg.AuthenticatedFlow.NeedsMFA = true
+	cfg.AuthenticatedFlow.InteractiveMFA = true
+	cfg.CI = true
+	ciManifest, err := Build(cfg, selected, "test", time.Unix(300, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ciManifest.Cells[0].PlanState != "skipped" || !strings.Contains(ciManifest.Cells[0].PlanReason, "CI") {
+		t.Fatalf("interactive MFA was not explicitly skipped in CI: %+v", ciManifest.Cells[0])
+	}
+}
+
 func TestDiscoveryBindingsAreDeterministicAndUnboundCellsRemainInDenominator(t *testing.T) {
 	all, _ := scenario.LoadCatalog()
 	selected, _ := scenario.Select(all, []string{"oat-011-catalog-scraping", "oat-018-footprinting"})

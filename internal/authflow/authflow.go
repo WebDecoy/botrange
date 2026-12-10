@@ -1,10 +1,12 @@
 package authflow
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"os/exec"
@@ -19,6 +21,12 @@ import (
 )
 
 const Schema = "auth-replay.v1"
+
+const MFAReadyMarker = "BOTRANGE_MFA_READY"
+
+const maxMFACodeBytes = 128
+
+type MFAProvider func(context.Context, int) ([]byte, error)
 
 var secretReference = regexp.MustCompile(`^\{\{secret:([A-Z][A-Z0-9_]{0,63})\}\}$`)
 
@@ -51,6 +59,7 @@ type Input struct {
 	CellID          string `json:"cell_id"`
 	SuccessSelector string `json:"success_selector"`
 	Timeout         int    `json:"timeout_seconds"`
+	InteractiveMFA  bool   `json:"interactive_mfa"`
 }
 
 type Result struct {
@@ -60,6 +69,8 @@ type Result struct {
 	StepsExecuted    int       `json:"steps_executed"`
 	FinalPath        string    `json:"final_path"`
 	CookiesPersisted bool      `json:"cookies_persisted"`
+	InteractiveMFA   bool      `json:"interactive_mfa"`
+	MFACompleted     bool      `json:"mfa_completed"`
 	Limitations      []string  `json:"limitations"`
 }
 
@@ -126,6 +137,12 @@ func Validate(recording Recording, publicOrigin string) (Validation, error) {
 				return Validation{}, fmt.Errorf("%s key %q is not allowed", prefix, step.Key)
 			}
 		case "botrangeMFA":
+			if _, selectErr := cssSelector(step.Selectors); selectErr != nil {
+				return Validation{}, fmt.Errorf("%s: %w", prefix, selectErr)
+			}
+			if step.Value != "" {
+				return Validation{}, fmt.Errorf("%s must not contain an MFA code or other literal value", prefix)
+			}
 			validation.NeedsMFA = true
 		default:
 			return Validation{}, fmt.Errorf("%s type %q is not supported by the bounded recorder replay", prefix, step.Type)
@@ -149,8 +166,8 @@ func Replay(parent context.Context, recording Recording, input Input) (Result, e
 	if err != nil {
 		return Result{}, err
 	}
-	if validation.NeedsMFA {
-		return Result{}, errors.New("interactive MFA completion requires a user UI channel and is unavailable in this worker")
+	if validation.NeedsMFA && !input.InteractiveMFA {
+		return Result{}, errors.New("interactive MFA completion was not explicitly enabled")
 	}
 	internalOrigin, err := url.Parse(input.InternalOrigin)
 	if err != nil || internalOrigin.Scheme != "http" || internalOrigin.Host == "" {
@@ -180,10 +197,14 @@ func Replay(parent context.Context, recording Recording, input Input) (Result, e
 	if _, err := chromedp.Call(browser, network.SetExtraHTTPHeaders, network.SetExtraHTTPHeadersParams{Headers: network.Headers{"X-BotRange-Cell": input.CellID}}); err != nil {
 		return Result{}, err
 	}
-	return ReplayInBrowser(browser, recording, input)
+	return ReplayInBrowserWithMFA(browser, recording, input, os.Stdin, os.Stderr)
 }
 
 func ReplayInBrowser(browser context.Context, recording Recording, input Input) (Result, error) {
+	return ReplayInBrowserWithMFA(browser, recording, input, nil, nil)
+}
+
+func ReplayInBrowserWithMFA(browser context.Context, recording Recording, input Input, mfaReader io.Reader, mfaWriter io.Writer) (Result, error) {
 	successSelector, err := cssSelector([][]string{{input.SuccessSelector}})
 	if err != nil {
 		return Result{}, fmt.Errorf("authentication success selector: %w", err)
@@ -192,8 +213,8 @@ func ReplayInBrowser(browser context.Context, recording Recording, input Input) 
 	if err != nil {
 		return Result{}, err
 	}
-	if validation.NeedsMFA {
-		return Result{}, errors.New("interactive MFA completion requires a user UI channel and is unavailable in this worker")
+	if validation.NeedsMFA && (!input.InteractiveMFA || mfaReader == nil || mfaWriter == nil) {
+		return Result{}, errors.New("interactive MFA completion requires an explicitly enabled one-time input channel")
 	}
 	publicOrigin, _ := url.Parse(input.PublicOrigin)
 	internalOrigin, err := url.Parse(input.InternalOrigin)
@@ -201,7 +222,8 @@ func ReplayInBrowser(browser context.Context, recording Recording, input Input) 
 		return Result{}, errors.New("isolated internal origin must be an absolute HTTP origin")
 	}
 	executed := 0
-	for _, step := range recording.Steps {
+	mfaCompleted := false
+	for index, step := range recording.Steps {
 		var action chromedp.Action[chromedp.Void]
 		switch step.Type {
 		case "setViewport":
@@ -228,6 +250,19 @@ func ReplayInBrowser(browser context.Context, recording Recording, input Input) 
 			if step.Type == "keyDown" {
 				action = chromedp.KeyEvent(step.Key)
 			}
+		case "botrangeMFA":
+			selector, _ := cssSelector(step.Selectors)
+			if _, err := fmt.Fprintf(mfaWriter, "%s step=%d\n", MFAReadyMarker, index+1); err != nil {
+				return Result{}, fmt.Errorf("signal MFA readiness: %w", err)
+			}
+			code, err := ReadMFACode(mfaReader)
+			if err != nil {
+				return Result{}, fmt.Errorf("read one-time MFA code: %w", err)
+			}
+			codeValue := string(code)
+			zero(code)
+			action = chromedp.SetValue(selector, codeValue)
+			mfaCompleted = true
 		}
 		if action != nil {
 			if _, err := chromedp.Run(browser, action); err != nil {
@@ -247,7 +282,44 @@ func ReplayInBrowser(browser context.Context, recording Recording, input Input) 
 	if final != nil && final.Host == internalOrigin.Host {
 		final.Scheme, final.Host = publicOrigin.Scheme, publicOrigin.Host
 	}
-	return Result{Schema: Schema, CompletedAt: time.Now().UTC(), Authenticated: true, StepsExecuted: executed, FinalPath: final.RequestURI(), CookiesPersisted: false, Limitations: []string{"The browser profile and session cookies are destroyed with the isolated worker.", "This replay result is not a detector finding and is not included in scoring."}}, nil
+	return Result{Schema: Schema, CompletedAt: time.Now().UTC(), Authenticated: true, StepsExecuted: executed, FinalPath: final.RequestURI(), CookiesPersisted: false, InteractiveMFA: validation.NeedsMFA, MFACompleted: mfaCompleted, Limitations: []string{"The browser profile and session cookies are destroyed with the isolated worker.", "The one-time MFA code is accepted only through worker standard input and is not persisted by BotRange.", "This replay result is not a detector finding and is not included in scoring."}}, nil
+}
+
+func ReadMFACode(reader io.Reader) ([]byte, error) {
+	buffered := bufio.NewReaderSize(reader, maxMFACodeBytes+2)
+	value, err := buffered.ReadSlice('\n')
+	if errors.Is(err, bufio.ErrBufferFull) || len(value) > maxMFACodeBytes+1 {
+		zero(value)
+		return nil, fmt.Errorf("MFA code exceeds %d bytes", maxMFACodeBytes)
+	}
+	if err != nil && !errors.Is(err, io.EOF) {
+		zero(value)
+		return nil, err
+	}
+	value = bytesTrimLine(value)
+	if len(value) == 0 {
+		return nil, errors.New("MFA code is empty")
+	}
+	for _, character := range value {
+		if character < 0x20 || character == 0x7f {
+			zero(value)
+			return nil, errors.New("MFA code contains a control character")
+		}
+	}
+	return value, nil
+}
+
+func bytesTrimLine(value []byte) []byte {
+	for len(value) > 0 && (value[len(value)-1] == '\n' || value[len(value)-1] == '\r') {
+		value = value[:len(value)-1]
+	}
+	return value
+}
+
+func zero(value []byte) {
+	for index := range value {
+		value[index] = 0
+	}
 }
 
 func ValidateSuccessSelector(value string) error {

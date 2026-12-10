@@ -15,13 +15,20 @@ import (
 	"github.com/webdecoy/botrange/internal/model"
 )
 
-func ReplayAuth(ctx context.Context, cfg model.Config, configPath, recordingPath, outputDir, successSelector string, timeout int) (result authflow.Result, resultErr error) {
+func ReplayAuth(ctx context.Context, cfg model.Config, configPath, recordingPath, outputDir, successSelector string, timeout int, options ...RunOptions) (result authflow.Result, resultErr error) {
+	var runOptions RunOptions
+	if len(options) > 1 {
+		return result, errors.New("at most one run options value is accepted")
+	}
+	if len(options) == 1 {
+		runOptions = options[0]
+	}
 	_, validation, err := authflow.Read(recordingPath, cfg.Target.BaseURL)
 	if err != nil {
 		return result, err
 	}
-	if validation.NeedsMFA {
-		return result, errors.New("interactive MFA completion requires a user UI channel and is unavailable in this build")
+	if validation.NeedsMFA && runOptions.MFAProvider == nil {
+		return result, errors.New("interactive MFA completion requires an explicitly enabled one-time input provider")
 	}
 	for _, name := range validation.SecretNames {
 		if value, ok := os.LookupEnv(name); !ok || value == "" {
@@ -77,7 +84,10 @@ func ReplayAuth(ctx context.Context, cfg model.Config, configPath, recordingPath
 	cell := model.Cell{ID: "a07c0e3a0000000000000001", Kind: "baseline", ScenarioID: "non-scoring-auth-replay", ScenarioVersion: 1, OAT: []string{"OAT-008"}, Runtime: "R2", Controller: "script", Identity: "undeclared", Condition: model.Condition{ID: "auth-replay", Concurrency: 1, NetworkClass: "configured", Fingerprint: "stable"}, Posture: cfg.Posture, LabelMode: "blind", ExpectedTrafficClass: "human-operated-authentication", Seed: 1, Budget: cfg.Budgets, PlanState: "planned"}
 	manifest := model.Manifest{Schema: model.ManifestSchema, RunID: "auth-" + suffix, PlanID: strings.Repeat("0", 64), BotRangeVersion: "auth-replay", ScoringVersion: model.ScoringVersion, CreatedAt: time.Now().UTC(), ConfigHash: strings.Repeat("0", 64), Target: model.TargetState{Mode: cfg.Target.Mode, BaseURL: cfg.Target.BaseURL, Build: "non-scoring", StateDigest: "non-scoring"}, Detector: model.DetectorEnv{Adapter: cfg.Detector.Adapter, Version: "non-scoring", ConfigDigest: strings.Repeat("0", 64), Capabilities: []string{}}, Cells: []model.Cell{cell}, EvidenceHashes: []model.NamedHash{}}
 	gatewayPath := filepath.Join(outputDir, "gateway-input.json")
-	if err := writeJSON(gatewayPath, GatewayInput{Config: cfg, Manifest: manifest, Target: target}, 0o640); err != nil {
+	gatewayConfig := cfg
+	gatewayConfig.AuthenticatedFlow = nil
+	gatewayConfig.CI = false
+	if err := writeJSON(gatewayPath, GatewayInput{Config: gatewayConfig, Manifest: manifest, Target: target}, 0o640); err != nil {
 		return result, err
 	}
 	uidgid := strconv.Itoa(os.Getuid()) + ":" + strconv.Itoa(os.Getgid())
@@ -91,7 +101,7 @@ func ReplayAuth(ctx context.Context, cfg model.Config, configPath, recordingPath
 	if err := waitContainer(ctx, cfg.Isolation.OCICommand, gatewayContainer); err != nil {
 		return result, err
 	}
-	workerInput := authflow.Input{PublicOrigin: cfg.Target.BaseURL, InternalOrigin: target.BaseURL, ProxyURL: "http://egress:8081", CellID: cell.ID, SuccessSelector: successSelector, Timeout: timeout}
+	workerInput := authflow.Input{PublicOrigin: cfg.Target.BaseURL, InternalOrigin: target.BaseURL, ProxyURL: "http://egress:8081", CellID: cell.ID, SuccessSelector: successSelector, Timeout: timeout, InteractiveMFA: validation.NeedsMFA}
 	inputPath := filepath.Join(outputDir, "auth-input.json")
 	if err := writeJSON(inputPath, workerInput, 0o640); err != nil {
 		return result, err
@@ -104,8 +114,16 @@ func ReplayAuth(ctx context.Context, cfg model.Config, configPath, recordingPath
 	for _, name := range validation.SecretNames {
 		workerArgs = append(workerArgs, "-e", name)
 	}
+	if validation.NeedsMFA {
+		workerArgs = append(workerArgs, "-i")
+	}
 	workerArgs = append(workerArgs, cfg.Isolation.Image, "internal", "auth-replay", "--input", "/input/auth.json", "--recording", "/input/recording.json", "--output", "/output/auth-result.json")
-	data, err := outputCommandContext(ctx, cfg.Isolation.OCICommand, workerArgs...)
+	var data string
+	if validation.NeedsMFA {
+		data, err = outputMFACommandContext(ctx, runOptions.MFAProvider, cfg.Isolation.OCICommand, workerArgs...)
+	} else {
+		data, err = outputCommandContext(ctx, cfg.Isolation.OCICommand, workerArgs...)
+	}
 	if err != nil {
 		return result, fmt.Errorf("authentication worker failed: %w: %s", err, strings.TrimSpace(data))
 	}
@@ -116,7 +134,7 @@ func ReplayAuth(ctx context.Context, cfg model.Config, configPath, recordingPath
 	if err := json.Unmarshal(resultData, &result); err != nil {
 		return result, err
 	}
-	if result.Schema != authflow.Schema || !result.Authenticated || result.CookiesPersisted {
+	if result.Schema != authflow.Schema || !result.Authenticated || result.CookiesPersisted || result.InteractiveMFA != validation.NeedsMFA || result.MFACompleted != validation.NeedsMFA {
 		return result, errors.New("authentication worker returned an invalid result")
 	}
 	return result, nil

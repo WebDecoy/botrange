@@ -9,10 +9,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/webdecoy/botrange/internal/authflow"
 	"github.com/webdecoy/botrange/internal/evidence"
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/modelaction"
@@ -33,7 +35,18 @@ type RunOutput struct {
 	EnvironmentFacts map[string]string  `json:"environment_facts,omitempty"`
 }
 
-func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, configPath, runDir string) (output RunOutput, err error) {
+type RunOptions struct {
+	MFAProvider authflow.MFAProvider
+}
+
+func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, configPath, runDir string, options ...RunOptions) (output RunOutput, err error) {
+	var runOptions RunOptions
+	if len(options) > 1 {
+		return output, errors.New("at most one run options value is accepted")
+	}
+	if len(options) == 1 {
+		runOptions = options[0]
+	}
 	if cfg.Isolation.Mode != "oci" {
 		return output, errors.New("OCI isolation is required")
 	}
@@ -137,6 +150,8 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 	}
 	gatewayConfig := cfg
 	gatewayConfig.AgentIdentity.PrivateKeyFile = ""
+	gatewayConfig.AuthenticatedFlow = nil
+	gatewayConfig.CI = false
 	gatewayInput := GatewayInput{Config: gatewayConfig, Manifest: manifest, Target: target}
 	gatewayPath := filepath.Join(runDir, "gateway-input.json")
 	if err := writeJSON(gatewayPath, gatewayInput, 0o640); err != nil {
@@ -160,10 +175,20 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 	if address, inspectErr := inspectNetworkIP(cfg.Isolation.OCICommand, gatewayContainer, workerNetwork); inspectErr == nil && address != "" {
 		output.EnvironmentFacts["egress_worker_network_ip"] = address
 	}
-	for _, cell := range manifest.Cells {
+	for cellIndex, cell := range manifest.Cells {
 		if ctx.Err() != nil {
 			output.Errors = append(output.Errors, "operator kill: "+ctx.Err().Error())
 			return output, ctx.Err()
+		}
+		if cellIndex > 0 {
+			timer := time.NewTimer(time.Second + 10*time.Millisecond)
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				output.Errors = append(output.Errors, "operator kill while pacing aggregate rate window: "+ctx.Err().Error())
+				return output, ctx.Err()
+			case <-timer.C:
+			}
 		}
 		s, ok := byID[cell.ScenarioID]
 		if !ok {
@@ -178,6 +203,8 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		workerConfig.Evidence.PrivateKeyEnv = ""
 		workerConfig.Evidence.PrivateKeyFile = "/run/secrets/evidence.key"
 		workerConfig.AgentIdentity.JWKSFile = ""
+		workerConfig.AuthenticatedFlow = nil
+		workerConfig.CI = false
 		if cfg.Detector.Adapter == "grpc-oci" {
 			workerConfig.Detector.Options = cloneStrings(cfg.Detector.Options)
 			workerConfig.Detector.Options["address"] = "detector-adapter:8082"
@@ -192,6 +219,18 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 			workerConfig.AgentIdentity.PrivateKeyFile = ""
 		}
 		input := worker.Input{Config: workerConfig, Cell: cell, Scenario: s, TargetURL: target.BaseURL, ProxyURL: "http://egress:8081", OutputDir: "/output/evidence", EvidenceKeyDerivation: evidence.CellKeyDerivation}
+		authenticatedCell := cell.PlanState == "planned" && slices.Contains(s.Capabilities, "authenticated-session")
+		if authenticatedCell {
+			if cfg.AuthenticatedFlow == nil {
+				return output, fmt.Errorf("planned authenticated cell %s has no authenticated_flow", cell.ID)
+			}
+			for _, name := range cfg.AuthenticatedFlow.SecretNames {
+				if value, ok := os.LookupEnv(name); !ok || value == "" {
+					return output, fmt.Errorf("planned authenticated cell %s requires secret environment variable %s", cell.ID, name)
+				}
+			}
+			input.AuthenticatedSession = &worker.AuthenticatedSessionInput{RecordingPath: "/input/auth-recording.json", RecordingSHA256: cfg.AuthenticatedFlow.RecordingSHA256, SuccessSelector: cfg.AuthenticatedFlow.SuccessSelector, InteractiveMFA: cfg.AuthenticatedFlow.NeedsMFA}
+		}
 		if cfg.TrafficAdapter != nil && cfg.TrafficAdapter.Kind == "challenge-token-oci" {
 			input.TrafficAdapterAddress = trafficadapter.IsolatedAddress
 			input.TrafficAdapterName = manifest.Environment.AdditionalFacts["traffic_adapter_name"]
@@ -218,8 +257,23 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		if cell.Identity == "validly_signed" {
 			workerArgs = append(workerArgs, "-v", cfg.AgentIdentity.PrivateKeyFile+":/run/secrets/agent-private.pem:ro")
 		}
+		if authenticatedCell {
+			workerArgs = append(workerArgs, "-v", cfg.AuthenticatedFlow.RecordingFile+":/input/auth-recording.json:ro")
+			for _, name := range cfg.AuthenticatedFlow.SecretNames {
+				workerArgs = append(workerArgs, "-e", name)
+			}
+			if cfg.AuthenticatedFlow.NeedsMFA {
+				workerArgs = append(workerArgs, "-i")
+			}
+		}
 		workerArgs = append(workerArgs, cfg.Isolation.Image, "internal", "worker", "--input", "/input/input.json", "--output", "/output/result.json")
-		data, runErr := outputCommandContext(ctx, cfg.Isolation.OCICommand, workerArgs...)
+		var data string
+		var runErr error
+		if authenticatedCell && cfg.AuthenticatedFlow.NeedsMFA {
+			data, runErr = outputMFACommandContext(ctx, runOptions.MFAProvider, cfg.Isolation.OCICommand, workerArgs...)
+		} else {
+			data, runErr = outputCommandContext(ctx, cfg.Isolation.OCICommand, workerArgs...)
+		}
 		if removeErr := os.Remove(cellKeyPath); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
 			output.Errors = append(output.Errors, fmt.Sprintf("cell %s secret cleanup failed: %v", cell.ID, removeErr))
 		}

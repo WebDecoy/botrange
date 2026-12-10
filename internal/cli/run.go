@@ -25,11 +25,13 @@ import (
 func newRun() *cobra.Command {
 	var configPath, posture, confirmation, adapterName, discoveryPath string
 	var oats, runtimes []string
+	var ci bool
 	cmd := &cobra.Command{Use: "run", Short: "Execute an isolated, scoped run and write JSON and offline HTML reports", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		cfg, err := config.Load(configPath)
 		if err != nil {
 			return err
 		}
+		cfg.CI = ci
 		if posture != "" {
 			cfg.Posture = posture
 			if err := config.Validate(cfg); err != nil {
@@ -143,7 +145,11 @@ func newRun() *cobra.Command {
 		if err := manifestio.Write(manifestPath, m); err != nil {
 			return err
 		}
-		runOutput, runErr := ocirun.Execute(cmd.Context(), cfg, m, configPath, runDir)
+		options := ocirun.RunOptions{}
+		if cfg.AuthenticatedFlow != nil && cfg.AuthenticatedFlow.NeedsMFA && cfg.AuthenticatedFlow.InteractiveMFA && !cfg.CI {
+			options.MFAProvider = interactiveMFAProvider(cmd.InOrStdin(), cmd.ErrOrStderr())
+		}
+		runOutput, runErr := ocirun.Execute(cmd.Context(), cfg, m, configPath, runDir, options)
 		finishedAt := time.Now().UTC()
 		m.FinishedAt = &finishedAt
 		if len(runOutput.EnvironmentFacts) > 0 {
@@ -194,6 +200,7 @@ func newRun() *cobra.Command {
 	cmd.Flags().StringVar(&discoveryPath, "discovery-map", "", "validated local discovery.v1 artifact used to bind route selectors")
 	cmd.Flags().StringSliceVar(&oats, "oat", nil, "limit attack scenarios to OAT IDs")
 	cmd.Flags().StringSliceVar(&runtimes, "runtime", nil, "limit attack runtimes to R0, R1, or R2")
+	cmd.Flags().BoolVar(&ci, "ci", false, "skip scenarios that require interactive MFA with an explicit reason")
 	return cmd
 }
 

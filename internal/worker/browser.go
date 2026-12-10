@@ -2,6 +2,7 @@ package worker
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,6 +19,7 @@ import (
 	"github.com/chromedp/cdproto/fetch"
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
+	"github.com/webdecoy/botrange/internal/authflow"
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/webbotauth"
 )
@@ -154,6 +156,15 @@ func newBrowserExecutor(parent context.Context, input Input) (*browserExecutor, 
 			return nil, fmt.Errorf("enable browser request signing: %w", enableErr)
 		}
 	}
+	if input.AuthenticatedSession != nil {
+		if err := establishAuthenticatedSession(ctx, input); err != nil {
+			cancel()
+			if xvfb != nil && xvfb.Process != nil {
+				_ = xvfb.Process.Kill()
+			}
+			return nil, err
+		}
+	}
 	started := time.Now().UTC()
 	response, err := chromedp.Run(ctx, chromedp.NavigateResponse(input.TargetURL+"/"))
 	if requestSigner != nil && requestSigner.Err() != nil {
@@ -201,6 +212,39 @@ func newBrowserExecutor(parent context.Context, input Input) (*browserExecutor, 
 	botDSignal := model.DetectorSignal{Detector: "@fingerprintjs/botd", Version: "2.0.0", Classification: classification, Identity: "unresolved", Action: "unknown", Signal: botDResult.BotKind, ObservedAt: botDFinished, Provenance: model.Provenance{Observer: model.PlaneDetector, Implementation: "@fingerprintjs/botd", ImplementationVer: "2.0.0", CapturedAt: botDFinished, TransportAttribution: "browser JavaScript signal; no transport fingerprint"}}
 	moduleObservation := model.HTTPObservation{Sequence: 2, Method: http.MethodGet, URL: moduleURL, RequestHeaders: model.NewHeaders(map[string][]string{"X-BotRange-Cell": {input.Cell.ID}, "User-Agent": {ua}}), ResponseStatus: botDResult.ResourceStatus, RequestBytes: 0, ResponseBytes: botDResult.TransferSize, StartedAt: botDStarted, FinishedAt: botDFinished, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "Chromium ResourceTiming", ImplementationVer: "1", CapturedAt: botDFinished, ConnectionAltered: true, ConnectionAlteredBy: alteredBy, TransportAttribution: workerTransportAttribution(alteredBy, "browser resource event only; transport fingerprint unavailable without target instrumentation")}, DetectorSignals: []model.DetectorSignal{botDSignal}}
 	return &browserExecutor{ctx: ctx, cancel: cancel, base: base, cell: input.Cell, sequence: 2, xvfb: xvfb, userAgent: ua, initial: []model.HTTPObservation{initial, moduleObservation}, signer: requestSigner, alteredBy: alteredBy}, nil
+}
+
+func establishAuthenticatedSession(browser context.Context, input Input) error {
+	session := input.AuthenticatedSession
+	if session == nil {
+		return nil
+	}
+	data, err := os.ReadFile(session.RecordingPath)
+	if err != nil {
+		return fmt.Errorf("read authenticated session recording: %w", err)
+	}
+	digest := fmt.Sprintf("%x", sha256.Sum256(data))
+	if digest != session.RecordingSHA256 {
+		return errors.New("authenticated session recording digest does not match the planned manifest")
+	}
+	recording, _, err := authflow.Read(session.RecordingPath, input.Config.Target.BaseURL)
+	if err != nil {
+		return fmt.Errorf("validate authenticated session recording: %w", err)
+	}
+	authInput := authflow.Input{PublicOrigin: input.Config.Target.BaseURL, InternalOrigin: input.TargetURL, ProxyURL: input.ProxyURL, CellID: input.Cell.ID, SuccessSelector: session.SuccessSelector, Timeout: input.Cell.Budget.TimeoutSec, InteractiveMFA: session.InteractiveMFA}
+	var result authflow.Result
+	if session.InteractiveMFA {
+		result, err = authflow.ReplayInBrowserWithMFA(browser, recording, authInput, os.Stdin, os.Stderr)
+	} else {
+		result, err = authflow.ReplayInBrowser(browser, recording, authInput)
+	}
+	if err != nil {
+		return fmt.Errorf("establish authenticated session: %w", err)
+	}
+	if !result.Authenticated || result.CookiesPersisted {
+		return errors.New("authenticated session replay returned an invalid result")
+	}
+	return nil
 }
 
 func (s *browserRequestSigner) continueRequest(ctx context.Context, paused *fetch.EventRequestPaused) {

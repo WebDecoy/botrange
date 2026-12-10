@@ -25,17 +25,25 @@ import (
 )
 
 type Input struct {
-	Config                model.Config         `json:"config"`
-	Cell                  model.Cell           `json:"cell"`
-	Scenario              model.Scenario       `json:"scenario"`
-	TargetURL             string               `json:"target_url"`
-	ProxyURL              string               `json:"proxy_url"`
-	OutputDir             string               `json:"output_dir"`
-	EvidenceKeyDerivation string               `json:"evidence_key_derivation,omitempty"`
-	ModelActions          []modelaction.Action `json:"model_actions,omitempty"`
-	TrafficAdapterAddress string               `json:"traffic_adapter_address,omitempty"`
-	TrafficAdapterName    string               `json:"traffic_adapter_name,omitempty"`
-	TrafficAdapterVersion string               `json:"traffic_adapter_version,omitempty"`
+	Config                model.Config               `json:"config"`
+	Cell                  model.Cell                 `json:"cell"`
+	Scenario              model.Scenario             `json:"scenario"`
+	TargetURL             string                     `json:"target_url"`
+	ProxyURL              string                     `json:"proxy_url"`
+	OutputDir             string                     `json:"output_dir"`
+	EvidenceKeyDerivation string                     `json:"evidence_key_derivation,omitempty"`
+	ModelActions          []modelaction.Action       `json:"model_actions,omitempty"`
+	TrafficAdapterAddress string                     `json:"traffic_adapter_address,omitempty"`
+	TrafficAdapterName    string                     `json:"traffic_adapter_name,omitempty"`
+	TrafficAdapterVersion string                     `json:"traffic_adapter_version,omitempty"`
+	AuthenticatedSession  *AuthenticatedSessionInput `json:"authenticated_session,omitempty"`
+}
+
+type AuthenticatedSessionInput struct {
+	RecordingPath   string `json:"recording_path"`
+	RecordingSHA256 string `json:"recording_sha256"`
+	SuccessSelector string `json:"success_selector"`
+	InteractiveMFA  bool   `json:"interactive_mfa"`
 }
 
 type Output struct {

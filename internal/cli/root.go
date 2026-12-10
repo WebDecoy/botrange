@@ -435,6 +435,7 @@ func newStop() *cobra.Command {
 
 func newPlan() *cobra.Command {
 	var configPath, fromManifest, output, discoveryPath string
+	var ci bool
 	cmd := &cobra.Command{Use: "plan", Short: "Create or reconstruct a deterministic traffic plan without sending traffic", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		if fromManifest != "" {
 			m, err := manifestio.Read(fromManifest)
@@ -462,6 +463,7 @@ func newPlan() *cobra.Command {
 		if err != nil {
 			return err
 		}
+		cfg.CI = ci
 		all, err := scenario.LoadCatalog()
 		if err != nil {
 			return err
@@ -491,6 +493,7 @@ func newPlan() *cobra.Command {
 	cmd.Flags().StringVar(&fromManifest, "from-manifest", "", "reconstruct a stored plan")
 	cmd.Flags().StringVar(&discoveryPath, "discovery-map", "", "validated local discovery.v1 artifact used to bind route selectors")
 	cmd.Flags().StringVarP(&output, "output", "o", "", "manifest output path")
+	cmd.Flags().BoolVar(&ci, "ci", false, "plan scenarios requiring interactive MFA as explicitly skipped")
 	return cmd
 }
 

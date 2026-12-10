@@ -1,0 +1,44 @@
+{
+  "title": "BotRange local reference MFA authentication",
+  "steps": [
+    {
+      "type": "setViewport",
+      "width": 1280,
+      "height": 720
+    },
+    {
+      "type": "navigate",
+      "url": "http://127.0.0.1:8787/mfa-login"
+    },
+    {
+      "type": "change",
+      "selectors": [["#username"]],
+      "value": "{{secret:BOTRANGE_AUTH_USERNAME}}"
+    },
+    {
+      "type": "change",
+      "selectors": [["#password"]],
+      "value": "{{secret:BOTRANGE_AUTH_PASSWORD}}"
+    },
+    {
+      "type": "click",
+      "selectors": [["#login-submit"]]
+    },
+    {
+      "type": "waitForElement",
+      "selectors": [["#mfa-code"]]
+    },
+    {
+      "type": "botrangeMFA",
+      "selectors": [["#mfa-code"]]
+    },
+    {
+      "type": "click",
+      "selectors": [["#mfa-submit"]]
+    },
+    {
+      "type": "waitForElement",
+      "selectors": [["#auth-success"]]
+    }
+  ]
+}

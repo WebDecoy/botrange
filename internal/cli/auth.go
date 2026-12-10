@@ -37,7 +37,7 @@ func newAuthValidate() *cobra.Command {
 func newAuthReplay() *cobra.Command {
 	var configPath, successSelector string
 	var timeout int
-	var ci bool
+	var ci, interactiveMFA bool
 	cmd := &cobra.Command{Use: "replay <recording.json>", Short: "Establish and verify a session inside one isolated worker", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
 		cfg, err := config.Load(configPath)
 		if err != nil {
@@ -52,7 +52,9 @@ func newAuthReplay() *cobra.Command {
 				_, err := fmt.Fprintln(cmd.OutOrStdout(), "state=skipped reason=interactive MFA requires a user completion channel and cannot run in CI")
 				return err
 			}
-			return fmt.Errorf("interactive MFA requires a user completion UI channel, which is not implemented; no traffic was sent")
+			if !interactiveMFA {
+				return fmt.Errorf("recording requires MFA; pass --interactive-mfa to authorize a one-time terminal prompt; no traffic was sent")
+			}
 		}
 		now := time.Now().UTC()
 		if cfg.Target.Mode == model.TargetExternal {
@@ -61,17 +63,22 @@ func newAuthReplay() *cobra.Command {
 			}
 		}
 		outputDir := filepath.Join(filepath.Dir(cfg.OutputDir), "auth", now.Format("20060102T150405Z"))
-		result, err := ocirun.ReplayAuth(cmd.Context(), cfg, configPath, args[0], outputDir, successSelector, timeout)
+		options := ocirun.RunOptions{}
+		if validation.NeedsMFA {
+			options.MFAProvider = interactiveMFAProvider(cmd.InOrStdin(), cmd.ErrOrStderr())
+		}
+		result, err := ocirun.ReplayAuth(cmd.Context(), cfg, configPath, args[0], outputDir, successSelector, timeout, options)
 		if err != nil {
 			return err
 		}
-		_, err = fmt.Fprintf(cmd.OutOrStdout(), "state=authenticated\nresult=%s\nsteps=%d\nfinal_path=%s\ncookies_persisted=%t\n", filepath.Join(outputDir, "auth-result.json"), result.StepsExecuted, result.FinalPath, result.CookiesPersisted)
+		_, err = fmt.Fprintf(cmd.OutOrStdout(), "state=authenticated\nresult=%s\nsteps=%d\nfinal_path=%s\ncookies_persisted=%t\ninteractive_mfa=%t\nmfa_completed=%t\n", filepath.Join(outputDir, "auth-result.json"), result.StepsExecuted, result.FinalPath, result.CookiesPersisted, result.InteractiveMFA, result.MFACompleted)
 		return err
 	}}
 	cmd.Flags().StringVarP(&configPath, "config", "c", ".botrange/config.yaml", "run config")
 	cmd.Flags().StringVar(&successSelector, "success-selector", "", "CSS selector proving authentication succeeded")
 	cmd.Flags().IntVar(&timeout, "timeout-seconds", 60, "bounded total replay timeout, 1..300")
 	cmd.Flags().BoolVar(&ci, "ci", false, "skip interactive MFA flows with an explicit reason")
+	cmd.Flags().BoolVar(&interactiveMFA, "interactive-mfa", false, "authorize one-time MFA input through the terminal without persistence")
 	_ = cmd.MarkFlagRequired("success-selector")
 	return cmd
 }

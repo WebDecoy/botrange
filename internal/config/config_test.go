@@ -194,3 +194,43 @@ func TestApprovedUpstreamProxyRequiresExplicitSafeHTTPOrigin(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadAuthenticatedFlowPinsSanitizedRecording(t *testing.T) {
+	dir := t.TempDir()
+	recording := `{"title":"mfa","steps":[{"type":"navigate","url":"http://127.0.0.1:8787/mfa-login"},{"type":"change","selectors":[["#username"]],"value":"{{secret:BOTRANGE_AUTH_USERNAME}}"},{"type":"botrangeMFA","selectors":[["#mfa-code"]]}]}`
+	if err := os.WriteFile(filepath.Join(dir, "recording.json"), []byte(recording), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	configText := `schema: config.v1
+target: {mode: local_reference, base_url: 'http://127.0.0.1:8787', internal_base_url: 'http://reference:8080', allow_subdomains: false}
+detector: {adapter: reference-response}
+authenticated_flow: {recording_file: recording.json, success_selector: '#auth-success', interactive_mfa: true}
+selection: {scenarios: [oat-006-expediting]}
+dimensions: {runtimes: [R2], controllers: [script], identities: [undeclared], conditions: [{id: local, pacing_millis: 0, concurrency: 1, network_class: local, fingerprint: stable}]}
+posture: standard
+label_mode: blind
+budgets: {requests: 20, bytes: 1048576, mutations: 12, concurrency: 1, rate_per_second: 2, timeout_seconds: 30}
+health: {max_server_errors: 3, max_rate_limits: 3, max_latency_ms: 5000}
+evidence: {private_key_env: '', private_key_file: key, retention_hours: 1, capture_bodies: false, redact_headers: [], redact_query: [], redact_body_fields: [], redact_selectors: [], max_captured_body_bytes: 1024}
+isolation: {mode: oci, oci_command: docker, image: 'botrange:dev'}
+output_dir: runs
+`
+	path := filepath.Join(dir, "config.yaml")
+	if err := os.WriteFile(path, []byte(configText), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.AuthenticatedFlow == nil || !cfg.AuthenticatedFlow.NeedsMFA || len(cfg.AuthenticatedFlow.SecretNames) != 1 || cfg.AuthenticatedFlow.RecordingSHA256 == "" || !filepath.IsAbs(cfg.AuthenticatedFlow.RecordingFile) {
+		t.Fatalf("authenticated recording was not fully pinned: %+v", cfg.AuthenticatedFlow)
+	}
+	unsafe := strings.Replace(recording, "{{secret:BOTRANGE_AUTH_USERNAME}}", "literal-user", 1)
+	if err := os.WriteFile(filepath.Join(dir, "recording.json"), []byte(unsafe), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(path); err == nil || !strings.Contains(err.Error(), "never a literal") {
+		t.Fatalf("literal credential recording was accepted: %v", err)
+	}
+}

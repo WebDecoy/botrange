@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import initSqlJs from 'sql.js/dist/sql-wasm-inline.js'
 
-const BUILD_VERSION = 'reference.v7'
+const BUILD_VERSION = 'reference.v9'
 const BOTD_VERSION = '2.0.0'
 const CADDY_VERSION = '2.11.9'
 const CORAZA_CADDY_VERSION = '2.6.2'
@@ -60,6 +60,11 @@ function scalar(sql: string, values: unknown[] = []): unknown {
   } finally {
     statement.free()
   }
+}
+
+function isFixtureCredential(username: string, password: string): boolean {
+  if (username === 'synthetic-auth' && password === 'fixture-password') return true
+  return scalar('SELECT password FROM accounts WHERE username = ?', [username]) === password
 }
 
 function isControlPath(path: string): boolean {
@@ -116,7 +121,7 @@ function classify(path: string, userAgent: string, client: string): { classifica
   if (path.startsWith('/.') || path.includes('swagger') || path.includes('backup')) {
     result = { classification: 'automation', action: 'monitor', score: 0.9, signal: 'footprinting-path' }
   }
-  if (count >= 5) {
+  if (count >= 7) {
     result = { classification: 'automation', action: 'throttle', score: 0.97, signal: 'bounded-request-burst' }
   }
   return result
@@ -180,12 +185,35 @@ app.post('/graphql', async (c) => {
 
 app.get('/login', (c) => c.html('<!doctype html><html><head><link rel="icon" href="data:,"></head><body><h1>Local fixture login</h1><form method="post" action="/login"><label>Username <input id="username" name="username" autocomplete="username"></label><label>Password <input id="password" name="password" type="password" autocomplete="current-password"></label><button id="login-submit" type="submit">Sign in</button></form></body></html>'))
 
+app.get('/mfa-login', (c) => c.html('<!doctype html><html><head><link rel="icon" href="data:,"></head><body><h1>Local fixture MFA login</h1><form method="post" action="/mfa-login"><label>Username <input id="username" name="username" autocomplete="username"></label><label>Password <input id="password" name="password" type="password" autocomplete="current-password"></label><button id="login-submit" type="submit">Continue</button></form></body></html>'))
+
+app.post('/mfa-login', async (c) => {
+  const form = await c.req.parseBody()
+  const username = String(form.username || '')
+  const password = String(form.password || '')
+  if (!isFixtureCredential(username, password)) return c.json({ authenticated: false }, 401)
+  c.header('Set-Cookie', 'botrange_mfa_pending=synthetic; HttpOnly; SameSite=Strict; Path=/')
+  return c.redirect('/mfa', 303)
+})
+
+app.get('/mfa', (c) => {
+  if (!(c.req.header('cookie') || '').split(';').map((part) => part.trim()).includes('botrange_mfa_pending=synthetic')) return c.text('MFA login required\n', 401)
+  return c.html('<!doctype html><html><head><link rel="icon" href="data:,"></head><body><h1>Local fixture MFA</h1><form method="post" action="/mfa"><label>One-time code <input id="mfa-code" name="code" inputmode="numeric" autocomplete="one-time-code"></label><button id="mfa-submit" type="submit">Verify</button></form></body></html>')
+})
+
+app.post('/mfa', async (c) => {
+  const pending = (c.req.header('cookie') || '').split(';').map((part) => part.trim()).includes('botrange_mfa_pending=synthetic')
+  const form = await c.req.parseBody()
+  if (!pending || String(form.code || '') !== '246810') return c.json({ authenticated: false }, 401)
+  c.header('Set-Cookie', 'botrange_session=synthetic-authenticated; HttpOnly; SameSite=Strict; Path=/')
+  return c.html('<!doctype html><html><head><link rel="icon" href="data:,"></head><body><h1 id="auth-success">Authenticated local fixture</h1></body></html>')
+})
+
 app.post('/login', async (c) => {
   const form = await c.req.parseBody()
   const username = String(form.username || '')
   const password = String(form.password || '')
-  const expected = scalar('SELECT password FROM accounts WHERE username = ?', [username])
-  const authenticated = typeof expected === 'string' && expected === password
+  const authenticated = isFixtureCredential(username, password)
   if (authenticated && (c.req.header('accept') || '').includes('text/html')) {
     c.header('Set-Cookie', 'botrange_session=synthetic-authenticated; HttpOnly; SameSite=Strict; Path=/')
     return c.redirect('/account', 303)
@@ -254,6 +282,7 @@ app.post('/cart/reserve', async (c) => {
 })
 
 app.post('/expedite', async (c) => {
+	if (!hasSyntheticSession(c.req.header('cookie') || '')) return c.json({ error: 'authentication required' }, 401)
   const form = await c.req.parseBody()
   if (String(form.flow || '') !== 'synthetic-checkout') return c.text('synthetic flow required\n', 400)
   return c.json({ accepted: true, step: String(form.step || '') })

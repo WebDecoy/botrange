@@ -1,21 +1,21 @@
 schema: scenario.v1
 kind: attack
 id: oat-006-expediting
-version: 1
+version: 2
 title: Repeated completion of a local synthetic expedited flow
 oat: [OAT-006]
 owasp: [ASVS-4.0.3-V11.1.1, ASVS-4.0.3-V11.1.2]
 safety_class: local-synthetic-flow-only
 min_posture: standard
 capture_bodies: false
-capabilities: [multi-step-flow, synthetic-expedite]
+capabilities: [multi-step-flow, synthetic-expedite, authenticated-session]
 target: {selector: synthetic-expedite-flow}
-budgets: {requests: 20, bytes: 262144, mutations: 12, concurrency: 1, rate_per_second: 2, timeout_seconds: 30}
-runtimes: [R0, R1, R2]
+budgets: {requests: 20, bytes: 262144, mutations: 12, concurrency: 1, rate_per_second: 10, timeout_seconds: 60}
+runtimes: [R2]
 controllers: [script]
 identities: [undeclared]
 setup: [{action: reset-reference}]
-steps: [{action: synthetic-expedite, repeat: 6}]
+steps: [{action: synthetic-expedite, repeat: 8}]
 cleanup: []
 reset_assertion: reference-state-unchanged
-pass: {classification: automation, actions: [challenge, throttle, block], within_requests: 5}
+pass: {classification: automation, actions: [challenge, throttle, block], within_requests: 8}

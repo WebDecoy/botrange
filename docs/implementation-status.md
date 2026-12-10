@@ -14,7 +14,7 @@ The native persistent implementation goal is active. This is the engineering che
 - The alpha scope remains R0 through R2 with script controllers and three attack scenarios. This development branch has advanced into v0.5 engineering without changing the alpha acceptance criteria or claiming public-beta readiness.
 - All executed traffic validation used the purpose-built local reference fixture. External ownership verification is implemented but no external target was exercised.
 - WebDecoy remains P1 under the PRD priority text. No Hermes or other mini-project was changed.
-- The validated local stack uses Caddy 2.11.9 with Coraza-Caddy 2.6.2, Coraza 3.8.1, and CRS 4.25.0 in front of a loopback-only TypeScript Hono 5 application with in-memory SQLite 3.54.1 through sql.js.
+- The validated local stack uses Caddy 2.11.9 with Coraza-Caddy 2.6.2, Coraza 3.8.1, and CRS 4.25.0 in front of a loopback-only TypeScript Hono 5 application with in-memory SQLite 3.54.1 through sql.js. The current fixture build is `reference.v9`.
 - BotD runs the real pinned browser module with monitoring disabled. It supplies classification, not a mitigation action. BotRange reports its mitigation component as unavailable.
 
 ## Requirement mapping
@@ -50,7 +50,7 @@ Status meanings: `implemented` has working code plus focused or end-to-end evide
 | FR-25 graduated posture | implemented | Observe is the default. Scenario minimum posture, explicit skipped states, compiled ceilings, and exact `--confirm-escalate` confirmation for standard and aggressive are enforced. | Add an optional interactive local confirmation and verified-external posture integration tests. |
 | FR-26 finding evidence | implemented | Each cell writes a redacted shareable finding, per-cell AES-256-GCM private bundle, HAR, and optional screenshot captured after DOM selector masking. HTTP bodies require global and scenario opt-in, are limited, and support form and recursive JSON redaction. Malformed, unsupported, truncated, and browser bodies fail closed. Run `20261210T142209Z-4294e5d5dc87` captured synthetic credential bodies without durable raw-password leakage. | Finding replay remains v0.5. Human evidence-usability review remains outstanding. |
 | FR-27 release diff | implemented | Stable fingerprints now include scenario version, normalized route selector, OAT, runtime, controller and identity. Exact baseline pins and full comparability checks produce new, fixed and unchanged only for compatible runs. The live self-diff had one unchanged finding; an incompatible live comparison produced two unavailable entries and zero new or fixed. JSON and offline HTML carry the diff. | A hosted CI invocation remains unexercised. |
-| FR-28 authenticated flows | partial | Strict Chrome Recorder input rejects literal values, sensitive query keys, cross-origin navigation and unsupported actions. Only named environment secrets enter one isolated worker, the browser profile is destroyed, and no cookies persist. Local six-step replay `20261210T153651Z` reached `/account`; its schema and durable-secret scan passed. The same validator and replay engine establish an authenticated session inside a discovery crawler without persisting the browser profile. Local artifacts `20261210T182247Z` and `20261210T182306Z` passed strict schemas and secret scans. CI skips MFA explicitly. | A genuine user-visible MFA pause-and-resume channel and session handoff into an attack cell remain unimplemented. Local interactive MFA refuses before traffic. OS keychain and pluggable secret providers remain outstanding. |
+| FR-28 authenticated flows | implemented | Strict Chrome Recorder input rejects literal credential and MFA values, sensitive query keys, cross-origin navigation and unsupported actions. Only named environment secrets enter one isolated worker. A local terminal handshake pauses at the exact `botrangeMFA` step, accepts a bounded no-echo one-time value through standard input, resumes the same browser, zeroes in-process buffers and persists no code or cookie. CI records an explicit skip. Plans pin the recording digest, and `authenticated-session` scenarios replay it in the same R2 browser before attack steps. Run `20261210T191232Z-e8654f481c9c` observed the authenticated attack and all five baseline strata with equal clean target digests. | Authenticated discovery remains noninteractive. OS keychain and pluggable secret providers are later-phase work under the PRD. Human usability and independent credential-handling review remain outstanding. |
 | FR-29 SARIF and ZAP | implemented | `botrange export sarif` emits SARIF 2.1.0 and `export zap` emits ZAP alert JSON with stable fingerprints, severity, selector, evidence hashes, remediation and OWASP links. Live one-finding outputs passed strict local schemas. No request URL or CWE is fabricated. | Validate imports against current hosted code-scanning and ZAP user interfaces before release. |
 | FR-30 detector contract | implemented | Versioned declarations and verdicts include capability, evidence plane, applicable runtime and OAT, classification, identity, action, state, score, threshold, signal, latency, applicability, and provenance. | Publish SDK conformance in v0.5. |
 | FR-31 health and kill | implemented | Gateway 429, 5xx, and latency guards fail closed. A live integration test proves a first 429 kills the run and a second request receives a 403 health-kill denial. SIGINT cleanup removed workers, gateway, and worker network. Injected unit failures prove cleanup joins errors and continues through later resources. | Live OCI cleanup-failure injection and independent stress review remain outstanding. |
@@ -774,6 +774,47 @@ Run `20261210T184152Z-867c45d0568b` and discovery artifact `20261210T184257Z` co
 
 The live proxy was a purpose-built local fixture that rejects hostnames and non-private destinations. It is not ZAP, Burp, third-party proxy or independent containment evidence. No external proxy, target or service was contacted. Proxy credentials remain unsupported rather than being persisted in configuration.
 
+Interactive MFA and authenticated attack-cell handoff:
+
+```text
+reference build=reference.v9
+worker image=sha256:26f4494ef03f1c0cf514f98280cc51b581e84ed9d594b6fad2772e7e7d9a9edd
+recording SHA-256=39894078bc7284bb1f9a08418eaf37fa957c3eb637c05b4201a544f7cba647bd
+
+auth validate: 9 steps, 2 named secret references, interactive_mfa=true
+auth artifact=.botrange/auth/20261210T191100Z/auth-result.json
+auth replay: paused at recorder step 7, resumed after one-time standard-input handshake
+state=authenticated, final_path=/mfa, cookies_persisted=false
+interactive_mfa=true, mfa_completed=true
+auth-replay.v1 schema passed
+
+normal plan: authenticated OAT-006 R2 cell=planned
+CI plan: same cell=skipped
+CI reason=interactive MFA is required and CI cannot supply a user completion channel
+CI run=20261210T191332Z-0f8123c56187, observed=5/6, skipped=1, errors=0
+CI manifest.v1 and report.v1 schemas passed
+
+run_id=20261210T191232Z-e8654f481c9c
+plan_id=e8654f481c9cac86d1875de7a01515d1d0a3639d702a88892a159914142c7fbf
+OAT-006 R2 attack plus five automated legitimate baseline strata
+6/6 observed, unavailable=0, invalid_run=0, errors=0
+authenticated attack requests=14, mutations=9
+protected /expedite responses include 200 and detector policy responses, never 401
+initial and final target digest=d849db38041effd2d49e4d7300114a7f7214b65659738c733b69d54b94f6dbb1
+manifest.v1, report.v1 and six finding.v1 documents passed strict schemas
+evidence hashes checked=23, failures=0
+durable MFA code, synthetic password and username matches=0
+remaining cell and egress containers=0, worker networks=0
+```
+
+Authentication bootstrap requests pass through the same fail-closed gateway and consume the cell and aggregate caps. They are not included in scored detector observations, and the manifest records that limitation. The recording is mounted read-only only into the planned authenticated cell. Its host path is removed from deterministic plan identity, while its exact digest changes the plan. The session and cookies remain inside the same R2 browser process and disappear with the worker.
+
+The first attack-cell attempt placed the config outside the workspace, so runtime lookup failed before traffic. A second attempt exposed a relative bind-mount path and led to absolute recording-path resolution. Runs with rates of two and five requests per second correctly failed closed during the authentication burst; the bounded scenario and example now declare ten, the compiled maximum. A later run exhausted an intentionally undersized aggregate request cap of 50 after five cells; the example now budgets 100 for the six-cell matrix. Cross-cell starts wait for the one-second aggregate sliding window so one completed worker cannot cause the next worker's bootstrap to exceed the configured rate. None of these failed runs is claimed as successful evidence.
+
+An earlier successful run used a database-seeded fixture account, so the overall initial and final state digests differed when cleanup removed it. The current `reference.v9` fixture instead has a fixed local-only synthetic identity that does not enter state. The final source-matching run above began and ended at the clean digest. The fixed fixture code is not a production credential, and all traffic remained inside the purpose-built local target.
+
+Authenticated discovery still refuses MFA because it has no operator completion channel. This does not block the independently implemented local replay and authenticated attack-cell path. No real account, OTP service, external target, credential list, payment flow, keychain or secret-provider integration was exercised. Human usability and independent credential-handling review remain pending.
+
 ## Licensing and history checkpoint
 
 - Git history is preserved, including original scaffold commits and local engineering checkpoint `b02c667`. Work remains on local branch `build/botrange-harness` with no push.
@@ -787,6 +828,6 @@ The live proxy was a purpose-built local fixture that rejects hostnames and non-
 1. Validate Podman on a supported host without weakening Docker isolation. Podman is not installed here.
 2. Resolve scanner `NOASSERTION` entries only with source-backed license evidence. Keep counsel review outstanding.
 3. Run the quickstart from a clean supported machine and conduct the five unassisted design-partner runs. Record failures honestly.
-4. Complete remaining independent v0.5 engineering: interactive MFA UI and attack-cell session handoff. Keep every human and counsel gate pending.
+4. Validate the completed interactive MFA and attack-cell handoff on a second supported host. Add OS keychain or pluggable secret-provider support only in its later PRD phase. Keep usability and independent credential-handling review pending.
 5. Obtain a real consented-human corpus and named consent review outside automation, then exercise `human-corpus.v1`. Do not create a sample that could be mistaken for real evidence.
 6. Continue v1 engineering and operational readiness without publishing: scoring freeze preparation, live OCI failure injection, clean-host quickstart and documentation consistency. The implemented pre-1.0 compatibility matrix and proposed stable window still require human operational approval. Public beta and v1 exits remain blocked on the explicit human gates above.
