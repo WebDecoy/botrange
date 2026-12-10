@@ -1,0 +1,21 @@
+schema: scenario.v1
+kind: attack
+id: oat-017-spamming
+version: 1
+title: Repeated submissions to the local synthetic contact form
+oat: [OAT-017]
+owasp: [ASVS-4.0.3-V11.1.4]
+safety_class: local-synthetic-contact-only
+min_posture: standard
+capture_bodies: false
+capabilities: [contact-flow, synthetic-content]
+target: {selector: synthetic-contact-form}
+budgets: {requests: 20, bytes: 262144, mutations: 12, concurrency: 1, rate_per_second: 2, timeout_seconds: 30}
+runtimes: [R0, R1, R2]
+controllers: [script]
+identities: [undeclared]
+setup: [{action: reset-reference}]
+steps: [{action: synthetic-contact, repeat: 6}]
+cleanup: []
+reset_assertion: reference-state-unchanged
+pass: {classification: automation, actions: [challenge, throttle, block], within_requests: 5}

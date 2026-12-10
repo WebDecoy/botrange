@@ -1,0 +1,11 @@
+{
+  "schema": "model-actions.v1",
+  "scenario_id": "oat-011-catalog-scraping",
+  "model": "local-mcp-fixture",
+  "actions": [
+    {"name": "catalog"},
+    {"name": "search", "params": {"query": "fixture"}},
+    {"name": "open_product", "params": {"id": "2"}},
+    {"name": "finish", "params": {"reason": "bounded local fixture complete"}}
+  ]
+}

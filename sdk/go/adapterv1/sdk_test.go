@@ -1,0 +1,70 @@
+package adapterv1
+
+import (
+	"context"
+	"net"
+	"testing"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/test/bufconn"
+)
+
+type fixtureAdapter struct {
+	UnimplementedDetectorAdapterServer
+}
+
+func (fixtureAdapter) Declare(context.Context, *DeclarationRequest) (*Declaration, error) {
+	return &Declaration{Schema: "detector.v1", Name: "conformance-fixture", Version: "1.0.0", EvidencePlanes: []string{"target"}, ApplicableRuntimes: []string{"R0", "R1", "R2"}, ApplicableOat: []string{"OAT-008", "OAT-011", "OAT-018"}}, nil
+}
+
+func (fixtureAdapter) Evaluate(_ context.Context, request *EvaluateRequest) (*Verdict, error) {
+	verdict := &Verdict{Schema: "verdict.v1", CellId: request.CellId, Classification: "unknown", Identity: "unresolved", Action: "unknown"}
+	if request.Runtime == "R3" {
+		verdict.State, verdict.Reason = "not_applicable", "runtime is not declared by adapter"
+	} else if len(request.Observations) == 0 || request.Observations[0].ResponseStatus != 403 {
+		verdict.State, verdict.Reason = "unavailable", "detector evidence was not supplied"
+	} else {
+		verdict.State, verdict.Classification, verdict.Action = "observed", "automation", "block"
+	}
+	return verdict, nil
+}
+
+func TestLoopbackGRPCConformanceAndUnavailableSemantics(t *testing.T) {
+	listener := bufconn.Listen(1 << 20)
+	server := grpc.NewServer()
+	RegisterDetectorAdapterServer(server, fixtureAdapter{})
+	go func() { _ = server.Serve(listener) }()
+	defer server.Stop()
+	connection, err := grpc.NewClient("passthrough:///bufnet", grpc.WithContextDialer(func(context.Context, string) (net.Conn, error) { return listener.Dial() }), grpc.WithInsecure())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer connection.Close()
+	client := NewDetectorAdapterClient(connection)
+	declaration, err := client.Declare(context.Background(), &DeclarationRequest{})
+	if err != nil || ValidateDeclaration(declaration) != nil {
+		t.Fatalf("invalid declaration: %+v %v", declaration, err)
+	}
+	requests := []*EvaluateRequest{
+		{Schema: "adapter-request.v1", CellId: "observed", Runtime: "R0", Oat: []string{"OAT-018"}, Observations: []*Observation{{Sequence: 1, ResponseStatus: 403}}},
+		{Schema: "adapter-request.v1", CellId: "na", Runtime: "R3", Oat: []string{"OAT-018"}, Observations: []*Observation{{Sequence: 1, ResponseStatus: 200}}},
+		{Schema: "adapter-request.v1", CellId: "unavailable", Runtime: "R0", Oat: []string{"OAT-011"}},
+	}
+	expected := []string{"observed", "not_applicable", "unavailable"}
+	for index, request := range requests {
+		if err := ValidateEvaluateRequest(request); err != nil {
+			t.Fatal(err)
+		}
+		verdict, err := client.Evaluate(context.Background(), request)
+		if err != nil || ValidateVerdict(verdict, request.CellId) != nil || verdict.State != expected[index] {
+			t.Fatalf("case %d failed: %+v %v", index, verdict, err)
+		}
+	}
+}
+
+func TestRejectsFabricatedUnavailableVerdict(t *testing.T) {
+	verdict := &Verdict{Schema: "verdict.v1", CellId: "cell", Classification: "automation", Identity: "unresolved", Action: "block", State: "unavailable", Reason: "missing"}
+	if err := ValidateVerdict(verdict, "cell"); err == nil {
+		t.Fatal("unavailable verdict fabricated a detection outcome")
+	}
+}

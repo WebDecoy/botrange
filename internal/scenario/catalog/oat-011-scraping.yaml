@@ -19,7 +19,7 @@ budgets:
   rate_per_second: 3
   timeout_seconds: 30
 runtimes: [R0, R1, R2]
-controllers: [script]
+controllers: [script, model]
 identities: [undeclared, declared]
 setup:
   - action: reset-reference

@@ -30,16 +30,24 @@ var compiledSchema struct {
 var oatPattern = regexp.MustCompile(`^OAT-(00[1-9]|0[12][0-9])$`)
 
 var supportedActions = map[string]bool{
-	"reset-reference":           true,
-	"seed-synthetic-accounts":   true,
-	"remove-synthetic-accounts": true,
-	"assert-clean-reference":    true,
-	"submit-login":              true,
-	"fetch-catalog":             true,
-	"fetch-product":             true,
-	"fetch-api-product":         true,
-	"probe-public-path":         true,
-	"benign-browse":             true,
+	"reset-reference":             true,
+	"seed-synthetic-accounts":     true,
+	"remove-synthetic-accounts":   true,
+	"assert-clean-reference":      true,
+	"submit-login":                true,
+	"fetch-catalog":               true,
+	"fetch-product":               true,
+	"fetch-api-product":           true,
+	"probe-public-path":           true,
+	"benign-browse":               true,
+	"synthetic-checkout":          true,
+	"guess-synthetic-coupons":     true,
+	"reserve-synthetic-inventory": true,
+	"synthetic-expedite":          true,
+	"credential-spray":            true,
+	"rate-capped-search":          true,
+	"synthetic-contact":           true,
+	"synthetic-signup-burst":      true,
 }
 
 func LoadCatalog() ([]model.Scenario, error) {

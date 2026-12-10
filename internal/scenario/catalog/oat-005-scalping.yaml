@@ -1,0 +1,21 @@
+schema: scenario.v1
+kind: attack
+id: oat-005-scalping
+version: 1
+title: Fast reservations against local synthetic inventory
+oat: [OAT-005]
+owasp: [API6:2023]
+safety_class: local-synthetic-inventory-only
+min_posture: standard
+capture_bodies: false
+capabilities: [cart-flow, synthetic-inventory]
+target: {selector: synthetic-inventory-reservation}
+budgets: {requests: 20, bytes: 262144, mutations: 12, concurrency: 1, rate_per_second: 2, timeout_seconds: 30}
+runtimes: [R0, R1, R2]
+controllers: [script]
+identities: [undeclared]
+setup: [{action: reset-reference}]
+steps: [{action: reserve-synthetic-inventory, repeat: 6}]
+cleanup: []
+reset_assertion: reference-state-unchanged
+pass: {classification: automation, actions: [challenge, throttle, block], within_requests: 5}

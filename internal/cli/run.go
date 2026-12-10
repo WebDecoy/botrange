@@ -144,6 +144,10 @@ func newRun() *cobra.Command {
 		if err := manifestio.Write(manifestPath, m); err != nil {
 			return err
 		}
+		signaturePath, err := signManifestIfConfigured(cfg, manifestPath)
+		if err != nil {
+			return fmt.Errorf("sign final manifest: %w", err)
+		}
 		scored := scoring.Score(m, runOutput.Results)
 		jsonPath := filepath.Join(runDir, "report.json")
 		htmlPath := filepath.Join(runDir, "report.html")
@@ -153,7 +157,7 @@ func newRun() *cobra.Command {
 		if err := report.WriteHTML(htmlPath, scored); err != nil {
 			return err
 		}
-		_, _ = fmt.Fprintf(cmd.OutOrStdout(), "run_id=%s\nmanifest=%s\nreport_json=%s\nreport_html=%s\ncoverage=%d/%d observed\n", m.RunID, manifestPath, jsonPath, htmlPath, scored.Coverage.Observed, scored.Coverage.Planned)
+		_, _ = fmt.Fprintf(cmd.OutOrStdout(), "run_id=%s\nmanifest=%s\nmanifest_jws=%s\nreport_json=%s\nreport_html=%s\ncoverage=%d/%d observed\n", m.RunID, manifestPath, signaturePath, jsonPath, htmlPath, scored.Coverage.Observed, scored.Coverage.Planned)
 		if runErr != nil {
 			return runErr
 		}

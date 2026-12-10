@@ -10,6 +10,9 @@ This inventory covers Go packages linked into the current binary and major packa
 | github.com/corazawaf/coraza-coreruleset/crs/v4 | v4.31.0 | Apache-2.0 | Embedded OWASP Core Rule Set |
 | github.com/corazawaf/coraza-coreruleset/coraza/v3 | v3.8.1 | Apache-2.0 | Recommended Coraza CRS configuration |
 | github.com/jcchavezs/mergefs | v0.1.1 | Apache-2.0 | Embedded filesystem assembly for CRS |
+| github.com/modelcontextprotocol/go-sdk | v1.9.1 | Mixed Apache-2.0 and legacy MIT during the upstream licensing transition | Local stdio MCP action server |
+| google.golang.org/grpc | v1.85.0 | Apache-2.0 | Go adapter SDK and conformance client |
+| google.golang.org/protobuf | v1.36.12 | BSD-3-Clause | Generated adapter protocol messages |
 | Caddy | v2.11.9 | Apache-2.0 | Local reference front proxy, built as a separate binary |
 | Coraza-Caddy | v2.6.2 | Apache-2.0 | Caddy WAF integration for the local reference target |
 | OWASP Core Rule Set in Coraza-Caddy | v4.25.0 | Apache-2.0 | Caddy reference-target ruleset |
@@ -25,6 +28,11 @@ This inventory covers Go packages linked into the current binary and major packa
 | sql.js | v1.17.0 | MIT; its SQLite dependency is public domain | In-memory SQLite reference state |
 | esbuild | v0.28.2 | MIT | Build-only TypeScript bundler |
 | TypeScript | v7.0.2 | Apache-2.0 | Build-only type tooling |
+| @grpc/grpc-js | v1.14.7 | Apache-2.0 | TypeScript adapter SDK transport |
+| @grpc/proto-loader | v0.8.1 | Apache-2.0 | TypeScript adapter Protocol Buffers loader |
+| tsx | v4.23.15 | MIT | TypeScript SDK test runner |
+| grpcio | v1.86.0 | Apache-2.0 | Python adapter SDK transport |
+| protobuf for Python | v7.37.0 | BSD-3-Clause | Python generated adapter protocol messages |
 | quic-go | v0.66.0 | MIT | Isolated local QUIC handshake conformance fixture |
 | tcpdump | Debian bookworm package 4.99.3 at validation | BSD-3-Clause | Scoped local QUIC packet capture in the conformance command |
 | golang:1.27-bookworm | digest `sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f` | Multiple | Build-stage base image for the core and isolated Caddy module |

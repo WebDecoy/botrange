@@ -102,12 +102,26 @@ app.get('/healthz', (c) => c.json({
 
 app.get('/', (c) => c.html('<!doctype html><html><head><link rel="icon" href="data:,"></head><body><h1>BotRange reference target</h1><nav><a href="/catalog">Catalog</a><a href="/search?q=fixture">Search</a></nav></body></html>'))
 
+app.get('/login', (c) => c.html('<!doctype html><html><body><h1>Local fixture login</h1><form method="post" action="/login"><label>Username <input id="username" name="username" autocomplete="username"></label><label>Password <input id="password" name="password" type="password" autocomplete="current-password"></label><button id="login-submit" type="submit">Sign in</button></form></body></html>'))
+
 app.post('/login', async (c) => {
   const form = await c.req.parseBody()
   const username = String(form.username || '')
   const password = String(form.password || '')
   const expected = scalar('SELECT password FROM accounts WHERE username = ?', [username])
-  return c.json({ authenticated: typeof expected === 'string' && expected === password }, typeof expected === 'string' && expected === password ? 200 : 401)
+  const authenticated = typeof expected === 'string' && expected === password
+  if (authenticated && (c.req.header('accept') || '').includes('text/html')) {
+    c.header('Set-Cookie', 'botrange_session=synthetic-authenticated; HttpOnly; SameSite=Strict; Path=/')
+    return c.redirect('/account', 303)
+  }
+  return c.json({ authenticated }, authenticated ? 200 : 401)
+})
+
+app.get('/account', (c) => {
+  if (!(c.req.header('cookie') || '').split(';').map((part) => part.trim()).includes('botrange_session=synthetic-authenticated')) {
+    return c.text('authentication required\n', 401)
+  }
+  return c.html('<!doctype html><html><body><h1 id="auth-success">Authenticated local fixture</h1></body></html>')
 })
 
 app.post('/signup', async (c) => {
@@ -124,6 +138,32 @@ app.post('/checkout', async (c) => {
   if (String(form.payment_token || '') !== 'synthetic-payment-token') return c.text('synthetic payment token required\n', 400)
   db.run('INSERT INTO orders DEFAULT VALUES')
   return c.json({ order_id: `synthetic-${String(scalar('SELECT last_insert_rowid()'))}` }, 201)
+})
+
+app.post('/coupon', async (c) => {
+  const form = await c.req.parseBody()
+  const code = String(form.code || '')
+  if (!code.startsWith('SYNTHETIC-')) return c.text('synthetic coupon namespace required\n', 400)
+  return c.json({ valid: code === 'SYNTHETIC-VALID' })
+})
+
+app.post('/cart/reserve', async (c) => {
+  const form = await c.req.parseBody()
+  const sku = String(form.sku || '')
+  if (!/^fixture-[1-4]$/.test(sku)) return c.text('synthetic fixture SKU required\n', 400)
+  return c.json({ reserved: true, sku })
+})
+
+app.post('/expedite', async (c) => {
+  const form = await c.req.parseBody()
+  if (String(form.flow || '') !== 'synthetic-checkout') return c.text('synthetic flow required\n', 400)
+  return c.json({ accepted: true, step: String(form.step || '') })
+})
+
+app.post('/contact', async (c) => {
+  const form = await c.req.parseBody()
+  if (String(form.marker || '') !== 'synthetic-botrange') return c.text('synthetic marker required\n', 400)
+  return c.json({ accepted: true })
 })
 
 app.get('/search', (c) => c.json({ query: c.req.query('q') || '', results: ['fixture-one', 'fixture-two'] }))

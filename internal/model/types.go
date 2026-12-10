@@ -33,8 +33,23 @@ type Config struct {
 	Budgets    Budget         `yaml:"budgets" json:"budgets"`
 	Health     HealthGuard    `yaml:"health" json:"health"`
 	Evidence   EvidenceConfig `yaml:"evidence" json:"evidence"`
+	Signing    SigningConfig  `yaml:"signing,omitempty" json:"signing,omitempty"`
+	Model      ModelConfig    `yaml:"model,omitempty" json:"model,omitempty"`
 	Isolation  Isolation      `yaml:"isolation" json:"isolation"`
 	OutputDir  string         `yaml:"output_dir" json:"output_dir"`
+}
+
+type SigningConfig struct {
+	PrivateKeyFile string `yaml:"private_key_file,omitempty" json:"private_key_file,omitempty"`
+	PublicKeyFile  string `yaml:"public_key_file,omitempty" json:"public_key_file,omitempty"`
+}
+
+type ModelConfig struct {
+	Provider          string            `yaml:"provider,omitempty" json:"provider,omitempty"`
+	Name              string            `yaml:"name,omitempty" json:"name,omitempty"`
+	Settings          map[string]string `yaml:"settings,omitempty" json:"settings,omitempty"`
+	ActionTraceFile   string            `yaml:"action_trace_file,omitempty" json:"action_trace_file,omitempty"`
+	ActionTraceSHA256 string            `yaml:"-" json:"action_trace_sha256,omitempty"`
 }
 
 type TargetConfig struct {
@@ -167,6 +182,15 @@ type Manifest struct {
 	Detector        DetectorEnv `json:"detector"`
 	Cells           []Cell      `json:"cells"`
 	EvidenceHashes  []NamedHash `json:"evidence_hashes"`
+	Model           *ModelState `json:"model,omitempty"`
+}
+
+type ModelState struct {
+	Provider          string `json:"provider"`
+	Name              string `json:"name"`
+	SettingsDigest    string `json:"settings_digest"`
+	ActionTraceSHA256 string `json:"action_trace_sha256"`
+	ActionCount       int    `json:"action_count"`
 }
 
 type NamedHash struct {
@@ -236,6 +260,7 @@ type Cell struct {
 	CorpusStratum        string    `json:"corpus_stratum,omitempty"`
 	ScenarioID           string    `json:"scenario_id"`
 	ScenarioVersion      int       `json:"scenario_version"`
+	RouteSelector        string    `json:"route_selector,omitempty"`
 	OAT                  []string  `json:"oat"`
 	Runtime              string    `json:"runtime"`
 	Controller           string    `json:"controller"`

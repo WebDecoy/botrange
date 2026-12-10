@@ -1,0 +1,51 @@
+syntax = "proto3";
+
+package botrange.adapter.v1;
+
+option go_package = "github.com/webdecoy/botrange/sdk/go/adapterv1;adapterv1";
+
+import "google/protobuf/timestamp.proto";
+
+service DetectorAdapter {
+  rpc Declare(DeclarationRequest) returns (Declaration);
+  rpc Evaluate(EvaluateRequest) returns (Verdict);
+}
+
+message DeclarationRequest {}
+
+message Declaration {
+  string schema = 1;
+  string name = 2;
+  string version = 3;
+  repeated string evidence_planes = 4;
+  repeated string applicable_runtimes = 5;
+  repeated string applicable_oat = 6;
+  bool supports_async = 7;
+  uint32 verdict_window_seconds = 8;
+}
+
+message EvaluateRequest {
+  string schema = 1;
+  string cell_id = 2;
+  string runtime = 3;
+  repeated string oat = 4;
+  repeated Observation observations = 5;
+}
+
+message Observation {
+  uint32 sequence = 1;
+  uint32 response_status = 2;
+  map<string, string> response_headers = 3;
+  google.protobuf.Timestamp observed_at = 4;
+}
+
+message Verdict {
+  string schema = 1;
+  string cell_id = 2;
+  string classification = 3;
+  string identity = 4;
+  string action = 5;
+  string state = 6;
+  string reason = 7;
+  google.protobuf.Timestamp observed_at = 8;
+}

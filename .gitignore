@@ -4,5 +4,6 @@
 /runs/
 *.test
 node_modules/
+.venv/
 reference-app/dist/
 coverage.out

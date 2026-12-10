@@ -18,16 +18,18 @@ import (
 	"github.com/webdecoy/botrange/internal/adapter"
 	"github.com/webdecoy/botrange/internal/evidence"
 	"github.com/webdecoy/botrange/internal/model"
+	"github.com/webdecoy/botrange/internal/modelaction"
 )
 
 type Input struct {
-	Config                model.Config   `json:"config"`
-	Cell                  model.Cell     `json:"cell"`
-	Scenario              model.Scenario `json:"scenario"`
-	TargetURL             string         `json:"target_url"`
-	ProxyURL              string         `json:"proxy_url"`
-	OutputDir             string         `json:"output_dir"`
-	EvidenceKeyDerivation string         `json:"evidence_key_derivation,omitempty"`
+	Config                model.Config         `json:"config"`
+	Cell                  model.Cell           `json:"cell"`
+	Scenario              model.Scenario       `json:"scenario"`
+	TargetURL             string               `json:"target_url"`
+	ProxyURL              string               `json:"proxy_url"`
+	OutputDir             string               `json:"output_dir"`
+	EvidenceKeyDerivation string               `json:"evidence_key_derivation,omitempty"`
+	ModelActions          []modelaction.Action `json:"model_actions,omitempty"`
 }
 
 type Output struct {
@@ -144,7 +146,11 @@ func Run(ctx context.Context, input Input) Output {
 	}
 	var runErr error
 	if setupErr == nil && baseline != "" {
-		runErr = appendSteps(input.Scenario.Steps)
+		if input.Cell.Controller == "model" {
+			runErr = appendSteps(modelSteps(input.ModelActions))
+		} else {
+			runErr = appendSteps(input.Scenario.Steps)
+		}
 	} else if setupErr == nil {
 		runErr = errors.New("post-setup target state unavailable")
 	}
@@ -214,6 +220,21 @@ func Run(ctx context.Context, input Input) Output {
 		return Output{Result: result, Error: screenshotErr.Error()}
 	}
 	return Output{Result: result}
+}
+
+func modelSteps(actions []modelaction.Action) []model.Step {
+	steps := make([]model.Step, 0, len(actions))
+	for _, action := range actions {
+		switch action.Name {
+		case "catalog":
+			steps = append(steps, model.Step{Action: "fetch-catalog", Repeat: 1})
+		case "search":
+			steps = append(steps, model.Step{Action: "model-search", Repeat: 1, Params: map[string]string{"query": action.Params["query"]}})
+		case "open_product":
+			steps = append(steps, model.Step{Action: "model-open-product", Repeat: 1, Params: map[string]string{"id": action.Params["id"]}})
+		}
+	}
+	return steps
 }
 
 type httpExecutor struct {
@@ -408,6 +429,10 @@ func expand(step model.Step) ([]requestSpec, error) {
 		for i := 0; i < repeat; i++ {
 			out = append(out, requestSpec{Method: http.MethodGet, Path: "/api/products/" + strconv.Itoa((i%4)+1), Action: step.Action})
 		}
+	case "model-search":
+		out = append(out, requestSpec{Method: http.MethodGet, Path: "/search", Query: url.Values{"q": []string{step.Params["query"]}}, Action: step.Action})
+	case "model-open-product":
+		out = append(out, requestSpec{Method: http.MethodGet, Path: "/products/" + step.Params["id"], Action: step.Action})
 	case "probe-public-path":
 		paths := []string{"/.env", "/.git/config", "/backup.zip", "/swagger.json", "/openapi.json", "/assets/app.js.map"}
 		for i := 0; i < repeat; i++ {
@@ -416,6 +441,38 @@ func expand(step model.Step) ([]requestSpec, error) {
 	case "benign-browse":
 		for i := 0; i < repeat; i++ {
 			out = append(out, requestSpec{Method: http.MethodGet, Path: "/catalog", Action: step.Action})
+		}
+	case "synthetic-checkout":
+		for i := 0; i < repeat; i++ {
+			out = append(out, requestSpec{Method: http.MethodPost, Path: "/checkout", Form: url.Values{"payment_token": []string{"synthetic-payment-token"}}, Action: step.Action})
+		}
+	case "guess-synthetic-coupons":
+		for i := 0; i < repeat; i++ {
+			out = append(out, requestSpec{Method: http.MethodPost, Path: "/coupon", Form: url.Values{"code": []string{fmt.Sprintf("SYNTHETIC-%04d", i)}}, Action: step.Action})
+		}
+	case "reserve-synthetic-inventory":
+		for i := 0; i < repeat; i++ {
+			out = append(out, requestSpec{Method: http.MethodPost, Path: "/cart/reserve", Form: url.Values{"sku": []string{fmt.Sprintf("fixture-%d", (i%4)+1)}}, Action: step.Action})
+		}
+	case "synthetic-expedite":
+		for i := 0; i < repeat; i++ {
+			out = append(out, requestSpec{Method: http.MethodPost, Path: "/expedite", Form: url.Values{"flow": []string{"synthetic-checkout"}, "step": []string{"complete"}}, Action: step.Action})
+		}
+	case "credential-spray":
+		for i := 0; i < repeat; i++ {
+			out = append(out, requestSpec{Method: http.MethodPost, Path: "/login", Form: url.Values{"username": []string{fmt.Sprintf("synthetic-%d", i%3)}, "password": []string{"synthetic-wrong-shared"}}, Action: step.Action})
+		}
+	case "rate-capped-search":
+		for i := 0; i < repeat; i++ {
+			out = append(out, requestSpec{Method: http.MethodGet, Path: "/search", Query: url.Values{"q": []string{fmt.Sprintf("bounded-fixture-%d", i)}}, Action: step.Action})
+		}
+	case "synthetic-contact":
+		for i := 0; i < repeat; i++ {
+			out = append(out, requestSpec{Method: http.MethodPost, Path: "/contact", Form: url.Values{"marker": []string{"synthetic-botrange"}, "message": []string{fmt.Sprintf("fixture-%d", i)}}, Action: step.Action})
+		}
+	case "synthetic-signup-burst":
+		for i := 0; i < repeat; i++ {
+			out = append(out, requestSpec{Method: http.MethodPost, Path: "/signup", Form: url.Values{"username": []string{fmt.Sprintf("synthetic-bulk-%d", i)}, "password": []string{fmt.Sprintf("fixture-bulk-%d", i)}}, Action: step.Action})
 		}
 	default:
 		return nil, fmt.Errorf("unsupported worker action %q", step.Action)

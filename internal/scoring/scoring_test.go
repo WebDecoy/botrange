@@ -46,6 +46,33 @@ func TestFindingDoesNotFabricateUnknownClassification(t *testing.T) {
 		t.Fatalf("finding must preserve unknown classification: %+v", report.Findings)
 	}
 }
+
+func TestOWASPEvidenceShowsFullCatalogWithoutComplianceClaim(t *testing.T) {
+	cells := []model.Cell{
+		{ID: "a", Kind: "attack", OAT: []string{"OAT-018"}},
+		{ID: "b", Kind: "attack", OAT: []string{"OAT-018"}},
+	}
+	results := []model.CellResult{
+		{Cell: cells[0], Verdict: model.Verdict{State: "observed"}},
+		{Cell: cells[1], Verdict: model.Verdict{State: "not_applicable"}},
+	}
+	report := Score(model.Manifest{RunID: "r", PlanID: "p", Cells: cells}, results)
+	if len(report.OWASPEvidence) != 13 {
+		t.Fatalf("expected implemented OAT evidence catalog, got %+v", report.OWASPEvidence)
+	}
+	for _, candidate := range report.OWASPEvidence {
+		if candidate.OAT != "OAT-018" && candidate.State != "untested" {
+			t.Fatalf("unselected OAT must remain untested: %+v", candidate)
+		}
+	}
+	view := report.OWASPEvidence[11]
+	if view.State != "tested" || view.Planned != 2 || view.Observed != 1 || view.NotApplicable != 1 || view.Untested != 0 {
+		t.Fatalf("incorrect OAT-018 evidence view: %+v", view)
+	}
+	if view.Limitation == "" || len(view.APISecurityTop10) == 0 || len(view.RelatedReferences) == 0 {
+		t.Fatalf("missing references or limitation: %+v", view)
+	}
+}
 func TestWilsonRateAtMinimum(t *testing.T) {
 	metric := rate(2, 3)
 	if metric.State != "observed" || metric.Value == nil || metric.Interval == nil {

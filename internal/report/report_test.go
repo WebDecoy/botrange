@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/scoring"
 )
 
@@ -25,5 +26,24 @@ func TestOfflineHTMLDoesNotExecuteReportContent(t *testing.T) {
 	}
 	if !strings.Contains(text, "default-src &#39;none&#39;") && !strings.Contains(text, "default-src 'none'") {
 		t.Fatal("restrictive CSP missing")
+	}
+}
+
+func TestOfflineHTMLProvidesEscapedCopyableReplayCommand(t *testing.T) {
+	path := t.TempDir() + "/report.html"
+	value := scoring.Report{RunID: "r", Findings: []scoring.Finding{{Fingerprint: "fingerprint", Evidence: []model.EvidenceSummary{{Kind: "finding-private", Path: `runs/a <b>/private.enc.json`}}}}}
+	if err := WriteHTML(path, value); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	if !strings.Contains(text, `botrange replay &#34;runs/a &lt;b&gt;/private.enc.json&#34;`) {
+		t.Fatalf("copyable replay command missing or unsafe: %s", text)
+	}
+	if strings.Contains(text, "botrange://") || strings.Contains(text, "onclick=") {
+		t.Fatal("report must not include a process-launching handler")
 	}
 }

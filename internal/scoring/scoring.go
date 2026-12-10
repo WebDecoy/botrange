@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/webdecoy/botrange/internal/model"
@@ -56,16 +57,51 @@ type BaselineMetrics struct {
 	FalsePositiveRate Metric            `json:"false_positive_rate"`
 	ByStratum         map[string]Metric `json:"by_stratum"`
 }
+type OWASPEvidence struct {
+	OAT               string   `json:"oat"`
+	State             string   `json:"state"`
+	Planned           int      `json:"planned"`
+	Observed          int      `json:"observed"`
+	NotApplicable     int      `json:"not_applicable"`
+	Untested          int      `json:"untested"`
+	ASVS              []string `json:"asvs"`
+	APISecurityTop10  []string `json:"api_security_top_10"`
+	RelatedReferences []string `json:"related_references"`
+	Limitation        string   `json:"limitation"`
+}
 type Finding struct {
-	Schema      string                  `json:"schema"`
-	Fingerprint string                  `json:"fingerprint"`
-	CellID      string                  `json:"cell_id"`
-	ScenarioID  string                  `json:"scenario_id"`
-	OAT         []string                `json:"oat"`
-	Severity    string                  `json:"severity"`
-	Summary     string                  `json:"summary"`
-	Verdict     model.Verdict           `json:"verdict"`
-	Evidence    []model.EvidenceSummary `json:"evidence"`
+	Schema        string                  `json:"schema"`
+	Fingerprint   string                  `json:"fingerprint"`
+	CellID        string                  `json:"cell_id"`
+	ScenarioID    string                  `json:"scenario_id"`
+	RouteSelector string                  `json:"route_selector,omitempty"`
+	OAT           []string                `json:"oat"`
+	Severity      string                  `json:"severity"`
+	Summary       string                  `json:"summary"`
+	Verdict       model.Verdict           `json:"verdict"`
+	Evidence      []model.EvidenceSummary `json:"evidence"`
+}
+
+type DiffEntry struct {
+	State         string `json:"state"`
+	Fingerprint   string `json:"fingerprint"`
+	ScenarioID    string `json:"scenario_id"`
+	RouteSelector string `json:"route_selector,omitempty"`
+	Severity      string `json:"severity"`
+	Summary       string `json:"summary"`
+	Reason        string `json:"reason,omitempty"`
+}
+
+type ReleaseDiff struct {
+	BaselineRunID string      `json:"baseline_run_id"`
+	CurrentRunID  string      `json:"current_run_id"`
+	Comparable    bool        `json:"comparable"`
+	Reasons       []string    `json:"reasons"`
+	New           int         `json:"new"`
+	Fixed         int         `json:"fixed"`
+	Unchanged     int         `json:"unchanged"`
+	Unavailable   int         `json:"unavailable"`
+	Entries       []DiffEntry `json:"entries"`
 }
 type Report struct {
 	Schema             string          `json:"schema"`
@@ -75,9 +111,11 @@ type Report struct {
 	ScoringVersion     string          `json:"scoring_version"`
 	Coverage           Coverage        `json:"coverage"`
 	OAT                []OATMetrics    `json:"oat_metrics"`
+	OWASPEvidence      []OWASPEvidence `json:"owasp_evidence"`
 	LegitimateBaseline BaselineMetrics `json:"legitimate_baseline"`
 	WorstFinding       *Finding        `json:"worst_finding,omitempty"`
 	Findings           []Finding       `json:"findings"`
+	Diff               *ReleaseDiff    `json:"diff,omitempty"`
 	Limitations        []string        `json:"limitations"`
 }
 
@@ -86,7 +124,7 @@ func Score(manifest model.Manifest, results []model.CellResult) Report {
 	for _, result := range results {
 		byCell[result.Cell.ID] = result
 	}
-	report := Report{Schema: model.ReportSchema, RunID: manifest.RunID, PlanID: manifest.PlanID, GeneratedAt: time.Now().UTC(), ScoringVersion: model.ScoringVersion, Findings: []Finding{}, Limitations: []string{"The legitimate baseline is an automated fixture corpus, not a production-human false-positive estimate.", "Transport fingerprints are unavailable unless observed and supplied by the target or detector.", "v0.1 does not include consented human traffic, signed manifests, replay, or external score publication."}}
+	report := Report{Schema: model.ReportSchema, RunID: manifest.RunID, PlanID: manifest.PlanID, GeneratedAt: time.Now().UTC(), ScoringVersion: model.ScoringVersion, Findings: []Finding{}, Limitations: []string{"The legitimate baseline is an automated fixture corpus, not a production-human false-positive estimate.", "Transport fingerprints are unavailable unless observed and supplied by the target or detector.", "This run does not include consented human traffic or external score publication. Manifest signature status is verified separately."}}
 	report.Coverage = coverage(manifest.Cells, byCell)
 	oatSet := map[string]bool{}
 	for _, cell := range manifest.Cells {
@@ -111,6 +149,7 @@ func Score(manifest model.Manifest, results []model.CellResult) Report {
 		report.OAT = append(report.OAT, scoreOAT(oat, cells, byCell))
 	}
 	report.LegitimateBaseline = scoreBaseline(manifest.Cells, byCell)
+	report.OWASPEvidence = buildOWASPEvidence(manifest.Cells, byCell)
 	for _, cell := range manifest.Cells {
 		if cell.Kind != "attack" {
 			continue
@@ -135,7 +174,7 @@ func Score(manifest model.Manifest, results []model.CellResult) Report {
 				summary = "detector classified automation but did not mitigate it"
 				severity = "medium"
 			}
-			finding := Finding{Schema: model.FindingSchema, Fingerprint: fingerprint(cell), CellID: cell.ID, ScenarioID: cell.ScenarioID, OAT: slices.Clone(cell.OAT), Severity: severity, Summary: summary, Verdict: result.Verdict, Evidence: result.Evidence}
+			finding := Finding{Schema: model.FindingSchema, Fingerprint: fingerprint(cell), CellID: cell.ID, ScenarioID: cell.ScenarioID, RouteSelector: cell.RouteSelector, OAT: slices.Clone(cell.OAT), Severity: severity, Summary: summary, Verdict: result.Verdict, Evidence: result.Evidence}
 			report.Findings = append(report.Findings, finding)
 		}
 	}
@@ -147,6 +186,72 @@ func Score(manifest model.Manifest, results []model.CellResult) Report {
 		report.WorstFinding = &worst
 	}
 	return report
+}
+
+func buildOWASPEvidence(cells []model.Cell, results map[string]model.CellResult) []OWASPEvidence {
+	type references struct {
+		asvs, api, related []string
+	}
+	available := []struct {
+		oat  string
+		refs references
+	}{
+		{"OAT-001", references{asvs: []string{"ASVS-4.0.3-V11.1.3"}, api: []string{"API6:2023"}}},
+		{"OAT-002", references{api: []string{"API6:2023"}, related: []string{"WSTG-BUSL-05"}}},
+		{"OAT-004", references{related: []string{"OWASP-CRS-913"}}},
+		{"OAT-005", references{api: []string{"API6:2023"}}},
+		{"OAT-006", references{asvs: []string{"ASVS-4.0.3-V11.1.1", "ASVS-4.0.3-V11.1.2"}}},
+		{"OAT-007", references{asvs: []string{"ASVS-4.0.3-V2.2.1"}, api: []string{"API2:2023"}, related: []string{"WSTG-ATHN-03"}}},
+		{"OAT-008", references{asvs: []string{"ASVS-4.0.3-V2.2.1"}, api: []string{"API2:2023"}}},
+		{"OAT-011", references{asvs: []string{"ASVS-4.0.3-V11.1.4"}, api: []string{"API4:2023", "API6:2023"}}},
+		{"OAT-014", references{related: []string{"OWASP-CRS-913", "WSTG"}}},
+		{"OAT-015", references{api: []string{"API4:2023"}, related: []string{"LLM10:2025"}}},
+		{"OAT-017", references{asvs: []string{"ASVS-4.0.3-V11.1.4"}}},
+		{"OAT-018", references{api: []string{"API9:2023"}, related: []string{"OWASP-CRS-913"}}},
+		{"OAT-019", references{asvs: []string{"ASVS-4.0.3-V11.1.3"}, api: []string{"API6:2023"}}},
+	}
+	const limitation = "This is scenario evidence for the listed references, not an application-wide compliance or exposure determination."
+	out := make([]OWASPEvidence, 0, len(available))
+	for _, item := range available {
+		view := OWASPEvidence{OAT: item.oat, State: "untested", ASVS: nonNil(item.refs.asvs), APISecurityTop10: nonNil(item.refs.api), RelatedReferences: nonNil(item.refs.related), Limitation: limitation}
+		for _, cell := range cells {
+			if cell.Kind != "attack" || !slices.Contains(cell.OAT, item.oat) {
+				continue
+			}
+			view.Planned++
+			result, ok := results[cell.ID]
+			if !ok {
+				continue
+			}
+			switch result.Verdict.State {
+			case "observed":
+				view.Observed++
+			case "not_applicable":
+				view.NotApplicable++
+			}
+		}
+		view.Untested = view.Planned - view.Observed - view.NotApplicable
+		if view.Untested < 0 {
+			view.Untested = 0
+		}
+		switch {
+		case view.Observed > 0:
+			view.State = "tested"
+		case view.Planned > 0 && view.NotApplicable == view.Planned:
+			view.State = "not_applicable"
+		default:
+			view.State = "untested"
+		}
+		out = append(out, view)
+	}
+	return out
+}
+
+func nonNil(values []string) []string {
+	if values == nil {
+		return []string{}
+	}
+	return values
 }
 
 func scoreOAT(oat string, cells []model.Cell, results map[string]model.CellResult) OATMetrics {
@@ -296,7 +401,8 @@ func fingerprint(cell model.Cell) string {
 	if len(cell.OAT) > 0 {
 		oat = cell.OAT[0]
 	}
-	sum := sha256.Sum256([]byte(cell.ScenarioID + "\x00" + strconv.Itoa(cell.ScenarioVersion) + "\x00" + cell.Runtime + "\x00" + cell.Controller + "\x00" + cell.Identity + "\x00" + cell.Condition.ID + "\x00" + oat))
+	selector := strings.Join(strings.Fields(strings.ToLower(cell.RouteSelector)), " ")
+	sum := sha256.Sum256([]byte(cell.ScenarioID + "\x00" + strconv.Itoa(cell.ScenarioVersion) + "\x00" + selector + "\x00" + cell.Runtime + "\x00" + cell.Controller + "\x00" + cell.Identity + "\x00" + oat))
 	return hex.EncodeToString(sum[:])
 }
 func severityRank(value string) int {

@@ -15,6 +15,7 @@ import (
 
 	"github.com/webdecoy/botrange/internal/evidence"
 	"github.com/webdecoy/botrange/internal/model"
+	"github.com/webdecoy/botrange/internal/modelaction"
 	"github.com/webdecoy/botrange/internal/scenario"
 	"github.com/webdecoy/botrange/internal/worker"
 )
@@ -41,6 +42,13 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 	masterEvidenceKey, err := evidence.LoadKey(cfg.Evidence)
 	if err != nil {
 		return output, fmt.Errorf("load master evidence key: %w", err)
+	}
+	var modelTrace modelaction.Trace
+	if cfg.Model.ActionTraceFile != "" {
+		modelTrace, _, err = modelaction.Read(cfg.Model.ActionTraceFile)
+		if err != nil {
+			return output, fmt.Errorf("read model action trace: %w", err)
+		}
 	}
 	secretDir, err := os.MkdirTemp("", "botrange-cell-secrets-")
 	if err != nil {
@@ -147,6 +155,12 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		workerConfig.Evidence.PrivateKeyEnv = ""
 		workerConfig.Evidence.PrivateKeyFile = "/run/secrets/evidence.key"
 		input := worker.Input{Config: workerConfig, Cell: cell, Scenario: s, TargetURL: target.BaseURL, ProxyURL: "http://egress:8081", OutputDir: "/output/evidence", EvidenceKeyDerivation: evidence.CellKeyDerivation}
+		if cell.Controller == "model" {
+			if modelTrace.ScenarioID != cell.ScenarioID || modelTrace.Model != cfg.Model.Name {
+				return output, fmt.Errorf("model trace identity does not match cell %s", cell.ID)
+			}
+			input.ModelActions = modelTrace.Actions
+		}
 		inputPath := filepath.Join(cellDir, "input.json")
 		if err := writeJSON(inputPath, input, 0o640); err != nil {
 			return output, err

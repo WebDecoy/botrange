@@ -28,6 +28,7 @@ import (
 	"github.com/webdecoy/botrange/internal/reference"
 	"github.com/webdecoy/botrange/internal/retention"
 	"github.com/webdecoy/botrange/internal/scenario"
+	"github.com/webdecoy/botrange/internal/signing"
 )
 
 const Version = "0.1.0-alpha.1"
@@ -52,7 +53,7 @@ func newRoot() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.AddCommand(newInit(), newReference(), newStop(), newPrune(), newEvidence(), newConformance(), newPlan(), newRun(), newVerify(), newVersion(), newInternal())
+	root.AddCommand(newInit(), newReference(), newStop(), newPrune(), newEvidence(), newManifest(), newAgentCheck(), newAdapter(), newMCP(), newCI(), newDiscover(), newAuth(), newCorpus(), newDiff(), newExport(), newConformance(), newPlan(), newRun(), newReplay(), newVerify(), newVersion(), newInternal())
 	return root
 }
 
@@ -147,35 +148,54 @@ func newInit() *cobra.Command {
 			}
 			configPath := filepath.Join(absolute, "config.yaml")
 			keyPath := filepath.Join(absolute, "evidence.key")
-			if _, err := os.Stat(configPath); err == nil {
-				return fmt.Errorf("refusing to overwrite existing %s", configPath)
-			} else if !errors.Is(err, os.ErrNotExist) {
-				return err
+			privateSigningPath := filepath.Join(absolute, "manifest-signing-private.pem")
+			publicSigningPath := filepath.Join(absolute, "manifest-signing-public.pem")
+			for _, path := range []string{configPath, keyPath, privateSigningPath, publicSigningPath} {
+				if _, err := os.Stat(path); err == nil {
+					return fmt.Errorf("refusing to overwrite existing %s", path)
+				} else if !errors.Is(err, os.ErrNotExist) {
+					return err
+				}
 			}
 			key := make([]byte, 32)
 			if _, err := rand.Read(key); err != nil {
 				return err
 			}
-			if err := os.WriteFile(keyPath, []byte(base64.StdEncoding.EncodeToString(key)+"\n"), 0o600); err != nil {
+			if err := writeExclusive(keyPath, []byte(base64.StdEncoding.EncodeToString(key)+"\n"), 0o600); err != nil {
 				return err
 			}
+			created := []string{keyPath}
+			cleanup := func() {
+				for _, path := range created {
+					_ = os.Remove(path)
+				}
+			}
+			keyID, err := signing.GenerateFiles(privateSigningPath, publicSigningPath)
+			if err != nil {
+				cleanup()
+				return err
+			}
+			created = append(created, privateSigningPath, publicSigningPath)
 			configText := defaultConfig(listen)
-			if err := os.WriteFile(configPath, []byte(configText), 0o640); err != nil {
+			if err := writeExclusive(configPath, []byte(configText), 0o640); err != nil {
+				cleanup()
 				return err
 			}
+			created = append(created, configPath)
 			if noStart {
-				_, err = fmt.Fprintf(cmd.OutOrStdout(), "created %s\nreference target not started (--no-start)\n", configPath)
+				_, err = fmt.Fprintf(cmd.OutOrStdout(), "created %s\nmanifest_signing_key_id=%s\nreference target not started (--no-start)\n", configPath, keyID)
 				return err
 			}
 			runtime, err := ocirun.StartReference(absolute, "docker", "botrange:dev", listen)
 			if err != nil {
+				cleanup()
 				return err
 			}
 			if err := ocirun.WriteRuntime(ocirun.RuntimePath(absolute), runtime); err != nil {
 				_ = ocirun.StopReference(runtime)
 				return err
 			}
-			_, err = fmt.Fprintf(cmd.OutOrStdout(), "created %s\nreference target listening at http://%s\n", configPath, listen)
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "created %s\nmanifest_signing_key_id=%s\nreference target listening at http://%s\n", configPath, keyID, listen)
 			return err
 		},
 	}
@@ -183,6 +203,19 @@ func newInit() *cobra.Command {
 	cmd.Flags().StringVar(&listen, "listen", "127.0.0.1:8787", "reference target listen address")
 	cmd.Flags().BoolVar(&noStart, "no-start", false, "write files without starting the reference target")
 	return cmd
+}
+
+func writeExclusive(path string, data []byte, mode os.FileMode) error {
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
+	if err != nil {
+		return err
+	}
+	if _, err := file.Write(data); err != nil {
+		_ = file.Close()
+		_ = os.Remove(path)
+		return err
+	}
+	return file.Close()
 }
 
 func defaultConfig(listen string) string {
@@ -229,6 +262,9 @@ evidence:
   redact_body_fields: [authorization, cookie, password, token, code, key, secret]
   redact_selectors: ["input", "textarea", "[contenteditable=true]", "[data-botrange-private]"]
   max_captured_body_bytes: 65536
+signing:
+  private_key_file: manifest-signing-private.pem
+  public_key_file: manifest-signing-public.pem
 isolation:
   mode: oci
   oci_command: docker

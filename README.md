@@ -1,12 +1,12 @@
 # BotRange
 
-BotRange is a target-owned, vendor-neutral harness for measuring bot-defense behavior against labeled OWASP Automated Threat scenarios. This repository is an early private-alpha implementation of the open-source harness described in [the PRD](docs/product/PRD.md).
+BotRange is a target-owned, vendor-neutral harness for measuring bot-defense behavior against labeled OWASP Automated Threat scenarios. This development branch contains the v0.1 private-alpha core and substantial v0.5 engineering from [the PRD](docs/product/PRD.md). It is not release-ready because design-partner, counsel, accessibility, statistical, containment, and independent-adapter gates remain open.
 
 The current alpha runs only against its purpose-built local reference target unless an external target passes a fresh ownership proof. It does not publish scores, call production services, use credential lists, or run real payment flows.
 
 ## Prerequisites
 
-- Go 1.25 or newer to build the local CLI
+- Go 1.26 or newer to build the local CLI
 - Docker 29 or a compatible OCI runtime
 - At least 4 GB of free memory for Chromium worker cells
 
@@ -44,6 +44,22 @@ bin/botrange prune
 ```
 
 The command reports that copies outside BotRange's run directory, including backups, are unknown rather than claiming they were deleted.
+
+`init` also creates an Ed25519 manifest-signing key pair. Runs sign the exact final manifest bytes as compact JWS. Verify a run with:
+
+```sh
+bin/botrange manifest verify .botrange/runs/<run-id>/manifest.json \
+  --jws .botrange/runs/<run-id>/manifest.jws \
+  --public-key .botrange/manifest-signing-public.pem
+```
+
+Replay one actual finding from its encrypted private or redacted shareable bundle:
+
+```sh
+bin/botrange replay .botrange/runs/<run-id>/cells/<cell-id>/evidence/private.enc.json
+```
+
+Replay verifies the source evidence hash, source manifest identity, scenario hash, target, adapter, posture, and worker-image digest before sending the one reconstructed cell.
 
 Target-specific rules can add redaction without weakening the global rules. A rule is accepted only when its origin exactly matches the configured target origin:
 
@@ -92,6 +108,38 @@ make sbom
 
 Generated inventories live in `docs/sbom/`. They support engineering review but do not replace the outstanding counsel license audit or release provenance.
 
+## v0.5 development commands
+
+Bounded headed-browser discovery is non-scoring and uses the same isolated worker network and egress gateway:
+
+```sh
+bin/botrange discover
+```
+
+Sanitized Chrome DevTools Recorder files use `{{secret:ENV_NAME}}` values. Literal change values, cross-origin navigation, and sensitive URL query keys are rejected. A replay injects only referenced environment variables into one ephemeral worker:
+
+```sh
+bin/botrange auth validate recording.json --origin http://127.0.0.1:8787
+bin/botrange auth replay recording.json --success-selector '#authenticated'
+```
+
+CI marks interactive MFA recordings skipped. Local interactive MFA completion remains unavailable until a genuine user UI channel exists, so BotRange refuses before traffic instead of pretending to resume.
+
+The release diff and regression gate both require an exact baseline-manifest SHA-256 pin. Incompatible runs produce unavailable diff entries and never new or fixed labels. Findings export without new traffic:
+
+```sh
+bin/botrange diff --help
+bin/botrange ci compare --help
+bin/botrange export sarif --report report.json --output findings.sarif.json
+bin/botrange export zap --report report.json --output findings.zap.json
+```
+
+The local Web Bot Auth track is under `agent-check`. The model controller consumes only a bounded, completed MCP action trace and gives the model no direct target network access. `botrange mcp serve` exposes the fixed catalog, search, open-product, and finish actions over stdio.
+
+The versioned detector-adapter contract is [adapter.proto](proto/botrange/adapter/v1/adapter.proto). Go, Python, and TypeScript SDKs and loopback conformance tests live under [sdk](sdk). A first-party pass does not satisfy the independent-adapter gate.
+
+Human-operated corpus metadata can be validated and summarized into a separate report with `botrange corpus`. BotRange requires an external consent-record hash and named human reviewer, accepts no raw credentials, cookies, addresses, or user agents, and never merges this report into automated baseline metrics. No consented-human corpus is included in this repository.
+
 ## Planning without traffic
 
 ```sh
@@ -114,9 +162,9 @@ The proof binds the nonce, exact scheme, host, port, subdomain choice, maximum p
 
 - The local reference-response, BotD, and Coraza CRS integrations are implemented and exercised against the purpose-built fixture. Adapters still return `unavailable` or `not_applicable` when their real evidence or declared capability is absent. No detector result is inferred from an HTTP status alone.
 - R0, R1, and headed Chromium R2 runners exist. The local Caddy target reports the HTTP protocol it observed for the egress-boundary connection. That value is explicitly not attributed to the worker. Worker TLS, HTTP/2/3 fingerprint, and JA4 evidence remain unavailable.
-- The minimum baseline is automated fixture traffic. It is not a production-human false-positive estimate.
+- The default baseline is automated fixture traffic. It is not a production-human false-positive estimate. Human-corpus reporting support exists, but the actual consented corpus and its review remain outstanding.
 - Docker and the local Caddy topology are validated. Podman is not installed on the validation host and remains unvalidated.
-- Signed manifests, finding replay, Web Bot Auth, model-driven cells, discovery, authenticated recorder flows, release diffs, SARIF, ZAP export, and public scorecards are later milestones.
+- Finding replay, signed manifests, local Web Bot Auth verification, model traces, discovery, non-MFA recorder replay, release diff, regression gates, SARIF, ZAP, and three adapter SDKs are implemented and locally exercised. External Web Bot Auth discovery, interactive MFA, production-human collection, third-party adapters, and public scorecards remain unavailable or gated.
 - Counsel review, design-partner completion, independent conformance, statistical review, and public benchmark gates remain outstanding.
 
 See [implementation status](docs/implementation-status.md), [scoring](SCORING.md), [security policy](SECURITY.md), [acceptable use](ACCEPTABLE_USE.md), and [contribution requirements](CONTRIBUTING.md).

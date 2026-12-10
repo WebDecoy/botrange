@@ -1,0 +1,30 @@
+{
+  "schema": "adapter-conformance.v1",
+  "declaration": {
+    "schema": "detector.v1",
+    "name": "conformance-fixture",
+    "version": "1.0.0",
+    "evidence_planes": ["target"],
+    "applicable_runtimes": ["R0", "R1", "R2"],
+    "applicable_oat": ["OAT-008", "OAT-011", "OAT-018"],
+    "supports_async": false,
+    "verdict_window_seconds": 0
+  },
+  "cases": [
+    {
+      "name": "observed automation",
+      "request": {"schema": "adapter-request.v1", "cell_id": "cell-observed", "runtime": "R0", "oat": ["OAT-018"], "status": 403},
+      "verdict": {"schema": "verdict.v1", "classification": "automation", "identity": "unresolved", "action": "block", "state": "observed", "reason": ""}
+    },
+    {
+      "name": "unsupported runtime",
+      "request": {"schema": "adapter-request.v1", "cell_id": "cell-na", "runtime": "R3", "oat": ["OAT-018"], "status": 200},
+      "verdict": {"schema": "verdict.v1", "classification": "unknown", "identity": "unresolved", "action": "unknown", "state": "not_applicable", "reason": "runtime is not declared by adapter"}
+    },
+    {
+      "name": "missing detector evidence",
+      "request": {"schema": "adapter-request.v1", "cell_id": "cell-unavailable", "runtime": "R0", "oat": ["OAT-011"], "status": 200},
+      "verdict": {"schema": "verdict.v1", "classification": "unknown", "identity": "unresolved", "action": "unknown", "state": "unavailable", "reason": "detector evidence was not supplied"}
+    }
+  ]
+}

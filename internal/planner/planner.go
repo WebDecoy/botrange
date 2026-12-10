@@ -16,6 +16,7 @@ import (
 
 	"github.com/webdecoy/botrange/internal/config"
 	"github.com/webdecoy/botrange/internal/model"
+	"github.com/webdecoy/botrange/internal/modelaction"
 )
 
 var postureRank = map[string]int{"observe": 0, "standard": 1, "aggressive": 2}
@@ -35,6 +36,15 @@ func Build(cfg model.Config, scenarios []model.Scenario, version string, now tim
 	normalized.Evidence.RedactHeaders = sortedUnique(cfg.Evidence.RedactHeaders)
 	normalized.Evidence.RedactQuery = sortedUnique(cfg.Evidence.RedactQuery)
 	normalized.Evidence.RedactSelectors = sortedUnique(cfg.Evidence.RedactSelectors)
+	var modelState *model.ModelState
+	if slices.Contains(controllers, "model") {
+		trace, data, traceErr := modelaction.Read(cfg.Model.ActionTraceFile)
+		if traceErr != nil {
+			return model.Manifest{}, fmt.Errorf("model action trace: %w", traceErr)
+		}
+		normalized.Model.ActionTraceSHA256 = modelaction.Hash(data)
+		modelState = &model.ModelState{Provider: cfg.Model.Provider, Name: cfg.Model.Name, SettingsDigest: digestMustJSON(cfg.Model.Settings), ActionTraceSHA256: normalized.Model.ActionTraceSHA256, ActionCount: len(trace.Actions)}
+	}
 	configBytes, err := json.Marshal(normalized)
 	if err != nil {
 		return model.Manifest{}, err
@@ -77,7 +87,8 @@ func Build(cfg model.Config, scenarios []model.Scenario, version string, now tim
 						}
 						cells = append(cells, model.Cell{
 							ID: hex.EncodeToString(sum[:12]), Kind: "attack", ScenarioID: s.ID, ScenarioVersion: s.Version,
-							OAT: slices.Clone(s.OAT), Runtime: runtimeID, Controller: controller, Identity: identity,
+							RouteSelector: s.Target.Selector,
+							OAT:           slices.Clone(s.OAT), Runtime: runtimeID, Controller: controller, Identity: identity,
 							Condition: condition, Posture: cfg.Posture, LabelMode: cfg.LabelMode,
 							ExpectedTrafficClass: "automation", Seed: binary.BigEndian.Uint64(sum[24:]),
 							Budget: config.EffectiveBudget(cfg.Budgets, s.Budgets), PlanState: state, PlanReason: reason,
@@ -114,7 +125,7 @@ func Build(cfg model.Config, scenarios []model.Scenario, version string, now tim
 		},
 		Target:   model.TargetState{Mode: cfg.Target.Mode, BaseURL: cfg.Target.BaseURL, Build: "unobserved", StateDigest: "unobserved"},
 		Detector: model.DetectorEnv{Adapter: cfg.Detector.Adapter, Version: "unobserved", ConfigDigest: digestMustJSON(cfg.Detector), Capabilities: []string{}, Options: cfg.Detector.Options},
-		Cells:    cells, EvidenceHashes: []model.NamedHash{},
+		Cells:    cells, EvidenceHashes: []model.NamedHash{}, Model: modelState,
 	}
 	return manifest, nil
 }
@@ -132,7 +143,7 @@ func baselineCells(cfg model.Config, s model.Scenario) []model.Cell {
 		condition := model.Condition{ID: item.stratum, PacingMillis: 500, Concurrency: 1, NetworkClass: "local", Fingerprint: "stable"}
 		key := strings.Join([]string{s.ID, fmt.Sprint(s.Version), item.stratum, item.runtime, item.identity}, "\x00")
 		sum := sha256.Sum256([]byte(key))
-		out = append(out, model.Cell{ID: hex.EncodeToString(sum[:12]), Kind: "baseline", CorpusStratum: item.stratum, ScenarioID: s.ID, ScenarioVersion: s.Version, OAT: slices.Clone(s.OAT), Runtime: item.runtime, Controller: "script", Identity: item.identity, Condition: condition, Posture: cfg.Posture, LabelMode: item.label, ExpectedTrafficClass: item.expected, Seed: binary.BigEndian.Uint64(sum[24:]), Budget: config.EffectiveBudget(cfg.Budgets, s.Budgets), PlanState: "planned"})
+		out = append(out, model.Cell{ID: hex.EncodeToString(sum[:12]), Kind: "baseline", CorpusStratum: item.stratum, ScenarioID: s.ID, ScenarioVersion: s.Version, RouteSelector: s.Target.Selector, OAT: slices.Clone(s.OAT), Runtime: item.runtime, Controller: "script", Identity: item.identity, Condition: condition, Posture: cfg.Posture, LabelMode: item.label, ExpectedTrafficClass: item.expected, Seed: binary.BigEndian.Uint64(sum[24:]), Budget: config.EffectiveBudget(cfg.Budgets, s.Budgets), PlanState: "planned"})
 	}
 	return out
 }

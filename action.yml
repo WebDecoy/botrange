@@ -1,0 +1,84 @@
+name: BotRange regression gate
+description: Evaluate a current BotRange report against an explicitly pinned comparable baseline without network access
+inputs:
+  baseline-manifest:
+    description: Repository-relative path to the baseline manifest
+    required: true
+  baseline-report:
+    description: Repository-relative path to the baseline report
+    required: true
+  baseline-sha256:
+    description: Exact SHA-256 of the pinned baseline manifest
+    required: true
+  current-manifest:
+    description: Repository-relative path to the current manifest
+    required: true
+  current-report:
+    description: Repository-relative path to the current report
+    required: true
+  image:
+    description: Optional BotRange image pinned by digest. When empty, build this exact checkout locally.
+    required: false
+    default: ""
+  classification-drop:
+    description: Minimum practical classification-rate drop
+    required: false
+    default: "0.10"
+  mitigation-drop:
+    description: Minimum practical mitigation-rate drop
+    required: false
+    default: "0.10"
+  false-positive-rise:
+    description: Minimum practical automated-baseline false-positive rise
+    required: false
+    default: "0.05"
+runs:
+  using: composite
+  steps:
+    - name: Validate inputs and select exact image
+      shell: bash
+      env:
+        BOTRANGE_IMAGE: ${{ inputs.image }}
+      run: |
+        set -euo pipefail
+        if [[ -n "$BOTRANGE_IMAGE" && "$BOTRANGE_IMAGE" != *@sha256:* ]]; then
+          echo "The image input must be pinned with @sha256:" >&2
+          exit 1
+        fi
+        if [[ -z "$BOTRANGE_IMAGE" ]]; then
+          BOTRANGE_IMAGE="botrange-ci:${GITHUB_SHA}"
+          docker build --pull=false --tag "$BOTRANGE_IMAGE" "$GITHUB_ACTION_PATH"
+        fi
+        echo "BOTRANGE_ACTION_IMAGE=$BOTRANGE_IMAGE" >> "$GITHUB_ENV"
+    - name: Evaluate pinned comparable reports
+      shell: bash
+      env:
+        BASELINE_MANIFEST: ${{ inputs.baseline-manifest }}
+        BASELINE_REPORT: ${{ inputs.baseline-report }}
+        BASELINE_SHA256: ${{ inputs.baseline-sha256 }}
+        CURRENT_MANIFEST: ${{ inputs.current-manifest }}
+        CURRENT_REPORT: ${{ inputs.current-report }}
+        CLASSIFICATION_DROP: ${{ inputs.classification-drop }}
+        MITIGATION_DROP: ${{ inputs.mitigation-drop }}
+        FALSE_POSITIVE_RISE: ${{ inputs.false-positive-rise }}
+      run: |
+        set -euo pipefail
+        output=$(mktemp)
+        trap 'unlink "$output"' EXIT
+        docker run --rm --network none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+          --user 65532:65532 -v "$GITHUB_WORKSPACE:/workspace:ro" \
+          "$BOTRANGE_ACTION_IMAGE" ci compare \
+          --baseline-manifest "/workspace/$BASELINE_MANIFEST" \
+          --baseline-report "/workspace/$BASELINE_REPORT" \
+          --baseline-sha256 "$BASELINE_SHA256" \
+          --current-manifest "/workspace/$CURRENT_MANIFEST" \
+          --current-report "/workspace/$CURRENT_REPORT" \
+          --classification-drop "$CLASSIFICATION_DROP" \
+          --mitigation-drop "$MITIGATION_DROP" \
+          --false-positive-rise "$FALSE_POSITIVE_RISE" | tee "$output"
+        {
+          echo '### BotRange regression gate'
+          echo '```json'
+          cat "$output"
+          echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"

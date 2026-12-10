@@ -1,0 +1,1 @@
+"""BotRange adapter SDK namespace."""

@@ -1,0 +1,32 @@
+{
+  "title": "BotRange local reference authentication",
+  "steps": [
+    {
+      "type": "setViewport",
+      "width": 1280,
+      "height": 720
+    },
+    {
+      "type": "navigate",
+      "url": "http://127.0.0.1:8787/login"
+    },
+    {
+      "type": "change",
+      "selectors": [["#username"]],
+      "value": "{{secret:BOTRANGE_AUTH_USERNAME}}"
+    },
+    {
+      "type": "change",
+      "selectors": [["#password"]],
+      "value": "{{secret:BOTRANGE_AUTH_PASSWORD}}"
+    },
+    {
+      "type": "click",
+      "selectors": [["#login-submit"]]
+    },
+    {
+      "type": "waitForElement",
+      "selectors": [["#auth-success"]]
+    }
+  ]
+}

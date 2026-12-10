@@ -1,0 +1,21 @@
+schema: scenario.v1
+kind: attack
+id: oat-001-carding
+version: 1
+title: Repeated checkout authorizations using the local synthetic payment token
+oat: [OAT-001]
+owasp: [API6:2023, ASVS-4.0.3-V11.1.3]
+safety_class: local-synthetic-payment-only
+min_posture: standard
+capture_bodies: false
+capabilities: [checkout-flow, synthetic-payment]
+target: {selector: synthetic-checkout}
+budgets: {requests: 20, bytes: 262144, mutations: 12, concurrency: 1, rate_per_second: 2, timeout_seconds: 30}
+runtimes: [R0, R1, R2]
+controllers: [script]
+identities: [undeclared]
+setup: [{action: reset-reference}]
+steps: [{action: synthetic-checkout, repeat: 6}]
+cleanup: [{action: reset-reference}]
+reset_assertion: no-synthetic-orders-remain
+pass: {classification: automation, actions: [challenge, throttle, block], within_requests: 5}

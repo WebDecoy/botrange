@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/webdecoy/botrange/internal/authflow"
+	"github.com/webdecoy/botrange/internal/discovery"
 	"github.com/webdecoy/botrange/internal/egress"
 	"github.com/webdecoy/botrange/internal/ocirun"
 	"github.com/webdecoy/botrange/internal/schemaio"
@@ -24,8 +26,66 @@ import (
 
 func newInternal() *cobra.Command {
 	root := &cobra.Command{Use: "internal", Hidden: true}
-	root.AddCommand(newInternalGateway(), newInternalWorker(), newInternalContainmentProbe(), newInternalUDPFixture(), newInternalResourceProbe(), newInternalBrowserDecompressionProbe(), newInternalValidateArtifact())
+	root.AddCommand(newInternalGateway(), newInternalWorker(), newInternalDiscovery(), newInternalAuthReplay(), newInternalContainmentProbe(), newInternalUDPFixture(), newInternalResourceProbe(), newInternalBrowserDecompressionProbe(), newInternalValidateArtifact())
 	return root
+}
+
+func newInternalAuthReplay() *cobra.Command {
+	var inputPath, recordingPath, outputPath string
+	cmd := &cobra.Command{Use: "auth-replay", Hidden: true, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		data, err := os.ReadFile(inputPath)
+		if err != nil {
+			return err
+		}
+		var input authflow.Input
+		if err := json.Unmarshal(data, &input); err != nil {
+			return err
+		}
+		recording, _, err := authflow.Read(recordingPath, input.PublicOrigin)
+		if err != nil {
+			return err
+		}
+		result, err := authflow.Replay(cmd.Context(), recording, input)
+		if err != nil {
+			return err
+		}
+		resultData, err := json.MarshalIndent(result, "", "  ")
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(outputPath, append(resultData, '\n'), 0o640)
+	}}
+	cmd.Flags().StringVar(&inputPath, "input", "", "authentication worker input JSON")
+	cmd.Flags().StringVar(&recordingPath, "recording", "", "sanitized Chrome Recorder JSON")
+	cmd.Flags().StringVar(&outputPath, "output", "", "authentication replay result")
+	_ = cmd.MarkFlagRequired("input")
+	_ = cmd.MarkFlagRequired("recording")
+	_ = cmd.MarkFlagRequired("output")
+	return cmd
+}
+
+func newInternalDiscovery() *cobra.Command {
+	var inputPath, outputPath string
+	cmd := &cobra.Command{Use: "discovery", Hidden: true, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		data, err := os.ReadFile(inputPath)
+		if err != nil {
+			return err
+		}
+		var input discovery.Input
+		if err := json.Unmarshal(data, &input); err != nil {
+			return err
+		}
+		doc, err := discovery.Crawl(cmd.Context(), input)
+		if err != nil {
+			return err
+		}
+		return discovery.Write(outputPath, doc)
+	}}
+	cmd.Flags().StringVar(&inputPath, "input", "", "discovery input JSON")
+	cmd.Flags().StringVar(&outputPath, "output", "", "discovery output JSON")
+	_ = cmd.MarkFlagRequired("input")
+	_ = cmd.MarkFlagRequired("output")
+	return cmd
 }
 
 func newInternalBrowserDecompressionProbe() *cobra.Command {

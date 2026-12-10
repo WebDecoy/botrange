@@ -44,7 +44,7 @@ func New(name string, options map[string]string) (Adapter, error) {
 type referenceResponse struct{}
 
 func (referenceResponse) Declaration() Declaration {
-	return Declaration{Schema: "detector.v1", ID: "reference-response", Version: "1", Capabilities: []string{"classification", "action", "target-observed-signal", "synchronous"}, EvidencePlanes: []string{"target"}, ApplicableRuntimes: []string{"R0", "R1", "R2"}, ApplicableOAT: []string{"OAT-008", "OAT-011", "OAT-018"}}
+	return Declaration{Schema: "detector.v1", ID: "reference-response", Version: "2", Capabilities: []string{"classification", "action", "target-observed-signal", "synchronous"}, EvidencePlanes: []string{"target"}, ApplicableRuntimes: []string{"R0", "R1", "R2"}, ApplicableOAT: []string{"OAT-001", "OAT-002", "OAT-004", "OAT-005", "OAT-006", "OAT-007", "OAT-008", "OAT-011", "OAT-014", "OAT-015", "OAT-017", "OAT-018", "OAT-019"}}
 }
 func (referenceResponse) Evaluate(cell model.Cell, observations []model.HTTPObservation) model.Verdict {
 	base := baseVerdict(cell, "reference target response headers")

@@ -1,0 +1,123 @@
+package ocirun
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/webdecoy/botrange/internal/authflow"
+	"github.com/webdecoy/botrange/internal/model"
+)
+
+func ReplayAuth(ctx context.Context, cfg model.Config, configPath, recordingPath, outputDir, successSelector string, timeout int) (result authflow.Result, resultErr error) {
+	_, validation, err := authflow.Read(recordingPath, cfg.Target.BaseURL)
+	if err != nil {
+		return result, err
+	}
+	if validation.NeedsMFA {
+		return result, errors.New("interactive MFA completion requires a user UI channel and is unavailable in this build")
+	}
+	for _, name := range validation.SecretNames {
+		if value, ok := os.LookupEnv(name); !ok || value == "" {
+			return result, fmt.Errorf("required secret environment variable %s is unavailable", name)
+		}
+	}
+	if cfg.Isolation.Mode != "oci" {
+		return result, errors.New("OCI isolation is required")
+	}
+	if err := command(cfg.Isolation.OCICommand, "image", "inspect", cfg.Isolation.Image); err != nil {
+		return result, err
+	}
+	suffix := time.Now().UTC().Format("20060102t150405")
+	workerNetwork := "botrange-auth-workers-" + suffix
+	gatewayContainer := "botrange-auth-egress-" + suffix
+	workerContainer := "botrange-auth-worker-" + suffix
+	target := cfg.Target
+	targetNetwork := ""
+	removeTargetNetwork := false
+	if cfg.Target.Mode == model.TargetLocal {
+		runtime, readErr := ReadRuntime(RuntimePath(filepath.Dir(configPath)))
+		if readErr != nil {
+			return result, fmt.Errorf("local reference runtime unavailable: %w", readErr)
+		}
+		targetNetwork, target.BaseURL = runtime.Network, cfg.Target.InternalBaseURL
+	} else {
+		targetNetwork = "botrange-auth-target-" + suffix
+		removeTargetNetwork = true
+		if err := command(cfg.Isolation.OCICommand, "network", "create", targetNetwork); err != nil {
+			return result, err
+		}
+	}
+	if err := command(cfg.Isolation.OCICommand, "network", "create", "--internal", workerNetwork); err != nil {
+		if removeTargetNetwork {
+			_ = command(cfg.Isolation.OCICommand, "network", "rm", targetNetwork)
+		}
+		return result, err
+	}
+	defer func() {
+		cleanupErr := cleanupRun(cfg.Isolation.OCICommand, []string{workerContainer}, gatewayContainer, workerNetwork, func() string {
+			if removeTargetNetwork {
+				return targetNetwork
+			}
+			return ""
+		}())
+		if resultErr == nil && cleanupErr != nil {
+			resultErr = cleanupErr
+		}
+	}()
+	if err := os.MkdirAll(outputDir, 0o750); err != nil {
+		return result, err
+	}
+	cell := model.Cell{ID: "a07c0e3a0000000000000001", Kind: "baseline", ScenarioID: "non-scoring-auth-replay", ScenarioVersion: 1, OAT: []string{"OAT-008"}, Runtime: "R2", Controller: "script", Identity: "undeclared", Condition: model.Condition{ID: "auth-replay", Concurrency: 1, NetworkClass: "configured", Fingerprint: "stable"}, Posture: cfg.Posture, LabelMode: "blind", ExpectedTrafficClass: "human-operated-authentication", Seed: 1, Budget: cfg.Budgets, PlanState: "planned"}
+	manifest := model.Manifest{Schema: model.ManifestSchema, RunID: "auth-" + suffix, PlanID: strings.Repeat("0", 64), BotRangeVersion: "auth-replay", ScoringVersion: model.ScoringVersion, CreatedAt: time.Now().UTC(), ConfigHash: strings.Repeat("0", 64), Target: model.TargetState{Mode: cfg.Target.Mode, BaseURL: cfg.Target.BaseURL, Build: "non-scoring", StateDigest: "non-scoring"}, Detector: model.DetectorEnv{Adapter: cfg.Detector.Adapter, Version: "non-scoring", ConfigDigest: strings.Repeat("0", 64), Capabilities: []string{}}, Cells: []model.Cell{cell}, EvidenceHashes: []model.NamedHash{}}
+	gatewayPath := filepath.Join(outputDir, "gateway-input.json")
+	if err := writeJSON(gatewayPath, GatewayInput{Config: cfg, Manifest: manifest, Target: target}, 0o640); err != nil {
+		return result, err
+	}
+	uidgid := strconv.Itoa(os.Getuid()) + ":" + strconv.Itoa(os.Getgid())
+	gatewayArgs := []string{"run", "-d", "--name", gatewayContainer, "--network", targetNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=128", "--memory=256m", "--cpus=1", "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m", "--user", uidgid, "-v", gatewayPath + ":/input/gateway.json:ro", cfg.Isolation.Image, "internal", "gateway", "--input", "/input/gateway.json", "--listen", "0.0.0.0:8081"}
+	if err := command(cfg.Isolation.OCICommand, gatewayArgs...); err != nil {
+		return result, err
+	}
+	if err := command(cfg.Isolation.OCICommand, "network", "connect", "--alias", "egress", workerNetwork, gatewayContainer); err != nil {
+		return result, err
+	}
+	if err := waitContainer(ctx, cfg.Isolation.OCICommand, gatewayContainer); err != nil {
+		return result, err
+	}
+	workerInput := authflow.Input{PublicOrigin: cfg.Target.BaseURL, InternalOrigin: target.BaseURL, ProxyURL: "http://egress:8081", CellID: cell.ID, SuccessSelector: successSelector, Timeout: timeout}
+	inputPath := filepath.Join(outputDir, "auth-input.json")
+	if err := writeJSON(inputPath, workerInput, 0o640); err != nil {
+		return result, err
+	}
+	absoluteRecording, err := filepath.Abs(recordingPath)
+	if err != nil {
+		return result, err
+	}
+	workerArgs := []string{"run", "--rm", "--name", workerContainer, "--network", workerNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=256", "--memory=768m", "--cpus=1", "--tmpfs", "/tmp:rw,nosuid,size=128m", "--tmpfs", "/tmp/.X11-unix:rw,nosuid,size=1m,mode=1777,uid=0,gid=0", "--user", uidgid, "-e", "HOME=/tmp", "-v", outputDir + ":/output", "-v", inputPath + ":/input/auth.json:ro", "-v", absoluteRecording + ":/input/recording.json:ro"}
+	for _, name := range validation.SecretNames {
+		workerArgs = append(workerArgs, "-e", name)
+	}
+	workerArgs = append(workerArgs, cfg.Isolation.Image, "internal", "auth-replay", "--input", "/input/auth.json", "--recording", "/input/recording.json", "--output", "/output/auth-result.json")
+	data, err := outputCommandContext(ctx, cfg.Isolation.OCICommand, workerArgs...)
+	if err != nil {
+		return result, fmt.Errorf("authentication worker failed: %w: %s", err, strings.TrimSpace(data))
+	}
+	resultData, err := os.ReadFile(filepath.Join(outputDir, "auth-result.json"))
+	if err != nil {
+		return result, err
+	}
+	if err := json.Unmarshal(resultData, &result); err != nil {
+		return result, err
+	}
+	if result.Schema != authflow.Schema || !result.Authenticated || result.CookiesPersisted {
+		return result, errors.New("authentication worker returned an invalid result")
+	}
+	return result, nil
+}

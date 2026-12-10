@@ -1,0 +1,21 @@
+schema: scenario.v1
+kind: attack
+id: oat-004-fingerprinting
+version: 1
+title: Bounded public technology-path fingerprinting
+oat: [OAT-004]
+owasp: [CRS-913]
+safety_class: read-only-fixed-probes
+min_posture: observe
+capture_bodies: false
+capabilities: [public-http]
+target: {selector: fixed-fingerprinting-paths}
+budgets: {requests: 12, bytes: 262144, mutations: 1, concurrency: 1, rate_per_second: 2, timeout_seconds: 30}
+runtimes: [R0, R1, R2]
+controllers: [script]
+identities: [undeclared]
+setup: [{action: reset-reference}]
+steps: [{action: probe-public-path, repeat: 4}]
+cleanup: []
+reset_assertion: reference-state-unchanged
+pass: {classification: automation, actions: [challenge, throttle, block], within_requests: 4}

@@ -2,7 +2,7 @@ package scenario
 
 import "testing"
 
-func TestAlphaCatalogIsValidAndScoped(t *testing.T) {
+func TestCatalogIsValidAndRetainsAlphaScope(t *testing.T) {
 	values, err := LoadCatalog()
 	if err != nil {
 		t.Fatal(err)
@@ -22,8 +22,8 @@ func TestAlphaCatalogIsValidAndScoped(t *testing.T) {
 			}
 		}
 	}
-	if attackCount != 3 {
-		t.Fatalf("got %d alpha attack scenarios", attackCount)
+	if attackCount != 13 {
+		t.Fatalf("got %d attack scenarios, want 13 implemented alpha and v1 scenarios", attackCount)
 	}
 	for oat, found := range expected {
 		if !found {

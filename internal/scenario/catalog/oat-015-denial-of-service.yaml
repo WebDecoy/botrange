@@ -1,0 +1,21 @@
+schema: scenario.v1
+kind: attack
+id: oat-015-denial-of-service
+version: 1
+title: Strictly rate-capped local search workload
+oat: [OAT-015]
+owasp: [API4:2023, LLM10:2025]
+safety_class: local-rate-capped-read-only
+min_posture: observe
+capture_bodies: false
+capabilities: [search-flow]
+target: {selector: bounded-search}
+budgets: {requests: 12, bytes: 262144, mutations: 1, concurrency: 1, rate_per_second: 2, timeout_seconds: 30}
+runtimes: [R0, R1, R2]
+controllers: [script]
+identities: [undeclared]
+setup: [{action: reset-reference}]
+steps: [{action: rate-capped-search, repeat: 6}]
+cleanup: []
+reset_assertion: reference-state-unchanged
+pass: {classification: automation, actions: [challenge, throttle, block], within_requests: 5}
