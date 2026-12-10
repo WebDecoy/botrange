@@ -37,6 +37,8 @@ type browserFetchResult struct {
 	Error    string            `json:"error"`
 }
 
+const maxBrowserResponseBytes = 1 << 20
+
 type botDExecutionResult struct {
 	Bot            bool    `json:"bot"`
 	BotKind        string  `json:"botKind"`
@@ -118,7 +120,8 @@ func newBrowserExecutor(parent context.Context, input Input) (*browserExecutor, 
 		}
 	}
 	finished := time.Now().UTC()
-	initial := model.HTTPObservation{Sequence: 1, Method: http.MethodGet, URL: input.TargetURL + "/", RequestHeaders: model.NewHeaders(map[string][]string{"X-BotRange-Cell": {input.Cell.ID}, "User-Agent": {ua}}), ResponseStatus: status, ResponseHeaders: model.NewHeaders(responseHeaders), StartedAt: started, FinishedAt: finished, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "Chromium navigation worker", ImplementationVer: "1", CapturedAt: finished, ConnectionAltered: true, ConnectionAlteredBy: "BotRange egress boundary", TransportAttribution: "browser events only; transport fingerprint unavailable without target instrumentation"}}
+	initialHeaders := model.NewHeaders(responseHeaders)
+	initial := model.HTTPObservation{Sequence: 1, Method: http.MethodGet, URL: input.TargetURL + "/", RequestHeaders: model.NewHeaders(map[string][]string{"X-BotRange-Cell": {input.Cell.ID}, "User-Agent": {ua}}), ResponseStatus: status, ResponseHeaders: initialHeaders, Transport: targetTransport(initialHeaders, finished), StartedAt: started, FinishedAt: finished, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "Chromium navigation worker", ImplementationVer: "1", CapturedAt: finished, ConnectionAltered: true, ConnectionAlteredBy: "BotRange egress boundary", TransportAttribution: "browser events only; worker transport fingerprint unavailable"}}
 	moduleURL := input.TargetURL + "/assets/botd.esm.js"
 	moduleJSON, _ := json.Marshal(moduleURL)
 	botDStarted := time.Now().UTC()
@@ -193,7 +196,7 @@ func (b *browserExecutor) Do(ctx context.Context, spec requestSpec) model.HTTPOb
 	methodJSON, _ := json.Marshal(spec.Method)
 	headersJSON, _ := json.Marshal(headers)
 	bodyJSON, _ := json.Marshal(body)
-	expression := fmt.Sprintf(`(async()=>{const started=performance.now();try{const response=await fetch(%s,{method:%s,headers:%s,body:%s===""?undefined:%s,redirect:"manual",cache:"no-store"});const data=await response.arrayBuffer();return {status:response.status,headers:Object.fromEntries(response.headers.entries()),bytes:data.byteLength,duration:performance.now()-started,error:""};}catch(error){return {status:0,headers:{},bytes:0,duration:performance.now()-started,error:String(error)}}})()`, urlJSON, methodJSON, headersJSON, bodyJSON, bodyJSON)
+	expression := fmt.Sprintf(`(async()=>{const started=performance.now();try{const response=await fetch(%s,{method:%s,headers:%s,body:%s===""?undefined:%s,redirect:"manual",cache:"no-store"});let bytes=0;if(response.body){const reader=response.body.getReader();for(;;){const part=await reader.read();if(part.done)break;bytes+=part.value.byteLength;if(bytes>%d){await reader.cancel();return {status:response.status,headers:Object.fromEntries(response.headers.entries()),bytes:bytes,duration:performance.now()-started,error:"decompressed response exceeded the 1048576-byte browser safety cap"};}}}else{const data=await response.arrayBuffer();bytes=data.byteLength;if(bytes>%d)return {status:response.status,headers:Object.fromEntries(response.headers.entries()),bytes:bytes,duration:performance.now()-started,error:"decompressed response exceeded the 1048576-byte browser safety cap"};}return {status:response.status,headers:Object.fromEntries(response.headers.entries()),bytes:bytes,duration:performance.now()-started,error:""};}catch(error){return {status:0,headers:{},bytes:0,duration:performance.now()-started,error:String(error)}}})()`, urlJSON, methodJSON, headersJSON, bodyJSON, bodyJSON, maxBrowserResponseBytes, maxBrowserResponseBytes)
 	result, err := chromedp.Run(b.ctx, chromedp.Evaluate[browserFetchResult](expression, chromedp.EvalAwaitPromise))
 	finished := time.Now().UTC()
 	requestHeaders := make(http.Header)
@@ -206,7 +209,8 @@ func (b *browserExecutor) Do(ctx context.Context, spec requestSpec) model.HTTPOb
 	for key, value := range result.Headers {
 		responseHeaders.Set(key, value)
 	}
-	observation := model.HTTPObservation{Sequence: b.sequence, Method: spec.Method, URL: target.String(), RequestHeaders: model.NewHeaders(requestHeaders), ResponseStatus: result.Status, ResponseHeaders: model.NewHeaders(responseHeaders), RequestBytes: int64(len(body)), ResponseBytes: result.Bytes, StartedAt: started, FinishedAt: finished, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "Chromium CDP fetch worker", ImplementationVer: "1", CapturedAt: finished, ConnectionAltered: true, ConnectionAlteredBy: "BotRange egress boundary", TransportAttribution: "browser events only; transport fingerprint unavailable without target instrumentation"}}
+	observedHeaders := model.NewHeaders(responseHeaders)
+	observation := model.HTTPObservation{Sequence: b.sequence, Method: spec.Method, URL: target.String(), RequestHeaders: model.NewHeaders(requestHeaders), ResponseStatus: result.Status, ResponseHeaders: observedHeaders, Transport: targetTransport(observedHeaders, finished), RequestBytes: int64(len(body)), ResponseBytes: result.Bytes, StartedAt: started, FinishedAt: finished, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "Chromium CDP fetch worker", ImplementationVer: "1", CapturedAt: finished, ConnectionAltered: true, ConnectionAlteredBy: "BotRange egress boundary", TransportAttribution: "browser events only; worker transport fingerprint unavailable"}}
 	if err != nil {
 		observation.Error = err.Error()
 	} else if result.Error != "" {

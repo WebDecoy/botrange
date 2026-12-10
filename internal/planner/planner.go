@@ -113,7 +113,7 @@ func Build(cfg model.Config, scenarios []model.Scenario, version string, now tim
 			WorkerImage: cfg.Isolation.Image, Concurrency: cfg.Budgets.Concurrency, CorpusHashes: corpusHashes,
 		},
 		Target:   model.TargetState{Mode: cfg.Target.Mode, BaseURL: cfg.Target.BaseURL, Build: "unobserved", StateDigest: "unobserved"},
-		Detector: model.DetectorEnv{Adapter: cfg.Detector.Adapter, Version: "unobserved", ConfigDigest: digestMustJSON(cfg.Detector), Options: cfg.Detector.Options},
+		Detector: model.DetectorEnv{Adapter: cfg.Detector.Adapter, Version: "unobserved", ConfigDigest: digestMustJSON(cfg.Detector), Capabilities: []string{}, Options: cfg.Detector.Options},
 		Cells:    cells, EvidenceHashes: []model.NamedHash{},
 	}
 	return manifest, nil

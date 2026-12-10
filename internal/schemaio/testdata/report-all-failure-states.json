@@ -1,0 +1,12 @@
+{
+  "schema":"report.v1",
+  "run_id":"20260101T000000Z-000000000000",
+  "plan_id":"0000000000000000000000000000000000000000000000000000000000000000",
+  "generated_at":"2026-01-01T00:00:02Z",
+  "scoring_version":"0.1.0-alpha.1",
+  "coverage":{"planned":7,"executed":6,"observed":0,"unavailable":1,"not_applicable":1,"skipped":1,"adapter_error":1,"target_error":1,"invalid_run":1,"missing":1},
+  "oat_metrics":[{"oat":"OAT-018","coverage":{"planned":7,"executed":6,"observed":0,"unavailable":1,"not_applicable":1,"skipped":1,"adapter_error":1,"target_error":1,"invalid_run":1,"missing":1},"classification_rate":{"state":"unavailable","numerator":0,"denominator":0,"minimum_samples":3,"reason":"denominator below published minimum sample count"},"mitigation_rate":{"state":"unavailable","numerator":0,"denominator":0,"minimum_samples":3,"reason":"denominator below published minimum sample count"},"business_effects":{}}],
+  "legitimate_baseline":{"corpus":"fixture","limitation":"fixture only","false_positive_rate":{"state":"unavailable","numerator":0,"denominator":0,"minimum_samples":3,"reason":"denominator below published minimum sample count"},"by_stratum":{}},
+  "findings":[],
+  "limitations":["Golden fixture covers unavailable, not applicable, skipped, adapter error, target error, invalid run, and missing coverage without converting any to a miss or pass."]
+}

@@ -1,6 +1,7 @@
 package reference
 
 import (
+	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -20,8 +21,11 @@ import (
 	"github.com/corazawaf/coraza/v3"
 )
 
-const BuildVersion = "reference.v1"
+const BuildVersion = "reference.v2"
 const BotDVersion = "2.0.0"
+const CaddyVersion = "2.11.9"
+const CorazaCaddyVersion = "2.6.2"
+const CaddyCRSVersion = "4.25.0"
 
 type Server struct {
 	mu       sync.Mutex
@@ -31,6 +35,7 @@ type Server struct {
 	log      *slog.Logger
 	waf      coraza.WAF
 	botD     []byte
+	topology string
 }
 
 func New(log *slog.Logger) (*Server, error) {
@@ -46,7 +51,21 @@ func New(log *slog.Logger) (*Server, error) {
 	if readErr != nil && !errors.Is(readErr, os.ErrNotExist) {
 		return nil, fmt.Errorf("read BotD asset: %w", readErr)
 	}
-	return &Server{requests: map[string][]time.Time{}, accounts: map[string]string{}, log: log, waf: waf, botD: botD}, nil
+	return &Server{requests: map[string][]time.Time{}, accounts: map[string]string{}, log: log, waf: waf, botD: botD, topology: "embedded-coraza-test-server"}, nil
+}
+
+// NewBackend creates the application backend used only behind the pinned
+// Caddy and Coraza reference stack. It deliberately does not run a second WAF.
+func NewBackend(log *slog.Logger) (*Server, error) {
+	assetPath := os.Getenv("BOTRANGE_BOTD_ASSET")
+	if assetPath == "" {
+		assetPath = "/usr/share/botrange/botd.esm.js"
+	}
+	botD, err := os.ReadFile(assetPath)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("read BotD asset: %w", err)
+	}
+	return &Server{requests: map[string][]time.Time{}, accounts: map[string]string{}, log: log, botD: botD, topology: "caddy-coraza"}, nil
 }
 
 func (s *Server) Handler() http.Handler {
@@ -63,7 +82,23 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /assets/botd.esm.js", s.botDAsset)
 	mux.HandleFunc("POST /_botrange/reset", s.reset)
 	mux.HandleFunc("GET /_botrange/state", s.state)
-	return s.coraza(s.instrument(mux))
+	mux.HandleFunc("GET /_botrange/conformance/oversized-gzip", s.oversizedGzip)
+	handler := s.instrument(mux)
+	if s.waf != nil {
+		return s.coraza(handler)
+	}
+	return handler
+}
+
+func (s *Server) oversizedGzip(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Encoding", "gzip")
+	compressed := gzip.NewWriter(w)
+	chunk := strings.Repeat("A", 32<<10)
+	for i := 0; i < 64; i++ {
+		_, _ = compressed.Write([]byte(chunk))
+	}
+	_ = compressed.Close()
 }
 
 func (s *Server) instrument(next http.Handler) http.Handler {
@@ -131,7 +166,11 @@ func (s *Server) observe(r *http.Request) (classification, action string, score 
 }
 
 func (s *Server) health(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "build": BuildVersion, "botd_version": BotDVersion, "botd_available": len(s.botD) > 0, "coraza_version": corazaconf.Version, "crs_version": crs.Version})
+	corazaVersion, crsVersion, caddyVersion, pluginVersion := corazaconf.Version, crs.Version, "", ""
+	if s.topology == "caddy-coraza" {
+		corazaVersion, crsVersion, caddyVersion, pluginVersion = "3.8.1", CaddyCRSVersion, CaddyVersion, CorazaCaddyVersion
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "build": BuildVersion, "topology": s.topology, "botd_version": BotDVersion, "botd_available": len(s.botD) > 0, "caddy_version": caddyVersion, "coraza_caddy_version": pluginVersion, "coraza_version": corazaVersion, "crs_version": crsVersion})
 }
 
 func (s *Server) botDAsset(w http.ResponseWriter, _ *http.Request) {

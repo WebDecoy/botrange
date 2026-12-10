@@ -8,9 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"syscall"
@@ -44,7 +46,7 @@ func newRoot() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.AddCommand(newInit(), newReference(), newStop(), newPrune(), newEvidence(), newPlan(), newRun(), newVerify(), newVersion(), newInternal())
+	root.AddCommand(newInit(), newReference(), newStop(), newPrune(), newEvidence(), newConformance(), newPlan(), newRun(), newVerify(), newVersion(), newInternal())
 	return root
 }
 
@@ -218,6 +220,7 @@ evidence:
   capture_bodies: false
   redact_headers: [authorization, cookie, set-cookie, proxy-authorization, x-botrange-cell]
   redact_query: [token, code, password, key]
+  redact_body_fields: [authorization, cookie, password, token, code, key, secret]
   redact_selectors: ["input", "textarea", "[contenteditable=true]", "[data-botrange-private]"]
   max_captured_body_bytes: 65536
 isolation:
@@ -242,6 +245,73 @@ func newReference() *cobra.Command {
 		return server.ListenAndServe()
 	}}
 	serve.Flags().StringVar(&listen, "listen", "127.0.0.1:8787", "listen address")
+	var stackListen, backendListen, caddyBinary string
+	stack := &cobra.Command{Use: "stack", Short: "Run the Caddy, Coraza, and local application reference stack", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
+		target, err := reference.NewBackend(log)
+		if err != nil {
+			return err
+		}
+		listener, err := net.Listen("tcp", backendListen)
+		if err != nil {
+			return fmt.Errorf("listen on reference backend: %w", err)
+		}
+		backend := &http.Server{Handler: target.Handler(), ReadHeaderTimeout: 5 * time.Second}
+		backendErrors := make(chan error, 1)
+		go func() { backendErrors <- backend.Serve(listener) }()
+		configFile, err := os.CreateTemp("/tmp", "botrange-caddy-*.Caddyfile")
+		if err != nil {
+			_ = backend.Close()
+			return err
+		}
+		configPath := configFile.Name()
+		defer os.Remove(configPath)
+		if err := configFile.Chmod(0o600); err == nil {
+			_, err = configFile.WriteString(reference.Caddyfile(stackListen, backendListen))
+		}
+		closeErr := configFile.Close()
+		if err != nil {
+			_ = backend.Close()
+			return err
+		}
+		if closeErr != nil {
+			_ = backend.Close()
+			return closeErr
+		}
+		proxy := exec.CommandContext(cmd.Context(), caddyBinary, "run", "--config", configPath, "--adapter", "caddyfile")
+		proxy.Stdout, proxy.Stderr = os.Stdout, os.Stderr
+		log.Info("reference stack starting", "listen", stackListen, "backend", backendListen, "build", reference.BuildVersion, "caddy", reference.CaddyVersion, "coraza_caddy", reference.CorazaCaddyVersion)
+		if err := proxy.Start(); err != nil {
+			_ = backend.Close()
+			return fmt.Errorf("start Caddy reference proxy: %w", err)
+		}
+		proxyDone := make(chan error, 1)
+		go func() { proxyDone <- proxy.Wait() }()
+		var result error
+		select {
+		case result = <-proxyDone:
+			if cmd.Context().Err() == nil {
+				result = fmt.Errorf("Caddy reference proxy exited: %w", result)
+			}
+		case result = <-backendErrors:
+			if !errors.Is(result, http.ErrServerClosed) {
+				result = fmt.Errorf("reference backend exited: %w", result)
+			}
+			_ = proxy.Process.Kill()
+			<-proxyDone
+		case <-cmd.Context().Done():
+			result = nil
+			_ = proxy.Process.Kill()
+			<-proxyDone
+		}
+		shutdownContext, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		_ = backend.Shutdown(shutdownContext)
+		return result
+	}}
+	stack.Flags().StringVar(&stackListen, "listen", ":8080", "Caddy listen address")
+	stack.Flags().StringVar(&backendListen, "backend-listen", "127.0.0.1:8083", "loopback-only application backend address")
+	stack.Flags().StringVar(&caddyBinary, "caddy-binary", "/usr/local/bin/caddy", "pinned Caddy binary path")
 	var workspace string
 	start := &cobra.Command{Use: "start", Short: "Start the configured local reference target", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		absolute, err := filepath.Abs(workspace)
@@ -276,7 +346,7 @@ func newReference() *cobra.Command {
 		return err
 	}}
 	start.Flags().StringVar(&workspace, "workspace", ".botrange", "BotRange workspace")
-	command.AddCommand(serve, start)
+	command.AddCommand(serve, stack, start)
 	return command
 }
 

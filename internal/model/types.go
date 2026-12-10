@@ -92,6 +92,7 @@ type EvidenceConfig struct {
 	CaptureBodies       bool     `yaml:"capture_bodies" json:"capture_bodies"`
 	RedactHeaders       []string `yaml:"redact_headers" json:"redact_headers"`
 	RedactQuery         []string `yaml:"redact_query" json:"redact_query"`
+	RedactBodyFields    []string `yaml:"redact_body_fields" json:"redact_body_fields"`
 	RedactSelectors     []string `yaml:"redact_selectors" json:"redact_selectors"`
 	MaxCapturedBodyByte int64    `yaml:"max_captured_body_bytes" json:"max_captured_body_bytes"`
 }
@@ -123,6 +124,7 @@ type Scenario struct {
 	Cleanup        []Step         `yaml:"cleanup" json:"cleanup"`
 	ResetAssertion string         `yaml:"reset_assertion" json:"reset_assertion"`
 	Pass           PassCriteria   `yaml:"pass" json:"pass"`
+	CaptureBodies  bool           `yaml:"capture_bodies" json:"capture_bodies"`
 }
 
 type ScenarioTarget struct {
@@ -281,19 +283,40 @@ type EvidenceSummary struct {
 }
 
 type HTTPObservation struct {
-	Sequence        int              `json:"sequence"`
-	Method          string           `json:"method"`
-	URL             string           `json:"url"`
-	RequestHeaders  Headers          `json:"request_headers"`
-	ResponseStatus  int              `json:"response_status"`
-	ResponseHeaders Headers          `json:"response_headers"`
-	RequestBytes    int64            `json:"request_bytes"`
-	ResponseBytes   int64            `json:"response_bytes"`
-	StartedAt       time.Time        `json:"started_at"`
-	FinishedAt      time.Time        `json:"finished_at"`
-	Error           string           `json:"error,omitempty"`
-	Provenance      Provenance       `json:"provenance"`
-	DetectorSignals []DetectorSignal `json:"detector_signals,omitempty"`
+	Sequence        int                   `json:"sequence"`
+	Method          string                `json:"method"`
+	URL             string                `json:"url"`
+	RequestHeaders  Headers               `json:"request_headers"`
+	ResponseStatus  int                   `json:"response_status"`
+	ResponseHeaders Headers               `json:"response_headers"`
+	RequestBytes    int64                 `json:"request_bytes"`
+	ResponseBytes   int64                 `json:"response_bytes"`
+	RequestBody     *CapturedBody         `json:"request_body,omitempty"`
+	ResponseBody    *CapturedBody         `json:"response_body,omitempty"`
+	Transport       *TransportObservation `json:"transport,omitempty"`
+	StartedAt       time.Time             `json:"started_at"`
+	FinishedAt      time.Time             `json:"finished_at"`
+	Error           string                `json:"error,omitempty"`
+	Provenance      Provenance            `json:"provenance"`
+	DetectorSignals []DetectorSignal      `json:"detector_signals,omitempty"`
+}
+
+type TransportObservation struct {
+	HTTPProtocol string     `json:"http_protocol,omitempty"`
+	TLSVersion   string     `json:"tls_version,omitempty"`
+	TLSCipher    string     `json:"tls_cipher,omitempty"`
+	JA4          string     `json:"ja4,omitempty"`
+	Subject      string     `json:"subject"`
+	Provenance   Provenance `json:"provenance"`
+}
+
+type CapturedBody struct {
+	ContentType   string `json:"content_type"`
+	Text          string `json:"text,omitempty"`
+	Bytes         int64  `json:"bytes"`
+	Truncated     bool   `json:"truncated"`
+	Redacted      bool   `json:"redacted"`
+	OmittedReason string `json:"omitted_reason,omitempty"`
 }
 
 type DetectorSignal struct {

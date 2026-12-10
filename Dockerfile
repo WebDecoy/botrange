@@ -1,10 +1,17 @@
 # syntax=docker/dockerfile:1.7
-FROM golang:1.25-bookworm@sha256:3b4a11519ad929d1e1d261a12cff056f0c85b735253d7d861346b9c6f8b36437 AS build
+FROM golang:1.27-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/botrange ./cmd/botrange
+
+FROM golang:1.27-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f AS caddy-build
+WORKDIR /src
+COPY tools/caddy/go.mod tools/caddy/go.sum ./
+RUN go mod download
+COPY tools/caddy/main.go ./
+RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/caddy .
 
 FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS botd
 RUN apt-get update \
@@ -22,6 +29,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates chromium fonts-liberation xvfb \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /out/botrange /usr/local/bin/botrange
+COPY --from=caddy-build /out/caddy /usr/local/bin/caddy
 COPY --from=botd /tmp/botd/dist/botd.esm.js /usr/share/botrange/botd.esm.js
 COPY --from=botd /tmp/botd/LICENSE /usr/share/licenses/botd/LICENSE
 ENTRYPOINT ["/usr/local/bin/botrange"]

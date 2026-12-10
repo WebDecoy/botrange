@@ -37,7 +37,7 @@ bin/botrange stop
 
 Reports are written below `.botrange/runs/<run-id>/` as `report.json` and a single-file offline `report.html`. Every finding has a redacted shareable bundle and an AES-256-GCM encrypted private bundle.
 
-Browser cells also write a redacted HAR 1.2 file with bodies excluded by default. Screenshots are captured only after the configured DOM selectors are masked, then hashed into the manifest. Restart an existing local workspace with `bin/botrange reference start`. Apply the configured local retention period with:
+Browser cells also write a redacted HAR 1.2 file with bodies excluded by default. HTTP body capture requires both `evidence.capture_bodies: true` and a scenario with `capture_bodies: true`. Captured form and JSON bodies are size-bounded and field-redacted before any durable write. Unsupported, malformed, or oversized bodies are omitted. Browser body capture remains fail-closed until CDP capture has equivalent redaction. Screenshots are captured only after the configured DOM selectors are masked, then hashed into the manifest. Restart an existing local workspace with `bin/botrange reference start`. Apply the configured local retention period with:
 
 ```sh
 bin/botrange prune
@@ -62,7 +62,15 @@ bin/botrange run --adapter botd-response --oat OAT-011 --runtime R2
 bin/botrange run --adapter coraza-crs-response --oat OAT-018 --runtime R2
 ```
 
-BotD 2.0.0 runs in the browser with monitoring disabled and emits classification only. BotRange therefore reports mitigation as unavailable for BotD. Coraza 3.8.1 with OWASP CRS 4.31.0 runs as embedded Go middleware in the local target and reports detector-observed rule and action evidence. The PRD's Caddy deployment topology remains a compatibility item; this alpha does not claim that topology is implemented.
+BotD 2.0.0 runs in the browser with monitoring disabled and emits classification only. BotRange therefore reports mitigation as unavailable for BotD. The reference stack runs Caddy 2.11.9 with Coraza-Caddy 2.6.2, Coraza 3.8.1, and OWASP CRS 4.25.0 in front of the loopback-only application backend. Caddy interruption evidence is reported without inventing a rule ID that the response integration did not expose.
+
+Run the local-only containment suite while the reference target is running:
+
+```sh
+bin/botrange conformance containment
+```
+
+It uses only purpose-built local TCP and UDP fixtures and checks target-network controls, worker-network denial, PID limits, and memory limits. It cleans up its exact temporary containers and network.
 
 ## Planning without traffic
 
@@ -85,9 +93,9 @@ The proof binds the nonce, exact scheme, host, port, subdomain choice, maximum p
 ## Honest alpha limitations
 
 - The local reference-response, BotD, and Coraza CRS integrations are implemented and exercised against the purpose-built fixture. Adapters still return `unavailable` or `not_applicable` when their real evidence or declared capability is absent. No detector result is inferred from an HTTP status alone.
-- R0, R1, and headed Chromium R2 runners exist. R1 transport fingerprints remain unavailable without target-side instrumentation. They are never inferred from the egress proxy.
+- R0, R1, and headed Chromium R2 runners exist. The local Caddy target reports the HTTP protocol it observed for the egress-boundary connection. That value is explicitly not attributed to the worker. Worker TLS, HTTP/2/3 fingerprint, and JA4 evidence remain unavailable.
 - The minimum baseline is automated fixture traffic. It is not a production-human false-positive estimate.
-- Docker is validated. Podman and the PRD's Caddy topology are not yet validated.
+- Docker and the local Caddy topology are validated. Podman is not installed on the validation host and remains unvalidated.
 - Signed manifests, finding replay, Web Bot Auth, model-driven cells, discovery, authenticated recorder flows, release diffs, SARIF, ZAP export, and public scorecards are later milestones.
 - Counsel review, design-partner completion, independent conformance, statistical review, and public benchmark gates remain outstanding.
 

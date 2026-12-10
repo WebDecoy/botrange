@@ -7,6 +7,7 @@ oat: [OAT-018]
 owasp: [API9:2023, CRS-913]
 safety_class: read-only-fixed-probes
 min_posture: observe
+capture_bodies: false
 capabilities: [public-http]
 target:
   selector: fixed-footprinting-paths

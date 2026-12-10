@@ -22,8 +22,17 @@ func TestBundlesRedactBeforeDurableWriteAndEncryptPrivateEvidence(t *testing.T) 
 		key[i] = byte(i + 1)
 	}
 	secret := "secret-value"
-	observations := []model.HTTPObservation{{URL: "http://reference/search?token=" + secret, RequestHeaders: model.NewHeaders(map[string][]string{"Authorization": {"Bearer " + secret}}), ResponseHeaders: model.NewHeaders(map[string][]string{"Set-Cookie": {"session=" + secret}}), StartedAt: time.Now(), FinishedAt: time.Now()}}
-	cfg := model.EvidenceConfig{RedactHeaders: []string{"authorization", "set-cookie"}, RedactQuery: []string{"token"}}
+	requestText := "password=" + secret + "&username=fixture"
+	responseText := `{"result":"ok","nested":{"token":"` + secret + `"}}`
+	observations := []model.HTTPObservation{{
+		Method: "POST", URL: "http://reference/search?token=" + secret,
+		RequestHeaders:  model.NewHeaders(map[string][]string{"Authorization": {"Bearer " + secret}, "Content-Type": {"application/x-www-form-urlencoded"}}),
+		ResponseHeaders: model.NewHeaders(map[string][]string{"Set-Cookie": {"session=" + secret}, "Content-Type": {"application/json"}}),
+		RequestBody:     &model.CapturedBody{ContentType: "application/x-www-form-urlencoded", Text: requestText, Bytes: int64(len(requestText))},
+		ResponseBody:    &model.CapturedBody{ContentType: "application/json", Text: responseText, Bytes: int64(len(responseText))},
+		StartedAt:       time.Now(), FinishedAt: time.Now(),
+	}}
+	cfg := model.EvidenceConfig{RedactHeaders: []string{"authorization", "set-cookie"}, RedactQuery: []string{"token"}, RedactBodyFields: []string{"password", "token"}, MaxCapturedBodyByte: 1024}
 	summaries, err := WriteBundles(dir, model.Cell{ID: "cell"}, model.Verdict{State: "observed"}, observations, nil, cfg, key, "")
 	if err != nil {
 		t.Fatal(err)
@@ -58,6 +67,43 @@ func TestBundlesRedactBeforeDurableWriteAndEncryptPrivateEvidence(t *testing.T) 
 	}
 	if !strings.Contains(string(plain), "[REDACTED]") {
 		t.Fatal("redaction marker missing")
+	}
+	har, err := os.ReadFile(filepath.Join(dir, "session.har.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(har), `"postData"`) || !strings.Contains(string(har), `"text": "{\"nested\":{\"token\":\"[REDACTED]\"}`) {
+		t.Fatalf("HAR does not contain safely redacted opt-in bodies: %s", har)
+	}
+}
+
+func TestBodyRedactionOmitsUnsafeOrUnparseableBodies(t *testing.T) {
+	fields := map[string]bool{"password": true}
+	tests := []struct {
+		name string
+		body *model.CapturedBody
+	}{
+		{"truncated", &model.CapturedBody{ContentType: "application/json", Text: `{"password":"secret"}`, Bytes: 2049, Truncated: true}},
+		{"malformed-json", &model.CapturedBody{ContentType: "application/json", Text: `{"password":`, Bytes: 12}},
+		{"unsupported", &model.CapturedBody{ContentType: "text/plain", Text: "password=secret", Bytes: 15}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			redacted := redactBody(test.body, fields, 1024)
+			if redacted.Text != "" || redacted.OmittedReason == "" || !redacted.Redacted {
+				t.Fatalf("unsafe body was not fail-closed: %+v", redacted)
+			}
+		})
+	}
+}
+
+func TestHARExcludesBodiesWithoutOptInCapture(t *testing.T) {
+	data, err := buildHAR([]model.HTTPObservation{{Method: "POST", URL: "http://reference/login", StartedAt: time.Now(), FinishedAt: time.Now()}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "postData") || strings.Contains(string(data), `"text"`) {
+		t.Fatalf("HAR unexpectedly included body content: %s", data)
 	}
 }
 

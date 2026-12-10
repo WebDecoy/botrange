@@ -43,3 +43,19 @@ func TestBotDAdapterUsesDetectorSignalWithoutInventingMitigation(t *testing.T) {
 		t.Fatalf("%#v", verdict)
 	}
 }
+
+func TestCorazaAdapterUsesCaddyInterruptionEvidence(t *testing.T) {
+	value, err := New("coraza-crs-response", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	headers := model.NewHeaders(map[string][]string{
+		"X-Coraza-Interruption": {"interruption triggered"},
+		"X-Coraza-Action":       {"deny"},
+	})
+	verdict := value.Evaluate(model.Cell{ID: "c", OAT: []string{"OAT-018"}}, []model.HTTPObservation{{Sequence: 1, ResponseStatus: 403, ResponseHeaders: headers, StartedAt: now.Add(-time.Millisecond), FinishedAt: now}})
+	if verdict.State != "observed" || verdict.Signal != "Caddy Coraza CRS interruption" || verdict.Action != "block" {
+		t.Fatalf("unexpected Caddy Coraza verdict: %+v", verdict)
+	}
+}

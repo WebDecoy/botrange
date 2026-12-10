@@ -11,6 +11,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"mime"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -79,6 +81,10 @@ func Redact(observations []model.HTTPObservation, cfg model.EvidenceConfig) []mo
 	for _, key := range cfg.RedactQuery {
 		redactQuery[strings.ToLower(key)] = true
 	}
+	redactBodyFields := map[string]bool{}
+	for _, key := range cfg.RedactBodyFields {
+		redactBodyFields[strings.ToLower(key)] = true
+	}
 	for i := range out {
 		out[i].RequestHeaders = redactHeaderMap(out[i].RequestHeaders, redactHeaders)
 		out[i].ResponseHeaders = redactHeaderMap(out[i].ResponseHeaders, redactHeaders)
@@ -96,8 +102,95 @@ func Redact(observations []model.HTTPObservation, cfg model.EvidenceConfig) []mo
 		if strings.Contains(strings.ToLower(out[i].Error), "authorization") {
 			out[i].Error = "request failed after sensitive detail redaction"
 		}
+		out[i].RequestBody = redactBody(out[i].RequestBody, redactBodyFields, cfg.MaxCapturedBodyByte)
+		out[i].ResponseBody = redactBody(out[i].ResponseBody, redactBodyFields, cfg.MaxCapturedBodyByte)
 	}
 	return out
+}
+
+func redactBody(input *model.CapturedBody, fields map[string]bool, limit int64) *model.CapturedBody {
+	if input == nil {
+		return nil
+	}
+	out := *input
+	out.Redacted = true
+	if input.Truncated || input.OmittedReason != "" || limit <= 0 || input.Bytes > limit {
+		out.Text = ""
+		out.Truncated = input.Truncated || input.Bytes > limit
+		if out.OmittedReason == "" {
+			out.OmittedReason = "body exceeded the configured capture limit"
+		}
+		return &out
+	}
+	mediaType, _, err := mime.ParseMediaType(input.ContentType)
+	if err != nil {
+		out.Text = ""
+		out.OmittedReason = "body omitted because its content type was invalid"
+		return &out
+	}
+	switch strings.ToLower(mediaType) {
+	case "application/x-www-form-urlencoded":
+		values, err := url.ParseQuery(input.Text)
+		if err != nil {
+			out.Text = ""
+			out.OmittedReason = "body omitted because form decoding failed"
+			return &out
+		}
+		for key := range values {
+			if fields[strings.ToLower(key)] {
+				values[key] = []string{"[REDACTED]"}
+			}
+		}
+		out.Text = values.Encode()
+		out.Bytes = int64(len(out.Text))
+		return &out
+	case "application/json":
+		decoder := json.NewDecoder(strings.NewReader(input.Text))
+		decoder.UseNumber()
+		var value any
+		if err := decoder.Decode(&value); err != nil {
+			out.Text = ""
+			out.OmittedReason = "body omitted because JSON decoding failed"
+			return &out
+		}
+		var trailing any
+		if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
+			out.Text = ""
+			out.OmittedReason = "body omitted because JSON contained trailing data"
+			return &out
+		}
+		redactJSON(value, fields)
+		encoded, err := json.Marshal(value)
+		if err != nil {
+			out.Text = ""
+			out.OmittedReason = "body omitted because JSON encoding failed"
+			return &out
+		}
+		out.Text = string(encoded)
+		out.Bytes = int64(len(encoded))
+		return &out
+	default:
+		out.Text = ""
+		out.OmittedReason = "body omitted because its content type has no configured redactor"
+		return &out
+	}
+}
+
+func redactJSON(value any, fields map[string]bool) {
+	switch typed := value.(type) {
+	case map[string]any:
+		for key, child := range typed {
+			if fields[strings.ToLower(key)] {
+				typed[key] = "[REDACTED]"
+				continue
+			}
+			redactJSON(child, fields)
+		}
+	case []any:
+		for _, child := range typed {
+			redactJSON(child, fields)
+		}
+	}
 }
 
 func redactHeaderMap(input model.Headers, keys map[string]bool) model.Headers {
@@ -127,7 +220,7 @@ func WriteBundles(dir string, cell model.Cell, verdict model.Verdict, observatio
 	}
 	var screenshotRef *screenshotReference
 	var screenshotData string
-	limitations := []string{"response bodies are excluded by default", "transport fingerprints require target- or detector-side instrumentation"}
+	limitations := []string{"response bodies are excluded by default unless both config and scenario opt in", "target-observed HTTP protocol, when present, describes the egress-boundary connection; worker TLS, HTTP/2/3 fingerprint, and JA4 remain unavailable"}
 	if len(screenshot) > 0 {
 		if len(screenshot) < 8 || string(screenshot[:8]) != "\x89PNG\r\n\x1a\n" {
 			return nil, errors.New("screenshot must be a PNG redacted before durable write")
@@ -219,18 +312,26 @@ func buildHAR(observations []model.HTTPObservation) ([]byte, error) {
 				}
 			}
 		}
+		request := map[string]any{
+			"method": observation.Method, "url": observation.URL, "httpVersion": "unknown",
+			"headers": harHeaders(observation.RequestHeaders), "queryString": query,
+			"cookies": []any{}, "headersSize": -1, "bodySize": observation.RequestBytes,
+		}
+		if observation.RequestBody != nil && observation.RequestBody.Text != "" {
+			request["postData"] = map[string]any{"mimeType": observation.RequestBody.ContentType, "text": observation.RequestBody.Text}
+		}
+		content := map[string]any{"size": observation.ResponseBytes, "mimeType": observation.ResponseHeaders.Get("Content-Type")}
+		if observation.ResponseBody != nil && observation.ResponseBody.Text != "" {
+			content["text"] = observation.ResponseBody.Text
+		}
 		entries = append(entries, map[string]any{
 			"startedDateTime": observation.StartedAt.UTC().Format(time.RFC3339Nano),
 			"time":            duration,
-			"request": map[string]any{
-				"method": observation.Method, "url": observation.URL, "httpVersion": "unknown",
-				"headers": harHeaders(observation.RequestHeaders), "queryString": query,
-				"cookies": []any{}, "headersSize": -1, "bodySize": observation.RequestBytes,
-			},
+			"request":         request,
 			"response": map[string]any{
 				"status": observation.ResponseStatus, "statusText": "", "httpVersion": "unknown",
 				"headers": harHeaders(observation.ResponseHeaders), "cookies": []any{},
-				"content":     map[string]any{"size": observation.ResponseBytes, "mimeType": observation.ResponseHeaders.Get("Content-Type")},
+				"content":     content,
 				"redirectURL": "", "headersSize": -1, "bodySize": observation.ResponseBytes,
 			},
 			"cache":                map[string]any{},

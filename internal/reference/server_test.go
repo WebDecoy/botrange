@@ -1,6 +1,8 @@
 package reference
 
 import (
+	"bytes"
+	"compress/gzip"
 	"io"
 	"log/slog"
 	"net/http"
@@ -35,6 +37,39 @@ func TestReferenceDetectorProducesObservedTargetVerdict(t *testing.T) {
 				t.Fatal("wrong observation plane")
 			}
 		}
+	}
+}
+
+func TestOversizedGzipConformanceFixtureIsSmallOnWireAndLargeDecoded(t *testing.T) {
+	target, err := New(slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(target.Handler())
+	defer server.Close()
+	client := &http.Client{Transport: &http.Transport{DisableCompression: true}}
+	response, err := client.Get(server.URL + "/_botrange/conformance/oversized-gzip")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wire, err := io.ReadAll(response.Body)
+	response.Body.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.Header.Get("Content-Encoding") != "gzip" || len(wire) >= 1<<20 {
+		t.Fatalf("fixture wire encoding=%q bytes=%d", response.Header.Get("Content-Encoding"), len(wire))
+	}
+	decoded, err := gzip.NewReader(bytes.NewReader(wire))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := io.ReadAll(decoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plain) != 2<<20 {
+		t.Fatalf("decoded fixture bytes=%d", len(plain))
 	}
 }
 

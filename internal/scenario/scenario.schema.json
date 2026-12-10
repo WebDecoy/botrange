@@ -4,7 +4,7 @@
   "title": "BotRange scenario.v1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema","kind","id","version","title","oat","owasp","safety_class","min_posture","capabilities","target","budgets","runtimes","controllers","identities","setup","steps","cleanup","reset_assertion","pass"],
+  "required": ["schema","kind","id","version","title","oat","owasp","safety_class","min_posture","capabilities","target","budgets","runtimes","controllers","identities","setup","steps","cleanup","reset_assertion","pass","capture_bodies"],
   "properties": {
     "schema": {"const": "scenario.v1"},
     "kind": {"enum": ["attack","baseline"]},
@@ -25,7 +25,8 @@
     "steps": {"type":"array","minItems":1,"items":{"$ref":"#/$defs/step"}},
     "cleanup": {"type":"array","items":{"$ref":"#/$defs/step"}},
     "reset_assertion": {"type":"string","minLength":1},
-    "pass": {"type":"object","additionalProperties":false,"required":["classification","actions","within_requests"],"properties":{"classification":{"enum":["human","automation","unknown"]},"actions":{"type":"array","minItems":1,"items":{"enum":["allow","monitor","challenge","throttle","block"]}},"within_requests":{"type":"integer","minimum":0}}}
+    "pass": {"type":"object","additionalProperties":false,"required":["classification","actions","within_requests"],"properties":{"classification":{"enum":["human","automation","unknown"]},"actions":{"type":"array","minItems":1,"items":{"enum":["allow","monitor","challenge","throttle","block"]}},"within_requests":{"type":"integer","minimum":0}}},
+    "capture_bodies": {"type":"boolean"}
   },
   "$defs": {
     "budget": {"type":"object","additionalProperties":false,"required":["requests","bytes","mutations","concurrency","rate_per_second","timeout_seconds"],"properties":{"requests":{"type":"integer","minimum":1,"maximum":500},"bytes":{"type":"integer","minimum":1,"maximum":16777216},"mutations":{"type":"integer","minimum":0,"maximum":100},"concurrency":{"type":"integer","minimum":1,"maximum":4},"rate_per_second":{"type":"integer","minimum":1,"maximum":10},"timeout_seconds":{"type":"integer","minimum":1,"maximum":300}}},

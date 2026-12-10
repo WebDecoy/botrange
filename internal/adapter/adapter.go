@@ -2,6 +2,7 @@ package adapter
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -75,7 +76,7 @@ func (referenceResponse) Evaluate(cell model.Cell, observations []model.HTTPObse
 type corazaResponse struct{}
 
 func (corazaResponse) Declaration() Declaration {
-	return Declaration{Schema: "detector.v1", ID: "coraza-crs-response", Version: "coraza-v3.8.1+crs-v4.31.0+adapter.1", Capabilities: []string{"classification", "action", "crs-rule-id", "synchronous"}, EvidencePlanes: []string{"detector"}, ApplicableRuntimes: []string{"R0", "R1", "R2"}, ApplicableOAT: []string{"OAT-018"}}
+	return Declaration{Schema: "detector.v1", ID: "coraza-crs-response", Version: "caddy-v2.11.9+coraza-caddy-v2.6.2+coraza-v3.8.1+crs-v4.25.0+adapter.2", Capabilities: []string{"classification", "action", "crs-interruption", "synchronous"}, EvidencePlanes: []string{"detector"}, ApplicableRuntimes: []string{"R0", "R1", "R2"}, ApplicableOAT: []string{"OAT-018"}}
 }
 func (corazaResponse) Evaluate(cell model.Cell, observations []model.HTTPObservation) model.Verdict {
 	base := baseVerdict(cell, "Coraza CRS response integration")
@@ -85,8 +86,8 @@ func (corazaResponse) Evaluate(cell model.Cell, observations []model.HTTPObserva
 	}
 	var monitored *model.Verdict
 	for _, observation := range observations {
-		rule := first(observation.ResponseHeaders.Get("X-Coraza-Rule-ID"), observation.ResponseHeaders.Get("X-CRS-Rule-ID"))
-		if rule == "" {
+		signal := corazaSignal(observation.ResponseHeaders)
+		if signal == "" {
 			continue
 		}
 		at := observation.FinishedAt
@@ -99,7 +100,7 @@ func (corazaResponse) Evaluate(cell model.Cell, observations []model.HTTPObserva
 			action = "block"
 		}
 		base.State, base.Applicable, base.Classification, base.Action = "observed", true, "automation", action
-		base.Signal, base.ObservedAt, base.LatencyMillis, base.RequestsToFirst = "CRS rule "+rule, &at, &latency, &requests
+		base.Signal, base.ObservedAt, base.LatencyMillis, base.RequestsToFirst = signal, &at, &latency, &requests
 		if slices.Contains([]string{"challenge", "throttle", "block"}, action) {
 			return base
 		}
@@ -111,6 +112,23 @@ func (corazaResponse) Evaluate(cell model.Cell, observations []model.HTTPObserva
 	}
 	base.State, base.Reason = "unavailable", "no target- or detector-observed Coraza/CRS rule header was present; no CRS result inferred from status alone"
 	return base
+}
+
+var corazaInterruptionRule = regexp.MustCompile(`(?i)interruption triggered by rule ([0-9]+)\b`)
+
+func corazaSignal(headers model.Headers) string {
+	if explicit := first(headers.Get("X-Coraza-Rule-ID"), headers.Get("X-CRS-Rule-ID")); explicit != "" {
+		return "CRS rule " + explicit
+	}
+	interruption := headers.Get("X-Coraza-Interruption")
+	match := corazaInterruptionRule.FindStringSubmatch(interruption)
+	if len(match) == 2 {
+		return "CRS rule " + match[1]
+	}
+	if strings.HasPrefix(strings.ToLower(interruption), "interruption triggered") && strings.EqualFold(headers.Get("X-Coraza-Action"), "deny") {
+		return "Caddy Coraza CRS interruption"
+	}
+	return ""
 }
 
 type botDResponse struct{}

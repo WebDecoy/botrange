@@ -97,8 +97,8 @@ func Validate(cfg model.Config) error {
 	if cfg.Evidence.MaxCapturedBodyByte <= 0 || cfg.Evidence.MaxCapturedBodyByte > 1<<20 {
 		problems = append(problems, errors.New("evidence.max_captured_body_bytes must be 1..1048576"))
 	}
-	if cfg.Evidence.CaptureBodies {
-		problems = append(problems, errors.New("evidence.capture_bodies=true is unavailable in v0.1; body capture must fail closed until bounded redaction is implemented"))
+	if cfg.Evidence.CaptureBodies && len(cfg.Evidence.RedactBodyFields) == 0 {
+		problems = append(problems, errors.New("evidence.capture_bodies=true requires evidence.redact_body_fields"))
 	}
 	if cfg.Evidence.RetentionHours <= 0 {
 		problems = append(problems, errors.New("evidence.retention_hours must be positive"))
@@ -106,6 +106,11 @@ func Validate(cfg model.Config) error {
 	for _, selector := range cfg.Evidence.RedactSelectors {
 		if strings.TrimSpace(selector) == "" {
 			problems = append(problems, errors.New("evidence.redact_selectors must not contain empty selectors"))
+		}
+	}
+	for _, field := range cfg.Evidence.RedactBodyFields {
+		if strings.TrimSpace(field) == "" {
+			problems = append(problems, errors.New("evidence.redact_body_fields must not contain empty fields"))
 		}
 	}
 	if cfg.Health.MaxServerErrors <= 0 || cfg.Health.MaxRateLimits <= 0 || cfg.Health.MaxLatencyMs <= 0 {

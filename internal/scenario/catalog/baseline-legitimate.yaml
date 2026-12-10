@@ -7,6 +7,7 @@ oat: [OAT-011]
 owasp: [ASVS-4.0.3-V11.1.4]
 safety_class: benign-read-only
 min_posture: observe
+capture_bodies: false
 capabilities: [catalog-flow, browser-flow]
 target:
   selector: public-catalog

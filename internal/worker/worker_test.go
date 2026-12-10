@@ -1,22 +1,114 @@
 package worker
 
 import (
+	"bufio"
 	"bytes"
 	"compress/gzip"
 	"context"
 	"encoding/base64"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/webdecoy/botrange/internal/egress"
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/reference"
 )
+
+func TestBlindHTTPRunnerDoesNotExposeGroundTruthOnTargetWire(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	captured := make(chan string, 1)
+	go func() {
+		connection, acceptErr := listener.Accept()
+		if acceptErr != nil {
+			captured <- "accept error: " + acceptErr.Error()
+			return
+		}
+		defer connection.Close()
+		_ = connection.SetDeadline(time.Now().Add(5 * time.Second))
+		reader := bufio.NewReader(connection)
+		var wire strings.Builder
+		for {
+			line, readErr := reader.ReadString('\n')
+			wire.WriteString(line)
+			if line == "\r\n" || readErr != nil {
+				break
+			}
+		}
+		captured <- wire.String()
+		_, _ = io.WriteString(connection, "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
+	}()
+	targetURL := "http://" + listener.Addr().String()
+	budget := model.Budget{Requests: 2, Bytes: 4096, Mutations: 1, Concurrency: 1, RatePerSec: 2, TimeoutSec: 10}
+	cell := model.Cell{ID: "blind-cell-ground-truth", Runtime: "R0", Controller: "script", Identity: "undeclared", ExpectedTrafficClass: "automation", LabelMode: "blind", Budget: budget}
+	gateway, err := egress.New(model.TargetConfig{Mode: model.TargetLocal, BaseURL: targetURL}, budget, []model.Cell{cell}, model.HealthGuard{MaxServerErrors: 3, MaxRateLimits: 3, MaxLatencyMs: 1000}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	proxy := httptest.NewServer(gateway)
+	defer proxy.Close()
+	executor, err := newHTTPExecutor(Input{Cell: cell, TargetURL: targetURL, ProxyURL: proxy.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer executor.Close()
+	observation := executor.Do(context.Background(), requestSpec{Method: http.MethodGet, Path: "/fixture"})
+	if observation.Error != "" || observation.ResponseStatus != http.StatusOK {
+		t.Fatalf("observation error=%q status=%d", observation.Error, observation.ResponseStatus)
+	}
+	wire := <-captured
+	for _, forbidden := range []string{cell.ID, "BotRange", "Proxy-Authorization", "X-BotRange-Cell", "X-BotRange-Declared", "automation", "undeclared", "script", " R0"} {
+		if strings.Contains(strings.ToLower(wire), strings.ToLower(forbidden)) {
+			t.Fatalf("blind ground-truth label %q reached target wire:\n%s", forbidden, wire)
+		}
+	}
+}
+
+func TestCaptureBodyIsBoundedAndBrowserCaptureFailsClosed(t *testing.T) {
+	captured := captureBody("application/json", []byte(`{"token":"fixture"}`), 1024)
+	if captured.Text == "" || captured.Truncated || captured.Bytes == 0 {
+		t.Fatalf("small body not captured: %+v", captured)
+	}
+	omitted := captureBody("application/json", bytes.Repeat([]byte("a"), 1025), 1024)
+	if omitted.Text != "" || !omitted.Truncated || omitted.OmittedReason == "" {
+		t.Fatalf("oversized body not omitted: %+v", omitted)
+	}
+	_, err := newExecutor(context.Background(), Input{
+		Config:   model.Config{Evidence: model.EvidenceConfig{CaptureBodies: true}},
+		Cell:     model.Cell{Runtime: "R2"},
+		Scenario: model.Scenario{CaptureBodies: true},
+	})
+	if err == nil || !strings.Contains(err.Error(), "browser body capture is unavailable") {
+		t.Fatalf("browser capture did not fail closed: %v", err)
+	}
+}
+
+func TestTargetTransportAttributesGatewayConnectionNotWorker(t *testing.T) {
+	observed := targetTransport(model.NewHeaders(map[string][]string{
+		"X-BotRange-Transport-HTTP-Version": {"HTTP/1.1"},
+		"X-BotRange-Transport-Subject":      {"egress-boundary"},
+	}), time.Now())
+	if observed == nil || observed.HTTPProtocol != "HTTP/1.1" || observed.Subject != "egress-boundary" {
+		t.Fatalf("missing target transport observation: %+v", observed)
+	}
+	if observed.Provenance.Observer != model.PlaneTarget || !observed.Provenance.ConnectionAltered || !strings.Contains(observed.Provenance.TransportAttribution, "not a worker fingerprint") {
+		t.Fatalf("transport provenance overclaims attribution: %+v", observed.Provenance)
+	}
+	if targetTransport(model.NewHeaders(map[string][]string{"X-BotRange-Transport-HTTP-Version": {"HTTP/1.1"}}), time.Now()) != nil {
+		t.Fatal("accepted transport observation without the expected subject")
+	}
+}
 
 func TestHTTPRunnerDoesNotDecompressOversizedResponse(t *testing.T) {
 	var compressed bytes.Buffer

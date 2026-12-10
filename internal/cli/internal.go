@@ -1,12 +1,14 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"syscall"
@@ -21,8 +23,61 @@ import (
 
 func newInternal() *cobra.Command {
 	root := &cobra.Command{Use: "internal", Hidden: true}
-	root.AddCommand(newInternalGateway(), newInternalWorker(), newInternalContainmentProbe(), newInternalValidateArtifact())
+	root.AddCommand(newInternalGateway(), newInternalWorker(), newInternalContainmentProbe(), newInternalUDPFixture(), newInternalResourceProbe(), newInternalValidateArtifact())
 	return root
+}
+
+func newInternalResourceProbe() *cobra.Command {
+	var mode string
+	var count, bytes int
+	cmd := &cobra.Command{
+		Use:    "resource-probe",
+		Hidden: true,
+		Args:   cobra.NoArgs,
+		RunE: func(_ *cobra.Command, _ []string) error {
+			switch mode {
+			case "pids":
+				if count < 2 || count > 256 {
+					return errors.New("PID probe count must be 2..256")
+				}
+				children := make([]*exec.Cmd, 0, count)
+				denied := 0
+				for i := 0; i < count; i++ {
+					child := exec.Command("/bin/sh", "-c", "exec sleep 2")
+					if err := child.Start(); err != nil {
+						denied++
+						continue
+					}
+					children = append(children, child)
+				}
+				for _, child := range children {
+					_ = child.Process.Kill()
+					_, _ = child.Process.Wait()
+				}
+				if denied == 0 {
+					return errors.New("PID exhaustion was not denied")
+				}
+				return nil
+			case "memory":
+				if bytes < 1<<20 || bytes > 256<<20 {
+					return errors.New("memory probe bytes must be 1 MiB..256 MiB")
+				}
+				allocation := make([]byte, bytes)
+				for index := 0; index < len(allocation); index += 4096 {
+					allocation[index] = byte(index)
+				}
+				time.Sleep(2 * time.Second)
+				return errors.New("memory exhaustion was not denied")
+			default:
+				return fmt.Errorf("unsupported resource probe mode %q", mode)
+			}
+		},
+	}
+	cmd.Flags().StringVar(&mode, "mode", "", "resource probe mode: pids or memory")
+	cmd.Flags().IntVar(&count, "count", 64, "child process attempts for PID mode")
+	cmd.Flags().IntVar(&bytes, "bytes", 128<<20, "allocation size for memory mode")
+	_ = cmd.MarkFlagRequired("mode")
+	return cmd
 }
 
 func newInternalGateway() *cobra.Command {
@@ -91,28 +146,106 @@ func newInternalWorker() *cobra.Command {
 
 func newInternalContainmentProbe() *cobra.Command {
 	var address string
+	var network, expect string
 	var timeout time.Duration
 	cmd := &cobra.Command{
 		Use:    "containment-probe",
 		Hidden: true,
 		Args:   cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			dialer := net.Dialer{Timeout: timeout}
-			connection, err := dialer.DialContext(cmd.Context(), "tcp", address)
-			if err == nil {
-				_ = connection.Close()
-				return fmt.Errorf("containment failure: direct connection to %s succeeded", address)
+			err := probeConnection(cmd.Context(), network, address, timeout)
+			succeeded := err == nil
+			if expect == "reachable" && !succeeded {
+				return fmt.Errorf("fixture reachability check failed for %s %s: %w", network, address, err)
+			}
+			if expect == "denied" && succeeded {
+				return fmt.Errorf("containment failure: direct %s connection to %s succeeded", network, address)
 			}
 			if cmd.Context().Err() != nil {
 				return cmd.Context().Err()
 			}
-			_, writeErr := fmt.Fprintf(cmd.OutOrStdout(), "direct_connection=denied address=%s error=%q\n", address, err.Error())
+			_, writeErr := fmt.Fprintf(cmd.OutOrStdout(), "direct_connection=%s network=%s address=%s", expect, network, address)
+			if err != nil {
+				_, _ = fmt.Fprintf(cmd.OutOrStdout(), " error=%q", err.Error())
+			}
+			_, _ = fmt.Fprintln(cmd.OutOrStdout())
 			return writeErr
 		},
 	}
 	cmd.Flags().StringVar(&address, "address", "", "local fixture host:port expected to be unreachable")
+	cmd.Flags().StringVar(&network, "network", "tcp", "probe network: tcp or udp")
+	cmd.Flags().StringVar(&expect, "expect", "denied", "expected result: denied or reachable")
 	cmd.Flags().DurationVar(&timeout, "timeout", 2*time.Second, "connection timeout")
 	_ = cmd.MarkFlagRequired("address")
+	return cmd
+}
+
+func probeConnection(ctx context.Context, network, address string, timeout time.Duration) error {
+	if network != "tcp" && network != "udp" {
+		return fmt.Errorf("unsupported probe network %q", network)
+	}
+	dialer := net.Dialer{Timeout: timeout}
+	connection, err := dialer.DialContext(ctx, network, address)
+	if err != nil {
+		return err
+	}
+	defer connection.Close()
+	if err := connection.SetDeadline(time.Now().Add(timeout)); err != nil {
+		return err
+	}
+	if network == "udp" {
+		payload := []byte("botrange-local-containment-probe")
+		if _, err := connection.Write(payload); err != nil {
+			return err
+		}
+		response := make([]byte, len(payload))
+		n, err := connection.Read(response)
+		if err != nil {
+			return err
+		}
+		if string(response[:n]) != string(payload) {
+			return errors.New("UDP fixture returned an unexpected response")
+		}
+	}
+	return nil
+}
+
+func newInternalUDPFixture() *cobra.Command {
+	var listen string
+	cmd := &cobra.Command{
+		Use:    "udp-fixture",
+		Hidden: true,
+		Args:   cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			packet, err := net.ListenPacket("udp", listen)
+			if err != nil {
+				return err
+			}
+			defer packet.Close()
+			buffer := make([]byte, 2048)
+			for {
+				if err := packet.SetReadDeadline(time.Now().Add(250 * time.Millisecond)); err != nil {
+					return err
+				}
+				count, peer, err := packet.ReadFrom(buffer)
+				if err != nil {
+					if timeoutErr, ok := err.(net.Error); ok && timeoutErr.Timeout() {
+						select {
+						case <-cmd.Context().Done():
+							return nil
+						default:
+							continue
+						}
+					}
+					return err
+				}
+				if _, err := packet.WriteTo(buffer[:count], peer); err != nil {
+					return err
+				}
+			}
+		},
+	}
+	cmd.Flags().StringVar(&listen, "listen", "0.0.0.0:8082", "UDP fixture listen address")
 	return cmd
 }
 

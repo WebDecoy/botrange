@@ -217,11 +217,13 @@ func Run(ctx context.Context, input Input) Output {
 }
 
 type httpExecutor struct {
-	client   *http.Client
-	base     *url.URL
-	cell     model.Cell
-	runtime  string
-	sequence int
+	client        *http.Client
+	base          *url.URL
+	cell          model.Cell
+	runtime       string
+	sequence      int
+	captureBodies bool
+	maxBodyBytes  int64
 }
 
 func newHTTPExecutor(input Input) (*httpExecutor, error) {
@@ -234,7 +236,7 @@ func newHTTPExecutor(input Input) (*httpExecutor, error) {
 		return nil, err
 	}
 	transport := &http.Transport{Proxy: http.ProxyURL(proxy), DisableCompression: true, ForceAttemptHTTP2: false, ProxyConnectHeader: http.Header{"Proxy-Authorization": []string{"BotRange " + input.Cell.ID}}}
-	return &httpExecutor{client: &http.Client{Transport: transport, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}, base: base, cell: input.Cell, runtime: input.Cell.Runtime}, nil
+	return &httpExecutor{client: &http.Client{Transport: transport, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}, base: base, cell: input.Cell, runtime: input.Cell.Runtime, captureBodies: input.Config.Evidence.CaptureBodies && input.Scenario.CaptureBodies, maxBodyBytes: input.Config.Evidence.MaxCapturedBodyByte}, nil
 }
 func (e *httpExecutor) Close() error                     { e.client.CloseIdleConnections(); return nil }
 func (e *httpExecutor) Initial() []model.HTTPObservation { return nil }
@@ -248,21 +250,26 @@ func (e *httpExecutor) Do(ctx context.Context, spec requestSpec) model.HTTPObser
 	target.RawQuery = spec.Query.Encode()
 	var body io.Reader
 	var bodyBytes int64
+	var requestBody []byte
 	if spec.Form != nil {
 		encoded := spec.Form.Encode()
 		body = strings.NewReader(encoded)
+		requestBody = []byte(encoded)
 		bodyBytes = int64(len(encoded))
 	}
 	request, err := http.NewRequestWithContext(ctx, spec.Method, target.String(), body)
 	started := time.Now().UTC()
 	observation := model.HTTPObservation{Sequence: e.sequence, Method: spec.Method, URL: target.String(), RequestBytes: bodyBytes, StartedAt: started, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "Go net/http worker", ImplementationVer: "1", CapturedAt: started, ConnectionAltered: true, ConnectionAlteredBy: "BotRange egress boundary", TransportAttribution: "worker HTTP semantics only; transport fingerprint unavailable"}}
+	if e.captureBodies && len(requestBody) > 0 {
+		observation.RequestBody = captureBody("application/x-www-form-urlencoded", requestBody, e.maxBodyBytes)
+	}
 	if err != nil {
 		observation.Error = err.Error()
 		observation.FinishedAt = time.Now().UTC()
 		return observation
 	}
 	request.Header.Set("Proxy-Authorization", "BotRange "+e.cell.ID)
-	request.Header.Set("User-Agent", userAgent(e.runtime))
+	request.Header.Set("User-Agent", userAgent(e.runtime, e.cell.LabelMode))
 	request.Header.Set("Accept", "text/html,application/json;q=0.9,*/*;q=0.8")
 	if e.runtime == "R1" {
 		request.Header.Set("Sec-CH-UA", `"Chromium";v="124", "Not-A.Brand";v="99"`)
@@ -283,20 +290,57 @@ func (e *httpExecutor) Do(ctx context.Context, spec requestSpec) model.HTTPObser
 		return observation
 	}
 	defer response.Body.Close()
-	read, readErr := io.ReadAll(io.LimitReader(response.Body, 1<<20))
+	read, readErr := io.ReadAll(io.LimitReader(response.Body, (1<<20)+1))
 	observation.ResponseStatus = response.StatusCode
 	observation.ResponseHeaders = model.NewHeaders(response.Header)
+	observation.Transport = targetTransport(observation.ResponseHeaders, observation.FinishedAt)
 	observation.ResponseBytes = int64(len(read))
+	safetyExceeded := len(read) > 1<<20
+	if safetyExceeded {
+		read = read[:1<<20]
+		observation.Error = "response exceeded the 1048576-byte worker safety cap"
+	}
+	if e.captureBodies && len(read) > 0 {
+		if safetyExceeded {
+			observation.ResponseBody = &model.CapturedBody{ContentType: response.Header.Get("Content-Type"), Bytes: 1<<20 + 1, Truncated: true, OmittedReason: "body exceeded the worker safety cap"}
+		} else {
+			observation.ResponseBody = captureBody(response.Header.Get("Content-Type"), read, e.maxBodyBytes)
+		}
+	}
 	if readErr != nil {
 		observation.Error = readErr.Error()
 	}
 	return observation
 }
 
+func targetTransport(headers model.Headers, capturedAt time.Time) *model.TransportObservation {
+	protocol := headers.Get("X-BotRange-Transport-HTTP-Version")
+	subject := headers.Get("X-BotRange-Transport-Subject")
+	if protocol == "" || subject != "egress-boundary" {
+		return nil
+	}
+	return &model.TransportObservation{
+		HTTPProtocol: protocol,
+		Subject:      subject,
+		Provenance: model.Provenance{
+			Observer:             model.PlaneTarget,
+			Implementation:       "Caddy reference front proxy",
+			ImplementationVer:    "2.11.9",
+			ConnectionAltered:    true,
+			ConnectionAlteredBy:  "BotRange egress boundary",
+			CapturedAt:           capturedAt,
+			TransportAttribution: "target-observed HTTP protocol for the egress-boundary connection; not a worker fingerprint",
+		},
+	}
+}
+
 func newExecutor(ctx context.Context, input Input) (executor, error) {
 	var base executor
 	var err error
 	if input.Cell.Runtime == "R2" {
+		if input.Config.Evidence.CaptureBodies && input.Scenario.CaptureBodies {
+			return nil, errors.New("browser body capture is unavailable until CDP capture has bounded redaction parity")
+		}
 		base, err = newBrowserExecutor(ctx, input)
 	} else {
 		base, err = newHTTPExecutor(input)
@@ -316,6 +360,17 @@ func newExecutor(ctx context.Context, input Input) (executor, error) {
 		last = time.Now()
 	}
 	return &pacedExecutor{inner: base, delay: delay, last: last}, nil
+}
+
+func captureBody(contentType string, data []byte, limit int64) *model.CapturedBody {
+	out := &model.CapturedBody{ContentType: contentType, Bytes: int64(len(data))}
+	if limit <= 0 || int64(len(data)) > limit {
+		out.Truncated = true
+		out.OmittedReason = "body exceeded the configured capture limit"
+		return out
+	}
+	out.Text = string(data)
+	return out
 }
 
 func expand(step model.Step) ([]requestSpec, error) {
@@ -376,11 +431,14 @@ func stateObservation(ctx context.Context, runner executor, sequence int) (strin
 	}
 	return observation.ResponseHeaders.Get("X-BotRange-State-Digest"), []model.HTTPObservation{observation}
 }
-func userAgent(runtime string) string {
+func userAgent(runtime, labelMode string) string {
+	if labelMode == "declared" {
+		return "BotRange/0.1 declared local harness"
+	}
 	if runtime == "R1" {
 		return "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 	}
-	return "BotRange/0.1 R0 (+local authorized harness)"
+	return "Go-http-client/1.1"
 }
 func failureVerdict(cell model.Cell, state, reason string) model.Verdict {
 	return model.Verdict{Schema: model.VerdictSchema, CellID: cell.ID, Classification: "unknown", Identity: "unresolved", Action: "unknown", BusinessEffect: "unobserved", State: state, Reason: reason, Applicable: false, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "BotRange worker", ImplementationVer: "1", CapturedAt: time.Now().UTC(), TransportAttribution: "none"}}

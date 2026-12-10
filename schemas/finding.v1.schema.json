@@ -1,24 +1,41 @@
 {
-  "$schema":"https://json-schema.org/draft/2020-12/schema",
-  "$id":"https://botrange.dev/schemas/finding.v1.schema.json",
-  "type":"object","additionalProperties":false,
-  "required":["schema","cell","verdict","observations","limitations"],
-  "properties":{
-    "schema":{"const":"finding.v1"},
-    "cell":{"type":"object"},
-    "verdict":{"$ref":"verdict.v1.schema.json"},
-    "observations":{"type":"array","items":{"type":"object"}},
-    "limitations":{"type":"array","items":{"type":"string"}},
-    "screenshot":{
-      "type":"object",
-      "additionalProperties":false,
-      "required":["path","sha256","redaction_selectors","provenance"],
-      "properties":{
-        "path":{"type":"string","minLength":1},
-        "sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"},
-        "redaction_selectors":{"type":"array","items":{"type":"string","minLength":1}},
-        "provenance":{"$ref":"verdict.v1.schema.json#/$defs/provenance"}
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://botrange.dev/schemas/finding.v1.schema.json",
+  "type": "object", "additionalProperties": false,
+  "required": ["schema", "cell", "verdict", "observations", "limitations"],
+  "properties": {
+    "schema": {"const": "finding.v1"}, "cell": {"$ref": "manifest.v1.schema.json#/$defs/cell"}, "verdict": {"$ref": "verdict.v1.schema.json"},
+    "observations": {"type": "array", "items": {"$ref": "#/$defs/observation"}}, "limitations": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+    "screenshot": {"$ref": "#/$defs/screenshot"}
+  },
+  "$defs": {
+    "headers": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}}},
+    "captured_body": {
+      "type": "object", "additionalProperties": false, "required": ["content_type", "bytes", "truncated", "redacted"],
+      "properties": {"content_type": {"type": "string"}, "text": {"type": "string"}, "bytes": {"type": "integer", "minimum": 0}, "truncated": {"type": "boolean"}, "redacted": {"type": "boolean"}, "omitted_reason": {"type": "string", "minLength": 1}}
+    },
+    "transport": {
+      "type": "object", "additionalProperties": false, "required": ["subject", "provenance"],
+      "properties": {"http_protocol": {"type": "string", "minLength": 1}, "tls_version": {"type": "string", "minLength": 1}, "tls_cipher": {"type": "string", "minLength": 1}, "ja4": {"type": "string", "minLength": 1}, "subject": {"enum": ["egress-boundary", "worker"]}, "provenance": {"$ref": "verdict.v1.schema.json#/$defs/provenance"}}
+    },
+    "detector_signal": {
+      "type": "object", "additionalProperties": false, "required": ["detector", "version", "classification", "identity", "action", "observed_at", "provenance"],
+      "properties": {"detector": {"type": "string", "minLength": 1}, "version": {"type": "string", "minLength": 1}, "classification": {"enum": ["human", "automation", "unknown"]}, "identity": {"enum": ["not_presented", "verified", "invalid", "unresolved"]}, "action": {"enum": ["allow", "monitor", "challenge", "throttle", "block", "unknown"]}, "signal": {"type": "string"}, "observed_at": {"type": "string", "format": "date-time"}, "provenance": {"$ref": "verdict.v1.schema.json#/$defs/provenance"}}
+    },
+    "observation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["sequence", "method", "url", "request_headers", "response_status", "response_headers", "request_bytes", "response_bytes", "started_at", "finished_at", "provenance"],
+      "properties": {
+        "sequence": {"type": "integer", "minimum": 1}, "method": {"type": "string", "minLength": 1}, "url": {"type": "string", "format": "uri"},
+        "request_headers": {"$ref": "#/$defs/headers"}, "response_status": {"type": "integer", "minimum": 0, "maximum": 599}, "response_headers": {"$ref": "#/$defs/headers"},
+        "request_bytes": {"type": "integer", "minimum": 0}, "response_bytes": {"type": "integer", "minimum": 0}, "request_body": {"$ref": "#/$defs/captured_body"}, "response_body": {"$ref": "#/$defs/captured_body"},
+        "transport": {"$ref": "#/$defs/transport"}, "started_at": {"type": "string", "format": "date-time"}, "finished_at": {"type": "string", "format": "date-time"}, "error": {"type": "string", "minLength": 1},
+        "provenance": {"$ref": "verdict.v1.schema.json#/$defs/provenance"}, "detector_signals": {"type": "array", "items": {"$ref": "#/$defs/detector_signal"}}
       }
+    },
+    "screenshot": {
+      "type": "object", "additionalProperties": false, "required": ["path", "sha256", "redaction_selectors", "provenance"],
+      "properties": {"path": {"type": "string", "minLength": 1}, "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "redaction_selectors": {"type": "array", "items": {"type": "string", "minLength": 1}}, "provenance": {"$ref": "verdict.v1.schema.json#/$defs/provenance"}}
     }
   }
 }

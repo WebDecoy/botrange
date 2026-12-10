@@ -42,7 +42,7 @@ func StartReference(workspace, oci, image, listen string) (ReferenceRuntime, err
 	if index := strings.LastIndex(listen, ":"); index >= 0 {
 		port = listen[index+1:]
 	}
-	args := []string{"run", "-d", "--name", container, "--network", network, "--network-alias", "reference", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=128", "--memory=256m", "--cpus=1", "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m", "--user", "65532:65532", "-p", "127.0.0.1:" + port + ":8080", image, "reference", "serve", "--listen", "0.0.0.0:8080"}
+	args := []string{"run", "-d", "--name", container, "--network", network, "--network-alias", "reference", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=128", "--memory=256m", "--cpus=1", "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m", "--user", "65532:65532", "--env", "XDG_DATA_HOME=/tmp/caddy-data", "--env", "XDG_CONFIG_HOME=/tmp/caddy-config", "-p", "127.0.0.1:" + port + ":8080", image, "reference", "stack", "--listen", ":8080", "--backend-listen", "127.0.0.1:8083"}
 	if err := command(oci, args...); err != nil {
 		_ = command(oci, "network", "rm", network)
 		return ReferenceRuntime{}, err
