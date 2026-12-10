@@ -45,6 +45,12 @@ func Load(path string) (model.Config, error) {
 	if cfg.Signing.PublicKeyFile != "" && !filepath.IsAbs(cfg.Signing.PublicKeyFile) {
 		cfg.Signing.PublicKeyFile = filepath.Join(filepath.Dir(path), cfg.Signing.PublicKeyFile)
 	}
+	if cfg.AgentIdentity.PrivateKeyFile != "" && !filepath.IsAbs(cfg.AgentIdentity.PrivateKeyFile) {
+		cfg.AgentIdentity.PrivateKeyFile = filepath.Join(filepath.Dir(path), cfg.AgentIdentity.PrivateKeyFile)
+	}
+	if cfg.AgentIdentity.JWKSFile != "" && !filepath.IsAbs(cfg.AgentIdentity.JWKSFile) {
+		cfg.AgentIdentity.JWKSFile = filepath.Join(filepath.Dir(path), cfg.AgentIdentity.JWKSFile)
+	}
 	if cfg.Model.ActionTraceFile != "" && !filepath.IsAbs(cfg.Model.ActionTraceFile) {
 		cfg.Model.ActionTraceFile = filepath.Join(filepath.Dir(path), cfg.Model.ActionTraceFile)
 	}
@@ -88,6 +94,14 @@ func Validate(cfg model.Config) error {
 			problems = append(problems, fmt.Errorf("runtime %q is unsupported in v0.1", runtime))
 		}
 	}
+	for _, identity := range cfg.Dimensions.Identities {
+		if !slices.Contains([]string{"undeclared", "declared", "validly_signed"}, identity) {
+			problems = append(problems, fmt.Errorf("identity %q is unsupported", identity))
+		}
+		if identity == "validly_signed" && !cfg.AgentIdentity.Enabled {
+			problems = append(problems, errors.New("validly_signed identity requires agent_identity.enabled=true"))
+		}
+	}
 	usesModel := false
 	for _, controller := range cfg.Dimensions.Controllers {
 		if controller != "script" && controller != "model" {
@@ -116,6 +130,17 @@ func Validate(cfg model.Config) error {
 	}
 	if (cfg.Signing.PrivateKeyFile == "") != (cfg.Signing.PublicKeyFile == "") {
 		problems = append(problems, errors.New("signing.private_key_file and signing.public_key_file must be configured together"))
+	}
+	if cfg.AgentIdentity.Enabled {
+		if cfg.AgentIdentity.PrivateKeyFile == "" || cfg.AgentIdentity.JWKSFile == "" || cfg.AgentIdentity.AgentURL == "" {
+			problems = append(problems, errors.New("enabled agent_identity requires private_key_file, jwks_file, and agent_url"))
+		}
+		agentURL, agentErr := url.Parse(cfg.AgentIdentity.AgentURL)
+		if agentErr != nil || agentURL.Scheme != "https" || agentURL.Host == "" || agentURL.User != nil || agentURL.Fragment != "" {
+			problems = append(problems, errors.New("agent_identity.agent_url must be an absolute HTTPS URL without user info or fragment"))
+		}
+	} else if cfg.AgentIdentity.PrivateKeyFile != "" || cfg.AgentIdentity.JWKSFile != "" || cfg.AgentIdentity.AgentURL != "" {
+		problems = append(problems, errors.New("agent_identity key and URL fields require enabled=true"))
 	}
 	if cfg.Evidence.MaxCapturedBodyByte <= 0 || cfg.Evidence.MaxCapturedBodyByte > 1<<20 {
 		problems = append(problems, errors.New("evidence.max_captured_body_bytes must be 1..1048576"))

@@ -1,12 +1,12 @@
 import { serve, type HttpBindings } from '@hono/node-server'
 import { Hono } from 'hono'
-import { createHash } from 'node:crypto'
+import { createHash, createPublicKey, verify as verifySignature } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import initSqlJs from 'sql.js/dist/sql-wasm-inline.js'
 
-const BUILD_VERSION = 'reference.v3'
+const BUILD_VERSION = 'reference.v4'
 const BOTD_VERSION = '2.0.0'
 const CADDY_VERSION = '2.11.9'
 const CORAZA_CADDY_VERSION = '2.6.2'
@@ -27,6 +27,22 @@ try {
   botd = await readFile(botdPath)
 } catch (error) {
   if (process.env.NODE_ENV !== 'test') throw error
+}
+
+const configuredAgentURL = process.env.BOTRANGE_AGENT_URL || ''
+const agentJWKSPath = process.env.BOTRANGE_AGENT_JWKS || ''
+const agentKeys = new Map<string, ReturnType<typeof createPublicKey>>()
+if ((configuredAgentURL === '') !== (agentJWKSPath === '')) {
+  throw new Error('BOTRANGE_AGENT_URL and BOTRANGE_AGENT_JWKS must be configured together')
+}
+if (agentJWKSPath !== '') {
+  const parsed = JSON.parse(await readFile(agentJWKSPath, 'utf8')) as { keys?: Array<Record<string, unknown>> }
+  if (!Array.isArray(parsed.keys) || parsed.keys.length < 1 || parsed.keys.length > 64) throw new Error('agent JWKS must contain 1..64 keys')
+  for (const value of parsed.keys) {
+    if (value.kty !== 'OKP' || value.crv !== 'Ed25519' || typeof value.x !== 'string') continue
+    const thumbprint = createHash('sha256').update(JSON.stringify({ crv: 'Ed25519', kty: 'OKP', x: value.x })).digest('base64url')
+    agentKeys.set(thumbprint, createPublicKey({ key: value, format: 'jwk' }))
+  }
 }
 
 type Bindings = HttpBindings
@@ -51,6 +67,39 @@ function isLoopback(remote: string | undefined): boolean {
   return remote === '127.0.0.1' || remote === '::1' || remote === '::ffff:127.0.0.1'
 }
 
+function verifyAgentIdentity(method: string, authority: string, path: string, headers: Headers): { outcome: string, signal: string } {
+  const signatureAgent = headers.get('signature-agent') || ''
+  const signatureInput = headers.get('signature-input') || ''
+  const signature = headers.get('signature') || ''
+  if (signatureAgent === '' && signatureInput === '' && signature === '') return { outcome: 'not_presented', signal: 'no-web-bot-auth-signature' }
+  if (signatureAgent === '' || signatureInput === '' || signature === '') return { outcome: 'invalid', signal: 'incomplete-web-bot-auth-headers' }
+  const agentMatch = /^sig1="([^"\\\r\n]+)"$/.exec(signatureAgent)
+  const inputMatch = /^sig1=\("@authority" "@method" "@path" "signature-agent";key="sig1"\);created=(\d+);expires=(\d+);keyid="([A-Za-z0-9_-]{43})";alg="ed25519";tag="web-bot-auth"$/.exec(signatureInput)
+  const signatureMatch = /^sig1=:([A-Za-z0-9+/]+={0,2}):$/.exec(signature)
+  if (!agentMatch || !inputMatch || !signatureMatch) return { outcome: 'invalid', signal: 'malformed-web-bot-auth-headers' }
+  const [, agentURL] = agentMatch
+  const created = Number(inputMatch[1])
+  const expires = Number(inputMatch[2])
+  const keyID = inputMatch[3]
+  const now = Math.floor(Date.now() / 1000)
+  if (agentURL !== configuredAgentURL) return { outcome: 'unresolved', signal: 'unconfigured-signature-agent-url' }
+  if (!Number.isSafeInteger(created) || !Number.isSafeInteger(expires) || expires <= created || expires - created > 86_400 || now < created - 300 || now > expires) {
+    return { outcome: 'invalid', signal: 'invalid-web-bot-auth-validity' }
+  }
+  const key = agentKeys.get(keyID)
+  if (!key) return { outcome: 'unresolved', signal: 'web-bot-auth-key-unresolved' }
+  const params = signatureInput.slice('sig1='.length)
+  const base = `"@authority": ${authority}\n"@method": ${method.toUpperCase()}\n"@path": ${path}\n"signature-agent";key="sig1": "${agentURL}"\n"@signature-params": ${params}`
+  let decoded: Buffer
+  try {
+    decoded = Buffer.from(signatureMatch[1], 'base64')
+  } catch {
+    return { outcome: 'invalid', signal: 'invalid-web-bot-auth-signature-encoding' }
+  }
+  if (!verifySignature(null, Buffer.from(base), key, decoded)) return { outcome: 'invalid', signal: 'web-bot-auth-signature-failed' }
+  return { outcome: 'verified', signal: 'web-bot-auth-verified' }
+}
+
 function classify(path: string, userAgent: string, client: string): { classification: string, action: string, score: number, signal: string } {
   const now = Date.now()
   db.run('DELETE FROM requests WHERE observed_at < ?', [now - 10_000])
@@ -71,8 +120,10 @@ function classify(path: string, userAgent: string, client: string): { classifica
 }
 
 app.use('*', async (c, next) => {
-  const path = new URL(c.req.url).pathname
+  const parsedURL = new URL(c.req.url)
+  const path = parsedURL.pathname
   const client = c.env.incoming?.socket?.remoteAddress || 'unknown'
+  const identity = verifyAgentIdentity(c.req.method, c.req.header('host') || parsedURL.host, path, c.req.raw.headers)
   const result = isControlPath(path)
     ? { classification: 'unknown', action: 'allow', score: 0, signal: 'control-plane' }
     : classify(path, c.req.header('user-agent') || '', client)
@@ -80,6 +131,8 @@ app.use('*', async (c, next) => {
   c.header('X-BotRange-Reference-Action', result.action)
   c.header('X-BotRange-Reference-Score', result.score.toFixed(3))
   c.header('X-BotRange-Reference-Signal', result.signal)
+  c.header('X-BotRange-Reference-Identity', identity.outcome)
+  c.header('X-BotRange-Reference-Identity-Signal', identity.signal)
   c.header('X-BotRange-Reference-Version', BUILD_VERSION)
   c.header('X-BotRange-Observer', 'target')
   c.header('Access-Control-Allow-Origin', '*')

@@ -43,7 +43,7 @@
         "id": {"type": "string", "pattern": "^[a-f0-9]{24}$"}, "kind": {"enum": ["attack", "baseline"]}, "corpus_stratum": {"type": "string", "minLength": 1},
         "scenario_id": {"type": "string", "minLength": 1}, "scenario_version": {"type": "integer", "minimum": 1}, "route_selector": {"type": "string", "minLength": 1}, "oat": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^OAT-[0-9]{3}$"}},
         "runtime": {"enum": ["R0", "R1", "R2"]}, "controller": {"enum": ["script", "model"]}, "identity": {"type": "string", "minLength": 1}, "condition": {"$ref": "#/$defs/condition"},
-        "posture": {"enum": ["observe", "standard", "aggressive"]}, "label_mode": {"enum": ["blind", "declared"]}, "expected_traffic_class": {"enum": ["automation", "human", "legitimate_automation"]},
+        "posture": {"enum": ["observe", "standard", "aggressive"]}, "label_mode": {"enum": ["blind", "declared"]}, "expected_traffic_class": {"enum": ["automation", "human", "legitimate_automation", "verified_agent"]},
         "seed": {"type": "integer", "minimum": 0}, "budget": {"$ref": "#/$defs/budget"}, "plan_state": {"enum": ["planned", "skipped"]}, "plan_reason": {"type": "string", "minLength": 1}
       }
     },

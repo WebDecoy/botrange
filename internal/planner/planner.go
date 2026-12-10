@@ -17,6 +17,7 @@ import (
 	"github.com/webdecoy/botrange/internal/config"
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/modelaction"
+	"github.com/webdecoy/botrange/internal/webbotauth"
 )
 
 var postureRank = map[string]int{"observe": 0, "standard": 1, "aggressive": 2}
@@ -36,6 +37,21 @@ func Build(cfg model.Config, scenarios []model.Scenario, version string, now tim
 	normalized.Evidence.RedactHeaders = sortedUnique(cfg.Evidence.RedactHeaders)
 	normalized.Evidence.RedactQuery = sortedUnique(cfg.Evidence.RedactQuery)
 	normalized.Evidence.RedactSelectors = sortedUnique(cfg.Evidence.RedactSelectors)
+	agentFacts := map[string]string{}
+	if cfg.AgentIdentity.Enabled {
+		keyID, validateErr := webbotauth.ValidateKeyPair(cfg.AgentIdentity.PrivateKeyFile, cfg.AgentIdentity.JWKSFile)
+		if validateErr != nil {
+			return model.Manifest{}, validateErr
+		}
+		jwks, readErr := os.ReadFile(cfg.AgentIdentity.JWKSFile)
+		if readErr != nil {
+			return model.Manifest{}, readErr
+		}
+		normalized.AgentIdentity.PublicJWKSHash = digest(jwks)
+		agentFacts["verified_agent_url"] = cfg.AgentIdentity.AgentURL
+		agentFacts["verified_agent_key_id"] = keyID
+		agentFacts["verified_agent_public_jwks_sha256"] = normalized.AgentIdentity.PublicJWKSHash
+	}
 	var modelState *model.ModelState
 	if slices.Contains(controllers, "model") {
 		trace, data, traceErr := modelaction.Read(cfg.Model.ActionTraceFile)
@@ -121,7 +137,7 @@ func Build(cfg model.Config, scenarios []model.Scenario, version string, now tim
 			OS: runtime.GOOS, Architecture: runtime.GOARCH, GoVersion: runtime.Version(),
 			Locale: firstNonEmpty(os.Getenv("LC_ALL"), os.Getenv("LANG"), "unknown"), Timezone: zone,
 			ClockUTC: now.UTC(), OCICommand: cfg.Isolation.OCICommand, OCIAvailable: ociAvailable,
-			WorkerImage: cfg.Isolation.Image, Concurrency: cfg.Budgets.Concurrency, CorpusHashes: corpusHashes,
+			WorkerImage: cfg.Isolation.Image, Concurrency: cfg.Budgets.Concurrency, CorpusHashes: corpusHashes, AdditionalFacts: agentFacts,
 		},
 		Target:   model.TargetState{Mode: cfg.Target.Mode, BaseURL: cfg.Target.BaseURL, Build: "unobserved", StateDigest: "unobserved"},
 		Detector: model.DetectorEnv{Adapter: cfg.Detector.Adapter, Version: "unobserved", ConfigDigest: digestMustJSON(cfg.Detector), Capabilities: []string{}, Options: cfg.Detector.Options},
@@ -137,6 +153,9 @@ func baselineCells(cfg model.Config, s model.Scenario) []model.Cell {
 		{"privacy-strict", "R2", "undeclared", "blind", "human"},
 		{"accessibility-keyboard", "R2", "undeclared", "blind", "human"},
 		{"benign-declared-automation", "R0", "declared", "declared", "legitimate_automation"},
+	}
+	if cfg.AgentIdentity.Enabled {
+		cases = append(cases, struct{ stratum, runtime, identity, label, expected string }{"verified-agent", "R0", "validly_signed", "blind", "verified_agent"})
 	}
 	out := make([]model.Cell, 0, len(cases))
 	for _, item := range cases {

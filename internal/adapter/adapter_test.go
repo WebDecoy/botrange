@@ -34,6 +34,23 @@ func TestReferenceAdapterUsesTargetObservedEvidence(t *testing.T) {
 	}
 }
 
+func TestReferenceAdapterKeepsIdentitySeparateFromPolicy(t *testing.T) {
+	value, _ := New("reference-response", nil)
+	now := time.Now()
+	headers := model.NewHeaders(map[string][]string{
+		"X-BotRange-Reference-Classification":  {"automation"},
+		"X-BotRange-Reference-Identity":        {"verified"},
+		"X-BotRange-Reference-Identity-Signal": {"web-bot-auth-verified"},
+		"X-BotRange-Reference-Action":          {"monitor"},
+		"X-BotRange-Reference-Score":           {"0.8"},
+		"X-BotRange-Reference-Signal":          {"automation-user-agent"},
+	})
+	verdict := value.Evaluate(model.Cell{ID: "signed", Identity: "validly_signed"}, []model.HTTPObservation{{Sequence: 1, ResponseHeaders: headers, StartedAt: now, FinishedAt: now.Add(time.Millisecond)}})
+	if verdict.State != "observed" || verdict.Identity != "verified" || verdict.Classification != "automation" || verdict.Action != "monitor" {
+		t.Fatalf("identity changed classification or policy semantics: %+v", verdict)
+	}
+}
+
 func TestReferenceAdapterIgnoresControlPlaneHeaders(t *testing.T) {
 	value, _ := New("reference-response", nil)
 	headers := model.NewHeaders(map[string][]string{

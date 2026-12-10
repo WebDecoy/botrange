@@ -1,12 +1,14 @@
 package planner
 
 import (
+	"path/filepath"
 	"reflect"
 	"testing"
 	"time"
 
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/scenario"
+	"github.com/webdecoy/botrange/internal/webbotauth"
 )
 
 func TestPlanDeterministicAcrossDimensionOrder(t *testing.T) {
@@ -38,6 +40,53 @@ func TestPlanDeterministicAcrossDimensionOrder(t *testing.T) {
 	}
 	if first.RunID == second.RunID {
 		t.Fatal("run IDs should retain execution time while plan stays stable")
+	}
+}
+
+func TestVerifiedAgentPlanPinsPublicKeyAndSeparatesBaseline(t *testing.T) {
+	dir := t.TempDir()
+	privatePath := filepath.Join(dir, "agent-private.pem")
+	jwksPath := filepath.Join(dir, "agent-jwks.json")
+	keyID, err := webbotauth.GenerateFiles(privatePath, jwksPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, err := scenario.LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	selected, err := scenario.Select(all, []string{"oat-011-catalog-scraping"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	selected, err = scenario.WithBaseline(all, selected)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := testConfig()
+	cfg.Dimensions.Runtimes = []string{"R0"}
+	cfg.Dimensions.Identities = []string{"validly_signed"}
+	cfg.AgentIdentity = model.AgentIdentityConfig{Enabled: true, PrivateKeyFile: privatePath, JWKSFile: jwksPath, AgentURL: "https://agent.botrange.invalid/jwks.json"}
+	manifest, err := Build(cfg, selected, "test", time.Unix(100, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	signedBaseline, signedAttack := 0, 0
+	for _, cell := range manifest.Cells {
+		if cell.Identity != "validly_signed" {
+			continue
+		}
+		if cell.Kind == "baseline" {
+			signedBaseline++
+		} else if cell.Kind == "attack" {
+			signedAttack++
+		}
+	}
+	if signedBaseline != 1 || signedAttack != 1 {
+		t.Fatalf("unexpected signed matrix: baseline=%d attack=%d", signedBaseline, signedAttack)
+	}
+	if manifest.Environment.AdditionalFacts["verified_agent_key_id"] != keyID || manifest.Environment.AdditionalFacts["verified_agent_public_jwks_sha256"] == "" {
+		t.Fatalf("agent provenance was not pinned: %+v", manifest.Environment.AdditionalFacts)
 	}
 }
 

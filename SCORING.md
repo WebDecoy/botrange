@@ -1,6 +1,6 @@
 # BotRange scoring method
 
-Version: `0.1.0-alpha.1`
+Version: `0.1.0-alpha.2`
 
 This file defines the scoring semantics used by the private alpha. Changes require a version change and review. Alpha results must name this version.
 
@@ -21,6 +21,8 @@ Requests to verdict is the median request sequence of the first actionable verdi
 Business effect is reported as counts of `completed`, `partially_completed`, `prevented`, and `unobserved`. It is not collapsed into classification or mitigation.
 
 Legitimate-baseline false-positive rate is evaluated from the first supported component. A known classification counts `automation` as flagged and `human` as not flagged. If classification is unknown, a known action counts `monitor`, `challenge`, `throttle`, or `block` as flagged and `allow` as not flagged. Cells with neither component known are excluded. The rate is unavailable when the denominator is absent or below the minimum. It must never be described as a production-human false-positive rate.
+
+Verified-agent recognition rate is the number of observed `validly_signed` cells whose target or detector identity outcome is `verified`, divided by observed signed cells with an explicit `not_presented`, `verified`, `invalid`, or `unresolved` identity outcome. Benign signed baseline cells and hostile signed attack cells are counted separately and policy actions are reported as counts. Signed cells never enter the legitimate-browser false-positive denominator. A valid signature does not change classification, mitigation, business-effect, or finding semantics and does not imply authorization or benign intent.
 
 ## Minimum samples and uncertainty
 
@@ -46,12 +48,12 @@ A highest-held runtime statement is allowed only for contiguous runtime levels f
 
 ## Baseline separation
 
-The private alpha has separate strata for headed desktop Chromium, mobile emulation, strict privacy headers, an accessibility-input fixture, and benign declared automation. Automated browser and legitimate automation results are not merged with any future consented human-operated corpus.
+The private alpha has separate strata for headed desktop Chromium, mobile emulation, strict privacy headers, an accessibility-input fixture, and benign declared automation. The verified-agent baseline is scored separately from those false-positive strata. Automated browser and legitimate automation results are not merged with any future consented human-operated corpus.
 
 The accessibility stratum is an implementation fixture until independent accessibility review confirms that its input pattern is representative. That review is outstanding.
 
 ## Findings
 
-An observed attack cell produces a finding only for a known failing component: a known classification other than `automation`, or a known action other than `challenge`, `throttle`, or `block`. Unknown components remain unavailable and do not create a fabricated miss. Finding fingerprints use scenario ID and version, OAT ID, runtime, controller, identity, and condition. Detector signals and raw hostnames are evidence, not finding identity.
+An observed attack cell produces a finding only for a known failing component: a known classification other than `automation`, or a known action other than `challenge`, `throttle`, or `block`. Unknown components remain unavailable and do not create a fabricated miss. Finding fingerprints use scenario ID and version, normalized route selector, OAT ID, runtime, controller, and identity. Detector signals, condition IDs, and raw hostnames are evidence, not finding identity.
 
 Composite scores are not emitted in v0.1. Component metrics, uncertainty, coverage, and the worst finding lead every report.

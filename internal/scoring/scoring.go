@@ -57,6 +57,14 @@ type BaselineMetrics struct {
 	FalsePositiveRate Metric            `json:"false_positive_rate"`
 	ByStratum         map[string]Metric `json:"by_stratum"`
 }
+type VerifiedAgentMetrics struct {
+	Corpus             string         `json:"corpus"`
+	Limitation         string         `json:"limitation"`
+	RecognitionRate    Metric         `json:"recognition_rate"`
+	BaselineCells      int            `json:"baseline_cells"`
+	HostileActionCells int            `json:"hostile_action_cells"`
+	PolicyActions      map[string]int `json:"policy_actions"`
+}
 type OWASPEvidence struct {
 	OAT               string   `json:"oat"`
 	State             string   `json:"state"`
@@ -104,19 +112,20 @@ type ReleaseDiff struct {
 	Entries       []DiffEntry `json:"entries"`
 }
 type Report struct {
-	Schema             string          `json:"schema"`
-	RunID              string          `json:"run_id"`
-	PlanID             string          `json:"plan_id"`
-	GeneratedAt        time.Time       `json:"generated_at"`
-	ScoringVersion     string          `json:"scoring_version"`
-	Coverage           Coverage        `json:"coverage"`
-	OAT                []OATMetrics    `json:"oat_metrics"`
-	OWASPEvidence      []OWASPEvidence `json:"owasp_evidence"`
-	LegitimateBaseline BaselineMetrics `json:"legitimate_baseline"`
-	WorstFinding       *Finding        `json:"worst_finding,omitempty"`
-	Findings           []Finding       `json:"findings"`
-	Diff               *ReleaseDiff    `json:"diff,omitempty"`
-	Limitations        []string        `json:"limitations"`
+	Schema             string               `json:"schema"`
+	RunID              string               `json:"run_id"`
+	PlanID             string               `json:"plan_id"`
+	GeneratedAt        time.Time            `json:"generated_at"`
+	ScoringVersion     string               `json:"scoring_version"`
+	Coverage           Coverage             `json:"coverage"`
+	OAT                []OATMetrics         `json:"oat_metrics"`
+	OWASPEvidence      []OWASPEvidence      `json:"owasp_evidence"`
+	LegitimateBaseline BaselineMetrics      `json:"legitimate_baseline"`
+	VerifiedAgents     VerifiedAgentMetrics `json:"verified_agents"`
+	WorstFinding       *Finding             `json:"worst_finding,omitempty"`
+	Findings           []Finding            `json:"findings"`
+	Diff               *ReleaseDiff         `json:"diff,omitempty"`
+	Limitations        []string             `json:"limitations"`
 }
 
 func Score(manifest model.Manifest, results []model.CellResult) Report {
@@ -149,6 +158,7 @@ func Score(manifest model.Manifest, results []model.CellResult) Report {
 		report.OAT = append(report.OAT, scoreOAT(oat, cells, byCell))
 	}
 	report.LegitimateBaseline = scoreBaseline(manifest.Cells, byCell)
+	report.VerifiedAgents = scoreVerifiedAgents(manifest.Cells, byCell)
 	report.OWASPEvidence = buildOWASPEvidence(manifest.Cells, byCell)
 	for _, cell := range manifest.Cells {
 		if cell.Kind != "attack" {
@@ -297,7 +307,7 @@ func scoreBaseline(cells []model.Cell, results map[string]model.CellResult) Base
 	total, flagged := 0, 0
 	by := map[string][]bool{}
 	for _, cell := range cells {
-		if cell.Kind != "baseline" {
+		if cell.Kind != "baseline" || cell.Identity == "validly_signed" {
 			continue
 		}
 		result, ok := results[cell.ID]
@@ -329,6 +339,40 @@ func scoreBaseline(cells []model.Cell, results map[string]model.CellResult) Base
 		}
 		out.ByStratum[stratum] = rate(count, len(values))
 	}
+	return out
+}
+
+func scoreVerifiedAgents(cells []model.Cell, results map[string]model.CellResult) VerifiedAgentMetrics {
+	out := VerifiedAgentMetrics{
+		Corpus:        "validly signed automated fixture traffic",
+		Limitation:    "Identity recognition is separate from classification and allow, monitor, challenge, throttle, or block policy. This local fixture does not estimate recognition of third-party agents.",
+		PolicyActions: map[string]int{},
+	}
+	verified, total := 0, 0
+	for _, cell := range cells {
+		if cell.Identity != "validly_signed" {
+			continue
+		}
+		if cell.Kind == "baseline" {
+			out.BaselineCells++
+		} else if cell.Kind == "attack" {
+			out.HostileActionCells++
+		}
+		result, ok := results[cell.ID]
+		if !ok || result.Verdict.State != "observed" {
+			continue
+		}
+		if slices.Contains([]string{"not_presented", "verified", "invalid", "unresolved"}, result.Verdict.Identity) {
+			total++
+			if result.Verdict.Identity == "verified" {
+				verified++
+			}
+		}
+		if slices.Contains([]string{"allow", "monitor", "challenge", "throttle", "block"}, result.Verdict.Action) {
+			out.PolicyActions[result.Verdict.Action]++
+		}
+	}
+	out.RecognitionRate = rate(verified, total)
 	return out
 }
 func coverage(cells []model.Cell, results map[string]model.CellResult) Coverage {

@@ -114,7 +114,9 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 	if err := os.MkdirAll(runDir, 0o750); err != nil {
 		return output, err
 	}
-	gatewayInput := GatewayInput{Config: cfg, Manifest: manifest, Target: target}
+	gatewayConfig := cfg
+	gatewayConfig.AgentIdentity.PrivateKeyFile = ""
+	gatewayInput := GatewayInput{Config: gatewayConfig, Manifest: manifest, Target: target}
 	gatewayPath := filepath.Join(runDir, "gateway-input.json")
 	if err := writeJSON(gatewayPath, gatewayInput, 0o640); err != nil {
 		return output, err
@@ -154,6 +156,12 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		workerConfig := cfg
 		workerConfig.Evidence.PrivateKeyEnv = ""
 		workerConfig.Evidence.PrivateKeyFile = "/run/secrets/evidence.key"
+		workerConfig.AgentIdentity.JWKSFile = ""
+		if cell.Identity == "validly_signed" {
+			workerConfig.AgentIdentity.PrivateKeyFile = "/run/secrets/agent-private.pem"
+		} else {
+			workerConfig.AgentIdentity.PrivateKeyFile = ""
+		}
 		input := worker.Input{Config: workerConfig, Cell: cell, Scenario: s, TargetURL: target.BaseURL, ProxyURL: "http://egress:8081", OutputDir: "/output/evidence", EvidenceKeyDerivation: evidence.CellKeyDerivation}
 		if cell.Controller == "model" {
 			if modelTrace.ScenarioID != cell.ScenarioID || modelTrace.Model != cfg.Model.Name {
@@ -173,6 +181,9 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		}
 		workerArgs := []string{"run", "--rm", "--name", containerName, "--network", workerNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=256", "--memory=768m", "--cpus=1", "--tmpfs", "/tmp:rw,nosuid,size=128m", "--tmpfs", "/tmp/.X11-unix:rw,nosuid,size=1m,mode=1777,uid=0,gid=0", "--user", uidgid, "-e", "HOME=/tmp", "-v", cellDir + ":/output", "-v", inputPath + ":/input/input.json:ro"}
 		workerArgs = append(workerArgs, "-e", "BOTRANGE_EVIDENCE_KEY_FILE=/run/secrets/evidence.key", "-v", cellKeyPath+":/run/secrets/evidence.key:ro")
+		if cell.Identity == "validly_signed" {
+			workerArgs = append(workerArgs, "-v", cfg.AgentIdentity.PrivateKeyFile+":/run/secrets/agent-private.pem:ro")
+		}
 		workerArgs = append(workerArgs, cfg.Isolation.Image, "internal", "worker", "--input", "/input/input.json", "--output", "/output/result.json")
 		data, runErr := outputCommandContext(ctx, cfg.Isolation.OCICommand, workerArgs...)
 		if removeErr := os.Remove(cellKeyPath); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {

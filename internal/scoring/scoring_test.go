@@ -82,3 +82,26 @@ func TestWilsonRateAtMinimum(t *testing.T) {
 		t.Fatal("invalid interval")
 	}
 }
+
+func TestVerifiedAgentRecognitionIsSeparateFromBaselineFPRAndPolicy(t *testing.T) {
+	cells := []model.Cell{
+		{ID: "human", Kind: "baseline", CorpusStratum: "headed-desktop", Identity: "undeclared"},
+		{ID: "agent", Kind: "baseline", CorpusStratum: "verified-agent", Identity: "validly_signed"},
+		{ID: "hostile", Kind: "attack", Identity: "validly_signed", OAT: []string{"OAT-011"}},
+	}
+	results := []model.CellResult{
+		{Cell: cells[0], Verdict: model.Verdict{State: "observed", Classification: "human", Identity: "not_presented", Action: "allow"}},
+		{Cell: cells[1], Verdict: model.Verdict{State: "observed", Classification: "automation", Identity: "verified", Action: "allow"}},
+		{Cell: cells[2], Verdict: model.Verdict{State: "observed", Classification: "automation", Identity: "verified", Action: "monitor"}},
+	}
+	report := Score(model.Manifest{RunID: "r", PlanID: "p", Cells: cells}, results)
+	if report.LegitimateBaseline.FalsePositiveRate.Denominator != 1 || report.LegitimateBaseline.FalsePositiveRate.Numerator != 0 {
+		t.Fatalf("verified automation polluted legitimate-browser FPR: %+v", report.LegitimateBaseline)
+	}
+	if report.VerifiedAgents.RecognitionRate.Denominator != 2 || report.VerifiedAgents.RecognitionRate.Numerator != 2 || report.VerifiedAgents.BaselineCells != 1 || report.VerifiedAgents.HostileActionCells != 1 {
+		t.Fatalf("unexpected verified-agent metrics: %+v", report.VerifiedAgents)
+	}
+	if report.VerifiedAgents.PolicyActions["allow"] != 1 || report.VerifiedAgents.PolicyActions["monitor"] != 1 {
+		t.Fatalf("policy actions were not kept separate: %+v", report.VerifiedAgents.PolicyActions)
+	}
+}

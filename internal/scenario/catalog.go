@@ -149,6 +149,11 @@ func Validate(s model.Scenario) error {
 	if len(s.Runtimes) == 0 || len(s.Controllers) == 0 || len(s.Identities) == 0 {
 		problems = append(problems, errors.New("runtime, controller, and identity dimensions must not be empty"))
 	}
+	for _, identity := range s.Identities {
+		if !slices.Contains([]string{"undeclared", "declared", "validly_signed"}, identity) {
+			problems = append(problems, fmt.Errorf("unsupported identity %q", identity))
+		}
+	}
 	for _, step := range append(append(slices.Clone(s.Setup), s.Steps...), s.Cleanup...) {
 		if !supportedActions[step.Action] {
 			problems = append(problems, fmt.Errorf("unsupported action %q", step.Action))

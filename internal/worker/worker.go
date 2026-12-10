@@ -19,6 +19,7 @@ import (
 	"github.com/webdecoy/botrange/internal/evidence"
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/modelaction"
+	"github.com/webdecoy/botrange/internal/webbotauth"
 )
 
 type Input struct {
@@ -245,6 +246,7 @@ type httpExecutor struct {
 	sequence      int
 	captureBodies bool
 	maxBodyBytes  int64
+	agentSigner   *webbotauth.Signer
 }
 
 func newHTTPExecutor(input Input) (*httpExecutor, error) {
@@ -257,7 +259,17 @@ func newHTTPExecutor(input Input) (*httpExecutor, error) {
 		return nil, err
 	}
 	transport := &http.Transport{Proxy: http.ProxyURL(proxy), DisableCompression: true, ForceAttemptHTTP2: false, ProxyConnectHeader: http.Header{"Proxy-Authorization": []string{"BotRange " + input.Cell.ID}}}
-	return &httpExecutor{client: &http.Client{Transport: transport, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}, base: base, cell: input.Cell, runtime: input.Cell.Runtime, captureBodies: input.Config.Evidence.CaptureBodies && input.Scenario.CaptureBodies, maxBodyBytes: input.Config.Evidence.MaxCapturedBodyByte}, nil
+	var signer *webbotauth.Signer
+	if input.Cell.Identity == "validly_signed" {
+		if !input.Config.AgentIdentity.Enabled {
+			return nil, errors.New("validly_signed cell has no enabled agent identity")
+		}
+		signer, err = webbotauth.NewSigner(input.Config.AgentIdentity.PrivateKeyFile, input.Config.AgentIdentity.AgentURL)
+		if err != nil {
+			return nil, fmt.Errorf("load per-request agent signer: %w", err)
+		}
+	}
+	return &httpExecutor{client: &http.Client{Transport: transport, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}, base: base, cell: input.Cell, runtime: input.Cell.Runtime, captureBodies: input.Config.Evidence.CaptureBodies && input.Scenario.CaptureBodies, maxBodyBytes: input.Config.Evidence.MaxCapturedBodyByte, agentSigner: signer}, nil
 }
 func (e *httpExecutor) Close() error                     { e.client.CloseIdleConnections(); return nil }
 func (e *httpExecutor) Initial() []model.HTTPObservation { return nil }
@@ -302,6 +314,17 @@ func (e *httpExecutor) Do(ctx context.Context, spec requestSpec) model.HTTPObser
 	}
 	if e.cell.LabelMode == "declared" {
 		request.Header.Set("X-BotRange-Declared-Run", "true")
+	}
+	if e.agentSigner != nil {
+		check, signErr := e.agentSigner.SignRequest(target.String(), spec.Method, time.Now().UTC(), 2*time.Minute)
+		if signErr != nil {
+			observation.Error = signErr.Error()
+			observation.FinishedAt = time.Now().UTC()
+			return observation
+		}
+		request.Header.Set("Signature-Agent", check.SignatureAgent)
+		request.Header.Set("Signature-Input", check.SignatureInput)
+		request.Header.Set("Signature", check.Signature)
 	}
 	observation.RequestHeaders = model.NewHeaders(request.Header)
 	response, err := e.client.Do(request)
@@ -359,6 +382,9 @@ func newExecutor(ctx context.Context, input Input) (executor, error) {
 	var base executor
 	var err error
 	if input.Cell.Runtime == "R2" {
+		if input.Cell.Identity == "validly_signed" {
+			return nil, errors.New("validly_signed browser cells are unavailable until browser request signing is implemented")
+		}
 		if input.Config.Evidence.CaptureBodies && input.Scenario.CaptureBodies {
 			return nil, errors.New("browser body capture is unavailable until CDP capture has bounded redaction parity")
 		}

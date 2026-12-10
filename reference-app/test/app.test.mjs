@@ -1,12 +1,36 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { createHash, generateKeyPairSync, sign } from 'node:crypto'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { after, test } from 'node:test'
 
 process.env.NODE_ENV = 'test'
+const agentDirectory = await mkdtemp(join(tmpdir(), 'botrange-reference-agent-'))
+const { privateKey, publicKey } = generateKeyPairSync('ed25519')
+const publicJWK = publicKey.export({ format: 'jwk' })
+const keyID = createHash('sha256').update(JSON.stringify({ crv: 'Ed25519', kty: 'OKP', x: publicJWK.x })).digest('base64url')
+const agentURL = 'https://agent.botrange.invalid/jwks.json'
+const agentJWKS = join(agentDirectory, 'jwks.json')
+await writeFile(agentJWKS, JSON.stringify({ keys: [{ ...publicJWK, kid: keyID, use: 'sig', alg: 'ed25519' }] }))
+process.env.BOTRANGE_AGENT_URL = agentURL
+process.env.BOTRANGE_AGENT_JWKS = agentJWKS
+after(() => rm(agentDirectory, { recursive: true }))
 const { default: app } = await import('../dist/index.mjs')
 const loopback = { incoming: { socket: { remoteAddress: '127.0.0.1' } } }
 
 function request(path, init) {
   return app.request(`http://reference${path}`, init, loopback)
+}
+
+function signedHeaders(method, path) {
+  const created = Math.floor(Date.now() / 1000)
+  const expires = created + 120
+  const signatureAgent = `sig1="${agentURL}"`
+  const params = `("@authority" "@method" "@path" "signature-agent";key="sig1");created=${created};expires=${expires};keyid="${keyID}";alg="ed25519";tag="web-bot-auth"`
+  const base = `"@authority": reference:8080\n"@method": ${method}\n"@path": ${path}\n"signature-agent";key="sig1": "${agentURL}"\n"@signature-params": ${params}`
+  const signature = sign(null, Buffer.from(base), privateKey).toString('base64')
+  return { host: 'reference:8080', 'signature-agent': signatureAgent, 'signature-input': `sig1=${params}`, signature: `sig1=:${signature}:` }
 }
 
 test('Hono SQLite fixture resets synthetic state', async () => {
@@ -32,4 +56,14 @@ test('Hono fixture rejects non-synthetic accounts and reports versions', async (
   assert.equal(health.hono_version, '5.0.0')
   assert.match(health.node_version, /^v24\./)
   assert.match(health.sqlite_version, /^3\./)
+})
+
+test('Hono fixture verifies signed identity without changing policy', async () => {
+  const headers = signedHeaders('GET', '/catalog')
+  const verified = await request('/catalog', { headers })
+  assert.equal(verified.headers.get('x-botrange-reference-identity'), 'verified')
+  assert.equal(verified.headers.get('x-botrange-reference-identity-signal'), 'web-bot-auth-verified')
+  assert.equal(verified.headers.get('x-botrange-reference-action'), 'allow')
+  const invalid = await request('/products/1', { headers })
+  assert.equal(invalid.headers.get('x-botrange-reference-identity'), 'invalid')
 })

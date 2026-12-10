@@ -29,6 +29,7 @@ import (
 	"github.com/webdecoy/botrange/internal/retention"
 	"github.com/webdecoy/botrange/internal/scenario"
 	"github.com/webdecoy/botrange/internal/signing"
+	"github.com/webdecoy/botrange/internal/webbotauth"
 )
 
 const Version = "0.1.0-alpha.1"
@@ -150,7 +151,9 @@ func newInit() *cobra.Command {
 			keyPath := filepath.Join(absolute, "evidence.key")
 			privateSigningPath := filepath.Join(absolute, "manifest-signing-private.pem")
 			publicSigningPath := filepath.Join(absolute, "manifest-signing-public.pem")
-			for _, path := range []string{configPath, keyPath, privateSigningPath, publicSigningPath} {
+			agentPrivatePath := filepath.Join(absolute, "agent-private.pem")
+			agentJWKSPath := filepath.Join(absolute, "agent-jwks.json")
+			for _, path := range []string{configPath, keyPath, privateSigningPath, publicSigningPath, agentPrivatePath, agentJWKSPath} {
 				if _, err := os.Stat(path); err == nil {
 					return fmt.Errorf("refusing to overwrite existing %s", path)
 				} else if !errors.Is(err, os.ErrNotExist) {
@@ -176,6 +179,12 @@ func newInit() *cobra.Command {
 				return err
 			}
 			created = append(created, privateSigningPath, publicSigningPath)
+			agentKeyID, err := webbotauth.GenerateFiles(agentPrivatePath, agentJWKSPath)
+			if err != nil {
+				cleanup()
+				return err
+			}
+			created = append(created, agentPrivatePath, agentJWKSPath)
 			configText := defaultConfig(listen)
 			if err := writeExclusive(configPath, []byte(configText), 0o640); err != nil {
 				cleanup()
@@ -183,10 +192,10 @@ func newInit() *cobra.Command {
 			}
 			created = append(created, configPath)
 			if noStart {
-				_, err = fmt.Fprintf(cmd.OutOrStdout(), "created %s\nmanifest_signing_key_id=%s\nreference target not started (--no-start)\n", configPath, keyID)
+				_, err = fmt.Fprintf(cmd.OutOrStdout(), "created %s\nmanifest_signing_key_id=%s\nagent_identity_key_id=%s\nreference target not started (--no-start)\n", configPath, keyID, agentKeyID)
 				return err
 			}
-			runtime, err := ocirun.StartReference(absolute, "docker", "botrange:dev", listen)
+			runtime, err := ocirun.StartReference(absolute, "docker", "botrange:dev", listen, agentJWKSPath, "https://agent.botrange.invalid/jwks.json")
 			if err != nil {
 				cleanup()
 				return err
@@ -195,7 +204,7 @@ func newInit() *cobra.Command {
 				_ = ocirun.StopReference(runtime)
 				return err
 			}
-			_, err = fmt.Fprintf(cmd.OutOrStdout(), "created %s\nmanifest_signing_key_id=%s\nreference target listening at http://%s\n", configPath, keyID, listen)
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "created %s\nmanifest_signing_key_id=%s\nagent_identity_key_id=%s\nreference target listening at http://%s\n", configPath, keyID, agentKeyID, listen)
 			return err
 		},
 	}
@@ -257,7 +266,7 @@ evidence:
   private_key_file: evidence.key
   retention_hours: 24
   capture_bodies: false
-  redact_headers: [authorization, cookie, set-cookie, proxy-authorization, x-botrange-cell]
+  redact_headers: [authorization, cookie, set-cookie, proxy-authorization, signature, signature-input, x-botrange-cell]
   redact_query: [token, code, password, key]
   redact_body_fields: [authorization, cookie, password, token, code, key, secret]
   redact_selectors: ["input", "textarea", "[contenteditable=true]", "[data-botrange-private]"]
@@ -265,6 +274,11 @@ evidence:
 signing:
   private_key_file: manifest-signing-private.pem
   public_key_file: manifest-signing-public.pem
+agent_identity:
+  enabled: true
+  private_key_file: agent-private.pem
+  jwks_file: agent-jwks.json
+  agent_url: https://agent.botrange.invalid/jwks.json
 isolation:
   mode: oci
   oci_command: docker
@@ -374,7 +388,11 @@ func newReference() *cobra.Command {
 		if err != nil || targetURL.Host == "" {
 			return errors.New("local reference base_url must include a host and port")
 		}
-		runtime, err := ocirun.StartReference(absolute, cfg.Isolation.OCICommand, cfg.Isolation.Image, targetURL.Host)
+		agentJWKS, agentURL := "", ""
+		if cfg.AgentIdentity.Enabled {
+			agentJWKS, agentURL = cfg.AgentIdentity.JWKSFile, cfg.AgentIdentity.AgentURL
+		}
+		runtime, err := ocirun.StartReference(absolute, cfg.Isolation.OCICommand, cfg.Isolation.Image, targetURL.Host, agentJWKS, agentURL)
 		if err != nil {
 			return err
 		}

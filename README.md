@@ -21,7 +21,7 @@ bin/botrange init
 bin/botrange run
 ```
 
-`init` creates `.botrange/config.yaml`, creates a local evidence-encryption key with mode `0600`, and starts the reference target in a restricted container. `run` creates an internal worker network, starts a fail-closed egress gateway, and launches one restricted worker container per planned cell.
+`init` creates `.botrange/config.yaml`, a local evidence-encryption key with mode `0600`, a manifest-signing key pair, and a separate Web Bot Auth fixture key pair. It starts the reference target in a restricted container with only the public agent JWKS mounted. `run` creates an internal worker network, starts a fail-closed egress gateway, and launches one restricted worker container per planned cell. The agent private key is mounted only into cells whose identity is `validly_signed`.
 
 The default `observe` posture runs OAT-011, OAT-018, and the legitimate baseline. OAT-008 is present in the fixed denominator but is explicitly skipped because login submission requires `standard` posture. Run the complete alpha matrix with explicit confirmation:
 
@@ -45,7 +45,7 @@ bin/botrange prune
 
 The command reports that copies outside BotRange's run directory, including backups, are unknown rather than claiming they were deleted.
 
-`init` also creates an Ed25519 manifest-signing key pair. Runs sign the exact final manifest bytes as compact JWS. Verify a run with:
+Runs sign the exact final manifest bytes as compact JWS. Verify a run with:
 
 ```sh
 bin/botrange manifest verify .botrange/runs/<run-id>/manifest.json \
@@ -143,6 +143,8 @@ The Web Bot Auth track is under `agent-check` and is pinned to `draft-ietf-webbo
 bin/botrange agent-check verify agent-check.json --jwks agent-jwks.json
 bin/botrange agent-check resolve agent-check.json --output agent-directory-resolution.json
 ```
+
+The local reference target verifies fresh signatures from its mounted public JWKS and reports identity independently from classification and policy action. The report keeps verified-agent recognition separate from legitimate-browser false positives. Signed browser cells remain unavailable because browser request signing is not implemented.
 
 The model controller consumes only a bounded, completed MCP action trace and gives the model no direct target network access. `botrange mcp serve` exposes the fixed catalog, search, open-product, and finish actions over stdio.
 

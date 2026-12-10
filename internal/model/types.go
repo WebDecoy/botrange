@@ -12,7 +12,7 @@ const (
 	VerdictSchema  = "verdict.v1"
 	FindingSchema  = "finding.v1"
 	ReportSchema   = "report.v1"
-	ScoringVersion = "0.1.0-alpha.1"
+	ScoringVersion = "0.1.0-alpha.2"
 )
 
 type TargetMode string
@@ -23,25 +23,34 @@ const (
 )
 
 type Config struct {
-	Schema     string         `yaml:"schema" json:"schema"`
-	Target     TargetConfig   `yaml:"target" json:"target"`
-	Detector   DetectorConfig `yaml:"detector" json:"detector"`
-	Selection  Selection      `yaml:"selection" json:"selection"`
-	Dimensions Dimensions     `yaml:"dimensions" json:"dimensions"`
-	Posture    string         `yaml:"posture" json:"posture"`
-	LabelMode  string         `yaml:"label_mode" json:"label_mode"`
-	Budgets    Budget         `yaml:"budgets" json:"budgets"`
-	Health     HealthGuard    `yaml:"health" json:"health"`
-	Evidence   EvidenceConfig `yaml:"evidence" json:"evidence"`
-	Signing    SigningConfig  `yaml:"signing,omitempty" json:"signing,omitempty"`
-	Model      ModelConfig    `yaml:"model,omitempty" json:"model,omitempty"`
-	Isolation  Isolation      `yaml:"isolation" json:"isolation"`
-	OutputDir  string         `yaml:"output_dir" json:"output_dir"`
+	Schema        string              `yaml:"schema" json:"schema"`
+	Target        TargetConfig        `yaml:"target" json:"target"`
+	Detector      DetectorConfig      `yaml:"detector" json:"detector"`
+	Selection     Selection           `yaml:"selection" json:"selection"`
+	Dimensions    Dimensions          `yaml:"dimensions" json:"dimensions"`
+	Posture       string              `yaml:"posture" json:"posture"`
+	LabelMode     string              `yaml:"label_mode" json:"label_mode"`
+	Budgets       Budget              `yaml:"budgets" json:"budgets"`
+	Health        HealthGuard         `yaml:"health" json:"health"`
+	Evidence      EvidenceConfig      `yaml:"evidence" json:"evidence"`
+	Signing       SigningConfig       `yaml:"signing,omitempty" json:"signing,omitempty"`
+	AgentIdentity AgentIdentityConfig `yaml:"agent_identity,omitempty" json:"agent_identity,omitempty"`
+	Model         ModelConfig         `yaml:"model,omitempty" json:"model,omitempty"`
+	Isolation     Isolation           `yaml:"isolation" json:"isolation"`
+	OutputDir     string              `yaml:"output_dir" json:"output_dir"`
 }
 
 type SigningConfig struct {
 	PrivateKeyFile string `yaml:"private_key_file,omitempty" json:"private_key_file,omitempty"`
 	PublicKeyFile  string `yaml:"public_key_file,omitempty" json:"public_key_file,omitempty"`
+}
+
+type AgentIdentityConfig struct {
+	Enabled        bool   `yaml:"enabled" json:"enabled"`
+	PrivateKeyFile string `yaml:"private_key_file,omitempty" json:"private_key_file,omitempty"`
+	JWKSFile       string `yaml:"jwks_file,omitempty" json:"jwks_file,omitempty"`
+	AgentURL       string `yaml:"agent_url,omitempty" json:"agent_url,omitempty"`
+	PublicJWKSHash string `yaml:"-" json:"public_jwks_sha256,omitempty"`
 }
 
 type ModelConfig struct {

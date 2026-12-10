@@ -20,7 +20,7 @@ budgets:
   timeout_seconds: 30
 runtimes: [R0, R1, R2]
 controllers: [script, model]
-identities: [undeclared, declared]
+identities: [undeclared, declared, validly_signed]
 setup:
   - action: reset-reference
 steps:

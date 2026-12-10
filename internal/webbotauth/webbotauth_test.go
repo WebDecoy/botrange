@@ -144,3 +144,26 @@ func TestExternalDirectoryRejectsLocalDestinationBeforeTraffic(t *testing.T) {
 		t.Fatalf("local SSRF destination was not refused before traffic: %+v", resolution)
 	}
 }
+
+func TestRequestSignerAllowsHTTPSAndOnlyFixedLocalHTTP(t *testing.T) {
+	dir := t.TempDir()
+	privatePath, jwksPath := filepath.Join(dir, "private.pem"), filepath.Join(dir, "jwks.json")
+	if _, err := GenerateFiles(privatePath, jwksPath); err != nil {
+		t.Fatal(err)
+	}
+	signer, err := NewSigner(privatePath, "https://agent.invalid/keys")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Unix(1796916000, 0)
+	for _, target := range []string{"https://owned.example/catalog", "http://reference:8080/catalog"} {
+		if _, err := signer.SignRequest(target, "GET", now, time.Minute); err != nil {
+			t.Fatalf("valid signing target %s rejected: %v", target, err)
+		}
+	}
+	for _, target := range []string{"http://owned.example/catalog", "http://reference:9999/catalog", "file:///etc/passwd"} {
+		if _, err := signer.SignRequest(target, "GET", now, time.Minute); err == nil {
+			t.Fatalf("unsafe signing target %s accepted", target)
+		}
+	}
+}
