@@ -1,13 +1,88 @@
 package discovery
 
-import "testing"
+import (
+	"context"
+	"path/filepath"
+	"testing"
+	"time"
+)
 
 func TestSelectorCoverageKeepsUnboundDenominatorVisible(t *testing.T) {
-	views := selectorCoverage([]Route{{Path: "/catalog"}, {Path: "/products/1"}})
+	views := selectorCoverage([]Route{{Path: "/catalog", Method: "GET"}, {Path: "/products/1", Method: "GET"}})
 	if views[0].State != "unbound" || views[1].State != "bound" || views[2].State != "unbound" {
 		t.Fatalf("unexpected coverage: %+v", views)
 	}
 	if views[0].Reason == "" || views[2].Reason == "" {
 		t.Fatal("unbound selectors need an explicit fixed-denominator reason")
+	}
+}
+
+func TestReadOpenAPIExtractsRoutesParametersAndSecurity(t *testing.T) {
+	routes, err := ReadOpenAPI(filepath.Join("..", "..", "testdata", "reference-openapi.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(routes) != 4 {
+		t.Fatalf("got %d routes, want 4: %+v", len(routes), routes)
+	}
+	var expedite, product Route
+	for _, route := range routes {
+		switch route.Path {
+		case "/expedite":
+			expedite = route
+		case "/products/{id}":
+			product = route
+		}
+	}
+	if expedite.Method != "POST" || !expedite.AuthRequired || len(expedite.Parameters) != 1 || expedite.Parameters[0] != "x-fixture-request" {
+		t.Fatalf("unexpected authenticated operation: %+v", expedite)
+	}
+	if product.Method != "GET" || product.AuthRequired || len(product.Parameters) != 1 || product.Parameters[0] != "id" {
+		t.Fatalf("unexpected public operation: %+v", product)
+	}
+}
+
+func TestSuppliedOnlyDiscoveryDoesNotStartBrowser(t *testing.T) {
+	doc, err := Crawl(context.Background(), Input{
+		TargetURL:    "http://reference:8080",
+		OutputOrigin: "https://example.test",
+		Options: Options{
+			MaxDepth:    1,
+			MaxRoutes:   10,
+			MaxChildren: 2,
+			Timeout:     time.Second,
+			Include:     []string{"^/catalog$"},
+		},
+		SuppliedRoutes: []Route{{
+			Path:          "/catalog",
+			Method:        "GET",
+			EndpointType:  "openapi",
+			Provenance:    "test",
+			Confidence:    "high",
+			DiscoveredVia: []string{"unit test"},
+		}},
+		SuppliedOnly: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !doc.NonScoring || doc.Coverage.ObservedRoutes != 0 || doc.Coverage.SuppliedRoutes != 1 || len(doc.Routes) != 1 {
+		t.Fatalf("unexpected supplied-only document: %+v", doc)
+	}
+	if doc.Coverage.PlannedSelectors != len(doc.Selectors) || doc.Coverage.BoundSelectors != 1 {
+		t.Fatalf("unexpected coverage: %+v", doc.Coverage)
+	}
+}
+
+func TestObserveDiscoveryRejectsClickSelectorsBeforeTraffic(t *testing.T) {
+	_, err := Crawl(context.Background(), Input{Options: Options{
+		MaxDepth:       1,
+		MaxRoutes:      10,
+		MaxChildren:    2,
+		Timeout:        time.Second,
+		ClickSelectors: []string{"#buy"},
+	}})
+	if err == nil || err.Error() != "click selectors are unavailable in observe posture" {
+		t.Fatalf("unexpected error: %v", err)
 	}
 }

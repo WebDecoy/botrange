@@ -15,7 +15,7 @@ import (
 	"github.com/webdecoy/botrange/internal/model"
 )
 
-func Discover(ctx context.Context, cfg model.Config, configPath, outputDir string, options discovery.Options) (doc discovery.Document, resultErr error) {
+func Discover(ctx context.Context, cfg model.Config, configPath, outputDir string, options discovery.Options, suppliedRoutes []discovery.Route, suppliedOnly bool) (doc discovery.Document, resultErr error) {
 	if cfg.Isolation.Mode != "oci" {
 		return doc, errors.New("OCI isolation is required")
 	}
@@ -79,7 +79,15 @@ func Discover(ctx context.Context, cfg model.Config, configPath, outputDir strin
 	if err := waitContainer(ctx, cfg.Isolation.OCICommand, gatewayContainer); err != nil {
 		return doc, err
 	}
-	input := discovery.Input{TargetURL: target.BaseURL, OutputOrigin: cfg.Target.BaseURL, ProxyURL: "http://egress:8081", CellID: cell.ID, Options: options}
+	input := discovery.Input{
+		TargetURL:      target.BaseURL,
+		OutputOrigin:   cfg.Target.BaseURL,
+		ProxyURL:       "http://egress:8081",
+		CellID:         cell.ID,
+		Options:        options,
+		SuppliedRoutes: suppliedRoutes,
+		SuppliedOnly:   suppliedOnly,
+	}
 	inputPath := filepath.Join(outputDir, "discovery-input.json")
 	if err := writeJSON(inputPath, input, 0o640); err != nil {
 		return doc, err

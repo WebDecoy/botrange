@@ -46,7 +46,7 @@ Status meanings: `implemented` has working code plus focused or end-to-end evide
 | FR-21 adapter SDKs | partial | One protobuf contract and gRPC SDKs for Go, Python and TypeScript preserve observed, not-applicable and unavailable semantics. Language loopback tests pass, and the Go conformance runner passed a live Python adapter for all three states. | Connect external adapter processes into production run cells, obtain three third-party adapters, and complete the independent conformance gate. First-party tests do not satisfy it. |
 | FR-22 Parquet | deferred | P2. | After v1. |
 | FR-23 leaderboard | deferred | P2. | After v1 and legal review. |
-| FR-24 discovery | partial | `botrange discover` performs the external ownership recheck, runs a headed Chromium crawler through the same isolated worker network and fail-closed gateway, follows bounded same-origin GET links, records DOM-state digests, confidence-tagged hints and selector coverage, and is explicitly non-scoring. Local artifact `20261210T153023Z` found three routes with zero failures and passed `discovery.v1`. | Add supplied route maps, explicitly allowed OpenAPI input, include/exclude configuration, authenticated discovery, opt-in click lists and approved upstream proxy chaining. |
+| FR-24 discovery | partial | `botrange discover` performs the external ownership recheck, runs a headed Chromium crawler through the same isolated worker network and fail-closed gateway, follows bounded same-origin GET links, records DOM-state digests, confidence-tagged hints and selector coverage, and is explicitly non-scoring. Explicit local `discovery.v1` and OpenAPI 3 inputs can supplement or replace the browser crawl without fetching document servers or references. Entry point, include and exclude regexes, limits, route parameters, provenance, authentication hints and selector coverage are recorded. Supplied-only artifact `20261210T160732Z` contained three filtered routes and observed artifact `20261210T160744Z` contained two routes; both passed the strict schema and cleaned up fully. | Complete true state-based SPA exploration, authenticated discovery, safely authorized opt-in clicks, GraphQL capture, planner consumption of selector bindings and approved upstream proxy chaining. Observe posture currently refuses click selectors before traffic. |
 | FR-25 graduated posture | implemented | Observe is the default. Scenario minimum posture, explicit skipped states, compiled ceilings, and exact `--confirm-escalate` confirmation for standard and aggressive are enforced. | Add an optional interactive local confirmation and verified-external posture integration tests. |
 | FR-26 finding evidence | implemented | Each cell writes a redacted shareable finding, per-cell AES-256-GCM private bundle, HAR, and optional screenshot captured after DOM selector masking. HTTP bodies require global and scenario opt-in, are limited, and support form and recursive JSON redaction. Malformed, unsupported, truncated, and browser bodies fail closed. Run `20261210T142209Z-4294e5d5dc87` captured synthetic credential bodies without durable raw-password leakage. | Finding replay remains v0.5. Human evidence-usability review remains outstanding. |
 | FR-27 release diff | implemented | Stable fingerprints now include scenario version, normalized route selector, OAT, runtime, controller and identity. Exact baseline pins and full comparability checks produce new, fixed and unchanged only for compatible runs. The live self-diff had one unchanged finding; an incompatible live comparison produced two unavailable entries and zero new or fixed. JSON and offline HTML carry the diff. | A hosted CI invocation remains unexercised. |
@@ -290,6 +290,27 @@ discovery.v1 schema passed
 remaining discovery containers and networks=0
 ```
 
+Supplied and filtered discovery continuation:
+
+```text
+bin/botrange discover --config .botrange/config.yaml \
+  --openapi testdata/reference-openapi.json --supplied-only \
+  --include '^/(catalog|products/\{id\}|expedite)$' --max-routes 10 --timeout 20s
+artifact=.botrange/discovery/20261210T160732Z/discovery.json
+routes=3, observed=0, supplied=3, bound selectors=2, untested selectors=2
+route parameters and authenticated write binding matched the local fixture
+discovery.v1 schema passed
+
+bin/botrange discover --config .botrange/config.yaml --entry-point / \
+  --exclude '^/search' --max-depth 2 --max-routes 10 --max-children 10 --timeout 30s
+artifact=.botrange/discovery/20261210T160744Z/discovery.json
+routes=2, observed=2, supplied=0, failures=0
+discovery.v1 schema passed
+remaining discovery containers and networks=0
+```
+
+The rebuilt local image was `sha256:2ece928b978e92e12831b8fedc033b903f8f904fc9e6a40daafbb878b327b25a`. The supplied-only run did not start Chromium or make target requests, but it still processed the input in the isolated worker path. OpenAPI extraction was tested for public and authenticated operations plus path, query and header parameters. OpenAPI references remain unresolved by design.
+
 Authenticated recorder replay:
 
 ```text
@@ -368,6 +389,6 @@ remaining run containers and worker networks=0
 1. Validate Podman on a supported host without weakening Docker isolation. Podman is not installed here.
 2. Resolve scanner `NOASSERTION` entries only with source-backed license evidence. Keep counsel review outstanding.
 3. Run the quickstart from a clean supported machine and conduct the five unassisted design-partner runs. Record failures honestly.
-4. Complete remaining independent v0.5 engineering: supplied/OpenAPI discovery inputs, authenticated selector binding, interactive MFA UI and cell handoff, external Web Bot Auth directory resolution, verified-agent baseline integration, OCI-isolated external gRPC adapters in real run cells, and the adapter-only OAT-009 path. Keep every human and counsel gate pending.
+4. Complete remaining independent v0.5 engineering: true state-based and safely interactive discovery, planner consumption of authenticated selector bindings, interactive MFA UI and cell handoff, external Web Bot Auth directory resolution, verified-agent baseline integration, OCI-isolated external gRPC adapters in real run cells, and the adapter-only OAT-009 path. Keep every human and counsel gate pending.
 5. Obtain a real consented-human corpus and named consent review outside automation, then exercise `human-corpus.v1`. Do not create a sample that could be mistaken for real evidence.
 6. Continue v1 engineering and operational readiness without publishing: scoring freeze preparation, compatibility windows, adapter pinning, failure injection, clean-host quickstart and documentation consistency. Public beta and v1 exits remain blocked on the explicit human gates above.

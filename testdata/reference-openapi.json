@@ -1,0 +1,90 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "BotRange local reference fixture",
+    "version": "1.0.0"
+  },
+  "security": [
+    {
+      "fixtureSession": []
+    }
+  ],
+  "paths": {
+    "/catalog": {
+      "get": {
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Synthetic catalog"
+          }
+        }
+      }
+    },
+    "/expedite": {
+      "post": {
+        "parameters": [
+          {
+            "name": "x-fixture-request",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Synthetic expedited operation"
+          }
+        }
+      }
+    },
+    "/products/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Synthetic product"
+          }
+        }
+      }
+    },
+    "/search": {
+      "get": {
+        "security": [],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Synthetic search"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "fixtureSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "botrange_session"
+      }
+    }
+  }
+}

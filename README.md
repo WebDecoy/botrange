@@ -114,7 +114,10 @@ Bounded headed-browser discovery is non-scoring and uses the same isolated worke
 
 ```sh
 bin/botrange discover
+bin/botrange discover --openapi testdata/reference-openapi.json --supplied-only
 ```
+
+Local `discovery.v1` route maps and OpenAPI 3 files can replace or supplement the browser crawl. Repeatable `--include` and `--exclude` regexes, `--entry-point`, and the existing route and time limits are recorded in the artifact. Supplied OpenAPI server URLs and references are never fetched. Observe posture rejects every `--click-selector` before traffic until safe click authorization is implemented.
 
 Sanitized Chrome DevTools Recorder files use `{{secret:ENV_NAME}}` values. Literal change values, cross-origin navigation, and sensitive URL query keys are rejected. A replay injects only referenced environment variables into one ephemeral worker:
 

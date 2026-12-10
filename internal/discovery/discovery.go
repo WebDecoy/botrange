@@ -12,6 +12,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -23,18 +25,24 @@ import (
 const Schema = "discovery.v1"
 
 type Options struct {
-	MaxDepth    int           `json:"max_depth"`
-	MaxRoutes   int           `json:"max_routes"`
-	MaxChildren int           `json:"max_children_per_state"`
-	Timeout     time.Duration `json:"timeout"`
+	MaxDepth       int           `json:"max_depth"`
+	MaxRoutes      int           `json:"max_routes"`
+	MaxChildren    int           `json:"max_children_per_state"`
+	Timeout        time.Duration `json:"timeout"`
+	EntryPoint     string        `json:"entry_point"`
+	Include        []string      `json:"include"`
+	Exclude        []string      `json:"exclude"`
+	ClickSelectors []string      `json:"click_selectors"`
 }
 
 type Input struct {
-	TargetURL    string  `json:"target_url"`
-	OutputOrigin string  `json:"output_origin"`
-	ProxyURL     string  `json:"proxy_url"`
-	CellID       string  `json:"cell_id"`
-	Options      Options `json:"options"`
+	TargetURL      string  `json:"target_url"`
+	OutputOrigin   string  `json:"output_origin"`
+	ProxyURL       string  `json:"proxy_url"`
+	CellID         string  `json:"cell_id"`
+	Options        Options `json:"options"`
+	SuppliedRoutes []Route `json:"supplied_routes"`
+	SuppliedOnly   bool    `json:"supplied_only"`
 }
 
 type Route struct {
@@ -47,6 +55,7 @@ type Route struct {
 	Status        int      `json:"status"`
 	StateDigest   string   `json:"state_digest,omitempty"`
 	DiscoveredVia []string `json:"discovered_via"`
+	Parameters    []string `json:"parameters"`
 }
 
 type Hint struct {
@@ -74,6 +83,17 @@ type Document struct {
 	Selectors    []SelectorCoverage `json:"selectors"`
 	Failures     []string           `json:"failures"`
 	Limitations  []string           `json:"limitations"`
+	Coverage     Coverage           `json:"coverage"`
+}
+
+type Coverage struct {
+	ObservedRoutes    int `json:"observed_routes"`
+	SuppliedRoutes    int `json:"supplied_routes"`
+	PlannedSelectors  int `json:"planned_selectors"`
+	BoundSelectors    int `json:"bound_selectors"`
+	UnboundSelectors  int `json:"unbound_selectors"`
+	SkippedSelectors  int `json:"skipped_selectors"`
+	UntestedSelectors int `json:"untested_selectors"`
 }
 
 type pageData struct {
@@ -94,6 +114,25 @@ func Crawl(parent context.Context, input Input) (Document, error) {
 	if input.Options.MaxDepth < 0 || input.Options.MaxDepth > 4 || input.Options.MaxRoutes < 1 || input.Options.MaxRoutes > 100 || input.Options.MaxChildren < 1 || input.Options.MaxChildren > 50 || input.Options.Timeout <= 0 || input.Options.Timeout > 2*time.Minute {
 		return Document{}, errors.New("discovery options exceed compiled limits")
 	}
+	input.Options.Include = nonNilStrings(input.Options.Include)
+	input.Options.Exclude = nonNilStrings(input.Options.Exclude)
+	input.Options.ClickSelectors = nonNilStrings(input.Options.ClickSelectors)
+	if input.Options.EntryPoint == "" {
+		input.Options.EntryPoint = "/"
+	}
+	if len(input.Options.EntryPoint) > 2048 || !strings.HasPrefix(input.Options.EntryPoint, "/") || strings.Contains(input.Options.EntryPoint, "#") {
+		return Document{}, errors.New("discovery entry point must be an absolute-path reference without a fragment")
+	}
+	if len(input.Options.Include) > 50 || len(input.Options.Exclude) > 50 || len(input.Options.ClickSelectors) > 50 {
+		return Document{}, errors.New("discovery configuration allows at most 50 include, exclude, and click entries")
+	}
+	if len(input.Options.ClickSelectors) > 0 {
+		return Document{}, errors.New("click selectors are unavailable in observe posture")
+	}
+	include, exclude, err := compileFilters(input.Options.Include, input.Options.Exclude)
+	if err != nil {
+		return Document{}, err
+	}
 	base, err := url.Parse(input.TargetURL)
 	if err != nil || base.Scheme != "http" || base.Host == "" {
 		return Document{}, errors.New("isolated discovery target must be an internal HTTP URL")
@@ -104,6 +143,35 @@ func Crawl(parent context.Context, input Input) (Document, error) {
 	}
 	ctx, cancelTimeout := context.WithTimeout(parent, input.Options.Timeout)
 	defer cancelTimeout()
+	doc := Document{Schema: Schema, CreatedAt: time.Now().UTC(), TargetOrigin: outputOrigin.Scheme + "://" + outputOrigin.Host, NonScoring: true, Options: input.Options, Routes: []Route{}, Hints: []Hint{}, Failures: []string{}, Limitations: []string{"Discovery is non-scoring and cannot reduce the planned scoring denominator.", "Observe-mode discovery follows same-origin GET links only and never submits forms or clicks mutation-capable controls.", "Defense hints are evidence-backed candidates, not detector facts."}}
+	if len(input.SuppliedRoutes) > input.Options.MaxRoutes {
+		return Document{}, fmt.Errorf("supplied route count %d exceeds max-routes %d", len(input.SuppliedRoutes), input.Options.MaxRoutes)
+	}
+	for _, route := range input.SuppliedRoutes {
+		if err := validateSuppliedRoute(route); err != nil {
+			return Document{}, err
+		}
+		if !filterAllows(route.Path, include, exclude) {
+			continue
+		}
+		route.Provenance = firstNonEmpty(route.Provenance, "user-supplied route map")
+		route.Confidence = firstNonEmpty(route.Confidence, "high")
+		if len(route.DiscoveredVia) == 0 {
+			route.DiscoveredVia = []string{"supplied route"}
+		}
+		route.Parameters = nonNilStrings(route.Parameters)
+		doc.Routes = append(doc.Routes, route)
+		doc.Coverage.SuppliedRoutes++
+	}
+	if input.SuppliedOnly {
+		if len(doc.Routes) == 0 {
+			return Document{}, errors.New("supplied-only discovery requires at least one in-scope supplied route")
+		}
+		doc.Routes = mergeRoutes(doc.Routes)
+		doc.Selectors = selectorCoverage(doc.Routes)
+		finalizeCoverage(&doc)
+		return doc, nil
+	}
 	xvfb, err := startXvfb()
 	if err != nil {
 		return Document{}, err
@@ -126,8 +194,8 @@ func Crawl(parent context.Context, input Input) (Document, error) {
 	if _, err := chromedp.Call(browser, network.SetExtraHTTPHeaders, network.SetExtraHTTPHeadersParams{Headers: network.Headers{"X-BotRange-Cell": input.CellID}}); err != nil {
 		return Document{}, err
 	}
-	doc := Document{Schema: Schema, CreatedAt: time.Now().UTC(), TargetOrigin: outputOrigin.Scheme + "://" + outputOrigin.Host, NonScoring: true, Options: input.Options, Routes: []Route{}, Hints: []Hint{}, Failures: []string{}, Limitations: []string{"Discovery is non-scoring and cannot reduce the planned scoring denominator.", "Observe-mode discovery follows same-origin GET links only and never submits forms or clicks mutation-capable controls.", "Defense hints are evidence-backed candidates, not detector facts."}}
-	queue := []queued{{URL: input.TargetURL + "/", Via: "entry-point", Depth: 0}}
+	entry, _ := url.Parse(input.Options.EntryPoint)
+	queue := []queued{{URL: base.ResolveReference(entry).String(), Via: "entry-point", Depth: 0}}
 	seen := map[string]bool{}
 	for len(queue) > 0 && len(doc.Routes) < input.Options.MaxRoutes {
 		item := queue[0]
@@ -142,6 +210,9 @@ func Crawl(parent context.Context, input Input) (Document, error) {
 		}
 		if parsed.RawQuery != "" {
 			key += "?" + parsed.RawQuery
+		}
+		if !filterAllows(key, include, exclude) {
+			continue
 		}
 		if seen[key] {
 			continue
@@ -167,7 +238,8 @@ func Crawl(parent context.Context, input Input) (Document, error) {
 		if strings.HasPrefix(parsed.Path, "/api/") {
 			typeName = "api"
 		}
-		doc.Routes = append(doc.Routes, Route{Path: key, Method: http.MethodGet, AuthRequired: status == http.StatusUnauthorized || status == http.StatusForbidden, EndpointType: typeName, Provenance: "headed Chromium navigation", Confidence: "high", Status: status, StateDigest: hex.EncodeToString(digest[:]), DiscoveredVia: []string{item.Via}})
+		doc.Routes = append(doc.Routes, Route{Path: key, Method: http.MethodGet, AuthRequired: status == http.StatusUnauthorized || status == http.StatusForbidden, EndpointType: typeName, Provenance: "headed Chromium navigation", Confidence: "high", Status: status, StateDigest: hex.EncodeToString(digest[:]), DiscoveredVia: []string{item.Via}, Parameters: queryParameters(parsed)})
+		doc.Coverage.ObservedRoutes++
 		if response != nil {
 			if server := response.Headers["server"]; server != nil {
 				doc.Hints = appendUniqueHint(doc.Hints, Hint{Kind: "edge", Value: fmt.Sprint(server), Evidence: key + " response Server header", Confidence: "low"})
@@ -200,9 +272,149 @@ func Crawl(parent context.Context, input Input) (Document, error) {
 			}
 		}
 	}
-	sort.Slice(doc.Routes, func(i, j int) bool { return doc.Routes[i].Path < doc.Routes[j].Path })
+	doc.Routes = mergeRoutes(doc.Routes)
 	doc.Selectors = selectorCoverage(doc.Routes)
+	finalizeCoverage(&doc)
 	return doc, nil
+}
+
+func compileFilters(includes, excludes []string) ([]*regexp.Regexp, []*regexp.Regexp, error) {
+	compile := func(values []string) ([]*regexp.Regexp, error) {
+		out := make([]*regexp.Regexp, 0, len(values))
+		for _, value := range values {
+			if len(value) > 256 {
+				return nil, errors.New("discovery route filter exceeds 256 bytes")
+			}
+			compiled, err := regexp.Compile(value)
+			if err != nil {
+				return nil, fmt.Errorf("invalid discovery route filter %q: %w", value, err)
+			}
+			out = append(out, compiled)
+		}
+		return out, nil
+	}
+	include, err := compile(includes)
+	if err != nil {
+		return nil, nil, err
+	}
+	exclude, err := compile(excludes)
+	return include, exclude, err
+}
+
+func filterAllows(path string, include, exclude []*regexp.Regexp) bool {
+	for _, pattern := range exclude {
+		if pattern.MatchString(path) {
+			return false
+		}
+	}
+	if len(include) == 0 {
+		return true
+	}
+	for _, pattern := range include {
+		if pattern.MatchString(path) {
+			return true
+		}
+	}
+	return false
+}
+
+func validateSuppliedRoute(route Route) error {
+	if !strings.HasPrefix(route.Path, "/") || route.Path == "" {
+		return errors.New("supplied route must have an absolute path")
+	}
+	if parsed, err := url.ParseRequestURI(route.Path); err != nil || parsed.IsAbs() || parsed.Fragment != "" {
+		return fmt.Errorf("supplied route has invalid path %q", route.Path)
+	}
+	if !slices.Contains([]string{"GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"}, route.Method) {
+		return fmt.Errorf("supplied route %s has unsupported method %q", route.Path, route.Method)
+	}
+	return nil
+}
+
+func mergeRoutes(routes []Route) []Route {
+	byKey := map[string]Route{}
+	for _, route := range routes {
+		key := route.Method + "\x00" + route.Path
+		if previous, ok := byKey[key]; ok {
+			previous.DiscoveredVia = appendUniqueStrings(previous.DiscoveredVia, route.DiscoveredVia...)
+			previous.Parameters = appendUniqueStrings(previous.Parameters, route.Parameters...)
+			if previous.Provenance != route.Provenance && route.Provenance != "" {
+				previous.Provenance = strings.TrimPrefix(previous.Provenance+"; "+route.Provenance, "; ")
+			}
+			byKey[key] = previous
+		} else {
+			route.DiscoveredVia = nonNilStrings(route.DiscoveredVia)
+			route.Parameters = nonNilStrings(route.Parameters)
+			byKey[key] = route
+		}
+	}
+	out := make([]Route, 0, len(byKey))
+	for _, route := range byKey {
+		out = append(out, route)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Path == out[j].Path {
+			return out[i].Method < out[j].Method
+		}
+		return out[i].Path < out[j].Path
+	})
+	return out
+}
+
+func finalizeCoverage(doc *Document) {
+	doc.Coverage.PlannedSelectors = len(doc.Selectors)
+	for _, selector := range doc.Selectors {
+		switch selector.State {
+		case "bound":
+			doc.Coverage.BoundSelectors++
+		case "skipped":
+			doc.Coverage.SkippedSelectors++
+		case "untested":
+			doc.Coverage.UntestedSelectors++
+		default:
+			doc.Coverage.UnboundSelectors++
+			doc.Coverage.UntestedSelectors++
+		}
+	}
+}
+
+func queryParameters(value *url.URL) []string {
+	out := make([]string, 0, len(value.Query()))
+	for key := range value.Query() {
+		out = append(out, key)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func appendUniqueStrings(base []string, values ...string) []string {
+	seen := map[string]bool{}
+	for _, value := range base {
+		seen[value] = true
+	}
+	for _, value := range values {
+		if !seen[value] {
+			base = append(base, value)
+			seen[value] = true
+		}
+	}
+	return base
+}
+
+func nonNilStrings(values []string) []string {
+	if values == nil {
+		return []string{}
+	}
+	return values
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, value := range values {
+		if value != "" {
+			return value
+		}
+	}
+	return ""
 }
 
 func selectorCoverage(routes []Route) []SelectorCoverage {
@@ -213,6 +425,13 @@ func selectorCoverage(routes []Route) []SelectorCoverage {
 		return strings.HasPrefix(path, "/catalog") || strings.HasPrefix(path, "/products") || strings.HasPrefix(path, "/api/products")
 	}}, {"fixed-footprinting-paths", func(path string) bool {
 		return strings.HasPrefix(path, "/.env") || strings.Contains(path, "swagger") || strings.Contains(path, "openapi") || strings.Contains(path, "backup")
+	}}, {"authenticated-write-endpoints", func(path string) bool {
+		for _, route := range routes {
+			if route.Path == path && route.AuthRequired && slices.Contains([]string{"POST", "PUT", "PATCH", "DELETE"}, route.Method) {
+				return true
+			}
+		}
+		return false
 	}}}
 	out := make([]SelectorCoverage, 0, len(selectors))
 	for _, selector := range selectors {

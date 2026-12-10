@@ -17,6 +17,10 @@ func newDiscover() *cobra.Command {
 	var configPath string
 	var maxDepth, maxRoutes, maxChildren int
 	var timeout time.Duration
+	var entryPoint string
+	var include, exclude, clickSelectors []string
+	var routeMapPaths, openAPIPaths []string
+	var suppliedOnly bool
 	cmd := &cobra.Command{
 		Use:   "discover",
 		Short: "Produce a bounded, non-scoring route map through the egress boundary",
@@ -29,6 +33,24 @@ func newDiscover() *cobra.Command {
 			if cfg.Posture != "observe" {
 				return fmt.Errorf("discovery currently supports observe posture only, got %q", cfg.Posture)
 			}
+			suppliedRoutes := []discovery.Route{}
+			for _, path := range routeMapPaths {
+				routes, err := discovery.ReadRouteMap(path)
+				if err != nil {
+					return fmt.Errorf("read route map %q: %w", path, err)
+				}
+				suppliedRoutes = append(suppliedRoutes, routes...)
+			}
+			for _, path := range openAPIPaths {
+				routes, err := discovery.ReadOpenAPI(path)
+				if err != nil {
+					return fmt.Errorf("read OpenAPI document %q: %w", path, err)
+				}
+				suppliedRoutes = append(suppliedRoutes, routes...)
+			}
+			if suppliedOnly && len(suppliedRoutes) == 0 {
+				return fmt.Errorf("--supplied-only requires at least one --route-map or --openapi input")
+			}
 			now := time.Now().UTC()
 			if cfg.Target.Mode == model.TargetExternal {
 				if _, err := ownership.Verify(cmd.Context(), cfg.Target, cfg.Posture, now); err != nil {
@@ -37,11 +59,15 @@ func newDiscover() *cobra.Command {
 			}
 			outputDir := filepath.Join(filepath.Dir(cfg.OutputDir), "discovery", now.Format("20060102T150405Z"))
 			doc, err := ocirun.Discover(cmd.Context(), cfg, configPath, outputDir, discovery.Options{
-				MaxDepth:    maxDepth,
-				MaxRoutes:   maxRoutes,
-				MaxChildren: maxChildren,
-				Timeout:     timeout,
-			})
+				MaxDepth:       maxDepth,
+				MaxRoutes:      maxRoutes,
+				MaxChildren:    maxChildren,
+				Timeout:        timeout,
+				EntryPoint:     entryPoint,
+				Include:        include,
+				Exclude:        exclude,
+				ClickSelectors: clickSelectors,
+			}, suppliedRoutes, suppliedOnly)
 			if err != nil {
 				return err
 			}
@@ -54,5 +80,12 @@ func newDiscover() *cobra.Command {
 	cmd.Flags().IntVar(&maxRoutes, "max-routes", 30, "maximum observed routes, 1..100")
 	cmd.Flags().IntVar(&maxChildren, "max-children", 10, "maximum child links per state, 1..50")
 	cmd.Flags().DurationVar(&timeout, "timeout", 45*time.Second, "total crawl timeout, at most 2m")
+	cmd.Flags().StringVar(&entryPoint, "entry-point", "/", "absolute-path crawl entry point")
+	cmd.Flags().StringArrayVar(&include, "include", nil, "include route regex, repeatable")
+	cmd.Flags().StringArrayVar(&exclude, "exclude", nil, "exclude route regex, repeatable")
+	cmd.Flags().StringArrayVar(&clickSelectors, "click-selector", nil, "explicit CSS selector, repeatable; refused in observe posture")
+	cmd.Flags().StringArrayVar(&routeMapPaths, "route-map", nil, "local discovery.v1 route-map input, repeatable")
+	cmd.Flags().StringArrayVar(&openAPIPaths, "openapi", nil, "local OpenAPI 3 input, repeatable")
+	cmd.Flags().BoolVar(&suppliedOnly, "supplied-only", false, "replace browser discovery with supplied inputs")
 	return cmd
 }
