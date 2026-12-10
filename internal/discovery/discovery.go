@@ -16,8 +16,11 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/chromedp/cdproto/cdp"
+	"github.com/chromedp/cdproto/fetch"
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 )
@@ -34,6 +37,8 @@ type Options struct {
 	Exclude        []string      `json:"exclude"`
 	ClickSelectors []string      `json:"click_selectors"`
 	Posture        string        `json:"posture"`
+	GraphQLWrites  bool          `json:"graphql_write_discovery"`
+	GraphQLInspect bool          `json:"graphql_introspection"`
 }
 
 type Input struct {
@@ -47,16 +52,26 @@ type Input struct {
 }
 
 type Route struct {
-	Path          string   `json:"path"`
-	Method        string   `json:"method"`
-	AuthRequired  bool     `json:"auth_required"`
-	EndpointType  string   `json:"endpoint_type"`
-	Provenance    string   `json:"provenance"`
-	Confidence    string   `json:"confidence"`
-	Status        int      `json:"status"`
-	StateDigest   string   `json:"state_digest,omitempty"`
-	DiscoveredVia []string `json:"discovered_via"`
-	Parameters    []string `json:"parameters"`
+	Path          string             `json:"path"`
+	Method        string             `json:"method"`
+	AuthRequired  bool               `json:"auth_required"`
+	EndpointType  string             `json:"endpoint_type"`
+	Provenance    string             `json:"provenance"`
+	Confidence    string             `json:"confidence"`
+	Status        int                `json:"status"`
+	StateDigest   string             `json:"state_digest,omitempty"`
+	DiscoveredVia []string           `json:"discovered_via"`
+	Parameters    []string           `json:"parameters"`
+	Operations    []GraphQLOperation `json:"graphql_operations,omitempty"`
+}
+
+type GraphQLOperation struct {
+	Type           string `json:"type"`
+	Name           string `json:"name,omitempty"`
+	DocumentSHA256 string `json:"document_sha256,omitempty"`
+	Introspection  bool   `json:"introspection"`
+	RequestState   string `json:"request_state"`
+	Reason         string `json:"reason,omitempty"`
 }
 
 type Hint struct {
@@ -114,6 +129,23 @@ type queued struct {
 	ClickActions []string
 }
 
+const (
+	maxGraphQLBodyBytes  = 64 << 10
+	maxGraphQLOperations = 20
+)
+
+type networkCollector struct {
+	base     *url.URL
+	options  Options
+	include  []*regexp.Regexp
+	exclude  []*regexp.Regexp
+	mu       sync.Mutex
+	wg       sync.WaitGroup
+	routes   []Route
+	failures []string
+	err      error
+}
+
 func Crawl(parent context.Context, input Input) (Document, error) {
 	if input.Options.MaxDepth < 0 || input.Options.MaxDepth > 4 || input.Options.MaxRoutes < 1 || input.Options.MaxRoutes > 100 || input.Options.MaxChildren < 1 || input.Options.MaxChildren > 50 || input.Options.Timeout <= 0 || input.Options.Timeout > 2*time.Minute {
 		return Document{}, errors.New("discovery options exceed compiled limits")
@@ -139,6 +171,9 @@ func Crawl(parent context.Context, input Input) (Document, error) {
 	if len(input.Options.ClickSelectors) > 0 && input.Options.Posture == "observe" {
 		return Document{}, errors.New("click selectors require standard or aggressive posture and an explicit action allowlist")
 	}
+	if (input.Options.GraphQLWrites || input.Options.GraphQLInspect) && input.Options.Posture == "observe" {
+		return Document{}, errors.New("GraphQL write discovery and introspection require standard or aggressive posture")
+	}
 	include, exclude, err := compileFilters(input.Options.Include, input.Options.Exclude)
 	if err != nil {
 		return Document{}, err
@@ -153,7 +188,7 @@ func Crawl(parent context.Context, input Input) (Document, error) {
 	}
 	ctx, cancelTimeout := context.WithTimeout(parent, input.Options.Timeout)
 	defer cancelTimeout()
-	doc := Document{Schema: Schema, CreatedAt: time.Now().UTC(), TargetOrigin: outputOrigin.Scheme + "://" + outputOrigin.Host, NonScoring: true, Options: input.Options, Routes: []Route{}, Hints: []Hint{}, Failures: []string{}, Limitations: []string{"Discovery is non-scoring and cannot reduce the planned scoring denominator.", "Observe posture follows same-origin GET links only. Higher-posture clicks require exact operator selectors and remain bounded by the egress gateway.", "State identity combines URL, a privacy-preserving DOM structure digest, and interactable-element structure.", "Defense hints are evidence-backed candidates, not detector facts."}}
+	doc := Document{Schema: Schema, CreatedAt: time.Now().UTC(), TargetOrigin: outputOrigin.Scheme + "://" + outputOrigin.Host, NonScoring: true, Options: input.Options, Routes: []Route{}, Hints: []Hint{}, Failures: []string{}, Limitations: []string{"Discovery is non-scoring and cannot reduce the planned scoring denominator.", "Observe posture follows same-origin GET links and naturally emitted GraphQL queries only. GraphQL mutations and introspection require separate explicit flags at a confirmed higher posture.", "Higher-posture clicks require exact operator selectors and remain bounded by the egress gateway.", "State identity combines URL, a privacy-preserving DOM structure digest, and interactable-element structure.", "GraphQL documents and variables are not persisted; only operation metadata and a document digest are retained.", "XHR and fetch auth_required indicates whether request authentication material was present; response-based requirement inference and transport outcomes remain unavailable.", "Defense hints are evidence-backed candidates, not detector facts."}}
 	if len(input.SuppliedRoutes) > input.Options.MaxRoutes {
 		return Document{}, fmt.Errorf("supplied route count %d exceeds max-routes %d", len(input.SuppliedRoutes), input.Options.MaxRoutes)
 	}
@@ -204,6 +239,28 @@ func Crawl(parent context.Context, input Input) (Document, error) {
 	if _, err := chromedp.Call(browser, network.SetExtraHTTPHeaders, network.SetExtraHTTPHeadersParams{Headers: network.Headers{"X-BotRange-Cell": input.CellID}}); err != nil {
 		return Document{}, err
 	}
+	collector := &networkCollector{base: base, options: input.Options, include: include, exclude: exclude, routes: []Route{}, failures: []string{}}
+	if err := chromedp.Listen(browser, func(event any) {
+		paused, ok := event.(*fetch.EventRequestPaused)
+		if !ok {
+			return
+		}
+		collector.wg.Add(1)
+		go collector.handle(browser, paused)
+	}); err != nil {
+		return Document{}, fmt.Errorf("listen for discovery requests: %w", err)
+	}
+	patterns := []*fetch.RequestPattern{
+		{ResourceType: network.ResourceTypeXHR, RequestStage: fetch.RequestStageRequest},
+		{ResourceType: network.ResourceTypeFetch, RequestStage: fetch.RequestStageRequest},
+	}
+	if _, err := chromedp.Call(browser, fetch.Enable, fetch.EnableParams{Patterns: patterns}); err != nil {
+		return Document{}, fmt.Errorf("enable discovery request interception: %w", err)
+	}
+	defer func() {
+		_, _ = chromedp.Call(browser, fetch.Disable, cdp.Empty{})
+		collector.wg.Wait()
+	}()
 	entry, _ := url.Parse(input.Options.EntryPoint)
 	queue := []queued{{URL: base.ResolveReference(entry).String(), Via: "entry-point", Depth: 0}}
 	seen := map[string]bool{}
@@ -218,7 +275,7 @@ func Crawl(parent context.Context, input Input) (Document, error) {
 		if !filterAllows(requestedKey, include, exclude) {
 			continue
 		}
-		response, navigateErr := chromedp.RunResponse(browser, chromedp.Navigate(item.URL))
+		response, navigateErr := chromedp.RunResponse(browser, chromedp.Navigate(item.URL), chromedp.Sleep(150*time.Millisecond))
 		status := 0
 		if response != nil {
 			status = int(response.Status)
@@ -304,9 +361,6 @@ func Crawl(parent context.Context, input Input) (Document, error) {
 			}
 		}
 		for _, resource := range data.Resources {
-			if item.Depth >= input.Options.MaxDepth || children >= input.Options.MaxChildren {
-				break
-			}
 			resourceURL, resourceErr := url.Parse(resource.Name)
 			if resourceErr != nil || resourceURL.Scheme != base.Scheme || resourceURL.Host != base.Host {
 				continue
@@ -314,16 +368,362 @@ func Crawl(parent context.Context, input Input) (Document, error) {
 			if strings.Contains(resourceURL.Path, "botd") {
 				doc.Hints = appendUniqueHint(doc.Hints, Hint{Kind: "bot-defense", Value: "BotD script", Evidence: resourceURL.Path, Confidence: "medium"})
 			}
-			if resource.Initiator == "fetch" || resource.Initiator == "xmlhttprequest" {
-				queue = append(queue, queued{URL: resourceURL.String(), Via: resource.Initiator + " on " + key, Depth: item.Depth + 1})
-				children++
-			}
 		}
 	}
+	if _, err := chromedp.Call(browser, fetch.Disable, cdp.Empty{}); err != nil && ctx.Err() == nil {
+		return Document{}, fmt.Errorf("disable discovery request interception: %w", err)
+	}
+	collector.wg.Wait()
+	captured, captureFailures, captureErr := collector.snapshot()
+	if captureErr != nil {
+		return Document{}, captureErr
+	}
+	doc.Routes = append(doc.Routes, captured...)
+	doc.Failures = append(doc.Failures, captureFailures...)
 	doc.Routes = mergeRoutes(doc.Routes)
+	if len(doc.Routes) > input.Options.MaxRoutes {
+		doc.Routes = doc.Routes[:input.Options.MaxRoutes]
+		doc.Failures = append(doc.Failures, "route cap reached; additional discovered routes were omitted")
+	}
+	doc.Failures = appendUniqueStrings([]string{}, doc.Failures...)
+	sort.Strings(doc.Failures)
+	if len(doc.Failures) > 100 {
+		doc.Failures = append(doc.Failures[:99], "failure cap reached; additional discovery failures were omitted")
+	}
+	doc.Coverage.ObservedRoutes = 0
+	for _, route := range doc.Routes {
+		if !strings.Contains(route.Provenance, "user-supplied") {
+			doc.Coverage.ObservedRoutes++
+		}
+	}
 	doc.Selectors = selectorCoverage(doc.Routes)
 	finalizeCoverage(&doc)
 	return doc, nil
+}
+
+func (c *networkCollector) handle(ctx context.Context, paused *fetch.EventRequestPaused) {
+	defer c.wg.Done()
+	if paused == nil || paused.Request == nil {
+		return
+	}
+	route, keep, blocked, reason := c.inspect(paused)
+	if keep && !filterAllows(route.Path, c.include, c.exclude) {
+		keep = false
+	}
+	c.mu.Lock()
+	if keep && len(c.routes) < c.options.MaxRoutes {
+		c.routes = append(c.routes, route)
+	} else if keep {
+		c.failures = appendUniqueStrings(c.failures, "network route cap reached; additional XHR or fetch metadata was omitted")
+	}
+	if blocked && reason != "" {
+		if keep {
+			reason = route.Method + " " + route.Path + ": " + reason
+		}
+		c.failures = appendUniqueStrings(c.failures, reason)
+	}
+	c.mu.Unlock()
+	var err error
+	if blocked {
+		_, err = chromedp.Call(ctx, fetch.FailRequest, fetch.FailRequestParams{RequestID: paused.RequestID, ErrorReason: network.ErrorReasonBlockedByClient})
+	} else {
+		_, err = chromedp.Call(ctx, fetch.ContinueRequest, fetch.ContinueRequestParams{RequestID: paused.RequestID})
+	}
+	if err != nil && ctx.Err() == nil {
+		c.mu.Lock()
+		if c.err == nil {
+			c.err = fmt.Errorf("continue bounded discovery request: %w", err)
+		}
+		c.mu.Unlock()
+	}
+}
+
+func (c *networkCollector) inspect(paused *fetch.EventRequestPaused) (Route, bool, bool, string) {
+	request := paused.Request
+	parsed, err := url.Parse(request.URL)
+	if err != nil || parsed.Scheme != c.base.Scheme || parsed.Host != c.base.Host {
+		return Route{}, false, true, "cross-origin XHR or fetch request blocked"
+	}
+	method := strings.ToUpper(request.Method)
+	if !slices.Contains([]string{"GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"}, method) {
+		return Route{}, false, true, "unsupported XHR or fetch method blocked"
+	}
+	headers := make(map[string]string, len(request.Headers))
+	for name, value := range request.Headers {
+		headers[strings.ToLower(name)] = fmt.Sprint(value)
+	}
+	body, complete := requestPostData(request)
+	operations, isGraphQL := parseGraphQLRequest(parsed, headers["content-type"], body, complete)
+	parameters := queryParameters(parsed)
+	route := Route{
+		Path:          pathOnly(parsed),
+		Method:        method,
+		AuthRequired:  headers["authorization"] != "" || headers["cookie"] != "",
+		EndpointType:  "api",
+		Provenance:    "headed Chromium XHR/fetch interception",
+		Confidence:    "medium",
+		Status:        0,
+		DiscoveredVia: []string{strings.ToLower(string(paused.ResourceType)) + " request metadata"},
+		Parameters:    parameters,
+		Operations:    []GraphQLOperation{},
+	}
+	if isGraphQL {
+		route.EndpointType = "graphql"
+		route.Provenance = "headed Chromium GraphQL request interception"
+		blocked := false
+		reasons := []string{}
+		for index := range operations {
+			operation := &operations[index]
+			switch {
+			case operation.Introspection && !c.options.GraphQLInspect:
+				operation.RequestState = "blocked"
+				operation.Reason = "GraphQL introspection requires explicit --graphql-introspection at a confirmed higher posture"
+				blocked = true
+				reasons = appendUniqueStrings(reasons, operation.Reason)
+			case (operation.Type == "mutation" || operation.Type == "subscription") && !c.options.GraphQLWrites:
+				operation.RequestState = "blocked"
+				operation.Reason = "GraphQL mutation or subscription requires explicit --graphql-write-discovery at a confirmed higher posture"
+				blocked = true
+				reasons = appendUniqueStrings(reasons, operation.Reason)
+			case operation.Type == "unknown" && method != "GET" && method != "HEAD" && method != "OPTIONS" && !c.options.GraphQLWrites:
+				operation.RequestState = "blocked"
+				operation.Reason = "GraphQL operation type was unavailable, so a non-idempotent request requires explicit --graphql-write-discovery at a confirmed higher posture"
+				blocked = true
+				reasons = appendUniqueStrings(reasons, operation.Reason)
+			default:
+				operation.RequestState = "sent"
+			}
+		}
+		if blocked {
+			for index := range operations {
+				if operations[index].RequestState == "sent" {
+					operations[index].RequestState = "blocked"
+					operations[index].Reason = "batched GraphQL request was blocked because another operation required explicit authorization"
+				}
+			}
+		}
+		if len(operations) == 0 {
+			blocked = method != "GET" && method != "HEAD" && method != "OPTIONS"
+			if blocked {
+				reasons = append(reasons, "GraphQL operation metadata was unavailable, so a non-idempotent request was blocked")
+			}
+		}
+		route.Operations = operations
+		return route, true, blocked, strings.Join(reasons, "; ")
+	}
+	if method != "GET" && method != "HEAD" && method != "OPTIONS" {
+		return Route{}, false, true, "non-idempotent non-GraphQL XHR or fetch request blocked"
+	}
+	return route, true, false, ""
+}
+
+func (c *networkCollector) snapshot() ([]Route, []string, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	routes := append([]Route(nil), c.routes...)
+	failures := append([]string(nil), c.failures...)
+	return routes, failures, c.err
+}
+
+func requestPostData(request *network.Request) ([]byte, bool) {
+	if request == nil || !request.HasPostData {
+		return nil, true
+	}
+	data := []byte{}
+	for _, entry := range request.PostDataEntries {
+		if entry == nil || len(entry.Bytes) == 0 {
+			continue
+		}
+		if len(data)+len(entry.Bytes) > maxGraphQLBodyBytes {
+			return nil, false
+		}
+		data = append(data, entry.Bytes...)
+	}
+	if len(data) == 0 {
+		return nil, false
+	}
+	return data, true
+}
+
+func parseGraphQLRequest(requestURL *url.URL, contentType string, body []byte, complete bool) ([]GraphQLOperation, bool) {
+	if requestURL == nil {
+		return nil, false
+	}
+	query := requestURL.Query().Get("query")
+	operationName := requestURL.Query().Get("operationName")
+	if query != "" {
+		return []GraphQLOperation{parseGraphQLDocument(query, operationName)}, true
+	}
+	mediaType := strings.ToLower(strings.TrimSpace(strings.Split(contentType, ";")[0]))
+	if mediaType == "application/graphql" {
+		if !complete || len(body) == 0 {
+			return []GraphQLOperation{}, true
+		}
+		return []GraphQLOperation{parseGraphQLDocument(string(body), "")}, true
+	}
+	if !complete || len(body) == 0 || (mediaType != "application/json" && !strings.HasSuffix(mediaType, "+json")) {
+		return nil, false
+	}
+	type payload struct {
+		Query         string          `json:"query"`
+		OperationName string          `json:"operationName"`
+		Extensions    json.RawMessage `json:"extensions"`
+	}
+	decode := func(raw json.RawMessage) (GraphQLOperation, bool) {
+		var value payload
+		if err := json.Unmarshal(raw, &value); err != nil || (value.Query == "" && value.OperationName == "" && len(value.Extensions) == 0) {
+			return GraphQLOperation{}, false
+		}
+		if value.Query == "" {
+			return GraphQLOperation{Type: "unknown", Name: boundedGraphQLName(value.OperationName), Introspection: false}, true
+		}
+		return parseGraphQLDocument(value.Query, value.OperationName), true
+	}
+	var raws []json.RawMessage
+	if body[0] == '[' {
+		if err := json.Unmarshal(body, &raws); err != nil || len(raws) == 0 || len(raws) > 20 {
+			return nil, false
+		}
+	} else {
+		raws = []json.RawMessage{append([]byte(nil), body...)}
+	}
+	operations := make([]GraphQLOperation, 0, len(raws))
+	for _, raw := range raws {
+		operation, ok := decode(raw)
+		if !ok {
+			return nil, false
+		}
+		operations = append(operations, operation)
+	}
+	return operations, true
+}
+
+func parseGraphQLDocument(document, requestedName string) GraphQLOperation {
+	hash := sha256.Sum256([]byte(document))
+	tokens := graphQLTokens(document)
+	operationType := "unknown"
+	name := boundedGraphQLName(requestedName)
+	operationIndex := -1
+	for index, token := range tokens {
+		if token == "mutation" {
+			operationType, operationIndex = "mutation", index
+			break
+		}
+	}
+	if operationIndex < 0 {
+		for index, token := range tokens {
+			if token == "subscription" {
+				operationType, operationIndex = "subscription", index
+				break
+			}
+		}
+	}
+	if operationIndex < 0 {
+		for index, token := range tokens {
+			if token == "query" {
+				operationType, operationIndex = "query", index
+				break
+			}
+		}
+	}
+	if operationIndex < 0 && strings.HasPrefix(strings.TrimSpace(document), "{") {
+		operationType = "query"
+	}
+	if name == "" && operationIndex >= 0 && len(tokens) > operationIndex+1 && tokens[operationIndex+1] != "__schema" && tokens[operationIndex+1] != "__type" {
+		name = boundedGraphQLName(tokens[operationIndex+1])
+	}
+	introspection := slices.Contains(tokens, "__schema") || slices.Contains(tokens, "__type")
+	return GraphQLOperation{Type: operationType, Name: name, DocumentSHA256: hex.EncodeToString(hash[:]), Introspection: introspection}
+}
+
+func graphQLTokens(document string) []string {
+	tokens := []string{}
+	inString, inBlockString, escaped, inComment := false, false, false, false
+	for index := 0; index < len(document); {
+		if inComment {
+			if document[index] == '\n' || document[index] == '\r' {
+				inComment = false
+			}
+			index++
+			continue
+		}
+		if inBlockString {
+			if index+2 < len(document) && document[index:index+3] == "\"\"\"" {
+				inBlockString = false
+				index += 3
+				continue
+			}
+			index++
+			continue
+		}
+		if inString {
+			if escaped {
+				escaped = false
+			} else if document[index] == '\\' {
+				escaped = true
+			} else if document[index] == '"' {
+				inString = false
+			}
+			index++
+			continue
+		}
+		if document[index] == '#' {
+			inComment = true
+			index++
+			continue
+		}
+		if document[index] == '"' {
+			if index+2 < len(document) && document[index:index+3] == "\"\"\"" {
+				inBlockString = true
+				index += 3
+			} else {
+				inString = true
+				index++
+			}
+			continue
+		}
+		if isGraphQLNameStart(document[index]) {
+			start := index
+			index++
+			for index < len(document) && isGraphQLNameContinue(document[index]) {
+				index++
+			}
+			tokens = append(tokens, document[start:index])
+			if len(tokens) >= 1024 {
+				break
+			}
+			continue
+		}
+		index++
+	}
+	return tokens
+}
+
+func isGraphQLNameStart(value byte) bool {
+	return value == '_' || value >= 'A' && value <= 'Z' || value >= 'a' && value <= 'z'
+}
+
+func isGraphQLNameContinue(value byte) bool {
+	return isGraphQLNameStart(value) || value >= '0' && value <= '9'
+}
+
+func boundedGraphQLName(value string) string {
+	if len(value) < 1 || len(value) > 128 || !isGraphQLNameStart(value[0]) {
+		return ""
+	}
+	for index := 1; index < len(value); index++ {
+		if !isGraphQLNameContinue(value[index]) {
+			return ""
+		}
+	}
+	return value
+}
+
+func pathOnly(value *url.URL) string {
+	if value == nil || value.EscapedPath() == "" {
+		return "/"
+	}
+	return value.EscapedPath()
 }
 
 type clickTarget struct {
@@ -335,14 +735,7 @@ type clickTarget struct {
 }
 
 func routeKey(value *url.URL) string {
-	key := value.EscapedPath()
-	if key == "" {
-		key = "/"
-	}
-	if value.RawQuery != "" {
-		key += "?" + value.RawQuery
-	}
-	return key
+	return pathOnly(value)
 }
 
 func replayClicks(browser context.Context, base *url.URL, selectors []string) error {
@@ -458,6 +851,26 @@ func validateSuppliedRoute(route Route) error {
 	if !slices.Contains([]string{"GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"}, route.Method) {
 		return fmt.Errorf("supplied route %s has unsupported method %q", route.Path, route.Method)
 	}
+	if route.EndpointType != "graphql" && len(route.Operations) > 0 {
+		return fmt.Errorf("non-GraphQL route %s contains GraphQL operation metadata", route.Path)
+	}
+	if len(route.Operations) > maxGraphQLOperations {
+		return fmt.Errorf("GraphQL route %s exceeds %d operations", route.Path, maxGraphQLOperations)
+	}
+	for _, operation := range route.Operations {
+		if !slices.Contains([]string{"query", "mutation", "subscription", "unknown"}, operation.Type) || !slices.Contains([]string{"sent", "blocked"}, operation.RequestState) {
+			return fmt.Errorf("GraphQL route %s has invalid operation metadata", route.Path)
+		}
+		if operation.Name != "" && boundedGraphQLName(operation.Name) == "" {
+			return fmt.Errorf("GraphQL route %s has an invalid operation name", route.Path)
+		}
+		if operation.DocumentSHA256 != "" && !regexp.MustCompile(`^[a-f0-9]{64}$`).MatchString(operation.DocumentSHA256) {
+			return fmt.Errorf("GraphQL route %s has an invalid document digest", route.Path)
+		}
+		if operation.RequestState == "blocked" && operation.Reason == "" {
+			return fmt.Errorf("GraphQL route %s has a blocked operation without a reason", route.Path)
+		}
+	}
 	return nil
 }
 
@@ -471,6 +884,11 @@ func mergeRoutes(routes []Route) []Route {
 		if previous, ok := byKey[key]; ok {
 			previous.DiscoveredVia = appendUniqueStrings(previous.DiscoveredVia, route.DiscoveredVia...)
 			previous.Parameters = appendUniqueStrings(previous.Parameters, route.Parameters...)
+			previous.Operations = appendUniqueOperations(previous.Operations, route.Operations...)
+			previous.AuthRequired = previous.AuthRequired || route.AuthRequired
+			if route.EndpointType == "graphql" && len(route.Operations) > 0 {
+				previous.EndpointType = "graphql"
+			}
 			if previous.Provenance != route.Provenance && route.Provenance != "" {
 				previous.Provenance = strings.TrimPrefix(previous.Provenance+"; "+route.Provenance, "; ")
 			}
@@ -478,6 +896,7 @@ func mergeRoutes(routes []Route) []Route {
 		} else {
 			route.DiscoveredVia = nonNilStrings(route.DiscoveredVia)
 			route.Parameters = nonNilStrings(route.Parameters)
+			route.Operations = appendUniqueOperations([]GraphQLOperation{}, route.Operations...)
 			byKey[key] = route
 		}
 	}
@@ -492,6 +911,29 @@ func mergeRoutes(routes []Route) []Route {
 		return out[i].Path < out[j].Path
 	})
 	return out
+}
+
+func appendUniqueOperations(base []GraphQLOperation, values ...GraphQLOperation) []GraphQLOperation {
+	seen := map[string]bool{}
+	for _, operation := range base {
+		seen[operation.Type+"\x00"+operation.Name+"\x00"+operation.DocumentSHA256+"\x00"+operation.RequestState+"\x00"+operation.Reason] = true
+	}
+	for _, operation := range values {
+		key := operation.Type + "\x00" + operation.Name + "\x00" + operation.DocumentSHA256 + "\x00" + operation.RequestState + "\x00" + operation.Reason
+		if !seen[key] {
+			base = append(base, operation)
+			seen[key] = true
+		}
+	}
+	sort.Slice(base, func(i, j int) bool {
+		left := base[i].Type + "\x00" + base[i].Name + "\x00" + base[i].DocumentSHA256 + "\x00" + base[i].RequestState
+		right := base[j].Type + "\x00" + base[j].Name + "\x00" + base[j].DocumentSHA256 + "\x00" + base[j].RequestState
+		return left < right
+	})
+	if len(base) > maxGraphQLOperations {
+		base = base[:maxGraphQLOperations]
+	}
+	return base
 }
 
 func finalizeCoverage(doc *Document) {
@@ -580,7 +1022,18 @@ func selectorDefinitions() []selectorDefinition {
 		{"bounded-search", func(route Route) bool { return route.Method == "GET" && strings.HasPrefix(route.Path, "/search") }},
 		{"synthetic-contact-form", writePath("/contact")},
 		{"authenticated-write-endpoints", func(route Route) bool {
-			return route.AuthRequired && slices.Contains([]string{"POST", "PUT", "PATCH", "DELETE"}, route.Method)
+			if !route.AuthRequired || !slices.Contains([]string{"POST", "PUT", "PATCH", "DELETE"}, route.Method) {
+				return false
+			}
+			if route.EndpointType != "graphql" {
+				return true
+			}
+			for _, operation := range route.Operations {
+				if operation.Type == "mutation" && operation.RequestState == "sent" {
+					return true
+				}
+			}
+			return false
 		}},
 	}
 }

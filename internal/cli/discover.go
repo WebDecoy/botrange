@@ -22,6 +22,7 @@ func newDiscover() *cobra.Command {
 	var routeMapPaths, openAPIPaths []string
 	var suppliedOnly bool
 	var confirmation string
+	var graphQLWrites, graphQLInspect bool
 	cmd := &cobra.Command{
 		Use:   "discover",
 		Short: "Produce a bounded, non-scoring route map through the egress boundary",
@@ -36,6 +37,12 @@ func newDiscover() *cobra.Command {
 			}
 			if len(clickSelectors) > 0 && confirmation != cfg.Posture {
 				return fmt.Errorf("discovery clicks at posture %s require --confirm-escalate=%s", cfg.Posture, cfg.Posture)
+			}
+			if (graphQLWrites || graphQLInspect) && cfg.Posture == "observe" {
+				return fmt.Errorf("GraphQL write discovery and introspection require standard or aggressive posture")
+			}
+			if (graphQLWrites || graphQLInspect) && confirmation != cfg.Posture {
+				return fmt.Errorf("GraphQL write discovery or introspection at posture %s requires --confirm-escalate=%s", cfg.Posture, cfg.Posture)
 			}
 			suppliedRoutes := []discovery.Route{}
 			for _, path := range routeMapPaths {
@@ -72,6 +79,8 @@ func newDiscover() *cobra.Command {
 				Exclude:        exclude,
 				ClickSelectors: clickSelectors,
 				Posture:        cfg.Posture,
+				GraphQLWrites:  graphQLWrites,
+				GraphQLInspect: graphQLInspect,
 			}, suppliedRoutes, suppliedOnly)
 			if err != nil {
 				return err
@@ -90,6 +99,8 @@ func newDiscover() *cobra.Command {
 	cmd.Flags().StringArrayVar(&exclude, "exclude", nil, "exclude route regex, repeatable")
 	cmd.Flags().StringArrayVar(&clickSelectors, "click-selector", nil, "exact CSS action allowlist, repeatable; standard or aggressive posture only")
 	cmd.Flags().StringVar(&confirmation, "confirm-escalate", "", "confirm configured posture when click actions are allowlisted")
+	cmd.Flags().BoolVar(&graphQLWrites, "graphql-write-discovery", false, "allow naturally emitted GraphQL mutations or subscriptions at a confirmed higher posture")
+	cmd.Flags().BoolVar(&graphQLInspect, "graphql-introspection", false, "allow naturally emitted GraphQL introspection at a confirmed higher posture")
 	cmd.Flags().StringArrayVar(&routeMapPaths, "route-map", nil, "local discovery.v1 route-map input, repeatable")
 	cmd.Flags().StringArrayVar(&openAPIPaths, "openapi", nil, "local OpenAPI 3 input, repeatable")
 	cmd.Flags().BoolVar(&suppliedOnly, "supplied-only", false, "replace browser discovery with supplied inputs")

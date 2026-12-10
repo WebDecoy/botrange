@@ -21,7 +21,7 @@ import (
 	"github.com/corazawaf/coraza/v3"
 )
 
-const BuildVersion = "reference.v4"
+const BuildVersion = "reference.v5"
 const BotDVersion = "2.0.0"
 const CaddyVersion = "2.11.9"
 const CorazaCaddyVersion = "2.6.2"

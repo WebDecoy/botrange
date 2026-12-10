@@ -121,6 +121,13 @@ Local `discovery.v1` route maps and OpenAPI 3 files can replace or supplement th
 
 The headed crawler identifies a state by exact URL, privacy-preserving DOM structure, and interactable-element structure, so explicit same-URL SPA transitions remain distinct. Observe posture rejects every click selector before traffic. Standard and aggressive posture accept only exact `--click-selector` entries as an action allowlist and require the matching `--confirm-escalate` value. A selector must identify exactly one enabled link, button, input, select, textarea, or button-role element. Explicit link and form destinations must remain on the exact target origin. The egress gateway still enforces scope and aggregate mutation budgets.
 
+Chromium XHR and fetch interception records the actual method and query-parameter names without retaining query values, request headers, GraphQL documents, or variables. GraphQL capture stores only operation type, a bounded operation name, request state, introspection state, and a document SHA-256 digest. Naturally emitted queries are permitted in observe posture. Mutations, subscriptions, and introspection fail closed unless their separate flags are supplied at standard or aggressive posture with the matching `--confirm-escalate` value:
+
+```sh
+bin/botrange discover --graphql-write-discovery \
+  --graphql-introspection --confirm-escalate=standard
+```
+
 A validated discovery artifact can bind scenario selectors during planning and execution:
 
 ```sh

@@ -13,7 +13,7 @@
     "options": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["max_depth", "max_routes", "max_children_per_state", "timeout", "entry_point", "include", "exclude", "click_selectors"],
+      "required": ["max_depth", "max_routes", "max_children_per_state", "timeout", "entry_point", "include", "exclude", "click_selectors", "posture", "graphql_write_discovery", "graphql_introspection"],
       "properties": {
         "max_depth": {"type": "integer", "minimum": 0, "maximum": 4},
         "max_routes": {"type": "integer", "minimum": 1, "maximum": 100},
@@ -22,8 +22,10 @@
         "entry_point": {"type": "string", "pattern": "^/", "maxLength": 2048},
         "include": {"type": "array", "maxItems": 50, "items": {"type": "string", "maxLength": 256}},
         "exclude": {"type": "array", "maxItems": 50, "items": {"type": "string", "maxLength": 256}},
-        "click_selectors": {"type": "array", "maxItems": 50, "items": {"type": "string", "minLength": 1, "maxLength": 512}}
-        ,"posture": {"enum": ["observe", "standard", "aggressive"]}
+        "click_selectors": {"type": "array", "maxItems": 50, "items": {"type": "string", "minLength": 1, "maxLength": 512}},
+        "posture": {"enum": ["observe", "standard", "aggressive"]},
+        "graphql_write_discovery": {"type": "boolean"},
+        "graphql_introspection": {"type": "boolean"}
       }
     },
     "routes": {
@@ -43,7 +45,27 @@
           "status": {"type": "integer", "minimum": 0, "maximum": 599},
           "state_digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
           "discovered_via": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
-          "parameters": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 256}}
+          "parameters": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 256}},
+          "graphql_operations": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["type", "introspection", "request_state"],
+              "properties": {
+                "type": {"enum": ["query", "mutation", "subscription", "unknown"]},
+                "name": {"type": "string", "pattern": "^[_A-Za-z][_0-9A-Za-z]{0,127}$"},
+                "document_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+                "introspection": {"type": "boolean"},
+                "request_state": {"enum": ["sent", "blocked"]},
+                "reason": {"type": "string", "minLength": 1}
+              },
+              "allOf": [
+                {"if": {"properties": {"request_state": {"const": "blocked"}}}, "then": {"required": ["reason"]}}
+              ]
+            }
+          }
         }
       }
     },

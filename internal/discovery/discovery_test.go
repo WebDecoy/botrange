@@ -9,6 +9,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/chromedp/cdproto/fetch"
+	"github.com/chromedp/cdproto/network"
 )
 
 func TestSelectorCoverageKeepsUnboundDenominatorVisible(t *testing.T) {
@@ -32,6 +35,7 @@ func TestReadPlanRecomputesBindingsAndPinsSource(t *testing.T) {
 		SuppliedRoutes: []Route{
 			{Path: "/catalog", Method: "GET", EndpointType: "openapi", Provenance: "test", Confidence: "high", DiscoveredVia: []string{"unit"}},
 			{Path: "/login", Method: "POST", EndpointType: "openapi", Provenance: "test", Confidence: "high", DiscoveredVia: []string{"unit"}},
+			{Path: "/graphql", Method: "POST", AuthRequired: true, EndpointType: "graphql", Provenance: "test", Confidence: "high", DiscoveredVia: []string{"unit"}, Operations: []GraphQLOperation{{Type: "mutation", Name: "UpdateFixture", DocumentSHA256: strings.Repeat("a", 64), RequestState: "sent"}}},
 		}, SuppliedOnly: true,
 	})
 	if err != nil {
@@ -51,6 +55,9 @@ func TestReadPlanRecomputesBindingsAndPinsSource(t *testing.T) {
 	for _, binding := range plan.Selectors {
 		if binding.Selector == "login-form" && (binding.State != "bound" || len(binding.MatchedRoutes) != 1 || binding.MatchedRoutes[0].Method != "POST") {
 			t.Fatalf("login binding not preserved: %+v", binding)
+		}
+		if binding.Selector == "authenticated-write-endpoints" && (binding.State != "bound" || len(binding.MatchedRoutes) != 1 || len(binding.MatchedRoutes[0].GraphQLOperations) != 1 || binding.MatchedRoutes[0].GraphQLOperations[0].Name != "UpdateFixture") {
+			t.Fatalf("GraphQL operation binding not preserved: %+v", binding)
 		}
 	}
 
@@ -135,6 +142,15 @@ func TestObserveDiscoveryRejectsClickSelectorsBeforeTraffic(t *testing.T) {
 	}
 }
 
+func TestObserveDiscoveryRejectsGraphQLWriteFlagsBeforeTraffic(t *testing.T) {
+	_, err := Crawl(context.Background(), Input{Options: Options{
+		MaxDepth: 1, MaxRoutes: 10, MaxChildren: 2, Timeout: time.Second, GraphQLWrites: true,
+	}})
+	if err == nil || err.Error() != "GraphQL write discovery and introspection require standard or aggressive posture" {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
 func TestStateMergeRetainsDistinctSameURLStates(t *testing.T) {
 	routes := mergeRoutes([]Route{
 		{Path: "/spa", Method: "GET", StateDigest: strings.Repeat("a", 64), DiscoveredVia: []string{"initial"}, Parameters: []string{}},
@@ -146,6 +162,16 @@ func TestStateMergeRetainsDistinctSameURLStates(t *testing.T) {
 	}
 	if len(routes[1].DiscoveredVia) != 2 {
 		t.Fatalf("same state provenance was not merged: %+v", routes[1])
+	}
+}
+
+func TestObservedGraphQLOperationsRefineSuppliedEndpointMetadata(t *testing.T) {
+	routes := mergeRoutes([]Route{
+		{Path: "/graphql", Method: "POST", EndpointType: "openapi", Provenance: "supplied", Confidence: "high", DiscoveredVia: []string{"openapi"}},
+		{Path: "/graphql", Method: "POST", AuthRequired: true, EndpointType: "graphql", Provenance: "observed", Confidence: "medium", DiscoveredVia: []string{"fetch"}, Operations: []GraphQLOperation{{Type: "query", Name: "Catalog", RequestState: "sent"}}},
+	})
+	if len(routes) != 1 || routes[0].EndpointType != "graphql" || !routes[0].AuthRequired || len(routes[0].Operations) != 1 {
+		t.Fatalf("observed GraphQL metadata was lost during merge: %+v", routes)
 	}
 }
 
@@ -163,6 +189,119 @@ func TestClickTargetValidationIsStructuralAndSameOrigin(t *testing.T) {
 	} {
 		if err := validateClickTarget(target, base); err == nil {
 			t.Fatalf("unsafe click target was accepted: %+v", target)
+		}
+	}
+}
+
+func TestGraphQLRequestMetadataExcludesDocumentAndVariables(t *testing.T) {
+	requestURL, _ := url.Parse("http://reference:8080/graphql?client=fixture")
+	body := []byte(`{"query":"query CatalogSummary($token: String!) { products { id name } }","operationName":"CatalogSummary","variables":{"token":"must-not-persist"}}`)
+	collector := &networkCollector{base: &url.URL{Scheme: "http", Host: "reference:8080"}, options: Options{Posture: "observe"}}
+	route, keep, blocked, reason := collector.inspect(&fetch.EventRequestPaused{
+		ResourceType: network.ResourceTypeFetch,
+		Request:      &network.Request{URL: requestURL.String(), Method: "POST", Headers: network.Headers{"Content-Type": "application/json", "Authorization": "Bearer secret"}, HasPostData: true, PostDataEntries: []*network.PostDataEntry{{Bytes: body}}},
+	})
+	if !keep || blocked || reason != "" || route.EndpointType != "graphql" || route.Path != "/graphql" || route.Method != "POST" || !route.AuthRequired {
+		t.Fatalf("unexpected GraphQL capture: keep=%t blocked=%t reason=%q route=%+v", keep, blocked, reason, route)
+	}
+	if len(route.Operations) != 1 || route.Operations[0].Type != "query" || route.Operations[0].Name != "CatalogSummary" || route.Operations[0].RequestState != "sent" || len(route.Operations[0].DocumentSHA256) != 64 {
+		t.Fatalf("unexpected operation metadata: %+v", route.Operations)
+	}
+	encoded, _ := json.Marshal(route)
+	if strings.Contains(string(encoded), "must-not-persist") || strings.Contains(string(encoded), "products { id") || strings.Contains(string(encoded), "Bearer secret") {
+		t.Fatalf("GraphQL document, variables, or authorization leaked: %s", encoded)
+	}
+}
+
+func TestDiscoveredRouteKeyDropsQueryValuesButRetainsParameterNames(t *testing.T) {
+	value, _ := url.Parse("https://example.test/search?q=private-value&token=secret")
+	if got := routeKey(value); got != "/search" {
+		t.Fatalf("route key retained query values: %q", got)
+	}
+	parameters := queryParameters(value)
+	if len(parameters) != 2 || parameters[0] != "q" || parameters[1] != "token" {
+		t.Fatalf("query parameter names not retained: %+v", parameters)
+	}
+}
+
+func TestGraphQLMutationAndIntrospectionFailClosedWithoutExplicitFlags(t *testing.T) {
+	base := &url.URL{Scheme: "http", Host: "reference:8080"}
+	for _, test := range []struct {
+		name string
+		body string
+	}{
+		{"mutation", `{"query":"mutation CreateOrder { createOrder { id } }"}`},
+		{"introspection", `{"query":"query SchemaProbe { __schema { queryType { name } } }"}`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			collector := &networkCollector{base: base, options: Options{Posture: "observe"}}
+			route, keep, blocked, reason := collector.inspect(&fetch.EventRequestPaused{ResourceType: network.ResourceTypeXHR, Request: &network.Request{
+				URL: "http://reference:8080/graphql", Method: "POST", Headers: network.Headers{"Content-Type": "application/json"}, HasPostData: true,
+				PostDataEntries: []*network.PostDataEntry{{Bytes: []byte(test.body)}},
+			}})
+			if !keep || !blocked || reason == "" || len(route.Operations) != 1 || route.Operations[0].RequestState != "blocked" || route.Operations[0].Reason == "" {
+				t.Fatalf("unsafe GraphQL operation was not retained as blocked: keep=%t blocked=%t reason=%q route=%+v", keep, blocked, reason, route)
+			}
+		})
+	}
+}
+
+func TestGraphQLMutationRequiresBothHigherPostureAndExplicitFlag(t *testing.T) {
+	body := []byte(`{"query":"mutation UpdateFixture { updateFixture { id } }","operationName":"UpdateFixture"}`)
+	paused := &fetch.EventRequestPaused{ResourceType: network.ResourceTypeFetch, Request: &network.Request{
+		URL: "http://reference:8080/graphql", Method: "POST", Headers: network.Headers{"Content-Type": "application/json", "Cookie": "session=redacted"}, HasPostData: true,
+		PostDataEntries: []*network.PostDataEntry{{Bytes: body}},
+	}}
+	base := &url.URL{Scheme: "http", Host: "reference:8080"}
+	collector := &networkCollector{base: base, options: Options{Posture: "standard", GraphQLWrites: true}}
+	route, keep, blocked, reason := collector.inspect(paused)
+	if !keep || blocked || reason != "" || !route.AuthRequired || len(route.Operations) != 1 || route.Operations[0].RequestState != "sent" {
+		t.Fatalf("explicit higher-posture mutation was not captured correctly: keep=%t blocked=%t reason=%q route=%+v", keep, blocked, reason, route)
+	}
+	views := selectorCoverage([]Route{route})
+	for _, view := range views {
+		if view.Selector == "authenticated-write-endpoints" && view.State != "bound" {
+			t.Fatalf("sent authenticated GraphQL mutation was not bound: %+v", view)
+		}
+	}
+}
+
+func TestGraphQLLexerIgnoresIntrospectionNamesInsideStringsAndComments(t *testing.T) {
+	operation := parseGraphQLDocument("# __schema\nquery Safe { search(value: \"__type\") { id } }", "")
+	if operation.Type != "query" || operation.Name != "Safe" || operation.Introspection {
+		t.Fatalf("unexpected lexical metadata: %+v", operation)
+	}
+}
+
+func TestGraphQLMutationAfterFragmentAndUnknownPersistedOperationFailClosed(t *testing.T) {
+	operation := parseGraphQLDocument("fragment Fields on Order { id } mutation CreateOrder { createOrder { ...Fields } }", "CreateOrder")
+	if operation.Type != "mutation" || operation.Name != "CreateOrder" {
+		t.Fatalf("mutation after fragment was not classified conservatively: %+v", operation)
+	}
+	base := &url.URL{Scheme: "http", Host: "reference:8080"}
+	collector := &networkCollector{base: base, options: Options{Posture: "observe"}}
+	route, keep, blocked, _ := collector.inspect(&fetch.EventRequestPaused{ResourceType: network.ResourceTypeFetch, Request: &network.Request{
+		URL: "http://reference:8080/graphql", Method: "POST", Headers: network.Headers{"Content-Type": "application/json"}, HasPostData: true,
+		PostDataEntries: []*network.PostDataEntry{{Bytes: []byte(`{"operationName":"PersistedOperation","extensions":{"persistedQuery":{"sha256Hash":"fixture"}}}`)}},
+	}})
+	if !keep || !blocked || len(route.Operations) != 1 || route.Operations[0].Type != "unknown" || route.Operations[0].RequestState != "blocked" {
+		t.Fatalf("unknown persisted operation did not fail closed: keep=%t blocked=%t route=%+v", keep, blocked, route)
+	}
+}
+
+func TestMixedGraphQLBatchMarksEveryOperationBlocked(t *testing.T) {
+	body := []byte(`[{"query":"query Catalog { products { id } }","operationName":"Catalog"},{"query":"mutation CreateOrder { createOrder { id } }","operationName":"CreateOrder"}]`)
+	collector := &networkCollector{base: &url.URL{Scheme: "http", Host: "reference:8080"}, options: Options{Posture: "observe"}}
+	route, keep, blocked, _ := collector.inspect(&fetch.EventRequestPaused{ResourceType: network.ResourceTypeFetch, Request: &network.Request{
+		URL: "http://reference:8080/graphql", Method: "POST", Headers: network.Headers{"Content-Type": "application/json"}, HasPostData: true,
+		PostDataEntries: []*network.PostDataEntry{{Bytes: body}},
+	}})
+	if !keep || !blocked || len(route.Operations) != 2 {
+		t.Fatalf("mixed batch was not captured as blocked: keep=%t blocked=%t route=%+v", keep, blocked, route)
+	}
+	for _, operation := range route.Operations {
+		if operation.RequestState != "blocked" || operation.Reason == "" {
+			t.Fatalf("batched operation did not inherit request block: %+v", route.Operations)
 		}
 	}
 }

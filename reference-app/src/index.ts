@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import initSqlJs from 'sql.js/dist/sql-wasm-inline.js'
 
-const BUILD_VERSION = 'reference.v4'
+const BUILD_VERSION = 'reference.v5'
 const BOTD_VERSION = '2.0.0'
 const CADDY_VERSION = '2.11.9'
 const CORAZA_CADDY_VERSION = '2.6.2'
@@ -15,6 +15,7 @@ const CRS_VERSION = '4.25.0'
 
 const SQL = await initSqlJs()
 const db = new SQL.Database()
+let graphqlRequests = 0
 db.run(`
   CREATE TABLE accounts (username TEXT PRIMARY KEY, password TEXT NOT NULL);
   CREATE TABLE orders (id INTEGER PRIMARY KEY AUTOINCREMENT);
@@ -153,9 +154,27 @@ app.get('/healthz', (c) => c.json({
   node_version: process.version, hono_version: '5.0.0', sqlite_version: String(scalar('SELECT sqlite_version()')),
 }))
 
-app.get('/', (c) => c.html('<!doctype html><html><head><link rel="icon" href="data:,"></head><body><h1>BotRange reference target</h1><nav><a href="/catalog">Catalog</a><a href="/search?q=fixture">Search</a><a href="/spa-fixture">SPA state fixture</a></nav></body></html>'))
+app.get('/', (c) => c.html('<!doctype html><html><head><link rel="icon" href="data:,"></head><body><h1>BotRange reference target</h1><nav><a href="/catalog">Catalog</a><a href="/search?q=fixture">Search</a><a href="/spa-fixture">SPA state fixture</a><a href="/graphql-fixture">GraphQL query fixture</a></nav></body></html>'))
 
 app.get('/spa-fixture', (c) => c.html(`<!doctype html><html><head><link rel="icon" href="data:,"></head><body><h1>Local SPA state fixture</h1><main id="spa-panel"><p id="spa-stage">Stage zero</p></main><button id="spa-next" type="button">Advance fixture state</button><script>(()=>{let stage=0;const panel=document.getElementById('spa-panel');const button=document.getElementById('spa-next');button.addEventListener('click',()=>{stage+=1;if(stage===1){panel.innerHTML='<p id="spa-stage">Stage one</p><section id="spa-detail"><a href="/products/1">Fixture detail</a></section>'}else{panel.innerHTML='<p id="spa-stage">Stage two</p><article id="spa-complete"><strong>Complete</strong></article>';button.remove()}})})()</script></body></html>`))
+
+app.get('/graphql-fixture', (c) => c.html(`<!doctype html><html><head><link rel="icon" href="data:,"></head><body><h1>Local GraphQL query fixture</h1><output id="graphql-result">pending</output><script>fetch('/graphql',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({query:'query CatalogSummary { products { id name } }',operationName:'CatalogSummary',variables:{fixtureMarker:'local-only'}})}).then(response=>response.json()).then(value=>{document.getElementById('graphql-result').textContent=String(value.data.products.length)}).catch(()=>{document.getElementById('graphql-result').textContent='unavailable'})</script></body></html>`))
+
+app.get('/graphql-blocked-fixture', (c) => c.html(`<!doctype html><html><head><link rel="icon" href="data:,"></head><body><h1>Local GraphQL blocked-operation fixture</h1><script>for(const payload of [{query:'mutation CreateOrder { createOrder { id } }',operationName:'CreateOrder'},{query:'query SchemaProbe { __schema { queryType { name } } }',operationName:'SchemaProbe'}]){fetch('/graphql',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)}).catch(()=>{})}</script></body></html>`))
+
+app.post('/graphql', async (c) => {
+  graphqlRequests += 1
+  let payload: { query?: unknown, operationName?: unknown }
+  try {
+    payload = await c.req.json()
+  } catch {
+    return c.json({ errors: [{ message: 'invalid fixture request' }] }, 400)
+  }
+  if (payload.operationName !== 'CatalogSummary' || payload.query !== 'query CatalogSummary { products { id name } }') {
+    return c.json({ errors: [{ message: 'only the local read-only fixture query is supported' }] }, 400)
+  }
+  return c.json({ data: { products: [1, 2, 3, 4].map((id) => ({ id, name: `Fixture product ${id}` })) } })
+})
 
 app.get('/login', (c) => c.html('<!doctype html><html><body><h1>Local fixture login</h1><form method="post" action="/login"><label>Username <input id="username" name="username" autocomplete="username"></label><label>Password <input id="password" name="password" type="password" autocomplete="current-password"></label><button id="login-submit" type="submit">Sign in</button></form></body></html>'))
 
@@ -245,6 +264,7 @@ app.get('/assets/botd.esm.js', (c) => {
 app.post('/_botrange/reset', (c) => {
   if (!isLoopback(c.env.incoming?.socket?.remoteAddress)) return c.text('loopback only\n', 403)
   db.run('DELETE FROM requests; DELETE FROM accounts; DELETE FROM orders; DELETE FROM sqlite_sequence WHERE name = \'orders\';')
+  graphqlRequests = 0
   return c.json({ reset: true })
 })
 
@@ -254,7 +274,7 @@ app.get('/_botrange/state', (c) => {
   const orders = Number(scalar('SELECT COUNT(*) FROM orders') || 0)
   const state_digest = createHash('sha256').update(`accounts=${accounts};orders=${orders}`).digest('hex')
   c.header('X-BotRange-State-Digest', state_digest)
-  return c.json({ accounts, orders, state_digest })
+  return c.json({ accounts, orders, graphql_requests: graphqlRequests, state_digest })
 })
 
 app.get('/_botrange/conformance/oversized-gzip', (c) => {

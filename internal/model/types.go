@@ -196,13 +196,23 @@ type Manifest struct {
 }
 
 type RouteBinding struct {
-	Path         string   `json:"path"`
-	Method       string   `json:"method"`
-	AuthRequired bool     `json:"auth_required"`
-	EndpointType string   `json:"endpoint_type"`
-	Provenance   string   `json:"provenance"`
-	Confidence   string   `json:"confidence"`
-	Parameters   []string `json:"parameters"`
+	Path              string             `json:"path"`
+	Method            string             `json:"method"`
+	AuthRequired      bool               `json:"auth_required"`
+	EndpointType      string             `json:"endpoint_type"`
+	Provenance        string             `json:"provenance"`
+	Confidence        string             `json:"confidence"`
+	Parameters        []string           `json:"parameters"`
+	GraphQLOperations []GraphQLOperation `json:"graphql_operations,omitempty"`
+}
+
+type GraphQLOperation struct {
+	Type           string `json:"type"`
+	Name           string `json:"name,omitempty"`
+	DocumentSHA256 string `json:"document_sha256,omitempty"`
+	Introspection  bool   `json:"introspection"`
+	RequestState   string `json:"request_state"`
+	Reason         string `json:"reason,omitempty"`
 }
 
 type SelectorBinding struct {

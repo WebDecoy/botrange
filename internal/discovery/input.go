@@ -115,11 +115,25 @@ func ReadPlan(path, targetBaseURL string) (*model.DiscoveryPlan, error) {
 	for _, selector := range recomputed {
 		binding := model.SelectorBinding{Selector: selector.Selector, State: selector.State, MatchedRoutes: []model.RouteBinding{}, Reason: selector.Reason}
 		for _, route := range matchingRoutes(doc.Routes, selector.Selector) {
-			binding.MatchedRoutes = append(binding.MatchedRoutes, model.RouteBinding{Path: route.Path, Method: route.Method, AuthRequired: route.AuthRequired, EndpointType: route.EndpointType, Provenance: route.Provenance, Confidence: route.Confidence, Parameters: nonNilStrings(route.Parameters)})
+			binding.MatchedRoutes = append(binding.MatchedRoutes, model.RouteBinding{Path: route.Path, Method: route.Method, AuthRequired: route.AuthRequired, EndpointType: route.EndpointType, Provenance: route.Provenance, Confidence: route.Confidence, Parameters: nonNilStrings(route.Parameters), GraphQLOperations: modelGraphQLOperations(route.Operations)})
 		}
 		plan.Selectors = append(plan.Selectors, binding)
 	}
 	return plan, nil
+}
+
+func modelGraphQLOperations(values []GraphQLOperation) []model.GraphQLOperation {
+	if len(values) == 0 {
+		return nil
+	}
+	out := make([]model.GraphQLOperation, 0, len(values))
+	for _, operation := range values {
+		out = append(out, model.GraphQLOperation{
+			Type: operation.Type, Name: operation.Name, DocumentSHA256: operation.DocumentSHA256,
+			Introspection: operation.Introspection, RequestState: operation.RequestState, Reason: operation.Reason,
+		})
+	}
+	return out
 }
 
 func urlOrigin(raw string) (string, error) {

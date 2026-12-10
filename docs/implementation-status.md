@@ -46,7 +46,7 @@ Status meanings: `implemented` has working code plus focused or end-to-end evide
 | FR-21 adapter SDKs | partial | One protobuf contract and gRPC SDKs for Go, Python and TypeScript preserve observed, not-applicable and unavailable semantics. Language loopback tests pass, and the Go conformance runner passed a live Python adapter for all three states. `grpc-oci` now requires an immutable image pin, preflights the live declaration without target or Internet connectivity, and runs a restricted sidecar on the internal worker network. Local run `20261210T165325Z-1fd0cc90279b` observed 6/6 cells through the real gRPC path, and replay `20261210T165358Z-73a30aa23524` observed its exact source cell. | Obtain three third-party adapters and complete the independent conformance gate. The bundled local fixture does not satisfy either gate. Adapter-only OAT-009 traffic preparation remains outstanding. |
 | FR-22 Parquet | deferred | P2. | After v1. |
 | FR-23 leaderboard | deferred | P2. | After v1 and legal review. |
-| FR-24 discovery | partial | `botrange discover` performs the external ownership recheck, runs a headed Chromium crawler through the same isolated worker network and fail-closed gateway, follows bounded same-origin GET links, records DOM-state digests, confidence-tagged hints and selector coverage, and is explicitly non-scoring. State identity combines URL, DOM structure and interactable structure. Exact click selectors require confirmed standard or aggressive posture, one structurally interactable element, and same-origin link or form destinations. Local artifact `20261210T171925Z` retained three distinct states at `/spa-fixture` after zero, one and two allowlisted clicks. `plan` and `run --discovery-map` validate the exact target origin, recompute selector matches, pin the artifact hash in the plan, bind route templates into cells, and retain unbound selectors as `unavailable`. Runs `20261210T171121Z-776b9f9f2e0f` and `20261210T171301Z-6e8f6669f5f0` exercised bound and unbound paths through isolated workers. | Complete authenticated discovery, GraphQL operation capture and approved upstream proxy chaining. Route materialization currently supports literal paths and `{id}` only. Click authorization is exact-selector based and has not received independent safety review. |
+| FR-24 discovery | partial | `botrange discover` performs the external ownership recheck, runs a headed Chromium crawler through the same isolated worker network and fail-closed gateway, follows bounded same-origin GET links, records DOM-state digests, confidence-tagged hints and selector coverage, and is explicitly non-scoring. State identity combines URL, DOM structure and interactable structure. Exact click selectors require confirmed standard or aggressive posture, one structurally interactable element, and same-origin link or form destinations. Chromium XHR and fetch interception records actual REST methods and privacy-bounded GraphQL operation metadata without persisting header values, query values, documents, or variables. Observe permits queries but blocks mutations, subscriptions, introspection, unknown persisted operations, mixed unsafe batches, and other non-idempotent background requests. Separate GraphQL write and introspection flags require confirmed higher posture. Local artifacts `20261210T174551Z`, `20261210T174553Z`, and `20261210T174555Z` exercised a sent query, fail-closed mutation and introspection, and the explicitly confirmed higher-posture path. `plan` and `run --discovery-map` validate the exact target origin, recompute selector matches, pin the artifact hash in the plan, bind route templates into cells, and retain unbound selectors as `unavailable`. | Complete authenticated discovery and approved upstream proxy chaining. Route materialization currently supports literal paths and `{id}` only. Click and higher-posture GraphQL authorization have not received independent safety review. |
 | FR-25 graduated posture | implemented | Observe is the default. Scenario minimum posture, explicit skipped states, compiled ceilings, and exact `--confirm-escalate` confirmation for standard and aggressive are enforced. | Add an optional interactive local confirmation and verified-external posture integration tests. |
 | FR-26 finding evidence | implemented | Each cell writes a redacted shareable finding, per-cell AES-256-GCM private bundle, HAR, and optional screenshot captured after DOM selector masking. HTTP bodies require global and scenario opt-in, are limited, and support form and recursive JSON redaction. Malformed, unsupported, truncated, and browser bodies fail closed. Run `20261210T142209Z-4294e5d5dc87` captured synthetic credential bodies without durable raw-password leakage. | Finding replay remains v0.5. Human evidence-usability review remains outstanding. |
 | FR-27 release diff | implemented | Stable fingerprints now include scenario version, normalized route selector, OAT, runtime, controller and identity. Exact baseline pins and full comparability checks produce new, fixed and unchanged only for compatible runs. The live self-diff had one unchanged finding; an incompatible live comparison produced two unavailable entries and zero new or fixed. JSON and offline HTML carry the diff. | A hosted CI invocation remains unexercised. |
@@ -389,6 +389,55 @@ no discovery worker output directory created
 
 Each state digest covers the exact route key, privacy-preserving DOM tag, ID, class and child structure, plus bounded interactable tag and attribute structure. State one and state two provenance record one and two explicit allowlisted `#spa-next` clicks. The implementation never treats button text as authorization. Structural tests reject ambiguous, disabled, non-interactable and cross-origin link or form targets. The clicks are first-party local engineering evidence and have not received independent safety review.
 
+GraphQL and XHR/fetch discovery continuation:
+
+```text
+worker image=sha256:86dee471d141d5ab0c1287e4871b6a4ae331d8ce70bda73510798a19fe0cf3f3
+image size=1,491,169,199 bytes
+reference build=reference.v5
+
+query artifact=.botrange/discovery/20261210T174551Z/discovery.json
+routes=2, failures=0, non_scoring=true
+POST /graphql endpoint_type=graphql
+operation type=query, name=CatalogSummary, request_state=sent
+document digest present, document and variables absent
+discovery.v1 schema passed
+
+blocked artifact=.botrange/discovery/20261210T174553Z/discovery.json
+routes=2, failures=2, non_scoring=true
+mutation CreateOrder request_state=blocked with explicit reason
+introspection query SchemaProbe request_state=blocked with explicit reason
+target-observed graphql_requests=0
+accounts=0, orders=0, clean state digest retained
+discovery.v1 schema passed
+
+confirmed-standard artifact=.botrange/discovery/20261210T174555Z/discovery.json
+graphql_write_discovery=true, graphql_introspection=true
+matching --confirm-escalate=standard supplied
+mutation and introspection request_state=sent, failures=0
+application handler observed one request; no claim is made about the other transport outcome
+accounts=0, orders=0, clean state digest retained after reset
+discovery.v1 schema passed
+privacy scan: raw GraphQL documents, variables, and authorization values absent
+planner source hash=a0880350b475627c8413676cebc8e577812d687a6eee61ba62cd35230a688a03
+planner plan ID=0ef0a74de95fb6ec07c75475c54bb1f546f2c35ca7f36c62862d2b6fe10bc17f
+manifest.v1 schema passed; unmatched selectors retained unavailable denominators
+remaining discovery containers and networks=0
+
+go vet ./...
+PASS
+go test -race ./...
+PASS
+(cd reference-app && npm test)
+5 passed, 0 failed
+```
+
+All three traffic artifacts used the purpose-built local reference fixture. The interceptor paused only Chromium XHR and fetch requests. It allowed the naturally emitted read-only query, blocked the mutation and introspection before either reached the application, and never replayed a captured POST as a GET navigation. The confirmed standard run sent both explicitly enabled operations. The application handler counted one request, so BotRange does not claim the other reached the application or infer its transport outcome. Query-parameter names remain available for route planning, while their values are removed from route keys. Unit coverage also verifies bounded metadata parsing, authorization-header and variable non-retention, string and comment handling, and higher-posture flag semantics.
+
+The first reference-app test after adding the query fixture inherited request-rate state from earlier tests and returned 429. The test now performs an explicit local reset. The corrected fixture suite passed 5/5; the failed result is not counted as product evidence.
+
+One validation command accidentally invoked `npm test` at the repository root, which has no test script. The corrected scoped command was `(cd reference-app && npm test)` and passed 5/5. The root invocation is a command-location error, not product evidence.
+
 Pinned Web Bot Auth directory resolution:
 
 ```text
@@ -586,6 +635,6 @@ remaining run containers and worker networks=0
 1. Validate Podman on a supported host without weakening Docker isolation. Podman is not installed here.
 2. Resolve scanner `NOASSERTION` entries only with source-backed license evidence. Keep counsel review outstanding.
 3. Run the quickstart from a clean supported machine and conduct the five unassisted design-partner runs. Record failures honestly.
-4. Complete remaining independent v0.5 engineering: authenticated discovery, GraphQL capture, approved upstream proxy chaining, interactive MFA UI and cell handoff, and the adapter-only OAT-009 traffic path. Keep every human and counsel gate pending.
+4. Complete remaining independent v0.5 engineering: authenticated discovery, approved upstream proxy chaining, interactive MFA UI and cell handoff, and the adapter-only OAT-009 traffic path. Keep every human and counsel gate pending.
 5. Obtain a real consented-human corpus and named consent review outside automation, then exercise `human-corpus.v1`. Do not create a sample that could be mistaken for real evidence.
 6. Continue v1 engineering and operational readiness without publishing: scoring freeze preparation, live OCI failure injection, clean-host quickstart and documentation consistency. The implemented pre-1.0 compatibility matrix and proposed stable window still require human operational approval. Public beta and v1 exits remain blocked on the explicit human gates above.

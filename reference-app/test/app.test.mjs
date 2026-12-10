@@ -76,3 +76,27 @@ test('Hono fixture exposes a same-URL SPA state transition fixture', async () =>
   assert.match(html, /Stage zero/)
   assert.match(html, /Stage two/)
 })
+
+test('Hono fixture exposes only the purpose-built read-only GraphQL query', async () => {
+  assert.equal((await request('/_botrange/reset', { method: 'POST' })).status, 200)
+  const page = await request('/graphql-fixture')
+  assert.equal(page.status, 200)
+  assert.match(await page.text(), /CatalogSummary/)
+  const query = await request('/graphql', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ query: 'query CatalogSummary { products { id name } }', operationName: 'CatalogSummary', variables: { fixtureMarker: 'local-only' } }),
+  })
+  assert.equal(query.status, 200)
+  assert.equal((await query.json()).data.products.length, 4)
+  const mutation = await request('/graphql', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ query: 'mutation CreateOrder { createOrder { id } }', operationName: 'CreateOrder' }),
+  })
+  assert.equal(mutation.status, 400)
+  const state = await (await request('/_botrange/state')).json()
+  assert.equal(state.graphql_requests, 2)
+  const blockedPage = await request('/graphql-blocked-fixture')
+  assert.equal(blockedPage.status, 200)
+  assert.match(await blockedPage.text(), /CreateOrder/)
+  assert.match(await (await request('/_botrange/reset', { method: 'POST' })).text(), /true/)
+})
