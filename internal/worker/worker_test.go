@@ -80,7 +80,7 @@ func TestBlindHTTPRunnerDoesNotExposeGroundTruthOnTargetWire(t *testing.T) {
 	targetURL := "http://" + listener.Addr().String()
 	budget := model.Budget{Requests: 2, Bytes: 4096, Mutations: 1, Concurrency: 1, RatePerSec: 2, TimeoutSec: 10}
 	cell := model.Cell{ID: "blind-cell-ground-truth", Runtime: "R0", Controller: "script", Identity: "undeclared", ExpectedTrafficClass: "automation", LabelMode: "blind", Budget: budget}
-	gateway, err := egress.New(model.TargetConfig{Mode: model.TargetLocal, BaseURL: targetURL}, budget, []model.Cell{cell}, model.HealthGuard{MaxServerErrors: 3, MaxRateLimits: 3, MaxLatencyMs: 1000}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	gateway, err := egress.New(model.TargetConfig{Mode: model.TargetLocal, BaseURL: targetURL}, budget, []model.Cell{cell}, model.HealthGuard{MaxServerErrors: 3, MaxRateLimits: 3, MaxLatencyMs: 1000}, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,15 +173,23 @@ func TestTargetTransportAttributesGatewayConnectionNotWorker(t *testing.T) {
 	observed := targetTransport(model.NewHeaders(map[string][]string{
 		"X-BotRange-Transport-HTTP-Version": {"HTTP/1.1"},
 		"X-BotRange-Transport-Subject":      {"egress-boundary"},
-	}), time.Now())
+	}), time.Now(), "BotRange egress boundary")
 	if observed == nil || observed.HTTPProtocol != "HTTP/1.1" || observed.Subject != "egress-boundary" {
 		t.Fatalf("missing target transport observation: %+v", observed)
 	}
 	if observed.Provenance.Observer != model.PlaneTarget || !observed.Provenance.ConnectionAltered || !strings.Contains(observed.Provenance.TransportAttribution, "not a worker fingerprint") {
 		t.Fatalf("transport provenance overclaims attribution: %+v", observed.Provenance)
 	}
-	if targetTransport(model.NewHeaders(map[string][]string{"X-BotRange-Transport-HTTP-Version": {"HTTP/1.1"}}), time.Now()) != nil {
+	if targetTransport(model.NewHeaders(map[string][]string{"X-BotRange-Transport-HTTP-Version": {"HTTP/1.1"}}), time.Now(), "BotRange egress boundary") != nil {
 		t.Fatal("accepted transport observation without the expected subject")
+	}
+	alteredBy := connectionAlteredBy(model.Config{Egress: &model.EgressConfig{UpstreamProxy: &model.UpstreamProxyConfig{URL: "http://proxy:8080", Approved: true}}})
+	proxied := targetTransport(model.NewHeaders(map[string][]string{
+		"X-BotRange-Transport-HTTP-Version": {"HTTP/1.1"},
+		"X-BotRange-Transport-Subject":      {"egress-boundary"},
+	}), time.Now(), alteredBy)
+	if proxied == nil || !strings.Contains(proxied.Provenance.ConnectionAlteredBy, "upstream proxy") || !strings.Contains(proxied.Provenance.TransportAttribution, "may have altered") {
+		t.Fatalf("upstream proxy provenance was not retained: %+v", proxied)
 	}
 }
 
@@ -202,7 +210,7 @@ func TestHTTPRunnerDoesNotDecompressOversizedResponse(t *testing.T) {
 	defer target.Close()
 	budget := model.Budget{Requests: 2, Bytes: int64(compressed.Len() + 1024), Mutations: 1, Concurrency: 1, RatePerSec: 2, TimeoutSec: 10}
 	cell := model.Cell{ID: "cell", Runtime: "R0", Budget: budget}
-	gateway, err := egress.New(model.TargetConfig{Mode: model.TargetLocal, BaseURL: target.URL}, budget, []model.Cell{cell}, model.HealthGuard{MaxServerErrors: 3, MaxRateLimits: 3, MaxLatencyMs: 1000}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	gateway, err := egress.New(model.TargetConfig{Mode: model.TargetLocal, BaseURL: target.URL}, budget, []model.Cell{cell}, model.HealthGuard{MaxServerErrors: 3, MaxRateLimits: 3, MaxLatencyMs: 1000}, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -238,7 +246,7 @@ func TestSyntheticAccountSetupReturnsToPostResetState(t *testing.T) {
 	defer target.Close()
 	budget := model.Budget{Requests: 30, Bytes: 1 << 20, Mutations: 20, Concurrency: 1, RatePerSec: 10, TimeoutSec: 20}
 	cell := model.Cell{ID: "credential-cell", Kind: "attack", ScenarioID: "oat-008-credential-stuffing", Runtime: "R0", LabelMode: "blind", Budget: budget, PlanState: "planned"}
-	gateway, err := egress.New(model.TargetConfig{Mode: model.TargetLocal, BaseURL: target.URL}, budget, []model.Cell{cell}, model.HealthGuard{MaxServerErrors: 3, MaxRateLimits: 20, MaxLatencyMs: 1000}, log)
+	gateway, err := egress.New(model.TargetConfig{Mode: model.TargetLocal, BaseURL: target.URL}, budget, []model.Cell{cell}, model.HealthGuard{MaxServerErrors: 3, MaxRateLimits: 20, MaxLatencyMs: 1000}, nil, log)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -341,6 +341,7 @@ type httpExecutor struct {
 	captureBodies bool
 	maxBodyBytes  int64
 	agentSigner   *webbotauth.Signer
+	alteredBy     string
 }
 
 func newHTTPExecutor(input Input) (*httpExecutor, error) {
@@ -363,7 +364,7 @@ func newHTTPExecutor(input Input) (*httpExecutor, error) {
 			return nil, fmt.Errorf("load per-request agent signer: %w", err)
 		}
 	}
-	return &httpExecutor{client: &http.Client{Transport: transport, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}, base: base, cell: input.Cell, runtime: input.Cell.Runtime, captureBodies: input.Config.Evidence.CaptureBodies && input.Scenario.CaptureBodies, maxBodyBytes: input.Config.Evidence.MaxCapturedBodyByte, agentSigner: signer}, nil
+	return &httpExecutor{client: &http.Client{Transport: transport, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}, base: base, cell: input.Cell, runtime: input.Cell.Runtime, captureBodies: input.Config.Evidence.CaptureBodies && input.Scenario.CaptureBodies, maxBodyBytes: input.Config.Evidence.MaxCapturedBodyByte, agentSigner: signer, alteredBy: connectionAlteredBy(input.Config)}, nil
 }
 func (e *httpExecutor) Close() error                     { e.client.CloseIdleConnections(); return nil }
 func (e *httpExecutor) Initial() []model.HTTPObservation { return nil }
@@ -386,7 +387,7 @@ func (e *httpExecutor) Do(ctx context.Context, spec requestSpec) model.HTTPObser
 	}
 	request, err := http.NewRequestWithContext(ctx, spec.Method, target.String(), body)
 	started := time.Now().UTC()
-	observation := model.HTTPObservation{Sequence: e.sequence, Method: spec.Method, URL: target.String(), RequestBytes: bodyBytes, StartedAt: started, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "Go net/http worker", ImplementationVer: "1", CapturedAt: started, ConnectionAltered: true, ConnectionAlteredBy: "BotRange egress boundary", TransportAttribution: "worker HTTP semantics only; transport fingerprint unavailable"}}
+	observation := model.HTTPObservation{Sequence: e.sequence, Method: spec.Method, URL: target.String(), RequestBytes: bodyBytes, StartedAt: started, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "Go net/http worker", ImplementationVer: "1", CapturedAt: started, ConnectionAltered: true, ConnectionAlteredBy: e.alteredBy, TransportAttribution: workerTransportAttribution(e.alteredBy, "worker HTTP semantics only; transport fingerprint unavailable")}}
 	if e.captureBodies && len(requestBody) > 0 {
 		observation.RequestBody = captureBody("application/x-www-form-urlencoded", requestBody, e.maxBodyBytes)
 	}
@@ -431,7 +432,7 @@ func (e *httpExecutor) Do(ctx context.Context, spec requestSpec) model.HTTPObser
 	read, readErr := io.ReadAll(io.LimitReader(response.Body, (1<<20)+1))
 	observation.ResponseStatus = response.StatusCode
 	observation.ResponseHeaders = model.NewHeaders(response.Header)
-	observation.Transport = targetTransport(observation.ResponseHeaders, observation.FinishedAt)
+	observation.Transport = targetTransport(observation.ResponseHeaders, observation.FinishedAt, e.alteredBy)
 	observation.ResponseBytes = int64(len(read))
 	safetyExceeded := len(read) > 1<<20
 	if safetyExceeded {
@@ -451,7 +452,7 @@ func (e *httpExecutor) Do(ctx context.Context, spec requestSpec) model.HTTPObser
 	return observation
 }
 
-func targetTransport(headers model.Headers, capturedAt time.Time) *model.TransportObservation {
+func targetTransport(headers model.Headers, capturedAt time.Time, alteredBy string) *model.TransportObservation {
 	protocol := headers.Get("X-BotRange-Transport-HTTP-Version")
 	subject := headers.Get("X-BotRange-Transport-Subject")
 	if protocol == "" || subject != "egress-boundary" {
@@ -465,11 +466,25 @@ func targetTransport(headers model.Headers, capturedAt time.Time) *model.Transpo
 			Implementation:       "Caddy reference front proxy",
 			ImplementationVer:    "2.11.9",
 			ConnectionAltered:    true,
-			ConnectionAlteredBy:  "BotRange egress boundary",
+			ConnectionAlteredBy:  alteredBy,
 			CapturedAt:           capturedAt,
-			TransportAttribution: "target-observed HTTP protocol for the egress-boundary connection; not a worker fingerprint",
+			TransportAttribution: workerTransportAttribution(alteredBy, "target-observed HTTP protocol for the final connection; not a worker fingerprint"),
 		},
 	}
+}
+
+func connectionAlteredBy(cfg model.Config) string {
+	if cfg.Egress != nil && cfg.Egress.UpstreamProxy != nil {
+		return "BotRange egress boundary and approved upstream proxy"
+	}
+	return "BotRange egress boundary"
+}
+
+func workerTransportAttribution(alteredBy, base string) string {
+	if strings.Contains(alteredBy, "upstream proxy") {
+		return base + "; approved upstream proxy may have altered transport evidence"
+	}
+	return base
 }
 
 func newExecutor(ctx context.Context, input Input) (executor, error) {

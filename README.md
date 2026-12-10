@@ -150,6 +150,19 @@ bin/botrange discover \
 
 The route map distinguishes `sent` from `blocked`. Here, `sent` means Chromium's interception allowed the request to continue. It is not evidence that the application received or accepted the request. The browser profile and cookies are destroyed with the worker. Interactive MFA still refuses before traffic because no user-visible pause-and-resume channel exists yet.
 
+An operator-approved local ZAP, Burp, or other HTTP proxy can be chained after BotRange's own egress enforcement:
+
+```yaml
+egress:
+  upstream_proxy:
+    url: http://host.docker.internal:8080
+    approved: true
+```
+
+The proxy must be an unauthenticated HTTP origin that resolves to loopback or a private address from the gateway container. User info, paths, query strings, public proxy destinations, and implicit environment proxy settings are rejected. BotRange validates the target URL, reserves request and mutation budgets, repeats target resolution immediately before dispatch, and sends the proxy an IP-pinned CONNECT destination. The original target Host header and TLS server name stay inside the tunnel. Every redirect arrives as a new request and must pass the same checks.
+
+The manifest pins the proxy URL and records that transport evidence may have changed. Finding provenance names both the BotRange boundary and the approved proxy. Proxy credentials are not supported in `config.v1`. The bundled private-address-only fixture proves the protocol path locally, but it is not ZAP or Burp compatibility evidence.
+
 A validated discovery artifact can bind scenario selectors during planning and execution:
 
 ```sh

@@ -44,6 +44,20 @@ func TestPlanDeterministicAcrossDimensionOrder(t *testing.T) {
 	}
 }
 
+func TestPlanPinsApprovedUpstreamProxyProvenance(t *testing.T) {
+	all, _ := scenario.LoadCatalog()
+	selected, _ := scenario.Select(all, []string{"oat-011-catalog-scraping"})
+	cfg := testConfig()
+	cfg.Egress = &model.EgressConfig{UpstreamProxy: &model.UpstreamProxyConfig{URL: "http://proxyfixture:8084", Approved: true}}
+	manifest, err := Build(cfg, selected, "test", time.Unix(100, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if manifest.Environment.AdditionalFacts["upstream_proxy_enabled"] != "true" || manifest.Environment.AdditionalFacts["upstream_proxy_url"] != "http://proxyfixture:8084" || manifest.Environment.AdditionalFacts["upstream_proxy_transport_evidence"] != "may-be-altered" {
+		t.Fatalf("upstream proxy provenance was not pinned: %+v", manifest.Environment.AdditionalFacts)
+	}
+}
+
 func TestVerifiedAgentPlanPinsPublicKeyAndSeparatesBaseline(t *testing.T) {
 	dir := t.TempDir()
 	privatePath := filepath.Join(dir, "agent-private.pem")

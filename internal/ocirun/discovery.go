@@ -18,6 +18,7 @@ import (
 )
 
 func Discover(ctx context.Context, cfg model.Config, configPath, outputDir string, options discovery.Options, suppliedRoutes []discovery.Route, suppliedOnly bool, authRecordingPath, authSuccessSelector string) (doc discovery.Document, resultErr error) {
+	options.UpstreamProxy = cfg.Egress != nil && cfg.Egress.UpstreamProxy != nil
 	var authValidation authflow.Validation
 	if options.Authenticated {
 		_, validation, err := authflow.Read(authRecordingPath, cfg.Target.BaseURL)

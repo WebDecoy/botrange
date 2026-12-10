@@ -21,7 +21,9 @@ import (
 	"github.com/webdecoy/botrange/internal/authflow"
 	"github.com/webdecoy/botrange/internal/discovery"
 	"github.com/webdecoy/botrange/internal/egress"
+	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/ocirun"
+	"github.com/webdecoy/botrange/internal/proxyfixture"
 	"github.com/webdecoy/botrange/internal/schemaio"
 	"github.com/webdecoy/botrange/internal/trafficadapter"
 	"github.com/webdecoy/botrange/internal/worker"
@@ -29,8 +31,20 @@ import (
 
 func newInternal() *cobra.Command {
 	root := &cobra.Command{Use: "internal", Hidden: true}
-	root.AddCommand(newInternalGateway(), newInternalWorker(), newInternalAdapterFixture(), newInternalAdapterDeclare(), newInternalChallengeAdapterFixture(), newInternalChallengeAdapterDeclare(), newInternalDiscovery(), newInternalAuthReplay(), newInternalContainmentProbe(), newInternalUDPFixture(), newInternalResourceProbe(), newInternalBrowserDecompressionProbe(), newInternalValidateArtifact())
+	root.AddCommand(newInternalGateway(), newInternalWorker(), newInternalAdapterFixture(), newInternalAdapterDeclare(), newInternalChallengeAdapterFixture(), newInternalChallengeAdapterDeclare(), newInternalDiscovery(), newInternalAuthReplay(), newInternalContainmentProbe(), newInternalUDPFixture(), newInternalResourceProbe(), newInternalBrowserDecompressionProbe(), newInternalUpstreamProxyFixture(), newInternalValidateArtifact())
 	return root
+}
+
+func newInternalUpstreamProxyFixture() *cobra.Command {
+	var listen string
+	cmd := &cobra.Command{Use: "upstream-proxy-fixture", Hidden: true, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
+		ctx, cancel := signal.NotifyContext(cmd.Context(), syscall.SIGTERM, syscall.SIGINT)
+		defer cancel()
+		return proxyfixture.Serve(ctx, listen, log)
+	}}
+	cmd.Flags().StringVar(&listen, "listen", "0.0.0.0:8084", "fixture listen address")
+	return cmd
 }
 
 func newInternalChallengeAdapterDeclare() *cobra.Command {
@@ -235,7 +249,11 @@ func newInternalGateway() *cobra.Command {
 			return err
 		}
 		log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
-		gateway, err := egress.New(input.Target, input.Config.Budgets, input.Manifest.Cells, input.Config.Health, log)
+		var upstream *model.UpstreamProxyConfig
+		if input.Config.Egress != nil {
+			upstream = input.Config.Egress.UpstreamProxy
+		}
+		gateway, err := egress.New(input.Target, input.Config.Budgets, input.Manifest.Cells, input.Config.Health, upstream, log)
 		if err != nil {
 			return err
 		}

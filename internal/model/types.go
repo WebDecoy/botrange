@@ -27,6 +27,7 @@ type Config struct {
 	Target         TargetConfig          `yaml:"target" json:"target"`
 	Detector       DetectorConfig        `yaml:"detector" json:"detector"`
 	TrafficAdapter *TrafficAdapterConfig `yaml:"traffic_adapter,omitempty" json:"traffic_adapter,omitempty"`
+	Egress         *EgressConfig         `yaml:"egress,omitempty" json:"egress,omitempty"`
 	Selection      Selection             `yaml:"selection" json:"selection"`
 	Dimensions     Dimensions            `yaml:"dimensions" json:"dimensions"`
 	Posture        string                `yaml:"posture" json:"posture"`
@@ -79,6 +80,15 @@ type DetectorConfig struct {
 type TrafficAdapterConfig struct {
 	Kind  string `yaml:"kind" json:"kind"`
 	Image string `yaml:"image" json:"image"`
+}
+
+type EgressConfig struct {
+	UpstreamProxy *UpstreamProxyConfig `yaml:"upstream_proxy,omitempty" json:"upstream_proxy,omitempty"`
+}
+
+type UpstreamProxyConfig struct {
+	URL      string `yaml:"url" json:"url"`
+	Approved bool   `yaml:"approved" json:"approved"`
 }
 
 type Selection struct {

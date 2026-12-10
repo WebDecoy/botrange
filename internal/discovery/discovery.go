@@ -43,6 +43,7 @@ type Options struct {
 	Authenticated  bool          `json:"authenticated"`
 	AuthSHA256     string        `json:"auth_recording_sha256,omitempty"`
 	AuthWrites     bool          `json:"authenticated_write_discovery"`
+	UpstreamProxy  bool          `json:"upstream_proxy,omitempty"`
 }
 
 type Input struct {
@@ -211,6 +212,9 @@ func Crawl(parent context.Context, input Input) (Document, error) {
 	doc := Document{Schema: Schema, CreatedAt: time.Now().UTC(), TargetOrigin: outputOrigin.Scheme + "://" + outputOrigin.Host, NonScoring: true, Options: input.Options, Routes: []Route{}, Hints: []Hint{}, Failures: []string{}, Limitations: []string{"Discovery is non-scoring and cannot reduce the planned scoring denominator.", "Observe posture follows same-origin GET links and naturally emitted GraphQL queries only. GraphQL mutations and introspection require separate explicit flags at a confirmed higher posture.", "Higher-posture clicks require exact operator selectors and remain bounded by the egress gateway.", "State identity combines URL, a privacy-preserving DOM structure digest, and interactable-element structure.", "GraphQL documents and variables are not persisted; only operation metadata and a document digest are retained.", "XHR and fetch auth_required indicates whether request authentication material was present; response-based requirement inference and transport outcomes remain unavailable.", "Defense hints are evidence-backed candidates, not detector facts."}}
 	if input.Options.Authenticated {
 		doc.Limitations = append(doc.Limitations, "A sanitized recorder established an ephemeral authenticated browser session before crawling. The profile and cookies are destroyed with the worker.")
+	}
+	if input.Options.UpstreamProxy {
+		doc.Limitations = append(doc.Limitations, "An approved upstream proxy was chained after BotRange scope and budget enforcement and may have altered transport evidence.")
 	}
 	if len(input.SuppliedRoutes) > input.Options.MaxRoutes {
 		return Document{}, fmt.Errorf("supplied route count %d exceeds max-routes %d", len(input.SuppliedRoutes), input.Options.MaxRoutes)
@@ -971,6 +975,9 @@ func mergeRoutes(routes []Route) []Route {
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Path == out[j].Path {
+			if out[i].Method == out[j].Method {
+				return out[i].StateDigest < out[j].StateDigest
+			}
 			return out[i].Method < out[j].Method
 		}
 		return out[i].Path < out[j].Path

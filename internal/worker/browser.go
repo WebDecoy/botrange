@@ -32,6 +32,7 @@ type browserExecutor struct {
 	userAgent string
 	initial   []model.HTTPObservation
 	signer    *browserRequestSigner
+	alteredBy string
 }
 
 type browserRequestSigner struct {
@@ -175,7 +176,8 @@ func newBrowserExecutor(parent context.Context, input Input) (*browserExecutor, 
 	}
 	finished := time.Now().UTC()
 	initialHeaders := model.NewHeaders(responseHeaders)
-	initial := model.HTTPObservation{Sequence: 1, Method: http.MethodGet, URL: input.TargetURL + "/", RequestHeaders: model.NewHeaders(map[string][]string{"X-BotRange-Cell": {input.Cell.ID}, "User-Agent": {ua}}), ResponseStatus: status, ResponseHeaders: initialHeaders, Transport: targetTransport(initialHeaders, finished), StartedAt: started, FinishedAt: finished, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "Chromium navigation worker", ImplementationVer: "1", CapturedAt: finished, ConnectionAltered: true, ConnectionAlteredBy: "BotRange egress boundary", TransportAttribution: "browser events only; worker transport fingerprint unavailable"}}
+	alteredBy := connectionAlteredBy(input.Config)
+	initial := model.HTTPObservation{Sequence: 1, Method: http.MethodGet, URL: input.TargetURL + "/", RequestHeaders: model.NewHeaders(map[string][]string{"X-BotRange-Cell": {input.Cell.ID}, "User-Agent": {ua}}), ResponseStatus: status, ResponseHeaders: initialHeaders, Transport: targetTransport(initialHeaders, finished, alteredBy), StartedAt: started, FinishedAt: finished, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "Chromium navigation worker", ImplementationVer: "1", CapturedAt: finished, ConnectionAltered: true, ConnectionAlteredBy: alteredBy, TransportAttribution: workerTransportAttribution(alteredBy, "browser events only; worker transport fingerprint unavailable")}}
 	moduleURL := input.TargetURL + "/assets/botd.esm.js"
 	moduleJSON, _ := json.Marshal(moduleURL)
 	botDStarted := time.Now().UTC()
@@ -197,8 +199,8 @@ func newBrowserExecutor(parent context.Context, input Input) (*browserExecutor, 
 		classification = "automation"
 	}
 	botDSignal := model.DetectorSignal{Detector: "@fingerprintjs/botd", Version: "2.0.0", Classification: classification, Identity: "unresolved", Action: "unknown", Signal: botDResult.BotKind, ObservedAt: botDFinished, Provenance: model.Provenance{Observer: model.PlaneDetector, Implementation: "@fingerprintjs/botd", ImplementationVer: "2.0.0", CapturedAt: botDFinished, TransportAttribution: "browser JavaScript signal; no transport fingerprint"}}
-	moduleObservation := model.HTTPObservation{Sequence: 2, Method: http.MethodGet, URL: moduleURL, RequestHeaders: model.NewHeaders(map[string][]string{"X-BotRange-Cell": {input.Cell.ID}, "User-Agent": {ua}}), ResponseStatus: botDResult.ResourceStatus, RequestBytes: 0, ResponseBytes: botDResult.TransferSize, StartedAt: botDStarted, FinishedAt: botDFinished, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "Chromium ResourceTiming", ImplementationVer: "1", CapturedAt: botDFinished, ConnectionAltered: true, ConnectionAlteredBy: "BotRange egress boundary", TransportAttribution: "browser resource event only; transport fingerprint unavailable without target instrumentation"}, DetectorSignals: []model.DetectorSignal{botDSignal}}
-	return &browserExecutor{ctx: ctx, cancel: cancel, base: base, cell: input.Cell, sequence: 2, xvfb: xvfb, userAgent: ua, initial: []model.HTTPObservation{initial, moduleObservation}, signer: requestSigner}, nil
+	moduleObservation := model.HTTPObservation{Sequence: 2, Method: http.MethodGet, URL: moduleURL, RequestHeaders: model.NewHeaders(map[string][]string{"X-BotRange-Cell": {input.Cell.ID}, "User-Agent": {ua}}), ResponseStatus: botDResult.ResourceStatus, RequestBytes: 0, ResponseBytes: botDResult.TransferSize, StartedAt: botDStarted, FinishedAt: botDFinished, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "Chromium ResourceTiming", ImplementationVer: "1", CapturedAt: botDFinished, ConnectionAltered: true, ConnectionAlteredBy: alteredBy, TransportAttribution: workerTransportAttribution(alteredBy, "browser resource event only; transport fingerprint unavailable without target instrumentation")}, DetectorSignals: []model.DetectorSignal{botDSignal}}
+	return &browserExecutor{ctx: ctx, cancel: cancel, base: base, cell: input.Cell, sequence: 2, xvfb: xvfb, userAgent: ua, initial: []model.HTTPObservation{initial, moduleObservation}, signer: requestSigner, alteredBy: alteredBy}, nil
 }
 
 func (s *browserRequestSigner) continueRequest(ctx context.Context, paused *fetch.EventRequestPaused) {
@@ -332,7 +334,7 @@ func (b *browserExecutor) Do(ctx context.Context, spec requestSpec) model.HTTPOb
 		responseHeaders.Set(key, value)
 	}
 	observedHeaders := model.NewHeaders(responseHeaders)
-	observation := model.HTTPObservation{Sequence: b.sequence, Method: spec.Method, URL: target.String(), RequestHeaders: model.NewHeaders(requestHeaders), ResponseStatus: result.Status, ResponseHeaders: observedHeaders, Transport: targetTransport(observedHeaders, finished), RequestBytes: int64(len(body)), ResponseBytes: result.Bytes, StartedAt: started, FinishedAt: finished, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "Chromium CDP fetch worker", ImplementationVer: "1", CapturedAt: finished, ConnectionAltered: true, ConnectionAlteredBy: "BotRange egress boundary", TransportAttribution: "browser events only; worker transport fingerprint unavailable"}}
+	observation := model.HTTPObservation{Sequence: b.sequence, Method: spec.Method, URL: target.String(), RequestHeaders: model.NewHeaders(requestHeaders), ResponseStatus: result.Status, ResponseHeaders: observedHeaders, Transport: targetTransport(observedHeaders, finished, b.alteredBy), RequestBytes: int64(len(body)), ResponseBytes: result.Bytes, StartedAt: started, FinishedAt: finished, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "Chromium CDP fetch worker", ImplementationVer: "1", CapturedAt: finished, ConnectionAltered: true, ConnectionAlteredBy: b.alteredBy, TransportAttribution: workerTransportAttribution(b.alteredBy, "browser events only; worker transport fingerprint unavailable")}}
 	if err != nil {
 		observation.Error = err.Error()
 	} else if result.Error != "" {

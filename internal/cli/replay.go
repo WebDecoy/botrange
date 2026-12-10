@@ -92,7 +92,20 @@ func newReplay() *cobra.Command {
 		if manifest.Detector.ConfigDigest != source.Detector.ConfigDigest {
 			return errors.New("current detector configuration differs from the stored manifest")
 		}
+		proxyFacts := config.UpstreamProxyFacts(cfg)
+		sourceUsesProxy := source.Environment.AdditionalFacts["upstream_proxy_enabled"] == "true"
+		if sourceUsesProxy != (proxyFacts["upstream_proxy_enabled"] == "true") {
+			return errors.New("replay upstream proxy presence differs from the stored manifest")
+		}
+		for key, value := range proxyFacts {
+			if source.Environment.AdditionalFacts[key] != value {
+				return fmt.Errorf("replay upstream proxy provenance changed for %s", key)
+			}
+		}
 		manifest.Environment.AdditionalFacts = map[string]string{"replay_source_run": source.RunID, "replay_source_cell": cell.ID, "replay_source_directory": sourceRunDir}
+		for key, value := range proxyFacts {
+			manifest.Environment.AdditionalFacts[key] = value
+		}
 		if cfg.Target.Mode == model.TargetExternal {
 			record, verifyErr := ownership.Verify(cmd.Context(), cfg.Target, cfg.Posture, now)
 			if verifyErr != nil {

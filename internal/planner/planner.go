@@ -48,7 +48,7 @@ func Build(cfg model.Config, scenarios []model.Scenario, version string, now tim
 	normalized.Evidence.RedactHeaders = sortedUnique(cfg.Evidence.RedactHeaders)
 	normalized.Evidence.RedactQuery = sortedUnique(cfg.Evidence.RedactQuery)
 	normalized.Evidence.RedactSelectors = sortedUnique(cfg.Evidence.RedactSelectors)
-	agentFacts := map[string]string{}
+	agentFacts := config.UpstreamProxyFacts(cfg)
 	if cfg.AgentIdentity.Enabled {
 		keyID, validateErr := webbotauth.ValidateKeyPair(cfg.AgentIdentity.PrivateKeyFile, cfg.AgentIdentity.JWKSFile)
 		if validateErr != nil {

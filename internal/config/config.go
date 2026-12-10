@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/webdecoy/botrange/internal/model"
+	"github.com/webdecoy/botrange/internal/scope"
 	"gopkg.in/yaml.v3"
 )
 
@@ -103,6 +104,28 @@ func Validate(cfg model.Config) error {
 		}
 		if !pinnedImagePattern.MatchString(cfg.TrafficAdapter.Image) {
 			problems = append(problems, errors.New("challenge-token-oci traffic adapter requires an image pinned by sha256 image ID or repository digest"))
+		}
+	}
+	if cfg.Egress != nil && cfg.Egress.UpstreamProxy == nil {
+		problems = append(problems, errors.New("egress requires upstream_proxy"))
+	}
+	if cfg.Egress != nil && cfg.Egress.UpstreamProxy != nil {
+		proxy := cfg.Egress.UpstreamProxy
+		proxyURL, proxyErr := url.Parse(proxy.URL)
+		if proxyErr != nil || proxyURL.Scheme != "http" || proxyURL.Hostname() == "" || proxyURL.User != nil || (proxyURL.Path != "" && proxyURL.Path != "/") || proxyURL.RawQuery != "" || proxyURL.Fragment != "" {
+			problems = append(problems, errors.New("egress.upstream_proxy.url must be an absolute HTTP origin without user info, query, or fragment"))
+		} else {
+			if proxyURL.Port() != "" {
+				if _, portErr := scope.CanonicalPort(proxyURL.Port()); portErr != nil {
+					problems = append(problems, errors.New("egress.upstream_proxy.url has an invalid port"))
+				}
+			}
+			if canonicalOrigin(proxy.URL) == canonicalOrigin(cfg.Target.BaseURL) {
+				problems = append(problems, errors.New("egress.upstream_proxy.url must not equal the target origin"))
+			}
+		}
+		if !proxy.Approved {
+			problems = append(problems, errors.New("egress.upstream_proxy requires approved=true"))
 		}
 	}
 	if len(cfg.Selection.Scenarios) == 0 {
@@ -203,6 +226,17 @@ func Validate(cfg model.Config) error {
 }
 
 var pinnedImagePattern = regexp.MustCompile(`^(?:sha256:[a-f0-9]{64}|[^@[:space:]]+@sha256:[a-f0-9]{64})$`)
+
+func UpstreamProxyFacts(cfg model.Config) map[string]string {
+	if cfg.Egress == nil || cfg.Egress.UpstreamProxy == nil {
+		return map[string]string{}
+	}
+	return map[string]string{
+		"upstream_proxy_enabled":            "true",
+		"upstream_proxy_url":                cfg.Egress.UpstreamProxy.URL,
+		"upstream_proxy_transport_evidence": "may-be-altered",
+	}
+}
 
 func canonicalOrigin(value string) string {
 	u, err := url.Parse(value)

@@ -21,23 +21,41 @@ import (
 const AuthScheme = "BotRange"
 
 type Gateway struct {
-	policy  *scope.Policy
-	tracker *Tracker
-	health  model.HealthGuard
-	log     *slog.Logger
-	client  *http.Client
-	mu      sync.Mutex
-	errors  int
-	limits  int
+	policy           *scope.Policy
+	upstreamProxyURL *url.URL
+	upstreamPolicy   *scope.Policy
+	tracker          *Tracker
+	health           model.HealthGuard
+	log              *slog.Logger
+	client           *http.Client
+	mu               sync.Mutex
+	errors           int
+	limits           int
 }
 
-func New(target model.TargetConfig, aggregate model.Budget, cells []model.Cell, health model.HealthGuard, log *slog.Logger) (*Gateway, error) {
+func New(target model.TargetConfig, aggregate model.Budget, cells []model.Cell, health model.HealthGuard, upstream *model.UpstreamProxyConfig, log *slog.Logger) (*Gateway, error) {
 	policy, err := scope.New(target)
 	if err != nil {
 		return nil, err
 	}
 	transport := &http.Transport{Proxy: nil, DialContext: policy.DialContext, DisableCompression: true, ForceAttemptHTTP2: false}
-	return &Gateway{policy: policy, tracker: NewTracker(aggregate, cells), health: health, log: log, client: &http.Client{Transport: transport, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}}, nil
+	gateway := &Gateway{policy: policy, tracker: NewTracker(aggregate, cells), health: health, log: log}
+	var roundTripper http.RoundTripper = transport
+	if upstream != nil {
+		proxyURL, parseErr := url.Parse(upstream.URL)
+		if parseErr != nil || proxyURL.Scheme != "http" || proxyURL.Hostname() == "" || proxyURL.User != nil || (proxyURL.Path != "" && proxyURL.Path != "/") || proxyURL.RawQuery != "" || proxyURL.Fragment != "" || !upstream.Approved {
+			return nil, errors.New("approved upstream proxy must be an absolute unauthenticated HTTP URL")
+		}
+		proxyPolicy, policyErr := scope.New(model.TargetConfig{Mode: model.TargetLocal, BaseURL: proxyURL.String()})
+		if policyErr != nil {
+			return nil, policyErr
+		}
+		gateway.upstreamProxyURL = proxyURL
+		gateway.upstreamPolicy = proxyPolicy
+		roundTripper = &upstreamHTTPRoundTripper{proxyURL: proxyURL, policy: proxyPolicy}
+	}
+	gateway.client = &http.Client{Transport: roundTripper, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
+	return gateway, nil
 }
 
 func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -86,6 +104,15 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	out.Header.Del("Proxy-Authorization")
 	out.Header.Del("X-BotRange-Cell")
 	removeHopByHop(out.Header)
+	if g.upstreamProxyURL != nil {
+		pinned, err := g.pinnedTargetURL(r.Context(), r.URL)
+		if err != nil {
+			g.deny(w, err)
+			return
+		}
+		out.URL = pinned
+		out.Host = r.URL.Host
+	}
 	started := time.Now()
 	response, err := g.client.Do(out)
 	latency := time.Since(started)
@@ -111,7 +138,11 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w.Header().Add(key, value)
 		}
 	}
-	w.Header().Set("X-BotRange-Egress-Provenance", "observer=egress;connection_altered=true")
+	provenance := "observer=egress;connection_altered=true"
+	if g.upstreamProxyURL != nil {
+		provenance += ";upstream_proxy=true"
+	}
+	w.Header().Set("X-BotRange-Egress-Provenance", provenance)
 	w.WriteHeader(response.StatusCode)
 	buffer := make([]byte, 32<<10)
 	for {
@@ -146,7 +177,15 @@ func (g *Gateway) connect(w http.ResponseWriter, r *http.Request, reservation *R
 		g.deny(w, err)
 		return
 	}
-	upstream, err := g.policy.DialContext(r.Context(), "tcp", host)
+	var upstream net.Conn
+	var upstreamReader io.Reader
+	var err error
+	if g.upstreamProxyURL == nil {
+		upstream, err = g.policy.DialContext(r.Context(), "tcp", host)
+		upstreamReader = upstream
+	} else {
+		upstream, upstreamReader, err = g.dialUpstreamTunnel(r.Context(), u)
+	}
 	if err != nil {
 		g.deny(w, err)
 		return
@@ -189,9 +228,167 @@ func (g *Gateway) connect(w http.ResponseWriter, r *http.Request, reservation *R
 		}
 	}
 	go copyBounded(upstream, buffer)
-	copyBounded(client, upstream)
+	copyBounded(client, upstreamReader)
 	<-ctx.Done()
 	g.log.Info("CONNECT tunnel closed", "cell_id", cellID, "target", host)
+}
+
+func (g *Gateway) pinnedTargetURL(ctx context.Context, original *url.URL) (*url.URL, error) {
+	addresses, err := g.policy.ValidateURL(ctx, original)
+	if err != nil {
+		return nil, err
+	}
+	if len(addresses) == 0 {
+		return nil, errors.New("target resolution returned no addresses")
+	}
+	address := addresses[0]
+	for _, candidate := range addresses {
+		if candidate.Is4() {
+			address = candidate
+			break
+		}
+	}
+	port := original.Port()
+	if port == "" {
+		if original.Scheme == "https" {
+			port = "443"
+		} else {
+			port = "80"
+		}
+	}
+	pinned := *original
+	pinned.Host = net.JoinHostPort(address.String(), port)
+	return &pinned, nil
+}
+
+func (g *Gateway) dialUpstreamTunnel(ctx context.Context, target *url.URL) (net.Conn, io.Reader, error) {
+	if g.upstreamProxyURL == nil || g.upstreamPolicy == nil {
+		return nil, nil, errors.New("upstream proxy is unavailable")
+	}
+	pinned, err := g.pinnedTargetURL(ctx, target)
+	if err != nil {
+		return nil, nil, err
+	}
+	return dialApprovedProxyTunnel(ctx, g.upstreamProxyURL, g.upstreamPolicy, pinned.Host)
+}
+
+func dialApprovedProxyTunnel(ctx context.Context, proxyURL *url.URL, proxyPolicy *scope.Policy, pinnedTarget string) (net.Conn, io.Reader, error) {
+	proxyAddress := proxyURL.Host
+	if proxyURL.Port() == "" {
+		proxyAddress = net.JoinHostPort(proxyURL.Hostname(), "80")
+	}
+	connection, err := proxyPolicy.DialContext(ctx, "tcp", proxyAddress)
+	if err != nil {
+		return nil, nil, fmt.Errorf("dial approved upstream proxy: %w", err)
+	}
+	fail := func(value error) (net.Conn, io.Reader, error) {
+		_ = connection.Close()
+		return nil, nil, value
+	}
+	_ = connection.SetDeadline(time.Now().Add(5 * time.Second))
+	request := &http.Request{Method: http.MethodConnect, URL: &url.URL{Host: pinnedTarget}, Host: pinnedTarget, Header: make(http.Header)}
+	if err := request.WriteProxy(connection); err != nil {
+		return fail(fmt.Errorf("write upstream CONNECT: %w", err))
+	}
+	limited := &io.LimitedReader{R: connection, N: 64 << 10}
+	reader := bufio.NewReader(limited)
+	response, err := http.ReadResponse(reader, request)
+	if err != nil {
+		return fail(fmt.Errorf("read upstream CONNECT: %w", err))
+	}
+	if response.Body != nil {
+		_ = response.Body.Close()
+	}
+	if response.StatusCode != http.StatusOK {
+		return fail(fmt.Errorf("approved upstream proxy rejected CONNECT with status %d", response.StatusCode))
+	}
+	if err := connection.SetDeadline(time.Time{}); err != nil {
+		return fail(err)
+	}
+	return connection, io.MultiReader(reader, connection), nil
+}
+
+type upstreamHTTPRoundTripper struct {
+	proxyURL *url.URL
+	policy   *scope.Policy
+}
+
+func (t *upstreamHTTPRoundTripper) RoundTrip(request *http.Request) (*http.Response, error) {
+	if request == nil || request.URL == nil || request.URL.Scheme != "http" || request.URL.Host == "" {
+		return nil, errors.New("approved upstream proxy accepts only pinned HTTP requests")
+	}
+	connection, tunnelReader, err := dialApprovedProxyTunnel(request.Context(), t.proxyURL, t.policy, request.URL.Host)
+	if err != nil {
+		return nil, err
+	}
+	failed := true
+	defer func() {
+		if failed {
+			_ = connection.Close()
+		}
+	}()
+	stop := context.AfterFunc(request.Context(), func() { _ = connection.Close() })
+	out := request.Clone(request.Context())
+	out.URL = &url.URL{Path: request.URL.Path, RawPath: request.URL.RawPath, RawQuery: request.URL.RawQuery, ForceQuery: request.URL.ForceQuery}
+	out.RequestURI = ""
+	out.Header = request.Header.Clone()
+	out.Header.Del("Proxy-Authorization")
+	out.Header.Del("X-BotRange-Cell")
+	removeHopByHop(out.Header)
+	out.Header.Set("Connection", "close")
+	out.Close = true
+	if err := out.Write(connection); err != nil {
+		stop()
+		return nil, err
+	}
+	header, err := readHeaderBlock(tunnelReader, 64<<10)
+	if err != nil {
+		stop()
+		return nil, fmt.Errorf("read approved upstream proxy response: %w", err)
+	}
+	reader := bufio.NewReader(io.MultiReader(strings.NewReader(header), tunnelReader))
+	response, err := http.ReadResponse(reader, request)
+	if err != nil {
+		stop()
+		return nil, err
+	}
+	response.Body = &proxyResponseBody{ReadCloser: response.Body, connection: connection, stop: stop}
+	failed = false
+	return response, nil
+}
+
+func readHeaderBlock(reader io.Reader, max int) (string, error) {
+	if max <= 0 {
+		return "", errors.New("invalid header limit")
+	}
+	buffer := make([]byte, 0, 1024)
+	one := []byte{0}
+	for len(buffer) < max {
+		n, err := reader.Read(one)
+		if n > 0 {
+			buffer = append(buffer, one[0])
+			if len(buffer) >= 4 && string(buffer[len(buffer)-4:]) == "\r\n\r\n" {
+				return string(buffer), nil
+			}
+		}
+		if err != nil {
+			return "", err
+		}
+	}
+	return "", errors.New("approved upstream proxy response headers exceed 65536 bytes")
+}
+
+type proxyResponseBody struct {
+	io.ReadCloser
+	connection net.Conn
+	stop       func() bool
+}
+
+func (b *proxyResponseBody) Close() error {
+	b.stop()
+	bodyErr := b.ReadCloser.Close()
+	connectionErr := b.connection.Close()
+	return errors.Join(bodyErr, connectionErr)
 }
 
 func (g *Gateway) deny(w http.ResponseWriter, err error) {

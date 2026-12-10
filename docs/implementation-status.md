@@ -26,7 +26,7 @@ Status meanings: `implemented` has working code plus focused or end-to-end evide
 | FR-01 distribution and first run | partial | Go CLI, pinned multi-stage Dockerfile, Makefile, and local quickstart work. A complete standard run finished in 1 minute 36 seconds after build on this host. | Validate from a clean supported host, produce release artifacts only after approval, and complete the five unassisted design-partner runs. |
 | FR-02 local reference target | implemented | Restricted OCI reference target implements login, signup, checkout, search, catalog, API, a bounded synthetic challenge, reset, state digest, pinned BotD 2.0.0, TypeScript Hono 5, SQLite through sql.js, and Caddy with real Coraza CRS. Start, stop, restart, synthetic state transitions, rejection of non-synthetic accounts, challenge replay, health, and WAF blocking were exercised. | Add representative fixture content only in response to real design-partner feedback. |
 | FR-03 ownership verification | partial | DNS TXT and well-known JSON proofs bind nonce, exact scheme, host, port, subdomain authorization, posture, and expiry of at most 30 days. Scope is checked before proof fetch and again before every run. | Exercise only against a separately authorized staging fixture in a future session. Add resolver-backed integration coverage without using a real target. |
-| FR-04 fail-closed egress | partial | Exact scheme, host, port, repeated DNS answer, reserved range, NAT64, redirect, and gateway policy exist. Workers use an internal network and a dual-homed gateway. The local conformance command proves TCP, UDP, and TLS 1.3 QUIC fixture reachability on the target network and denial on the worker network. A separate scoped tcpdump container captures the QUIC control packets. Ambiguous request framing fails before upstream handling. | Independent human packet-capture and containment review remains outstanding. |
+| FR-04 fail-closed egress | partial | Exact scheme, host, port, repeated DNS answer, reserved range, NAT64, redirect, and gateway policy exist. Workers use an internal network and a dual-homed gateway. The local conformance command proves TCP, UDP, and TLS 1.3 QUIC fixture reachability on the target network and denial on the worker network. A separate scoped tcpdump container captures the QUIC control packets. Ambiguous request framing fails before upstream handling. An explicitly approved local HTTP proxy can be chained only after scope and budget enforcement. The gateway re-resolves and IP-pins the target before both HTTP and HTTPS CONNECT while preserving the target Host header and TLS server name inside the tunnel. | Independent human packet-capture and containment review remains outstanding. |
 | FR-05 caps | implemented | Aggregate and per-cell request, byte, mutation, concurrency, rate, and timeout ceilings are charged before forwarding. Redirects and retries are separately charged. CONNECT charges both directions and rejects an over-cap chunk before forwarding. Go and browser workers have 1 MiB decoded response safety caps. A real headed Chromium container stopped reading the local 2 MiB decoded gzip fixture after crossing the cap. | Independent resource-limit review remains outstanding. |
 | FR-06 scenario schema | implemented | Strict versioned YAML catalog, published JSON Schema, OAT validation, action allowlist, secret-like literal rejection, setup, cleanup, reset, budgets, and pass declarations are tested. The machine-readable compatibility matrix now covers every published schema contract. | Add contributor-facing scenario authoring examples. |
 | FR-07 deterministic planner | implemented | Stable plan IDs, cell IDs, seeds, sorted dimensions, no-traffic planning, and manifest reconstruction are tested. The final 17-cell manifest reconstructed with identical plan ID, cells, seeds, and scenario hashes. | Add versioned golden manifests at release time. |
@@ -46,7 +46,7 @@ Status meanings: `implemented` has working code plus focused or end-to-end evide
 | FR-21 adapter SDKs | partial | The detector Protocol Buffers contract and gRPC SDKs for Go, Python and TypeScript preserve observed, not-applicable and unavailable semantics. Language loopback tests pass, and the Go conformance runner passed a live Python adapter for all three states. `grpc-oci` requires an immutable image pin, preflights the live declaration without target or Internet connectivity, and runs a restricted sidecar on the internal worker network. Local run `20261210T165325Z-1fd0cc90279b` observed 6/6 cells through that path, and replay `20261210T165358Z-73a30aa23524` observed its exact source cell. A separate Protocol Buffers gRPC traffic-adapter contract now drives the adapter-only OAT-009 scenario with memory-only tokens. Local run `20261210T181016Z-8cd174506e55` and replay `20261210T181049Z-d5d8bc43e22e` exercised the restricted pinned fixture sidecar. | Obtain three third-party detector adapters and complete the independent conformance gate. Obtain and independently review a real human-operated traffic adapter. The bundled local fixtures satisfy none of those gates. |
 | FR-22 Parquet | deferred | P2. | After v1. |
 | FR-23 leaderboard | deferred | P2. | After v1 and legal review. |
-| FR-24 discovery | partial | `botrange discover` performs the external ownership recheck, runs a headed Chromium crawler through the same isolated worker network and fail-closed gateway, follows bounded same-origin GET links, records DOM-state digests, confidence-tagged hints and selector coverage, and is explicitly non-scoring. State identity combines URL, DOM structure and interactable structure. Exact click selectors require confirmed standard or aggressive posture, one structurally interactable element, and same-origin link or form destinations. Chromium XHR and fetch interception records actual REST methods and privacy-bounded GraphQL operation metadata without persisting header values, query values, documents, or variables. Observe permits queries but blocks mutations, subscriptions, introspection, unknown persisted operations, mixed unsafe batches, and other non-idempotent background requests. Separate GraphQL write and introspection flags require confirmed higher posture. Local artifacts `20261210T174551Z`, `20261210T174553Z`, and `20261210T174555Z` exercised a sent query, fail-closed mutation and introspection, and the explicitly confirmed higher-posture path. Sanitized Recorder replay can now establish an ephemeral authenticated session in that same browser. Observe artifact `20261210T182247Z` sent the authenticated read and retained the non-idempotent request as explicitly blocked. Confirmed standard artifact `20261210T182306Z` continued both authenticated requests and bound the write selector. `plan` and `run --discovery-map` validate the exact target origin, recompute selector matches, pin the artifact hash in the plan, bind route templates into cells, and retain unbound selectors as `unavailable`. | Complete approved upstream proxy chaining. Route materialization currently supports literal paths and `{id}` only. Click, authenticated-write and higher-posture GraphQL authorization have not received independent safety review. A continued request is not claimed to have reached the application. |
+| FR-24 discovery | implemented | `botrange discover` performs the external ownership recheck, runs a headed Chromium crawler through the same isolated worker network and fail-closed gateway, follows bounded same-origin GET links, records DOM-state digests, confidence-tagged hints and selector coverage, and is explicitly non-scoring. State identity combines URL, DOM structure and interactable structure. Exact click selectors require confirmed standard or aggressive posture, one structurally interactable element, and same-origin link or form destinations. Chromium XHR and fetch interception records actual REST methods and privacy-bounded GraphQL operation metadata without persisting header values, query values, documents, or variables. Observe permits queries but blocks mutations, subscriptions, introspection, unknown persisted operations, mixed unsafe batches, and other non-idempotent background requests. Separate GraphQL write and introspection flags require confirmed higher posture. Local artifacts `20261210T174551Z`, `20261210T174553Z`, and `20261210T174555Z` exercised a sent query, fail-closed mutation and introspection, and the explicitly confirmed higher-posture path. Sanitized Recorder replay can establish an ephemeral authenticated session in that same browser. Observe artifact `20261210T182247Z` sent the authenticated read and retained the non-idempotent request as explicitly blocked. Confirmed standard artifact `20261210T182306Z` continued both authenticated requests and bound the write selector. `plan` and `run --discovery-map` validate the exact target origin, recompute selector matches, pin the artifact hash in the plan, bind route templates into cells, and retain unbound selectors as `unavailable`. Artifact `20261210T184653Z` exercised headed discovery through the approved IP-pinned upstream proxy path and recorded its transport limitation. | Route materialization currently supports literal paths and `{id}` only. Click, authenticated-write, higher-posture GraphQL and upstream-proxy authorization have not received independent safety review. A continued request is not claimed to have reached the application. Real ZAP and Burp user-interface compatibility remains unexercised. |
 | FR-25 graduated posture | implemented | Observe is the default. Scenario minimum posture, explicit skipped states, compiled ceilings, and exact `--confirm-escalate` confirmation for standard and aggressive are enforced. | Add an optional interactive local confirmation and verified-external posture integration tests. |
 | FR-26 finding evidence | implemented | Each cell writes a redacted shareable finding, per-cell AES-256-GCM private bundle, HAR, and optional screenshot captured after DOM selector masking. HTTP bodies require global and scenario opt-in, are limited, and support form and recursive JSON redaction. Malformed, unsupported, truncated, and browser bodies fail closed. Run `20261210T142209Z-4294e5d5dc87` captured synthetic credential bodies without durable raw-password leakage. | Finding replay remains v0.5. Human evidence-usability review remains outstanding. |
 | FR-27 release diff | implemented | Stable fingerprints now include scenario version, normalized route selector, OAT, runtime, controller and identity. Exact baseline pins and full comparability checks produce new, fixed and unchanged only for compatible runs. The live self-diff had one unchanged finding; an incompatible live comparison produced two unavailable entries and zero new or fixed. JSON and offline HTML carry the diff. | A hosted CI invocation remains unexercised. |
@@ -107,8 +107,10 @@ superseded image ID sha256:605b86624342298560bddb252c1161025340443d0fc8d7a79ff56
 superseded continuation image ID sha256:41ef69b24e36d48c125efdf838e011e1921754e4ec4c72802848233a17ab2273
 superseded external-adapter image ID sha256:0b988621250cd4cfc7a8b78d44cdb24329a21f6973ed9a9b8ca4d40f1a375419
 superseded traffic-adapter image ID sha256:bb38c935caa2f2f0b16c9f0f321f7b646aad19fdd7b1ea011d2f63deb51e2704
-current image ID sha256:b156010d4536fb0d3687f15ac7662c40541cf3d76b4a1a16372829205c825635
-size 1,491,336,069 bytes, linux/arm64
+superseded authenticated-discovery image ID sha256:b156010d4536fb0d3687f15ac7662c40541cf3d76b4a1a16372829205c825635
+superseded initial-proxy image ID sha256:3e1b17587df3d8275fc2b625737d2247ab95ffe5eafb15925ad11767952e4ae2
+current image ID sha256:1bbd4f1f3220b930dbba69cf4039ab01da43940d9e2b87562b0d483b44f7b907
+size 1,491,347,562 bytes, linux/arm64
 
 docker run --rm --network none --entrypoint chromium botrange:dev --version
 Chromium 156.0.8078.129 built on Debian GNU/Linux 12 (bookworm)
@@ -719,6 +721,59 @@ The first authenticated artifact, `20261210T182115Z`, established the session bu
 
 No external target, production account, credential list or real write flow was exercised. Interactive MFA and attack-cell session handoff are still unavailable and are not implied by authenticated discovery.
 
+Approved upstream proxy chaining:
+
+```text
+worker image=sha256:1bbd4f1f3220b930dbba69cf4039ab01da43940d9e2b87562b0d483b44f7b907
+worker image size=1,491,347,562 bytes
+plan ID=867c45d0568b0a94801b9490dcfd4a35b79add85ea3e4be8ca7ff07b9a79a816
+planned cells=6
+planning manifest.v1 schema passed
+
+run_id=20261210T184622Z-867c45d0568b
+elapsed=28.850 seconds
+OAT-011 R0 attack plus five automated legitimate baseline strata
+6/6 observed, unavailable=0, invalid_run=0, errors=0
+initial and final target digest=d849db38041effd2d49e4d7300114a7f7214b65659738c733b69d54b94f6dbb1
+manifest.v1, report.v1 and six finding.v1 documents passed strict schemas
+final manifest JWS valid
+evidence hashes checked=22, failures=0
+manifest upstream_proxy_enabled=true
+manifest upstream_proxy_transport_evidence=may-be-altered
+finding provenance names BotRange egress boundary and approved upstream proxy
+remaining cell and egress containers=0, worker networks=0
+
+discovery artifact=.botrange/discovery/20261210T184653Z/discovery.json
+headed Chromium route=/catalog, status=200
+options.upstream_proxy=true, failures=0, non_scoring=true
+discovery.v1 schema passed
+artifact states that the approved proxy may have altered transport evidence
+
+restricted local proxy fixture: read-only rootfs, cap-drop=ALL,
+no-new-privileges, 64 PIDs, 64 MiB memory, half a CPU, UID/GID 65532
+fixture CONNECT count=56
+unique fixture destination=172.20.0.2:8080
+proxy fixture removed after validation
+reference state after validation: accounts=0, orders=0, graphql_requests=0, challenges=0
+
+go vet ./...
+PASS
+go test -race ./...
+PASS
+(cd tools/caddy && go test ./...)
+PASS
+(cd reference-app && npm test)
+7 passed, 0 failed
+```
+
+`config.v1` accepts the chain only with explicit `approved: true`. The URL must be an unauthenticated HTTP origin, cannot equal the target, and must resolve from the gateway to loopback or a private address. Environment proxy settings are not used. The gateway validates scope and reserves budgets before contacting the proxy, repeats target resolution immediately before dispatch, chooses a validated address, and uses an IP-pinned CONNECT tunnel for both HTTP and HTTPS. The original Host header or TLS server name stays inside that tunnel. Proxy presence and its exact URL are pinned into deterministic plan and manifest provenance. Replay rejects a missing or changed proxy.
+
+The first focused HTTP unit exposed that Go's standard absolute-form proxy writer replaced an IP-pinned request authority with the original virtual Host. That would have let the upstream proxy resolve the hostname itself. The implementation now uses CONNECT for the pinned IP and sends the original Host only inside the tunnel. The corrected HTTP and HTTPS tests both pass, including a second aggregate-capped request denied before any proxy hop. This diagnostic failure produced no external or durable traffic artifact.
+
+Run `20261210T184152Z-867c45d0568b` and discovery artifact `20261210T184257Z` completed successfully on the first proxy image, but the internal gateway then gained redundant URL path, query and fragment validation and the fixture narrowed ports to numeric values. The source-matching final evidence is the later run and discovery artifact above. The earlier successful artifacts are retained locally but are not the final checkpoint evidence.
+
+The live proxy was a purpose-built local fixture that rejects hostnames and non-private destinations. It is not ZAP, Burp, third-party proxy or independent containment evidence. No external proxy, target or service was contacted. Proxy credentials remain unsupported rather than being persisted in configuration.
+
 ## Licensing and history checkpoint
 
 - Git history is preserved, including original scaffold commits and local engineering checkpoint `b02c667`. Work remains on local branch `build/botrange-harness` with no push.
@@ -732,6 +787,6 @@ No external target, production account, credential list or real write flow was e
 1. Validate Podman on a supported host without weakening Docker isolation. Podman is not installed here.
 2. Resolve scanner `NOASSERTION` entries only with source-backed license evidence. Keep counsel review outstanding.
 3. Run the quickstart from a clean supported machine and conduct the five unassisted design-partner runs. Record failures honestly.
-4. Complete remaining independent v0.5 engineering: approved upstream proxy chaining and interactive MFA UI and attack-cell session handoff. Keep every human and counsel gate pending.
+4. Complete remaining independent v0.5 engineering: interactive MFA UI and attack-cell session handoff. Keep every human and counsel gate pending.
 5. Obtain a real consented-human corpus and named consent review outside automation, then exercise `human-corpus.v1`. Do not create a sample that could be mistaken for real evidence.
 6. Continue v1 engineering and operational readiness without publishing: scoring freeze preparation, live OCI failure injection, clean-host quickstart and documentation consistency. The implemented pre-1.0 compatibility matrix and proposed stable window still require human operational approval. Public beta and v1 exits remain blocked on the explicit human gates above.

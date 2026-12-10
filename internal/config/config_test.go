@@ -149,3 +149,48 @@ func TestChallengeTrafficAdapterRequiresKnownKindAndImmutableImage(t *testing.T)
 		t.Fatalf("unknown challenge adapter kind accepted: %v", err)
 	}
 }
+
+func TestApprovedUpstreamProxyRequiresExplicitSafeHTTPOrigin(t *testing.T) {
+	cfg := model.Config{
+		Schema:    model.ConfigSchema,
+		Target:    model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://127.0.0.1:8787", InternalBaseURL: "http://reference:8080"},
+		Detector:  model.DetectorConfig{Adapter: "reference-response"},
+		Egress:    &model.EgressConfig{UpstreamProxy: &model.UpstreamProxyConfig{URL: "http://proxyfixture:8084", Approved: true}},
+		Selection: model.Selection{Scenarios: []string{"oat-011-catalog-scraping"}},
+		Dimensions: model.Dimensions{Runtimes: []string{"R0"}, Controllers: []string{"script"}, Identities: []string{"undeclared"}, Conditions: []model.Condition{{
+			ID: "local", Concurrency: 1,
+		}}},
+		Posture: "observe", LabelMode: "blind",
+		Budgets:   model.Budget{Requests: 10, Bytes: 1024, Mutations: 1, Concurrency: 1, RatePerSec: 1, TimeoutSec: 10},
+		Health:    model.HealthGuard{MaxServerErrors: 1, MaxRateLimits: 1, MaxLatencyMs: 1000},
+		Evidence:  model.EvidenceConfig{PrivateKeyFile: "key", RetentionHours: 1, MaxCapturedBodyByte: 1024},
+		Isolation: model.Isolation{Mode: "oci", OCICommand: "docker", Image: "botrange:dev"},
+	}
+	if err := Validate(cfg); err != nil {
+		t.Fatalf("approved proxy rejected: %v", err)
+	}
+	facts := UpstreamProxyFacts(cfg)
+	if facts["upstream_proxy_enabled"] != "true" || facts["upstream_proxy_url"] != "http://proxyfixture:8084" || facts["upstream_proxy_transport_evidence"] != "may-be-altered" {
+		t.Fatalf("proxy facts=%v", facts)
+	}
+	cases := []struct {
+		name     string
+		url      string
+		approved bool
+	}{
+		{"not-approved", "http://proxyfixture:8084", false},
+		{"credentials", "http://user:secret@proxyfixture:8084", true},
+		{"https", "https://proxyfixture:8084", true},
+		{"path", "http://proxyfixture:8084/proxy", true},
+		{"target-origin", "http://127.0.0.1:8787", true},
+	}
+	for _, item := range cases {
+		t.Run(item.name, func(t *testing.T) {
+			candidate := cfg
+			candidate.Egress = &model.EgressConfig{UpstreamProxy: &model.UpstreamProxyConfig{URL: item.url, Approved: item.approved}}
+			if err := Validate(candidate); err == nil {
+				t.Fatalf("unsafe upstream proxy accepted: %+v", item)
+			}
+		})
+	}
+}

@@ -28,7 +28,8 @@
         "graphql_introspection": {"type": "boolean"},
         "authenticated": {"type": "boolean"},
         "auth_recording_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
-        "authenticated_write_discovery": {"type": "boolean"}
+        "authenticated_write_discovery": {"type": "boolean"},
+        "upstream_proxy": {"type": "boolean"}
       },
       "allOf": [
         {"if": {"properties": {"authenticated": {"const": true}}}, "then": {"required": ["auth_recording_sha256"]}}
