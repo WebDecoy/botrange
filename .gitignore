@@ -5,5 +5,7 @@
 *.test
 node_modules/
 .venv/
+__pycache__/
+*.pyc
 reference-app/dist/
 coverage.out
