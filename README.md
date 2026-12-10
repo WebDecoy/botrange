@@ -137,7 +137,14 @@ bin/botrange export sarif --report report.json --output findings.sarif.json
 bin/botrange export zap --report report.json --output findings.zap.json
 ```
 
-The local Web Bot Auth track is under `agent-check`. The model controller consumes only a bounded, completed MCP action trace and gives the model no direct target network access. `botrange mcp serve` exposes the fixed catalog, search, open-product, and finish actions over stdio.
+The Web Bot Auth track is under `agent-check` and is pinned to `draft-ietf-webbotauth-httpsig-protocol-01`. Local verification accepts an explicit JWKS file. `agent-check resolve` can fetch the exact HTTPS Signature-Agent URL with public-address validation before resolution and again at dial time, no proxy, no redirects, port 443 only, strict response limits, and a durable resolution result. A verified signature identifies the URL and key pair only. It does not grant authorization or prove benign intent.
+
+```sh
+bin/botrange agent-check verify agent-check.json --jwks agent-jwks.json
+bin/botrange agent-check resolve agent-check.json --output agent-directory-resolution.json
+```
+
+The model controller consumes only a bounded, completed MCP action trace and gives the model no direct target network access. `botrange mcp serve` exposes the fixed catalog, search, open-product, and finish actions over stdio.
 
 The versioned detector-adapter contract is [adapter.proto](proto/botrange/adapter/v1/adapter.proto). Go, Python, and TypeScript SDKs and loopback conformance tests live under [sdk](sdk). A first-party pass does not satisfy the independent-adapter gate.
 
@@ -167,7 +174,7 @@ The proof binds the nonce, exact scheme, host, port, subdomain choice, maximum p
 - R0, R1, and headed Chromium R2 runners exist. The local Caddy target reports the HTTP protocol it observed for the egress-boundary connection. That value is explicitly not attributed to the worker. Worker TLS, HTTP/2/3 fingerprint, and JA4 evidence remain unavailable.
 - The default baseline is automated fixture traffic. It is not a production-human false-positive estimate. Human-corpus reporting support exists, but the actual consented corpus and its review remain outstanding.
 - Docker and the local Caddy topology are validated. Podman is not installed on the validation host and remains unvalidated.
-- Finding replay, signed manifests, local Web Bot Auth verification, model traces, discovery, non-MFA recorder replay, release diff, regression gates, SARIF, ZAP, and three adapter SDKs are implemented and locally exercised. External Web Bot Auth discovery, interactive MFA, production-human collection, third-party adapters, and public scorecards remain unavailable or gated.
+- Finding replay, signed manifests, bounded Web Bot Auth verification and directory resolution, model traces, discovery, non-MFA recorder replay, release diff, regression gates, SARIF, ZAP, and three adapter SDKs are implemented and locally exercised. No real external Web Bot Auth directory was contacted. Interactive MFA, verified-agent traffic, production-human collection, third-party adapters, and public scorecards remain unavailable or gated.
 - Counsel review, design-partner completion, independent conformance, statistical review, and public benchmark gates remain outstanding.
 
 See [implementation status](docs/implementation-status.md), [scoring](SCORING.md), [security policy](SECURITY.md), [acceptable use](ACCEPTABLE_USE.md), and [contribution requirements](CONTRIBUTING.md).

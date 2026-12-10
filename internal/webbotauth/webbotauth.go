@@ -1,7 +1,6 @@
 package webbotauth
 
 import (
-	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
@@ -19,9 +18,10 @@ import (
 )
 
 const (
-	Draft  = "draft-ietf-webbotauth-httpsig-protocol-01"
-	Schema = "agent-check.v1"
-	label  = "sig1"
+	Draft              = "draft-ietf-webbotauth-httpsig-protocol-01"
+	Schema             = "agent-check.v1"
+	label              = "sig1"
+	identityConclusion = "A valid signature identifies the key published for the agent URL. It does not grant authorization or prove benign intent."
 )
 
 type Request struct {
@@ -145,7 +145,7 @@ func Sign(targetURL, agentURL string, method string, created time.Time, lifetime
 }
 
 func Verify(check Check, jwksData []byte, now time.Time) Result {
-	result := Result{Outcome: "invalid", AgentURL: check.AgentURL, KeyID: check.KeyID, Draft: check.Draft, Conclusion: "A valid signature identifies the key published for the agent URL. It does not grant authorization or prove benign intent."}
+	result := Result{Outcome: "invalid", AgentURL: check.AgentURL, KeyID: check.KeyID, Draft: check.Draft, Conclusion: identityConclusion}
 	if check.Schema != Schema || check.Draft != Draft {
 		result.Reason = "unsupported agent-check schema or draft pin"
 		return result
@@ -206,30 +206,67 @@ func signatureBase(check Check) string {
 }
 
 func resolveKey(data []byte, keyID string) (ed25519.PublicKey, string, string) {
-	var set JWKS
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&set); err != nil {
+	set, err := parseJWKS(data)
+	if err != nil {
 		return nil, "unresolved", "local JWKS is invalid"
 	}
 	for _, item := range set.Keys {
 		if item.KeyID != keyID {
 			continue
 		}
-		if item.KeyType != "OKP" || item.Curve != "Ed25519" || (item.Alg != "" && item.Alg != "ed25519") || (item.Use != "" && item.Use != "sig") {
-			return nil, "invalid", "matching JWK has incompatible key metadata"
+		return validateJWK(item, keyID)
+	}
+	for _, item := range set.Keys {
+		publicKey, valid := jwkPublicKey(item)
+		if !valid || Thumbprint(publicKey) != keyID {
+			continue
 		}
-		raw, err := base64.RawURLEncoding.DecodeString(item.X)
-		if err != nil || len(raw) != ed25519.PublicKeySize {
-			return nil, "invalid", "matching JWK has invalid Ed25519 material"
-		}
-		publicKey := ed25519.PublicKey(raw)
-		if Thumbprint(publicKey) != keyID {
-			return nil, "invalid", "JWK kid does not match its RFC 7638 thumbprint"
-		}
-		return publicKey, "", ""
+		return validateJWK(item, keyID)
 	}
 	return nil, "unresolved", "key ID is absent from the supplied local JWKS"
+}
+
+func parseJWKS(data []byte) (JWKS, error) {
+	var envelope struct {
+		Keys []json.RawMessage `json:"keys"`
+	}
+	if err := json.Unmarshal(data, &envelope); err != nil || len(envelope.Keys) == 0 || len(envelope.Keys) > 64 {
+		return JWKS{}, errors.New("JWKS must contain 1..64 keys")
+	}
+	set := JWKS{Keys: make([]JWK, 0, len(envelope.Keys))}
+	for _, raw := range envelope.Keys {
+		var item JWK
+		if err := json.Unmarshal(raw, &item); err != nil || item.KeyType == "" {
+			return JWKS{}, errors.New("JWKS contains a malformed key")
+		}
+		set.Keys = append(set.Keys, item)
+	}
+	return set, nil
+}
+
+func validateJWK(item JWK, keyID string) (ed25519.PublicKey, string, string) {
+	if item.KeyType != "OKP" || item.Curve != "Ed25519" || (item.Alg != "" && !strings.EqualFold(item.Alg, "ed25519")) || (item.Use != "" && item.Use != "sig") {
+		return nil, "invalid", "matching JWK has incompatible key metadata"
+	}
+	publicKey, valid := jwkPublicKey(item)
+	if !valid {
+		return nil, "invalid", "matching JWK has invalid Ed25519 material"
+	}
+	if Thumbprint(publicKey) != keyID {
+		return nil, "invalid", "matching JWK does not match the RFC 7638 thumbprint key ID"
+	}
+	return publicKey, "", ""
+}
+
+func jwkPublicKey(item JWK) (ed25519.PublicKey, bool) {
+	if item.KeyType != "OKP" || item.Curve != "Ed25519" {
+		return nil, false
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(item.X)
+	if err != nil || len(raw) != ed25519.PublicKeySize {
+		return nil, false
+	}
+	return ed25519.PublicKey(raw), true
 }
 
 func loadPrivate(path string) (ed25519.PrivateKey, error) {

@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://botrange.dev/schemas/agent-directory-resolution.v1.schema.json",
+  "title": "BotRange agent-directory-resolution.v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "draft", "directory", "verification"],
+  "properties": {
+    "schema": {"const": "agent-directory-resolution.v1"},
+    "draft": {"const": "draft-ietf-webbotauth-httpsig-protocol-01"},
+    "directory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requested_url", "identifier_url", "fetched_at", "outcome", "http_status", "bytes", "redirects_followed", "resolved_addresses", "network_requests"],
+      "properties": {
+        "requested_url": {"type": "string"},
+        "identifier_url": {"type": "string"},
+        "fetched_at": {"type": "string", "format": "date-time"},
+        "outcome": {"enum": ["resolved", "unresolved"]},
+        "reason": {"type": "string", "minLength": 1},
+        "http_status": {"type": "integer", "minimum": 0, "maximum": 599},
+        "content_type": {"type": "string", "minLength": 1, "maxLength": 256},
+        "bytes": {"type": "integer", "minimum": 0, "maximum": 1048577},
+        "jwks_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "redirects_followed": {"const": 0},
+        "resolved_addresses": {"type": "integer", "minimum": 0, "maximum": 64},
+        "network_requests": {"type": "integer", "minimum": 0, "maximum": 1}
+      }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["outcome", "agent_url", "key_id", "draft", "conclusion"],
+      "properties": {
+        "outcome": {"enum": ["verified", "invalid", "unresolved"]},
+        "agent_url": {"type": "string"},
+        "key_id": {"type": "string"},
+        "draft": {"type": "string"},
+        "reason": {"type": "string", "minLength": 1},
+        "conclusion": {"type": "string", "minLength": 1}
+      }
+    }
+  }
+}
