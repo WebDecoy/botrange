@@ -142,8 +142,8 @@ func Replay(parent context.Context, recording Recording, input Input) (Result, e
 	if input.Timeout < 1 || input.Timeout > 300 {
 		return Result{}, errors.New("auth replay timeout must be 1..300 seconds")
 	}
-	if strings.TrimSpace(input.SuccessSelector) == "" {
-		return Result{}, errors.New("success selector is required")
+	if err := ValidateSuccessSelector(input.SuccessSelector); err != nil {
+		return Result{}, err
 	}
 	validation, err := Validate(recording, input.PublicOrigin)
 	if err != nil {
@@ -152,7 +152,6 @@ func Replay(parent context.Context, recording Recording, input Input) (Result, e
 	if validation.NeedsMFA {
 		return Result{}, errors.New("interactive MFA completion requires a user UI channel and is unavailable in this worker")
 	}
-	publicOrigin, _ := url.Parse(input.PublicOrigin)
 	internalOrigin, err := url.Parse(input.InternalOrigin)
 	if err != nil || internalOrigin.Scheme != "http" || internalOrigin.Host == "" {
 		return Result{}, errors.New("isolated internal origin must be an absolute HTTP origin")
@@ -180,6 +179,26 @@ func Replay(parent context.Context, recording Recording, input Input) (Result, e
 	}
 	if _, err := chromedp.Call(browser, network.SetExtraHTTPHeaders, network.SetExtraHTTPHeadersParams{Headers: network.Headers{"X-BotRange-Cell": input.CellID}}); err != nil {
 		return Result{}, err
+	}
+	return ReplayInBrowser(browser, recording, input)
+}
+
+func ReplayInBrowser(browser context.Context, recording Recording, input Input) (Result, error) {
+	successSelector, err := cssSelector([][]string{{input.SuccessSelector}})
+	if err != nil {
+		return Result{}, fmt.Errorf("authentication success selector: %w", err)
+	}
+	validation, err := Validate(recording, input.PublicOrigin)
+	if err != nil {
+		return Result{}, err
+	}
+	if validation.NeedsMFA {
+		return Result{}, errors.New("interactive MFA completion requires a user UI channel and is unavailable in this worker")
+	}
+	publicOrigin, _ := url.Parse(input.PublicOrigin)
+	internalOrigin, err := url.Parse(input.InternalOrigin)
+	if err != nil || internalOrigin.Scheme != "http" || internalOrigin.Host == "" {
+		return Result{}, errors.New("isolated internal origin must be an absolute HTTP origin")
 	}
 	executed := 0
 	for _, step := range recording.Steps {
@@ -217,7 +236,7 @@ func Replay(parent context.Context, recording Recording, input Input) (Result, e
 			executed++
 		}
 	}
-	if _, err := chromedp.Run(browser, chromedp.WaitVisible(input.SuccessSelector)); err != nil {
+	if _, err := chromedp.Run(browser, chromedp.WaitVisible(successSelector)); err != nil {
 		return Result{}, fmt.Errorf("authentication success selector was not visible: %w", err)
 	}
 	finalURL, err := chromedp.Run(browser, chromedp.Location())
@@ -229,6 +248,13 @@ func Replay(parent context.Context, recording Recording, input Input) (Result, e
 		final.Scheme, final.Host = publicOrigin.Scheme, publicOrigin.Host
 	}
 	return Result{Schema: Schema, CompletedAt: time.Now().UTC(), Authenticated: true, StepsExecuted: executed, FinalPath: final.RequestURI(), CookiesPersisted: false, Limitations: []string{"The browser profile and session cookies are destroyed with the isolated worker.", "This replay result is not a detector finding and is not included in scoring."}}, nil
+}
+
+func ValidateSuccessSelector(value string) error {
+	if _, err := cssSelector([][]string{{value}}); err != nil {
+		return fmt.Errorf("authentication success selector: %w", err)
+	}
+	return nil
 }
 
 func cssSelector(groups [][]string) (string, error) {

@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import initSqlJs from 'sql.js/dist/sql-wasm-inline.js'
 
-const BUILD_VERSION = 'reference.v6'
+const BUILD_VERSION = 'reference.v7'
 const BOTD_VERSION = '2.0.0'
 const CADDY_VERSION = '2.11.9'
 const CORAZA_CADDY_VERSION = '2.6.2'
@@ -178,7 +178,7 @@ app.post('/graphql', async (c) => {
   return c.json({ data: { products: [1, 2, 3, 4].map((id) => ({ id, name: `Fixture product ${id}` })) } })
 })
 
-app.get('/login', (c) => c.html('<!doctype html><html><body><h1>Local fixture login</h1><form method="post" action="/login"><label>Username <input id="username" name="username" autocomplete="username"></label><label>Password <input id="password" name="password" type="password" autocomplete="current-password"></label><button id="login-submit" type="submit">Sign in</button></form></body></html>'))
+app.get('/login', (c) => c.html('<!doctype html><html><head><link rel="icon" href="data:,"></head><body><h1>Local fixture login</h1><form method="post" action="/login"><label>Username <input id="username" name="username" autocomplete="username"></label><label>Password <input id="password" name="password" type="password" autocomplete="current-password"></label><button id="login-submit" type="submit">Sign in</button></form></body></html>'))
 
 app.post('/login', async (c) => {
   const form = await c.req.parseBody()
@@ -197,7 +197,30 @@ app.get('/account', (c) => {
   if (!(c.req.header('cookie') || '').split(';').map((part) => part.trim()).includes('botrange_session=synthetic-authenticated')) {
     return c.text('authentication required\n', 401)
   }
-  return c.html('<!doctype html><html><body><h1 id="auth-success">Authenticated local fixture</h1></body></html>')
+  return c.html('<!doctype html><html><head><link rel="icon" href="data:,"></head><body><h1 id="auth-success">Authenticated local fixture</h1><a href="/account/discovery-fixture">Authenticated discovery fixture</a></body></html>')
+})
+
+const hasSyntheticSession = (cookie: string) => cookie.split(';').map((part) => part.trim()).includes('botrange_session=synthetic-authenticated')
+
+app.get('/account/discovery-fixture', (c) => {
+  if (!hasSyntheticSession(c.req.header('cookie') || '')) return c.text('authentication required\n', 401)
+  return c.html(`<!doctype html><html><head><link rel="icon" href="data:,"></head><body><h1 id="authenticated-discovery">Authenticated discovery fixture</h1><output id="profile-state">pending</output><output id="write-state">pending</output><script>fetch('/api/account/profile').then(response=>response.json()).then(()=>{document.getElementById('profile-state').textContent='sent'}).catch(()=>{document.getElementById('profile-state').textContent='blocked'});fetch('/api/account/preferences-preview',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({fixture:'synthetic-preview'})}).then(response=>response.json()).then(()=>{document.getElementById('write-state').textContent='sent'}).catch(()=>{document.getElementById('write-state').textContent='blocked'})</script></body></html>`)
+})
+
+app.get('/api/account/profile', (c) => {
+  if (!hasSyntheticSession(c.req.header('cookie') || '')) return c.json({ error: 'authentication required' }, 401)
+  return c.json({ account: 'synthetic-fixture', scope: 'local-only' })
+})
+
+app.post('/api/account/preferences-preview', async (c) => {
+  if (!hasSyntheticSession(c.req.header('cookie') || '')) return c.json({ error: 'authentication required' }, 401)
+  let payload: { fixture?: unknown }
+  try {
+    payload = await c.req.json()
+  } catch {
+    return c.json({ accepted: false }, 400)
+  }
+  return c.json({ accepted: payload.fixture === 'synthetic-preview', persisted: false }, payload.fixture === 'synthetic-preview' ? 200 : 400)
 })
 
 app.post('/signup', async (c) => {

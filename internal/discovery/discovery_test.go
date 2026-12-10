@@ -151,6 +151,48 @@ func TestObserveDiscoveryRejectsGraphQLWriteFlagsBeforeTraffic(t *testing.T) {
 	}
 }
 
+func TestAuthenticatedWritesRequireAuthenticatedHigherPostureBeforeTraffic(t *testing.T) {
+	_, err := Crawl(context.Background(), Input{Options: Options{
+		MaxDepth: 1, MaxRoutes: 10, MaxChildren: 2, Timeout: time.Second, AuthWrites: true,
+	}})
+	if err == nil || err.Error() != "authenticated write discovery requires an authenticated standard or aggressive crawl" {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestAuthenticatedRESTWritesFailClosedUnlessExplicitlyAuthorized(t *testing.T) {
+	paused := &fetch.EventRequestPaused{ResourceType: network.ResourceTypeFetch, Request: &network.Request{
+		URL: "http://reference:8080/api/account/preferences-preview", Method: "POST", Headers: network.Headers{"Content-Type": "application/json", "Cookie": "session=redacted"}, HasPostData: true,
+		PostDataEntries: []*network.PostDataEntry{{Bytes: []byte(`{"fixture":"synthetic-preview"}`)}},
+	}}
+	base := &url.URL{Scheme: "http", Host: "reference:8080"}
+	blockedCollector := &networkCollector{base: base, options: Options{Posture: "standard", Authenticated: true}}
+	route, keep, blocked, reason := blockedCollector.inspect(paused)
+	if !keep || !blocked || reason == "" || route.RequestState != "blocked" || route.Reason == "" || !route.AuthRequired {
+		t.Fatalf("authenticated REST write did not fail closed: keep=%t blocked=%t reason=%q route=%+v", keep, blocked, reason, route)
+	}
+	for _, view := range selectorCoverage([]Route{route}) {
+		if view.Selector == "authenticated-write-endpoints" && view.State != "unbound" {
+			t.Fatalf("blocked route bound an authenticated write selector: %+v", view)
+		}
+	}
+	allowedCollector := &networkCollector{base: base, options: Options{Posture: "standard", Authenticated: true, AuthWrites: true}}
+	route, keep, blocked, reason = allowedCollector.inspect(paused)
+	if !keep || blocked || reason != "" || route.RequestState != "sent" || !route.AuthRequired {
+		t.Fatalf("explicit authenticated REST write was not continued: keep=%t blocked=%t reason=%q route=%+v", keep, blocked, reason, route)
+	}
+	for _, view := range selectorCoverage([]Route{route}) {
+		if view.Selector == "authenticated-write-endpoints" && view.State != "bound" {
+			t.Fatalf("sent authenticated write was not bound: %+v", view)
+		}
+	}
+	paused.Request.Headers = network.Headers{"Content-Type": "application/json"}
+	_, keep, blocked, _ = allowedCollector.inspect(paused)
+	if !keep || !blocked {
+		t.Fatal("write without request authentication material was continued")
+	}
+}
+
 func TestStateMergeRetainsDistinctSameURLStates(t *testing.T) {
 	routes := mergeRoutes([]Route{
 		{Path: "/spa", Method: "GET", StateDigest: strings.Repeat("a", 64), DiscoveredVia: []string{"initial"}, Parameters: []string{}},

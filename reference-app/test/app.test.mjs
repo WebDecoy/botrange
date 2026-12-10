@@ -117,3 +117,19 @@ test('Hono fixture accepts only the local synthetic challenge token', async () =
   assert.equal(state.accepted_challenge_replays, 1)
   assert.equal((await request('/_botrange/reset', { method: 'POST' })).status, 200)
 })
+
+test('Hono fixture exposes authenticated read and non-persisting write discovery routes', async () => {
+  assert.equal((await request('/_botrange/reset', { method: 'POST' })).status, 200)
+  assert.equal((await request('/signup', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'username=synthetic-discovery&password=fixture-password' })).status, 201)
+  const login = await request('/login', { method: 'POST', headers: { accept: 'text/html', 'content-type': 'application/x-www-form-urlencoded' }, body: 'username=synthetic-discovery&password=fixture-password', redirect: 'manual' })
+  assert.equal(login.status, 303)
+  const cookie = login.headers.get('set-cookie').split(';')[0]
+  assert.equal((await request('/account/discovery-fixture', { headers: { cookie } })).status, 200)
+  assert.equal((await request('/api/account/profile', { headers: { cookie } })).status, 200)
+  assert.equal((await request('/_botrange/reset', { method: 'POST' })).status, 200)
+  const preview = await request('/api/account/preferences-preview', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ fixture: 'synthetic-preview' }) })
+  assert.equal(preview.status, 200)
+  assert.deepEqual(await preview.json(), { accepted: true, persisted: false })
+  assert.equal((await request('/api/account/profile')).status, 401)
+  assert.equal((await request('/_botrange/reset', { method: 'POST' })).status, 200)
+})

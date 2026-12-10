@@ -128,6 +128,28 @@ bin/botrange discover --graphql-write-discovery \
   --graphql-introspection --confirm-escalate=standard
 ```
 
+Authenticated discovery replays the same sanitized Recorder format in the crawler's ephemeral browser before visiting the entry point. The recording and success selector are required together. Only referenced environment-variable names are passed to the isolated worker, while their values stay out of command arguments and durable artifacts:
+
+```sh
+bin/botrange discover \
+  --auth-recording recording.json \
+  --auth-success-selector '#authenticated' \
+  --entry-point /account/discovery-fixture
+```
+
+Authenticated non-idempotent XHR or fetch remains blocked in observe posture. It requires both a real authenticated request and explicit confirmation at standard or aggressive posture:
+
+```sh
+bin/botrange discover \
+  --auth-recording recording.json \
+  --auth-success-selector '#authenticated' \
+  --entry-point /account/discovery-fixture \
+  --authenticated-write-discovery \
+  --confirm-escalate=standard
+```
+
+The route map distinguishes `sent` from `blocked`. Here, `sent` means Chromium's interception allowed the request to continue. It is not evidence that the application received or accepted the request. The browser profile and cookies are destroyed with the worker. Interactive MFA still refuses before traffic because no user-visible pause-and-resume channel exists yet.
+
 A validated discovery artifact can bind scenario selectors during planning and execution:
 
 ```sh
@@ -210,7 +232,7 @@ The proof binds the nonce, exact scheme, host, port, subdomain choice, maximum p
 - R0, R1, and headed Chromium R2 runners exist. The local Caddy target reports the HTTP protocol it observed for the egress-boundary connection. That value is explicitly not attributed to the worker. Worker TLS, HTTP/2/3 fingerprint, and JA4 evidence remain unavailable.
 - The default baseline is automated fixture traffic. It is not a production-human false-positive estimate. Human-corpus reporting support exists, but the actual consented corpus and its review remain outstanding.
 - Docker and the local Caddy topology are validated. Podman is not installed on the validation host and remains unvalidated.
-- Finding replay, signed manifests, bounded Web Bot Auth verification and directory resolution, signed HTTP-worker and headed-browser traffic, model traces, discovery, non-MFA recorder replay, release diff, regression gates, SARIF, ZAP, three detector-adapter SDKs, and the synthetic OAT-009 traffic-adapter path are implemented and locally exercised. No real external Web Bot Auth directory or target was contacted. Interactive MFA, production-human collection, human-operated challenge solving, third-party adapters, and public scorecards remain unavailable or gated.
+- Finding replay, signed manifests, bounded Web Bot Auth verification and directory resolution, signed HTTP-worker and headed-browser traffic, model traces, authenticated discovery without MFA, non-MFA recorder replay, release diff, regression gates, SARIF, ZAP, three detector-adapter SDKs, and the synthetic OAT-009 traffic-adapter path are implemented and locally exercised. No real external Web Bot Auth directory or target was contacted. Interactive MFA, attack-cell session handoff, production-human collection, human-operated challenge solving, third-party adapters, and public scorecards remain unavailable or gated.
 - Counsel review, design-partner completion, independent conformance, statistical review, and public benchmark gates remain outstanding.
 
 See [implementation status](docs/implementation-status.md), [scoring](SCORING.md), [security policy](SECURITY.md), [acceptable use](ACCEPTABLE_USE.md), and [contribution requirements](CONTRIBUTING.md).

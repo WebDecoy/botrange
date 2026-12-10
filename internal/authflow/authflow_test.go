@@ -30,3 +30,14 @@ func TestValidateMFAAndSensitiveURL(t *testing.T) {
 		t.Fatal("sensitive query literal accepted")
 	}
 }
+
+func TestValidateSuccessSelectorAcceptsOnlyBoundedCSS(t *testing.T) {
+	if err := ValidateSuccessSelector("#authenticated"); err != nil {
+		t.Fatal(err)
+	}
+	for _, value := range []string{"", "aria/Authenticated", string(make([]byte, 513))} {
+		if err := ValidateSuccessSelector(value); err == nil {
+			t.Fatalf("unsafe success selector accepted: %q", value)
+		}
+	}
+}

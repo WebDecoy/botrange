@@ -46,11 +46,11 @@ Status meanings: `implemented` has working code plus focused or end-to-end evide
 | FR-21 adapter SDKs | partial | The detector Protocol Buffers contract and gRPC SDKs for Go, Python and TypeScript preserve observed, not-applicable and unavailable semantics. Language loopback tests pass, and the Go conformance runner passed a live Python adapter for all three states. `grpc-oci` requires an immutable image pin, preflights the live declaration without target or Internet connectivity, and runs a restricted sidecar on the internal worker network. Local run `20261210T165325Z-1fd0cc90279b` observed 6/6 cells through that path, and replay `20261210T165358Z-73a30aa23524` observed its exact source cell. A separate Protocol Buffers gRPC traffic-adapter contract now drives the adapter-only OAT-009 scenario with memory-only tokens. Local run `20261210T181016Z-8cd174506e55` and replay `20261210T181049Z-d5d8bc43e22e` exercised the restricted pinned fixture sidecar. | Obtain three third-party detector adapters and complete the independent conformance gate. Obtain and independently review a real human-operated traffic adapter. The bundled local fixtures satisfy none of those gates. |
 | FR-22 Parquet | deferred | P2. | After v1. |
 | FR-23 leaderboard | deferred | P2. | After v1 and legal review. |
-| FR-24 discovery | partial | `botrange discover` performs the external ownership recheck, runs a headed Chromium crawler through the same isolated worker network and fail-closed gateway, follows bounded same-origin GET links, records DOM-state digests, confidence-tagged hints and selector coverage, and is explicitly non-scoring. State identity combines URL, DOM structure and interactable structure. Exact click selectors require confirmed standard or aggressive posture, one structurally interactable element, and same-origin link or form destinations. Chromium XHR and fetch interception records actual REST methods and privacy-bounded GraphQL operation metadata without persisting header values, query values, documents, or variables. Observe permits queries but blocks mutations, subscriptions, introspection, unknown persisted operations, mixed unsafe batches, and other non-idempotent background requests. Separate GraphQL write and introspection flags require confirmed higher posture. Local artifacts `20261210T174551Z`, `20261210T174553Z`, and `20261210T174555Z` exercised a sent query, fail-closed mutation and introspection, and the explicitly confirmed higher-posture path. `plan` and `run --discovery-map` validate the exact target origin, recompute selector matches, pin the artifact hash in the plan, bind route templates into cells, and retain unbound selectors as `unavailable`. | Complete authenticated discovery and approved upstream proxy chaining. Route materialization currently supports literal paths and `{id}` only. Click and higher-posture GraphQL authorization have not received independent safety review. |
+| FR-24 discovery | partial | `botrange discover` performs the external ownership recheck, runs a headed Chromium crawler through the same isolated worker network and fail-closed gateway, follows bounded same-origin GET links, records DOM-state digests, confidence-tagged hints and selector coverage, and is explicitly non-scoring. State identity combines URL, DOM structure and interactable structure. Exact click selectors require confirmed standard or aggressive posture, one structurally interactable element, and same-origin link or form destinations. Chromium XHR and fetch interception records actual REST methods and privacy-bounded GraphQL operation metadata without persisting header values, query values, documents, or variables. Observe permits queries but blocks mutations, subscriptions, introspection, unknown persisted operations, mixed unsafe batches, and other non-idempotent background requests. Separate GraphQL write and introspection flags require confirmed higher posture. Local artifacts `20261210T174551Z`, `20261210T174553Z`, and `20261210T174555Z` exercised a sent query, fail-closed mutation and introspection, and the explicitly confirmed higher-posture path. Sanitized Recorder replay can now establish an ephemeral authenticated session in that same browser. Observe artifact `20261210T182247Z` sent the authenticated read and retained the non-idempotent request as explicitly blocked. Confirmed standard artifact `20261210T182306Z` continued both authenticated requests and bound the write selector. `plan` and `run --discovery-map` validate the exact target origin, recompute selector matches, pin the artifact hash in the plan, bind route templates into cells, and retain unbound selectors as `unavailable`. | Complete approved upstream proxy chaining. Route materialization currently supports literal paths and `{id}` only. Click, authenticated-write and higher-posture GraphQL authorization have not received independent safety review. A continued request is not claimed to have reached the application. |
 | FR-25 graduated posture | implemented | Observe is the default. Scenario minimum posture, explicit skipped states, compiled ceilings, and exact `--confirm-escalate` confirmation for standard and aggressive are enforced. | Add an optional interactive local confirmation and verified-external posture integration tests. |
 | FR-26 finding evidence | implemented | Each cell writes a redacted shareable finding, per-cell AES-256-GCM private bundle, HAR, and optional screenshot captured after DOM selector masking. HTTP bodies require global and scenario opt-in, are limited, and support form and recursive JSON redaction. Malformed, unsupported, truncated, and browser bodies fail closed. Run `20261210T142209Z-4294e5d5dc87` captured synthetic credential bodies without durable raw-password leakage. | Finding replay remains v0.5. Human evidence-usability review remains outstanding. |
 | FR-27 release diff | implemented | Stable fingerprints now include scenario version, normalized route selector, OAT, runtime, controller and identity. Exact baseline pins and full comparability checks produce new, fixed and unchanged only for compatible runs. The live self-diff had one unchanged finding; an incompatible live comparison produced two unavailable entries and zero new or fixed. JSON and offline HTML carry the diff. | A hosted CI invocation remains unexercised. |
-| FR-28 authenticated flows | partial | Strict Chrome Recorder input rejects literal values, sensitive query keys, cross-origin navigation and unsupported actions. Only named environment secrets enter one isolated worker, the browser profile is destroyed, and no cookies persist. Local six-step replay `20261210T153651Z` reached `/account`; its schema and durable-secret scan passed. CI skips MFA explicitly. | A genuine user-visible MFA pause-and-resume channel and session handoff into an attack cell remain unimplemented. Local interactive MFA refuses before traffic. OS keychain and pluggable secret providers remain outstanding. |
+| FR-28 authenticated flows | partial | Strict Chrome Recorder input rejects literal values, sensitive query keys, cross-origin navigation and unsupported actions. Only named environment secrets enter one isolated worker, the browser profile is destroyed, and no cookies persist. Local six-step replay `20261210T153651Z` reached `/account`; its schema and durable-secret scan passed. The same validator and replay engine establish an authenticated session inside a discovery crawler without persisting the browser profile. Local artifacts `20261210T182247Z` and `20261210T182306Z` passed strict schemas and secret scans. CI skips MFA explicitly. | A genuine user-visible MFA pause-and-resume channel and session handoff into an attack cell remain unimplemented. Local interactive MFA refuses before traffic. OS keychain and pluggable secret providers remain outstanding. |
 | FR-29 SARIF and ZAP | implemented | `botrange export sarif` emits SARIF 2.1.0 and `export zap` emits ZAP alert JSON with stable fingerprints, severity, selector, evidence hashes, remediation and OWASP links. Live one-finding outputs passed strict local schemas. No request URL or CWE is fabricated. | Validate imports against current hosted code-scanning and ZAP user interfaces before release. |
 | FR-30 detector contract | implemented | Versioned declarations and verdicts include capability, evidence plane, applicable runtime and OAT, classification, identity, action, state, score, threshold, signal, latency, applicability, and provenance. | Publish SDK conformance in v0.5. |
 | FR-31 health and kill | implemented | Gateway 429, 5xx, and latency guards fail closed. A live integration test proves a first 429 kills the run and a second request receives a 403 health-kill denial. SIGINT cleanup removed workers, gateway, and worker network. Injected unit failures prove cleanup joins errors and continues through later resources. | Live OCI cleanup-failure injection and independent stress review remain outstanding. |
@@ -106,8 +106,9 @@ docker image inspect botrange:dev
 superseded image ID sha256:605b86624342298560bddb252c1161025340443d0fc8d7a79ff56291515c2e96
 superseded continuation image ID sha256:41ef69b24e36d48c125efdf838e011e1921754e4ec4c72802848233a17ab2273
 superseded external-adapter image ID sha256:0b988621250cd4cfc7a8b78d44cdb24329a21f6973ed9a9b8ca4d40f1a375419
-current image ID sha256:bb38c935caa2f2f0b16c9f0f321f7b646aad19fdd7b1ea011d2f63deb51e2704
-size 1,491,324,522 bytes, linux/arm64
+superseded traffic-adapter image ID sha256:bb38c935caa2f2f0b16c9f0f321f7b646aad19fdd7b1ea011d2f63deb51e2704
+current image ID sha256:b156010d4536fb0d3687f15ac7662c40541cf3d76b4a1a16372829205c825635
+size 1,491,336,069 bytes, linux/arm64
 
 docker run --rm --network none --entrypoint chromium botrange:dev --version
 Chromium 156.0.8078.129 built on Debian GNU/Linux 12 (bookworm)
@@ -676,6 +677,48 @@ Run `20261210T180036Z-ed6a84389fb5` exposed that the initial detector evaluation
 
 No external challenge service, CAPTCHA provider, human solver, credential material, production target or payment flow was contacted. The independent adapter review and real human-operated adapter gates remain outstanding.
 
+Authenticated discovery continuation:
+
+```text
+worker image=sha256:b156010d4536fb0d3687f15ac7662c40541cf3d76b4a1a16372829205c825635
+worker image size=1,491,336,069 bytes
+sanitized recorder SHA-256=a6f6093b5bfe8e9f6cf92c71766ed6c2d83198f9dc22c79f9f8cc20b0150ce9a
+
+observe artifact=.botrange/discovery/20261210T182247Z/discovery.json
+authenticated GET /api/account/profile request_state=sent
+authenticated POST /api/account/preferences-preview request_state=blocked
+authenticated-write-endpoints selector=unbound
+the exact blocking reason is retained in failures
+
+confirmed standard artifact=.botrange/discovery/20261210T182306Z/discovery.json
+--authenticated-write-discovery --confirm-escalate standard
+authenticated GET /api/account/profile request_state=sent
+authenticated POST /api/account/preferences-preview request_state=sent
+authenticated-write-endpoints selector=bound to /api/account/preferences-preview
+failures=0
+
+plan ID=f4c780a85898eee434b6a2899a71612c59886ea203ea5e36ada8a8abf7b2c27b
+discovery source SHA-256=738f5b4c2b9e1239f75e387941ce9bc337c29e141551e48c8b83d699ed968286
+manifest.v1 and both discovery.v1 schemas passed
+durable username, password and secret-environment-name scan=absent
+reference state after reset: accounts=0, orders=0, graphql_requests=0, challenges=0
+clean state digest=d849db38041effd2d49e4d7300114a7f7214b65659738c733b69d54b94f6dbb1
+remaining discovery containers=0, networks=0
+
+go vet ./...
+PASS
+go test -race ./...
+PASS
+(cd reference-app && npm test)
+7 passed, 0 failed
+```
+
+The recorder is mounted read-only only into the one ephemeral discovery worker. Docker receives referenced environment-variable names, not their values in command arguments, and the durable discovery input contains only the internal recorder path, success selector and recorder digest. Replay occurs before Fetch interception in the same browser, so the later crawl uses that session without writing cookies or a profile. A route state of `sent` proves only that Chromium request interception continued the request. BotRange does not claim the confirmed POST reached or was accepted by the application.
+
+The first authenticated artifact, `20261210T182115Z`, established the session but the entry page received a local 429 after incidental favicon requests. It is not counted as successful evidence. The purpose-built fixture now uses data favicons so it does not spend unrelated request capacity. The detector threshold was not weakened. An earlier shell command placed environment assignments before the shell's `time` keyword and failed to parse, so it generated no traffic and is not product evidence.
+
+No external target, production account, credential list or real write flow was exercised. Interactive MFA and attack-cell session handoff are still unavailable and are not implied by authenticated discovery.
+
 ## Licensing and history checkpoint
 
 - Git history is preserved, including original scaffold commits and local engineering checkpoint `b02c667`. Work remains on local branch `build/botrange-harness` with no push.
@@ -689,6 +732,6 @@ No external challenge service, CAPTCHA provider, human solver, credential materi
 1. Validate Podman on a supported host without weakening Docker isolation. Podman is not installed here.
 2. Resolve scanner `NOASSERTION` entries only with source-backed license evidence. Keep counsel review outstanding.
 3. Run the quickstart from a clean supported machine and conduct the five unassisted design-partner runs. Record failures honestly.
-4. Complete remaining independent v0.5 engineering: authenticated discovery, approved upstream proxy chaining, and interactive MFA UI and cell handoff. Keep every human and counsel gate pending.
+4. Complete remaining independent v0.5 engineering: approved upstream proxy chaining and interactive MFA UI and attack-cell session handoff. Keep every human and counsel gate pending.
 5. Obtain a real consented-human corpus and named consent review outside automation, then exercise `human-corpus.v1`. Do not create a sample that could be mistaken for real evidence.
 6. Continue v1 engineering and operational readiness without publishing: scoring freeze preparation, live OCI failure injection, clean-host quickstart and documentation consistency. The implemented pre-1.0 compatibility matrix and proposed stable window still require human operational approval. Public beta and v1 exits remain blocked on the explicit human gates above.

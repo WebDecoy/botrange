@@ -2,6 +2,7 @@ package ocirun
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,11 +12,41 @@ import (
 	"strings"
 	"time"
 
+	"github.com/webdecoy/botrange/internal/authflow"
 	"github.com/webdecoy/botrange/internal/discovery"
 	"github.com/webdecoy/botrange/internal/model"
 )
 
-func Discover(ctx context.Context, cfg model.Config, configPath, outputDir string, options discovery.Options, suppliedRoutes []discovery.Route, suppliedOnly bool) (doc discovery.Document, resultErr error) {
+func Discover(ctx context.Context, cfg model.Config, configPath, outputDir string, options discovery.Options, suppliedRoutes []discovery.Route, suppliedOnly bool, authRecordingPath, authSuccessSelector string) (doc discovery.Document, resultErr error) {
+	var authValidation authflow.Validation
+	if options.Authenticated {
+		_, validation, err := authflow.Read(authRecordingPath, cfg.Target.BaseURL)
+		if err != nil {
+			return doc, err
+		}
+		if validation.NeedsMFA {
+			return doc, errors.New("authenticated discovery cannot continue through interactive MFA without a user UI channel")
+		}
+		if err := authflow.ValidateSuccessSelector(authSuccessSelector); err != nil {
+			return doc, err
+		}
+		data, err := os.ReadFile(authRecordingPath)
+		if err != nil {
+			return doc, err
+		}
+		sum := sha256.Sum256(data)
+		if fmt.Sprintf("%x", sum[:]) != options.AuthSHA256 {
+			return doc, errors.New("authenticated discovery recording digest changed before isolation")
+		}
+		for _, name := range validation.SecretNames {
+			if value, ok := os.LookupEnv(name); !ok || value == "" {
+				return doc, fmt.Errorf("required secret environment variable %s is unavailable", name)
+			}
+		}
+		authValidation = validation
+	} else if authRecordingPath != "" || authSuccessSelector != "" || options.AuthWrites {
+		return doc, errors.New("authenticated discovery inputs require options.authenticated")
+	}
 	if cfg.Isolation.Mode != "oci" {
 		return doc, errors.New("OCI isolation is required")
 	}
@@ -88,12 +119,27 @@ func Discover(ctx context.Context, cfg model.Config, configPath, outputDir strin
 		SuppliedRoutes: suppliedRoutes,
 		SuppliedOnly:   suppliedOnly,
 	}
+	if options.Authenticated {
+		input.AuthRecording = "/input/auth-recording.json"
+		input.AuthSelector = authSuccessSelector
+	}
 	inputPath := filepath.Join(outputDir, "discovery-input.json")
 	if err := writeJSON(inputPath, input, 0o640); err != nil {
 		return doc, err
 	}
 	outputPath := filepath.Join(outputDir, "discovery.json")
-	workerArgs := []string{"run", "--rm", "--name", workerContainer, "--network", workerNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=256", "--memory=768m", "--cpus=1", "--tmpfs", "/tmp:rw,nosuid,size=128m", "--tmpfs", "/tmp/.X11-unix:rw,nosuid,size=1m,mode=1777,uid=0,gid=0", "--user", uidgid, "-e", "HOME=/tmp", "-v", outputDir + ":/output", "-v", inputPath + ":/input/discovery.json:ro", cfg.Isolation.Image, "internal", "discovery", "--input", "/input/discovery.json", "--output", "/output/discovery.json"}
+	workerArgs := []string{"run", "--rm", "--name", workerContainer, "--network", workerNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=256", "--memory=768m", "--cpus=1", "--tmpfs", "/tmp:rw,nosuid,size=128m", "--tmpfs", "/tmp/.X11-unix:rw,nosuid,size=1m,mode=1777,uid=0,gid=0", "--user", uidgid, "-e", "HOME=/tmp", "-v", outputDir + ":/output", "-v", inputPath + ":/input/discovery.json:ro"}
+	if options.Authenticated {
+		absoluteRecording, err := filepath.Abs(authRecordingPath)
+		if err != nil {
+			return doc, err
+		}
+		workerArgs = append(workerArgs, "-v", absoluteRecording+":/input/auth-recording.json:ro")
+		for _, name := range authValidation.SecretNames {
+			workerArgs = append(workerArgs, "-e", name)
+		}
+	}
+	workerArgs = append(workerArgs, cfg.Isolation.Image, "internal", "discovery", "--input", "/input/discovery.json", "--output", "/output/discovery.json")
 	data, err := outputCommandContext(ctx, cfg.Isolation.OCICommand, workerArgs...)
 	if err != nil {
 		return doc, fmt.Errorf("discovery worker failed: %w: %s", err, strings.TrimSpace(data))

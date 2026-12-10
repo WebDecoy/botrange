@@ -23,6 +23,7 @@ import (
 	"github.com/chromedp/cdproto/fetch"
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
+	"github.com/webdecoy/botrange/internal/authflow"
 )
 
 const Schema = "discovery.v1"
@@ -39,6 +40,9 @@ type Options struct {
 	Posture        string        `json:"posture"`
 	GraphQLWrites  bool          `json:"graphql_write_discovery"`
 	GraphQLInspect bool          `json:"graphql_introspection"`
+	Authenticated  bool          `json:"authenticated"`
+	AuthSHA256     string        `json:"auth_recording_sha256,omitempty"`
+	AuthWrites     bool          `json:"authenticated_write_discovery"`
 }
 
 type Input struct {
@@ -49,6 +53,8 @@ type Input struct {
 	Options        Options `json:"options"`
 	SuppliedRoutes []Route `json:"supplied_routes"`
 	SuppliedOnly   bool    `json:"supplied_only"`
+	AuthRecording  string  `json:"auth_recording,omitempty"`
+	AuthSelector   string  `json:"auth_success_selector,omitempty"`
 }
 
 type Route struct {
@@ -63,6 +69,8 @@ type Route struct {
 	DiscoveredVia []string           `json:"discovered_via"`
 	Parameters    []string           `json:"parameters"`
 	Operations    []GraphQLOperation `json:"graphql_operations,omitempty"`
+	RequestState  string             `json:"request_state,omitempty"`
+	Reason        string             `json:"reason,omitempty"`
 }
 
 type GraphQLOperation struct {
@@ -174,6 +182,18 @@ func Crawl(parent context.Context, input Input) (Document, error) {
 	if (input.Options.GraphQLWrites || input.Options.GraphQLInspect) && input.Options.Posture == "observe" {
 		return Document{}, errors.New("GraphQL write discovery and introspection require standard or aggressive posture")
 	}
+	if input.Options.AuthWrites && (!input.Options.Authenticated || input.Options.Posture == "observe") {
+		return Document{}, errors.New("authenticated write discovery requires an authenticated standard or aggressive crawl")
+	}
+	if input.SuppliedOnly && input.Options.Authenticated {
+		return Document{}, errors.New("authenticated discovery requires the isolated browser and cannot be combined with supplied-only mode")
+	}
+	if input.Options.Authenticated != (input.AuthRecording != "" && input.AuthSelector != "") {
+		return Document{}, errors.New("authenticated discovery requires a recording and success selector together")
+	}
+	if input.Options.Authenticated && !regexp.MustCompile(`^[a-f0-9]{64}$`).MatchString(input.Options.AuthSHA256) {
+		return Document{}, errors.New("authenticated discovery requires a pinned recorder digest")
+	}
 	include, exclude, err := compileFilters(input.Options.Include, input.Options.Exclude)
 	if err != nil {
 		return Document{}, err
@@ -189,6 +209,9 @@ func Crawl(parent context.Context, input Input) (Document, error) {
 	ctx, cancelTimeout := context.WithTimeout(parent, input.Options.Timeout)
 	defer cancelTimeout()
 	doc := Document{Schema: Schema, CreatedAt: time.Now().UTC(), TargetOrigin: outputOrigin.Scheme + "://" + outputOrigin.Host, NonScoring: true, Options: input.Options, Routes: []Route{}, Hints: []Hint{}, Failures: []string{}, Limitations: []string{"Discovery is non-scoring and cannot reduce the planned scoring denominator.", "Observe posture follows same-origin GET links and naturally emitted GraphQL queries only. GraphQL mutations and introspection require separate explicit flags at a confirmed higher posture.", "Higher-posture clicks require exact operator selectors and remain bounded by the egress gateway.", "State identity combines URL, a privacy-preserving DOM structure digest, and interactable-element structure.", "GraphQL documents and variables are not persisted; only operation metadata and a document digest are retained.", "XHR and fetch auth_required indicates whether request authentication material was present; response-based requirement inference and transport outcomes remain unavailable.", "Defense hints are evidence-backed candidates, not detector facts."}}
+	if input.Options.Authenticated {
+		doc.Limitations = append(doc.Limitations, "A sanitized recorder established an ephemeral authenticated browser session before crawling. The profile and cookies are destroyed with the worker.")
+	}
 	if len(input.SuppliedRoutes) > input.Options.MaxRoutes {
 		return Document{}, fmt.Errorf("supplied route count %d exceeds max-routes %d", len(input.SuppliedRoutes), input.Options.MaxRoutes)
 	}
@@ -238,6 +261,30 @@ func Crawl(parent context.Context, input Input) (Document, error) {
 	}
 	if _, err := chromedp.Call(browser, network.SetExtraHTTPHeaders, network.SetExtraHTTPHeadersParams{Headers: network.Headers{"X-BotRange-Cell": input.CellID}}); err != nil {
 		return Document{}, err
+	}
+	if input.Options.Authenticated {
+		recordingData, err := os.ReadFile(input.AuthRecording)
+		if err != nil {
+			return Document{}, fmt.Errorf("read authenticated discovery recording: %w", err)
+		}
+		digest := sha256.Sum256(recordingData)
+		if hex.EncodeToString(digest[:]) != input.Options.AuthSHA256 {
+			return Document{}, errors.New("authenticated discovery recording digest changed after validation")
+		}
+		recording, validation, err := authflow.Read(input.AuthRecording, input.OutputOrigin)
+		if err != nil {
+			return Document{}, err
+		}
+		if validation.NeedsMFA {
+			return Document{}, errors.New("authenticated discovery cannot continue through interactive MFA without a user UI channel")
+		}
+		authResult, err := authflow.ReplayInBrowser(browser, recording, authflow.Input{PublicOrigin: input.OutputOrigin, InternalOrigin: input.TargetURL, CellID: input.CellID, SuccessSelector: input.AuthSelector})
+		if err != nil {
+			return Document{}, fmt.Errorf("establish authenticated discovery session: %w", err)
+		}
+		if !authResult.Authenticated || authResult.CookiesPersisted {
+			return Document{}, errors.New("authenticated discovery replay returned an invalid session result")
+		}
 	}
 	collector := &networkCollector{base: base, options: input.Options, include: include, exclude: exclude, routes: []Route{}, failures: []string{}}
 	if err := chromedp.Listen(browser, func(event any) {
@@ -466,6 +513,7 @@ func (c *networkCollector) inspect(paused *fetch.EventRequestPaused) (Route, boo
 		DiscoveredVia: []string{strings.ToLower(string(paused.ResourceType)) + " request metadata"},
 		Parameters:    parameters,
 		Operations:    []GraphQLOperation{},
+		RequestState:  "sent",
 	}
 	if isGraphQL {
 		route.EndpointType = "graphql"
@@ -495,6 +543,8 @@ func (c *networkCollector) inspect(paused *fetch.EventRequestPaused) (Route, boo
 			}
 		}
 		if blocked {
+			route.RequestState = "blocked"
+			route.Reason = strings.Join(reasons, "; ")
 			for index := range operations {
 				if operations[index].RequestState == "sent" {
 					operations[index].RequestState = "blocked"
@@ -508,11 +558,20 @@ func (c *networkCollector) inspect(paused *fetch.EventRequestPaused) (Route, boo
 				reasons = append(reasons, "GraphQL operation metadata was unavailable, so a non-idempotent request was blocked")
 			}
 		}
+		if blocked {
+			route.RequestState = "blocked"
+			route.Reason = strings.Join(reasons, "; ")
+		}
 		route.Operations = operations
 		return route, true, blocked, strings.Join(reasons, "; ")
 	}
 	if method != "GET" && method != "HEAD" && method != "OPTIONS" {
-		return Route{}, false, true, "non-idempotent non-GraphQL XHR or fetch request blocked"
+		if c.options.Authenticated && c.options.AuthWrites && route.AuthRequired {
+			return route, true, false, ""
+		}
+		route.RequestState = "blocked"
+		route.Reason = "non-idempotent non-GraphQL XHR or fetch request blocked; authenticated writes require explicit --authenticated-write-discovery at a confirmed higher posture"
+		return route, true, true, route.Reason
 	}
 	return route, true, false, ""
 }
@@ -857,6 +916,9 @@ func validateSuppliedRoute(route Route) error {
 	if len(route.Operations) > maxGraphQLOperations {
 		return fmt.Errorf("GraphQL route %s exceeds %d operations", route.Path, maxGraphQLOperations)
 	}
+	if !slices.Contains([]string{"", "sent", "blocked"}, route.RequestState) || route.RequestState == "blocked" && route.Reason == "" {
+		return fmt.Errorf("supplied route %s has invalid request state metadata", route.Path)
+	}
 	for _, operation := range route.Operations {
 		if !slices.Contains([]string{"query", "mutation", "subscription", "unknown"}, operation.Type) || !slices.Contains([]string{"sent", "blocked"}, operation.RequestState) {
 			return fmt.Errorf("GraphQL route %s has invalid operation metadata", route.Path)
@@ -891,6 +953,9 @@ func mergeRoutes(routes []Route) []Route {
 			}
 			if previous.Provenance != route.Provenance && route.Provenance != "" {
 				previous.Provenance = strings.TrimPrefix(previous.Provenance+"; "+route.Provenance, "; ")
+			}
+			if route.RequestState == "sent" || previous.RequestState == "" {
+				previous.RequestState, previous.Reason = route.RequestState, route.Reason
 			}
 			byKey[key] = previous
 		} else {
@@ -1023,7 +1088,7 @@ func selectorDefinitions() []selectorDefinition {
 		{"synthetic-contact-form", writePath("/contact")},
 		{"synthetic-challenge", writePath("/challenge")},
 		{"authenticated-write-endpoints", func(route Route) bool {
-			if !route.AuthRequired || !slices.Contains([]string{"POST", "PUT", "PATCH", "DELETE"}, route.Method) {
+			if !route.AuthRequired || route.RequestState == "blocked" || !slices.Contains([]string{"POST", "PUT", "PATCH", "DELETE"}, route.Method) {
 				return false
 			}
 			if route.EndpointType != "graphql" {

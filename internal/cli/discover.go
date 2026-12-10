@@ -1,11 +1,14 @@
 package cli
 
 import (
+	"crypto/sha256"
 	"fmt"
+	"os"
 	"path/filepath"
 	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/webdecoy/botrange/internal/authflow"
 	"github.com/webdecoy/botrange/internal/config"
 	"github.com/webdecoy/botrange/internal/discovery"
 	"github.com/webdecoy/botrange/internal/model"
@@ -23,6 +26,8 @@ func newDiscover() *cobra.Command {
 	var suppliedOnly bool
 	var confirmation string
 	var graphQLWrites, graphQLInspect bool
+	var authRecording, authSelector string
+	var authenticatedWrites bool
 	cmd := &cobra.Command{
 		Use:   "discover",
 		Short: "Produce a bounded, non-scoring route map through the egress boundary",
@@ -43,6 +48,41 @@ func newDiscover() *cobra.Command {
 			}
 			if (graphQLWrites || graphQLInspect) && confirmation != cfg.Posture {
 				return fmt.Errorf("GraphQL write discovery or introspection at posture %s requires --confirm-escalate=%s", cfg.Posture, cfg.Posture)
+			}
+			authenticated := authRecording != "" || authSelector != ""
+			if authenticated && (authRecording == "" || authSelector == "") {
+				return fmt.Errorf("authenticated discovery requires --auth-recording and --auth-success-selector together")
+			}
+			if suppliedOnly && authenticated {
+				return fmt.Errorf("authenticated discovery cannot be combined with --supplied-only")
+			}
+			if authenticatedWrites && !authenticated {
+				return fmt.Errorf("--authenticated-write-discovery requires an authenticated recorder flow")
+			}
+			if authenticatedWrites && cfg.Posture == "observe" {
+				return fmt.Errorf("authenticated write discovery requires standard or aggressive posture")
+			}
+			if authenticatedWrites && confirmation != cfg.Posture {
+				return fmt.Errorf("authenticated write discovery at posture %s requires --confirm-escalate=%s", cfg.Posture, cfg.Posture)
+			}
+			authSHA256 := ""
+			if authenticated {
+				_, validation, err := authflow.Read(authRecording, cfg.Target.BaseURL)
+				if err != nil {
+					return fmt.Errorf("validate authenticated discovery recording: %w", err)
+				}
+				if validation.NeedsMFA {
+					return fmt.Errorf("authenticated discovery cannot continue through interactive MFA without a user UI channel; no traffic was sent")
+				}
+				if err := authflow.ValidateSuccessSelector(authSelector); err != nil {
+					return err
+				}
+				data, err := os.ReadFile(authRecording)
+				if err != nil {
+					return err
+				}
+				sum := sha256.Sum256(data)
+				authSHA256 = fmt.Sprintf("%x", sum[:])
 			}
 			suppliedRoutes := []discovery.Route{}
 			for _, path := range routeMapPaths {
@@ -81,7 +121,10 @@ func newDiscover() *cobra.Command {
 				Posture:        cfg.Posture,
 				GraphQLWrites:  graphQLWrites,
 				GraphQLInspect: graphQLInspect,
-			}, suppliedRoutes, suppliedOnly)
+				Authenticated:  authenticated,
+				AuthSHA256:     authSHA256,
+				AuthWrites:     authenticatedWrites,
+			}, suppliedRoutes, suppliedOnly, authRecording, authSelector)
 			if err != nil {
 				return err
 			}
@@ -101,6 +144,9 @@ func newDiscover() *cobra.Command {
 	cmd.Flags().StringVar(&confirmation, "confirm-escalate", "", "confirm configured posture when click actions are allowlisted")
 	cmd.Flags().BoolVar(&graphQLWrites, "graphql-write-discovery", false, "allow naturally emitted GraphQL mutations or subscriptions at a confirmed higher posture")
 	cmd.Flags().BoolVar(&graphQLInspect, "graphql-introspection", false, "allow naturally emitted GraphQL introspection at a confirmed higher posture")
+	cmd.Flags().StringVar(&authRecording, "auth-recording", "", "sanitized Chrome Recorder flow used to establish one ephemeral discovery session")
+	cmd.Flags().StringVar(&authSelector, "auth-success-selector", "", "CSS selector proving the recorder established an authenticated session")
+	cmd.Flags().BoolVar(&authenticatedWrites, "authenticated-write-discovery", false, "allow authenticated non-idempotent XHR or fetch at a confirmed higher posture")
 	cmd.Flags().StringArrayVar(&routeMapPaths, "route-map", nil, "local discovery.v1 route-map input, repeatable")
 	cmd.Flags().StringArrayVar(&openAPIPaths, "openapi", nil, "local OpenAPI 3 input, repeatable")
 	cmd.Flags().BoolVar(&suppliedOnly, "supplied-only", false, "replace browser discovery with supplied inputs")
