@@ -1132,6 +1132,51 @@ remaining scoped containers and worker networks=0
 
 The index is a local projection, not a telemetry database. It stores aggregate coverage, environment identities, artifact-relative paths and exact hashes, but no URL, request, response, header, body, cookie, token, detector signal, screenshot or decrypted evidence. The JSONL stream records one bounded cell summary plus one run summary and is hashed into the signed manifest. Transactional upserts, strict run-directory paths, symlink rejection and bounded artifact hashing are tested. Retention reconciles rows whose strict run directory was removed. Full runs and finding replays both write the event stream and index. The detailed file artifacts remain authoritative.
 
+Final committed-source local checkpoint:
+
+```text
+source commit=5f66f80
+worker image=sha256:f273c530a5a2f09b5faebf7ede00220cf9e232a76cf431a663c31482743272af
+worker image size=1,520,022,483 bytes
+run_id=20261210T203740Z-5e95f138fd5d
+plan_id=5e95f138fd5d9f62c1d42883114e66fe5187ebdba7c184d7c84ce553196b391b
+elapsed=38.580 seconds
+OAT-018 R0 attack plus six automated baseline strata
+7/7 observed, unavailable=0, invalid_run=0, errors=0
+initial and final target digest=d849db38041effd2d49e4d7300114a7f7214b65659738c733b69d54b94f6dbb1
+manifest SHA-256=0700f79159b235268ef9360997b270dd9d42193190bac6c88a7c8775db46aa60
+report SHA-256=9ce15671c73000bee5c6def4a19c85eec743ff25648b8b122bb449f5bfa052ab
+event SHA-256=6d99ee3c420e2a69a923024f54a527b694b925002aee361a827c9b846880a715
+manifest.v1, report.v1, eight run-event.v1, seven finding.v1 and seven encrypted-evidence.v1 documents passed
+final manifest JWS valid
+leaderboard evidence hashes verified=25
+leaderboard submission and verification schemas passed
+publication_ready=false, every human gate=pending
+Parquet rows=7, bytes=8,344, SHA-256=bd084eedc8bdeb4a6c6313bfee380b32ee0783a748ad47aadc05757ab07c788c
+run-index row hashes equal the manifest, report and event files
+plan reconstruction preserved plan ID, cells and scenario hashes
+remaining scoped cell containers, gateways and worker networks=0
+
+go test -race ./...
+PASS
+go vet ./...
+PASS
+(cd tools/caddy && go test ./...)
+PASS
+(cd tools/quicprobe && go test ./...)
+PASS
+(cd reference-app && npm test)
+9 passed, 0 failed
+(cd sdk/python && .venv/bin/python -m unittest -v test_sdk.py)
+2 passed, 0 failed
+(cd sdk/typescript && npm run build && npm test)
+2 passed, 0 failed
+```
+
+The first combined SDK validation command used the nonexistent `sdk/python/tests` discovery directory under host Python 3.15 and stopped with `Start directory is not importable: 'tests'`. It sent no traffic and changed no source. The corrected repository-local virtual-environment command above ran the actual two Python SDK tests successfully, followed by both TypeScript SDK tests.
+
+The final traffic run used only the purpose-built loopback reference fixture. The one medium finding reports a real detector classification without mitigation; it is not a fabricated detector claim. The automated baseline and its limitations remain explicit. No external target, production service, credential list, real payment flow, package publication, deployment or release workflow was used.
+
 ## Licensing and history checkpoint
 
 - Git history is preserved, including original scaffold commits and local engineering checkpoint `b02c667`. Work remains on local branch `build/botrange-harness` with no push.
