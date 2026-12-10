@@ -47,8 +47,8 @@ func newReplay() *cobra.Command {
 		if cfg.Detector.Adapter != source.Detector.Adapter {
 			return errors.New("replay detector adapter must match the stored manifest")
 		}
-		if cell.Posture != "observe" && confirmation != cell.Posture {
-			return fmt.Errorf("replay posture %s requires --confirm-escalate=%s", cell.Posture, cell.Posture)
+		if err := requirePostureConfirmation(cmd.InOrStdin(), cmd.ErrOrStderr(), cell.Posture, confirmation, "replay"); err != nil {
+			return err
 		}
 		cfg.Posture, cfg.LabelMode = cell.Posture, cell.LabelMode
 		cfg.Selection.Scenarios = []string{cell.ScenarioID}

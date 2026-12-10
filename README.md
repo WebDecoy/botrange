@@ -23,11 +23,13 @@ bin/botrange run
 
 `init` creates `.botrange/config.yaml`, a local evidence-encryption key with mode `0600`, a manifest-signing key pair, and a separate Web Bot Auth fixture key pair. It starts the reference target in a restricted container with only the public agent JWKS mounted. `run` creates an internal worker network, starts a fail-closed egress gateway, and launches one restricted worker container per planned cell. The agent private key is mounted only into cells whose identity is `validly_signed`.
 
-The default `observe` posture runs OAT-011, OAT-018, and the legitimate baseline. OAT-008 is present in the fixed denominator but is explicitly skipped because login submission requires `standard` posture. Run the complete alpha matrix with explicit confirmation:
+The default `observe` posture runs OAT-011, OAT-018, and the legitimate baseline. OAT-008 is present in the fixed denominator but is explicitly skipped because login submission requires `standard` posture. In a local terminal, omitting `--confirm-escalate` produces a prompt that accepts only the exact posture name. Noninteractive and CI runs fail closed unless they provide the matching flag:
 
 ```sh
 bin/botrange run --posture standard --confirm-escalate standard
 ```
+
+The same confirmation rule applies to replay, authenticated replay, and active discovery. Read-only discovery at `observe` posture does not prompt.
 
 Stop and remove the local reference container and its network:
 
@@ -122,7 +124,7 @@ bin/botrange discover --openapi testdata/reference-openapi.json --supplied-only
 
 Local `discovery.v1` route maps and OpenAPI 3 files can replace or supplement the browser crawl. Repeatable `--include` and `--exclude` regexes, `--entry-point`, and the existing route and time limits are recorded in the artifact. Supplied OpenAPI server URLs and references are never fetched.
 
-The headed crawler identifies a state by exact URL, privacy-preserving DOM structure, and interactable-element structure, so explicit same-URL SPA transitions remain distinct. Observe posture rejects every click selector before traffic. Standard and aggressive posture accept only exact `--click-selector` entries as an action allowlist and require the matching `--confirm-escalate` value. A selector must identify exactly one enabled link, button, input, select, textarea, or button-role element. Explicit link and form destinations must remain on the exact target origin. The egress gateway still enforces scope and aggregate mutation budgets.
+The headed crawler identifies a state by exact URL, privacy-preserving DOM structure, and interactable-element structure, so explicit same-URL SPA transitions remain distinct. Observe posture rejects every click selector before traffic. Standard and aggressive posture accept only exact `--click-selector` entries as an action allowlist and require interactive confirmation or the matching `--confirm-escalate` value. A selector must identify exactly one enabled link, button, input, select, textarea, or button-role element. Explicit link and form destinations must remain on the exact target origin. The egress gateway still enforces scope and aggregate mutation budgets.
 
 Chromium XHR and fetch interception records the actual method and query-parameter names without retaining query values, request headers, GraphQL documents, or variables. GraphQL capture stores only operation type, a bounded operation name, request state, introspection state, and a document SHA-256 digest. Naturally emitted queries are permitted in observe posture. Mutations, subscriptions, and introspection fail closed unless their separate flags are supplied at standard or aggressive posture with the matching `--confirm-escalate` value:
 

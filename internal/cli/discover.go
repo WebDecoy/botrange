@@ -40,14 +40,8 @@ func newDiscover() *cobra.Command {
 			if len(clickSelectors) > 0 && cfg.Posture == "observe" {
 				return fmt.Errorf("click selectors require standard or aggressive posture")
 			}
-			if len(clickSelectors) > 0 && confirmation != cfg.Posture {
-				return fmt.Errorf("discovery clicks at posture %s require --confirm-escalate=%s", cfg.Posture, cfg.Posture)
-			}
 			if (graphQLWrites || graphQLInspect) && cfg.Posture == "observe" {
 				return fmt.Errorf("GraphQL write discovery and introspection require standard or aggressive posture")
-			}
-			if (graphQLWrites || graphQLInspect) && confirmation != cfg.Posture {
-				return fmt.Errorf("GraphQL write discovery or introspection at posture %s requires --confirm-escalate=%s", cfg.Posture, cfg.Posture)
 			}
 			authenticated := authRecording != "" || authSelector != ""
 			if authenticated && (authRecording == "" || authSelector == "") {
@@ -62,8 +56,10 @@ func newDiscover() *cobra.Command {
 			if authenticatedWrites && cfg.Posture == "observe" {
 				return fmt.Errorf("authenticated write discovery requires standard or aggressive posture")
 			}
-			if authenticatedWrites && confirmation != cfg.Posture {
-				return fmt.Errorf("authenticated write discovery at posture %s requires --confirm-escalate=%s", cfg.Posture, cfg.Posture)
+			if len(clickSelectors) > 0 || graphQLWrites || graphQLInspect || authenticatedWrites {
+				if err := requirePostureConfirmation(cmd.InOrStdin(), cmd.ErrOrStderr(), cfg.Posture, confirmation, "active discovery"); err != nil {
+					return err
+				}
 			}
 			authSHA256 := ""
 			if authenticated {

@@ -58,7 +58,7 @@ func newAuthValidate() *cobra.Command {
 }
 
 func newAuthReplay() *cobra.Command {
-	var configPath, successSelector string
+	var configPath, successSelector, confirmation string
 	var timeout int
 	var ci, interactiveMFA bool
 	cmd := &cobra.Command{Use: "replay <recording.json>", Short: "Establish and verify a session inside one isolated worker", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
@@ -78,6 +78,9 @@ func newAuthReplay() *cobra.Command {
 			if !interactiveMFA {
 				return fmt.Errorf("recording requires MFA; pass --interactive-mfa to authorize a one-time terminal prompt; no traffic was sent")
 			}
+		}
+		if err := requirePostureConfirmation(cmd.InOrStdin(), cmd.ErrOrStderr(), cfg.Posture, confirmation, "authentication replay"); err != nil {
+			return err
 		}
 		now := time.Now().UTC()
 		if cfg.Target.Mode == model.TargetExternal {
@@ -102,6 +105,7 @@ func newAuthReplay() *cobra.Command {
 	cmd.Flags().IntVar(&timeout, "timeout-seconds", 60, "bounded total replay timeout, 1..300")
 	cmd.Flags().BoolVar(&ci, "ci", false, "skip interactive MFA flows with an explicit reason")
 	cmd.Flags().BoolVar(&interactiveMFA, "interactive-mfa", false, "authorize one-time MFA input through the terminal without persistence")
+	cmd.Flags().StringVar(&confirmation, "confirm-escalate", "", "confirm standard or aggressive posture")
 	_ = cmd.MarkFlagRequired("success-selector")
 	return cmd
 }

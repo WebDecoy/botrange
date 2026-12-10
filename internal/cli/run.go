@@ -44,8 +44,8 @@ func newRun() *cobra.Command {
 				return err
 			}
 		}
-		if cfg.Posture != "observe" && confirmation != cfg.Posture {
-			return fmt.Errorf("posture %s requires --confirm-escalate=%s", cfg.Posture, cfg.Posture)
+		if err := requirePostureConfirmation(cmd.InOrStdin(), cmd.ErrOrStderr(), cfg.Posture, confirmation, "run"); err != nil {
+			return err
 		}
 		removed, err := retention.Purge(cfg.OutputDir, time.Now().Add(-time.Duration(cfg.Evidence.RetentionHours)*time.Hour))
 		if err != nil {

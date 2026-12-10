@@ -282,16 +282,23 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		if removeErr := os.Remove(cellKeyPath); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
 			output.Errors = append(output.Errors, fmt.Sprintf("cell %s secret cleanup failed: %v", cell.ID, removeErr))
 		}
+		containerFailure := ""
 		if runErr != nil {
-			output.Errors = append(output.Errors, fmt.Sprintf("cell %s container failed: %v: %s", cell.ID, runErr, strings.TrimSpace(data)))
+			containerFailure = fmt.Sprintf("cell %s container failed: %v: %s", cell.ID, runErr, strings.TrimSpace(data))
 		}
 		resultData, readErr := os.ReadFile(filepath.Join(cellDir, "result.json"))
 		if readErr != nil {
+			if containerFailure != "" {
+				output.Errors = append(output.Errors, containerFailure)
+			}
 			output.Errors = append(output.Errors, fmt.Sprintf("cell %s result unavailable: %v", cell.ID, readErr))
 			continue
 		}
 		var workerOutput worker.Output
 		if decodeErr := json.Unmarshal(resultData, &workerOutput); decodeErr != nil {
+			if containerFailure != "" {
+				output.Errors = append(output.Errors, containerFailure)
+			}
 			output.Errors = append(output.Errors, fmt.Sprintf("cell %s result invalid: %v", cell.ID, decodeErr))
 			continue
 		}
@@ -303,6 +310,8 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		output.Results = append(output.Results, workerOutput.Result)
 		if workerOutput.Error != "" {
 			output.Errors = append(output.Errors, fmt.Sprintf("cell %s: %s", cell.ID, workerOutput.Error))
+		} else if containerFailure != "" {
+			output.Errors = append(output.Errors, containerFailure)
 		}
 	}
 	if err := writeJSON(filepath.Join(runDir, "results.json"), output, 0o640); err != nil {
