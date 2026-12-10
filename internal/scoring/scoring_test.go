@@ -1,6 +1,8 @@
 package scoring
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/webdecoy/botrange/internal/model"
@@ -57,7 +59,7 @@ func TestOWASPEvidenceShowsFullCatalogWithoutComplianceClaim(t *testing.T) {
 		{Cell: cells[1], Verdict: model.Verdict{State: "not_applicable"}},
 	}
 	report := Score(model.Manifest{RunID: "r", PlanID: "p", Cells: cells}, results)
-	if len(report.OWASPEvidence) != 13 {
+	if len(report.OWASPEvidence) != 14 {
 		t.Fatalf("expected implemented OAT evidence catalog, got %+v", report.OWASPEvidence)
 	}
 	for _, candidate := range report.OWASPEvidence {
@@ -65,12 +67,24 @@ func TestOWASPEvidenceShowsFullCatalogWithoutComplianceClaim(t *testing.T) {
 			t.Fatalf("unselected OAT must remain untested: %+v", candidate)
 		}
 	}
-	view := report.OWASPEvidence[11]
+	var view OWASPEvidence
+	for _, candidate := range report.OWASPEvidence {
+		if candidate.OAT == "OAT-018" {
+			view = candidate
+		}
+	}
 	if view.State != "tested" || view.Planned != 2 || view.Observed != 1 || view.NotApplicable != 1 || view.Untested != 0 {
 		t.Fatalf("incorrect OAT-018 evidence view: %+v", view)
 	}
 	if view.Limitation == "" || len(view.APISecurityTop10) == 0 || len(view.RelatedReferences) == 0 {
 		t.Fatalf("missing references or limitation: %+v", view)
+	}
+}
+
+func TestSyntheticTrafficAdapterLimitationIsExplicit(t *testing.T) {
+	report := Score(model.Manifest{RunID: "r", PlanID: "p", Environment: model.Environment{AdditionalFacts: map[string]string{"traffic_adapter_fixture_only": "true"}}}, nil)
+	if !slices.ContainsFunc(report.Limitations, func(value string) bool { return strings.Contains(value, "does not evidence human CAPTCHA") }) {
+		t.Fatalf("synthetic challenge limitation missing: %+v", report.Limitations)
 	}
 }
 func TestWilsonRateAtMinimum(t *testing.T) {

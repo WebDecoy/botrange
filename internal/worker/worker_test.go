@@ -6,6 +6,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"io"
 	"log/slog"
 	"net"
@@ -20,8 +21,34 @@ import (
 	"github.com/webdecoy/botrange/internal/egress"
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/reference"
+	"github.com/webdecoy/botrange/internal/trafficadapter"
 	"github.com/webdecoy/botrange/internal/webbotauth"
 )
+
+type syntheticChallengeExecutor struct {
+	challengeID string
+	specs       []requestSpec
+}
+
+func (e *syntheticChallengeExecutor) Do(_ context.Context, spec requestSpec) model.HTTPObservation {
+	e.specs = append(e.specs, spec)
+	now := time.Now().UTC()
+	switch spec.Path {
+	case "/challenge/start":
+		return model.HTTPObservation{Method: spec.Method, ResponseStatus: http.StatusUnauthorized, ResponseHeaders: model.NewHeaders(map[string][]string{"X-BotRange-Challenge-ID": {e.challengeID}}), StartedAt: now, FinishedAt: now}
+	case "/challenge/verify":
+		status := http.StatusForbidden
+		if spec.Form.Get("challenge_id") == e.challengeID && spec.Form.Get("challenge_token") == trafficadapter.FixtureToken(e.challengeID) {
+			status = http.StatusOK
+		}
+		return model.HTTPObservation{Method: spec.Method, ResponseStatus: status, ResponseHeaders: model.NewHeaders(nil), StartedAt: now, FinishedAt: now}
+	default:
+		return model.HTTPObservation{Method: spec.Method, Error: "unexpected synthetic challenge path", StartedAt: now, FinishedAt: now}
+	}
+}
+
+func (*syntheticChallengeExecutor) Initial() []model.HTTPObservation { return nil }
+func (*syntheticChallengeExecutor) Close() error                     { return nil }
 
 func TestBlindHTTPRunnerDoesNotExposeGroundTruthOnTargetWire(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
@@ -239,5 +266,49 @@ func TestSyntheticAccountSetupReturnsToPostResetState(t *testing.T) {
 	}
 	if output.Result.Verdict.State != "observed" {
 		t.Fatalf("verdict=%+v", output.Result.Verdict)
+	}
+}
+
+func TestSyntheticChallengeUsesMemoryOnlyAdapterToken(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() { _ = trafficadapter.ServeFixtureListener(ctx, listener) }()
+	client, err := trafficadapter.NewClient(listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	declaration, err := client.Declaration(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	executor := &syntheticChallengeExecutor{challengeID: "0123456789abcdef0123456789abcdef"}
+	input := Input{
+		Cell:                  model.Cell{ID: "0123456789abcdef01234567"},
+		TrafficAdapterAddress: listener.Addr().String(),
+		TrafficAdapterName:    declaration.Name,
+		TrafficAdapterVersion: declaration.Version,
+	}
+	observations, err := executeSyntheticChallenge(ctx, executor, input, model.Step{Action: "solve-synthetic-challenge", Repeat: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(observations) != 2 || len(executor.specs) != 2 || executor.specs[1].Form.Get("challenge_token") == "" {
+		t.Fatalf("challenge was not solved through the adapter: observations=%+v specs=%+v", observations, executor.specs)
+	}
+	encoded, err := json.Marshal(observations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(encoded, []byte(trafficadapter.FixtureToken(executor.challengeID))) {
+		t.Fatal("challenge token leaked into durable observation shape")
+	}
+	input.TrafficAdapterVersion = "changed"
+	if _, err := executeSyntheticChallenge(ctx, executor, input, model.Step{Action: "solve-synthetic-challenge"}); err == nil || !strings.Contains(err.Error(), "identity changed") {
+		t.Fatalf("adapter identity change was accepted: %v", err)
 	}
 }

@@ -1,0 +1,39 @@
+syntax = "proto3";
+
+package botrange.trafficadapter.v1;
+
+option go_package = "github.com/webdecoy/botrange/sdk/go/trafficadapterv1;trafficadapterv1";
+
+import "google/protobuf/timestamp.proto";
+
+service TrafficAdapter {
+  rpc Declare(DeclarationRequest) returns (Declaration);
+  rpc Solve(SolveRequest) returns (SolveResponse);
+}
+
+message DeclarationRequest {}
+
+message Declaration {
+  string schema = 1;
+  string name = 2;
+  string version = 3;
+  repeated string capabilities = 4;
+  repeated string applicable_oat = 5;
+  bool human_operated = 6;
+  bool fixture_only = 7;
+}
+
+message SolveRequest {
+  string schema = 1;
+  string cell_id = 2;
+  string challenge_type = 3;
+  string challenge_id = 4;
+}
+
+message SolveResponse {
+  string schema = 1;
+  string state = 2;
+  string token = 3;
+  string reason = 4;
+  google.protobuf.Timestamp expires_at = 5;
+}

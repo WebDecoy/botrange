@@ -22,8 +22,8 @@ func TestCatalogIsValidAndRetainsAlphaScope(t *testing.T) {
 			}
 		}
 	}
-	if attackCount != 13 {
-		t.Fatalf("got %d attack scenarios, want 13 implemented alpha and v1 scenarios", attackCount)
+	if attackCount != 14 {
+		t.Fatalf("got %d attack scenarios, want 14 implemented alpha and v1 scenarios", attackCount)
 	}
 	for oat, found := range expected {
 		if !found {

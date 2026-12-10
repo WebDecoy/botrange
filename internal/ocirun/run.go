@@ -17,6 +17,7 @@ import (
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/modelaction"
 	"github.com/webdecoy/botrange/internal/scenario"
+	"github.com/webdecoy/botrange/internal/trafficadapter"
 	"github.com/webdecoy/botrange/internal/worker"
 )
 
@@ -121,6 +122,16 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 			return output, fmt.Errorf("wait for external adapter: %w", err)
 		}
 	}
+	if cfg.TrafficAdapter != nil && cfg.TrafficAdapter.Kind == "challenge-token-oci" {
+		trafficAdapterContainer := "botrange-traffic-adapter-" + suffix
+		workerContainers = append(workerContainers, trafficAdapterContainer)
+		if err := command(cfg.Isolation.OCICommand, restrictedTrafficAdapterArgs(trafficAdapterContainer, workerNetwork, cfg.TrafficAdapter.Image)...); err != nil {
+			return output, fmt.Errorf("start traffic adapter: %w", err)
+		}
+		if err := waitContainer(ctx, cfg.Isolation.OCICommand, trafficAdapterContainer); err != nil {
+			return output, fmt.Errorf("wait for traffic adapter: %w", err)
+		}
+	}
 	if err := os.MkdirAll(runDir, 0o750); err != nil {
 		return output, err
 	}
@@ -181,6 +192,11 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 			workerConfig.AgentIdentity.PrivateKeyFile = ""
 		}
 		input := worker.Input{Config: workerConfig, Cell: cell, Scenario: s, TargetURL: target.BaseURL, ProxyURL: "http://egress:8081", OutputDir: "/output/evidence", EvidenceKeyDerivation: evidence.CellKeyDerivation}
+		if cfg.TrafficAdapter != nil && cfg.TrafficAdapter.Kind == "challenge-token-oci" {
+			input.TrafficAdapterAddress = trafficadapter.IsolatedAddress
+			input.TrafficAdapterName = manifest.Environment.AdditionalFacts["traffic_adapter_name"]
+			input.TrafficAdapterVersion = manifest.Environment.AdditionalFacts["traffic_adapter_version"]
+		}
 		if cell.Controller == "model" {
 			if modelTrace.ScenarioID != cell.ScenarioID || modelTrace.Model != cfg.Model.Name {
 				return output, fmt.Errorf("model trace identity does not match cell %s", cell.ID)

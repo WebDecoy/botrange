@@ -199,6 +199,9 @@ func planState(cfg model.Config, scenario model.Scenario, bindingAvailable bool,
 	if postureRank[cfg.Posture] < postureRank[scenario.MinimumPosture] {
 		return "skipped", "run posture is below scenario minimum posture"
 	}
+	if slices.Contains(scenario.Capabilities, "challenge-token-adapter") && (cfg.TrafficAdapter == nil || cfg.TrafficAdapter.Kind != "challenge-token-oci") {
+		return "unavailable", "scenario requires a configured challenge-token-oci traffic adapter; no challenge result is fabricated"
+	}
 	if discoveryApplied && !bindingAvailable {
 		return "unavailable", bindingReason
 	}

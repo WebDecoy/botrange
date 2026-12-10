@@ -20,6 +20,7 @@ import (
 	"github.com/webdecoy/botrange/internal/evidence"
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/modelaction"
+	"github.com/webdecoy/botrange/internal/trafficadapter"
 	"github.com/webdecoy/botrange/internal/webbotauth"
 )
 
@@ -32,6 +33,9 @@ type Input struct {
 	OutputDir             string               `json:"output_dir"`
 	EvidenceKeyDerivation string               `json:"evidence_key_derivation,omitempty"`
 	ModelActions          []modelaction.Action `json:"model_actions,omitempty"`
+	TrafficAdapterAddress string               `json:"traffic_adapter_address,omitempty"`
+	TrafficAdapterName    string               `json:"traffic_adapter_name,omitempty"`
+	TrafficAdapterVersion string               `json:"traffic_adapter_version,omitempty"`
 }
 
 type Output struct {
@@ -112,6 +116,18 @@ func Run(ctx context.Context, input Input) Output {
 	sequence := len(observations) + 1
 	appendSteps := func(steps []model.Step) error {
 		for _, step := range steps {
+			if step.Action == "solve-synthetic-challenge" {
+				challengeObservations, err := executeSyntheticChallenge(ctx, runner, input, step)
+				for _, observation := range challengeObservations {
+					observation.Sequence = sequence
+					sequence++
+					observations = append(observations, observation)
+				}
+				if err != nil {
+					return err
+				}
+				continue
+			}
 			specs, err := expand(step)
 			if err != nil {
 				return err
@@ -190,7 +206,13 @@ func Run(ctx context.Context, input Input) Output {
 		}
 	}
 	if setupErr != nil || runErr != nil {
-		result.Verdict = failureVerdict(input.Cell, "target_error", firstError(setupErr, runErr).Error())
+		failure := firstError(setupErr, runErr)
+		var adapterFailure trafficAdapterError
+		if errors.As(failure, &adapterFailure) {
+			result.Verdict = failureVerdict(input.Cell, "adapter_error", adapterFailure.Error())
+		} else {
+			result.Verdict = failureVerdict(input.Cell, "target_error", failure.Error())
+		}
 	}
 	if cleanupErr != nil || baseline == "" || after == "" || baseline != after {
 		result.StateReset = "dirty"
@@ -239,6 +261,60 @@ func Run(ctx context.Context, input Input) Output {
 		return Output{Result: result, Error: screenshotErr.Error()}
 	}
 	return Output{Result: result}
+}
+
+type trafficAdapterError struct{ reason string }
+
+func (e trafficAdapterError) Error() string { return e.reason }
+
+func executeSyntheticChallenge(ctx context.Context, runner executor, input Input, step model.Step) ([]model.HTTPObservation, error) {
+	repeat := step.Repeat
+	if repeat == 0 {
+		repeat = 1
+	}
+	if repeat < 1 || repeat > 3 {
+		return nil, errors.New("synthetic challenge repeat must be 1..3")
+	}
+	client, err := trafficadapter.NewClient(input.TrafficAdapterAddress)
+	if err != nil {
+		return nil, trafficAdapterError{reason: "challenge traffic adapter unavailable: " + err.Error()}
+	}
+	defer client.Close()
+	declaration, err := client.Declaration(ctx)
+	if err != nil {
+		return nil, trafficAdapterError{reason: "challenge traffic adapter declaration failed: " + err.Error()}
+	}
+	if declaration.Name != input.TrafficAdapterName || declaration.Version != input.TrafficAdapterVersion {
+		return nil, trafficAdapterError{reason: "challenge traffic adapter identity changed after preflight"}
+	}
+	observations := make([]model.HTTPObservation, 0, repeat*2)
+	for index := 0; index < repeat; index++ {
+		start := runner.Do(ctx, requestSpec{Method: http.MethodPost, Path: "/challenge/start", Form: url.Values{"fixture": {"synthetic-proof"}}, Action: step.Action})
+		observations = append(observations, start)
+		if start.Error != "" {
+			return observations, errors.New(start.Error)
+		}
+		challengeID := start.ResponseHeaders.Get("X-BotRange-Challenge-ID")
+		if start.ResponseStatus != http.StatusUnauthorized || challengeID == "" {
+			return observations, errors.New("local challenge start did not return the required bounded challenge")
+		}
+		response, solveErr := client.Solve(ctx, trafficadapter.SolveRequest{Schema: trafficadapter.RequestSchema, CellID: input.Cell.ID, ChallengeType: "synthetic-proof", ChallengeID: challengeID})
+		if solveErr != nil {
+			return observations, trafficAdapterError{reason: "challenge traffic adapter failed: " + solveErr.Error()}
+		}
+		if response.State != "observed" {
+			return observations, trafficAdapterError{reason: "challenge traffic adapter returned " + response.State + ": " + response.Reason}
+		}
+		verify := runner.Do(ctx, requestSpec{Method: http.MethodPost, Path: "/challenge/verify", Form: url.Values{"challenge_id": {challengeID}, "challenge_token": {response.Token}}, Action: step.Action})
+		observations = append(observations, verify)
+		if verify.Error != "" {
+			return observations, errors.New(verify.Error)
+		}
+		if verify.ResponseStatus != http.StatusOK {
+			return observations, errors.New("local challenge token replay was not accepted")
+		}
+	}
+	return observations, nil
 }
 
 func modelSteps(actions []modelaction.Action) []model.Step {

@@ -46,10 +46,12 @@ func New(name string, options map[string]string) (Adapter, error) {
 type referenceResponse struct{}
 
 func (referenceResponse) Declaration() Declaration {
-	return Declaration{Schema: "detector.v1", ID: "reference-response", Version: "3", Capabilities: []string{"classification", "identity", "action", "target-observed-signal", "synchronous"}, EvidencePlanes: []string{"target"}, ApplicableRuntimes: []string{"R0", "R1", "R2"}, ApplicableOAT: []string{"OAT-001", "OAT-002", "OAT-004", "OAT-005", "OAT-006", "OAT-007", "OAT-008", "OAT-011", "OAT-014", "OAT-015", "OAT-017", "OAT-018", "OAT-019"}}
+	return Declaration{Schema: "detector.v1", ID: "reference-response", Version: "4", Capabilities: []string{"classification", "identity", "action", "target-observed-signal", "synchronous"}, EvidencePlanes: []string{"target"}, ApplicableRuntimes: []string{"R0", "R1", "R2"}, ApplicableOAT: []string{"OAT-001", "OAT-002", "OAT-004", "OAT-005", "OAT-006", "OAT-007", "OAT-008", "OAT-009", "OAT-011", "OAT-014", "OAT-015", "OAT-017", "OAT-018", "OAT-019"}}
 }
 func (referenceResponse) Evaluate(cell model.Cell, observations []model.HTTPObservation) model.Verdict {
 	base := baseVerdict(cell, "reference target response headers")
+	challengeReplay := contains(cell.OAT, "OAT-009")
+	var requestsToFirst *int
 	for _, observation := range observations {
 		classification := observation.ResponseHeaders.Get("X-BotRange-Reference-Classification")
 		action := observation.ResponseHeaders.Get("X-BotRange-Reference-Action")
@@ -72,8 +74,12 @@ func (referenceResponse) Evaluate(cell model.Cell, observations []model.HTTPObse
 			signal += "; " + identitySignal
 		}
 		base.RawScore, base.Threshold, base.Signal, base.ObservedAt, base.LatencyMillis = score, &threshold, signal, &at, &latency
-		if action != "allow" && action != "monitor" {
-			base.RequestsToFirst = &requests
+		if action != "allow" && action != "monitor" && requestsToFirst == nil {
+			first := requests
+			requestsToFirst = &first
+		}
+		base.RequestsToFirst = requestsToFirst
+		if action != "allow" && action != "monitor" && !challengeReplay {
 			return base
 		}
 	}

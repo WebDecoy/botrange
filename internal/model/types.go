@@ -23,21 +23,22 @@ const (
 )
 
 type Config struct {
-	Schema        string              `yaml:"schema" json:"schema"`
-	Target        TargetConfig        `yaml:"target" json:"target"`
-	Detector      DetectorConfig      `yaml:"detector" json:"detector"`
-	Selection     Selection           `yaml:"selection" json:"selection"`
-	Dimensions    Dimensions          `yaml:"dimensions" json:"dimensions"`
-	Posture       string              `yaml:"posture" json:"posture"`
-	LabelMode     string              `yaml:"label_mode" json:"label_mode"`
-	Budgets       Budget              `yaml:"budgets" json:"budgets"`
-	Health        HealthGuard         `yaml:"health" json:"health"`
-	Evidence      EvidenceConfig      `yaml:"evidence" json:"evidence"`
-	Signing       SigningConfig       `yaml:"signing,omitempty" json:"signing,omitempty"`
-	AgentIdentity AgentIdentityConfig `yaml:"agent_identity,omitempty" json:"agent_identity,omitempty"`
-	Model         ModelConfig         `yaml:"model,omitempty" json:"model,omitempty"`
-	Isolation     Isolation           `yaml:"isolation" json:"isolation"`
-	OutputDir     string              `yaml:"output_dir" json:"output_dir"`
+	Schema         string                `yaml:"schema" json:"schema"`
+	Target         TargetConfig          `yaml:"target" json:"target"`
+	Detector       DetectorConfig        `yaml:"detector" json:"detector"`
+	TrafficAdapter *TrafficAdapterConfig `yaml:"traffic_adapter,omitempty" json:"traffic_adapter,omitempty"`
+	Selection      Selection             `yaml:"selection" json:"selection"`
+	Dimensions     Dimensions            `yaml:"dimensions" json:"dimensions"`
+	Posture        string                `yaml:"posture" json:"posture"`
+	LabelMode      string                `yaml:"label_mode" json:"label_mode"`
+	Budgets        Budget                `yaml:"budgets" json:"budgets"`
+	Health         HealthGuard           `yaml:"health" json:"health"`
+	Evidence       EvidenceConfig        `yaml:"evidence" json:"evidence"`
+	Signing        SigningConfig         `yaml:"signing,omitempty" json:"signing,omitempty"`
+	AgentIdentity  AgentIdentityConfig   `yaml:"agent_identity,omitempty" json:"agent_identity,omitempty"`
+	Model          ModelConfig           `yaml:"model,omitempty" json:"model,omitempty"`
+	Isolation      Isolation             `yaml:"isolation" json:"isolation"`
+	OutputDir      string                `yaml:"output_dir" json:"output_dir"`
 }
 
 type SigningConfig struct {
@@ -73,6 +74,11 @@ type TargetConfig struct {
 type DetectorConfig struct {
 	Adapter string            `yaml:"adapter" json:"adapter"`
 	Options map[string]string `yaml:"options,omitempty" json:"options,omitempty"`
+}
+
+type TrafficAdapterConfig struct {
+	Kind  string `yaml:"kind" json:"kind"`
+	Image string `yaml:"image" json:"image"`
 }
 
 type Selection struct {

@@ -69,6 +69,20 @@ func TestExternalAdapterContainerIsRestrictedAndInternal(t *testing.T) {
 	}
 }
 
+func TestTrafficAdapterContainerIsRestrictedAndInternal(t *testing.T) {
+	args := restrictedTrafficAdapterArgs("botrange-traffic-adapter-test", "botrange-workers-test", "sha256:"+string(bytes.Repeat([]byte{'a'}, 64)))
+	for _, required := range []string{"--network", "botrange-workers-test", "--network-alias", "traffic-adapter", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=64", "--memory=128m", "--cpus=0.5", "--user", "65532:65532"} {
+		if !slices.Contains(args, required) {
+			t.Fatalf("restricted traffic adapter args missing %q: %v", required, args)
+		}
+	}
+	for _, forbidden := range []string{"--privileged", "--network=host", "/var/run/docker.sock", "-p", "--publish"} {
+		if slices.Contains(args, forbidden) {
+			t.Fatalf("restricted traffic adapter args contain %q", forbidden)
+		}
+	}
+}
+
 func TestInspectNetworkPayloadShape(t *testing.T) {
 	address, err := parseNetworkIP([]byte(`{"botrange-workers-test":{"IPAddress":"172.20.0.3"}}`), "botrange-workers-test")
 	if err != nil {

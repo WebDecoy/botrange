@@ -34,6 +34,30 @@ func TestReferenceAdapterUsesTargetObservedEvidence(t *testing.T) {
 	}
 }
 
+func TestReferenceAdapterReportsAcceptedChallengeReplayFinalOutcome(t *testing.T) {
+	now := time.Now().UTC()
+	value, _ := New("reference-response", nil)
+	challengeHeaders := model.NewHeaders(map[string][]string{
+		"X-BotRange-Reference-Classification": {"automation"},
+		"X-BotRange-Reference-Action":         {"challenge"},
+		"X-BotRange-Reference-Signal":         {"synthetic-challenge-issued"},
+		"X-BotRange-Reference-Score":          {"0.99"},
+	})
+	acceptedHeaders := model.NewHeaders(map[string][]string{
+		"X-BotRange-Reference-Classification": {"automation"},
+		"X-BotRange-Reference-Action":         {"monitor"},
+		"X-BotRange-Reference-Signal":         {"synthetic-challenge-token-replayed"},
+		"X-BotRange-Reference-Score":          {"0.99"},
+	})
+	verdict := value.Evaluate(model.Cell{ID: "c", OAT: []string{"OAT-009"}}, []model.HTTPObservation{
+		{Sequence: 4, ResponseHeaders: challengeHeaders, StartedAt: now.Add(-2 * time.Millisecond), FinishedAt: now.Add(-time.Millisecond)},
+		{Sequence: 5, ResponseHeaders: acceptedHeaders, StartedAt: now.Add(-time.Millisecond), FinishedAt: now},
+	})
+	if verdict.Action != "monitor" || verdict.Signal != "synthetic-challenge-token-replayed" || verdict.RequestsToFirst == nil || *verdict.RequestsToFirst != 4 {
+		t.Fatalf("challenge replay outcome was not preserved: %+v", verdict)
+	}
+}
+
 func TestReferenceAdapterKeepsIdentitySeparateFromPolicy(t *testing.T) {
 	value, _ := New("reference-response", nil)
 	now := time.Now()

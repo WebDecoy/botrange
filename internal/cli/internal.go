@@ -23,13 +23,47 @@ import (
 	"github.com/webdecoy/botrange/internal/egress"
 	"github.com/webdecoy/botrange/internal/ocirun"
 	"github.com/webdecoy/botrange/internal/schemaio"
+	"github.com/webdecoy/botrange/internal/trafficadapter"
 	"github.com/webdecoy/botrange/internal/worker"
 )
 
 func newInternal() *cobra.Command {
 	root := &cobra.Command{Use: "internal", Hidden: true}
-	root.AddCommand(newInternalGateway(), newInternalWorker(), newInternalAdapterFixture(), newInternalAdapterDeclare(), newInternalDiscovery(), newInternalAuthReplay(), newInternalContainmentProbe(), newInternalUDPFixture(), newInternalResourceProbe(), newInternalBrowserDecompressionProbe(), newInternalValidateArtifact())
+	root.AddCommand(newInternalGateway(), newInternalWorker(), newInternalAdapterFixture(), newInternalAdapterDeclare(), newInternalChallengeAdapterFixture(), newInternalChallengeAdapterDeclare(), newInternalDiscovery(), newInternalAuthReplay(), newInternalContainmentProbe(), newInternalUDPFixture(), newInternalResourceProbe(), newInternalBrowserDecompressionProbe(), newInternalValidateArtifact())
 	return root
+}
+
+func newInternalChallengeAdapterDeclare() *cobra.Command {
+	var address, outputPath string
+	cmd := &cobra.Command{Use: "challenge-adapter-declare", Hidden: true, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		client, err := trafficadapter.NewClient(address)
+		if err != nil {
+			return err
+		}
+		defer client.Close()
+		declaration, err := client.Declaration(cmd.Context())
+		if err != nil {
+			return err
+		}
+		encoded, err := json.MarshalIndent(declaration, "", "  ")
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(outputPath, append(encoded, '\n'), 0o640)
+	}}
+	cmd.Flags().StringVar(&address, "address", trafficadapter.IsolatedAddress, "isolated challenge adapter gRPC address")
+	cmd.Flags().StringVar(&outputPath, "output", "", "declaration output path")
+	_ = cmd.MarkFlagRequired("output")
+	return cmd
+}
+
+func newInternalChallengeAdapterFixture() *cobra.Command {
+	var listen string
+	cmd := &cobra.Command{Use: "challenge-adapter-fixture", Hidden: true, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		return trafficadapter.ServeFixture(cmd.Context(), listen)
+	}}
+	cmd.Flags().StringVar(&listen, "listen", "0.0.0.0:8084", "local challenge fixture listen address")
+	return cmd
 }
 
 func newInternalAdapterDeclare() *cobra.Command {

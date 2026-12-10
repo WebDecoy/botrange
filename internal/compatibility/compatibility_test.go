@@ -4,7 +4,7 @@ import "testing"
 
 func TestCurrentWindowIsExplicitAndFailClosed(t *testing.T) {
 	doc := Current()
-	if doc.Schema != Schema || len(doc.Contracts) != 18 || len(doc.Limitations) == 0 {
+	if doc.Schema != Schema || len(doc.Contracts) != 20 || len(doc.Limitations) == 0 {
 		t.Fatalf("incomplete compatibility document: %+v", doc)
 	}
 	if err := Check("manifest", "manifest.v1", "read"); err != nil {

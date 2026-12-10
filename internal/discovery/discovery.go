@@ -1021,6 +1021,7 @@ func selectorDefinitions() []selectorDefinition {
 		{"synthetic-expedite-flow", writePath("/expedite")},
 		{"bounded-search", func(route Route) bool { return route.Method == "GET" && strings.HasPrefix(route.Path, "/search") }},
 		{"synthetic-contact-form", writePath("/contact")},
+		{"synthetic-challenge", writePath("/challenge")},
 		{"authenticated-write-endpoints", func(route Route) bool {
 			if !route.AuthRequired || !slices.Contains([]string{"POST", "PUT", "PATCH", "DELETE"}, route.Method) {
 				return false

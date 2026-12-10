@@ -120,6 +120,34 @@ func TestAttackOnlyPlanSerializesEmptyCorpusHashArray(t *testing.T) {
 	}
 }
 
+func TestChallengeScenarioRetainsUnavailableDenominatorWithoutAdapter(t *testing.T) {
+	all, _ := scenario.LoadCatalog()
+	selected, err := scenario.Select(all, []string{"oat-009-challenge-token-replay"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := testConfig()
+	cfg.Selection.Scenarios = []string{"oat-009-challenge-token-replay"}
+	cfg.Posture = "standard"
+	cfg.Dimensions.Runtimes = []string{"R0"}
+	cfg.Dimensions.Identities = []string{"undeclared"}
+	manifest, err := Build(cfg, selected, "test", time.Unix(100, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(manifest.Cells) != 1 || manifest.Cells[0].PlanState != "unavailable" || !strings.Contains(manifest.Cells[0].PlanReason, "no challenge result is fabricated") {
+		t.Fatalf("challenge denominator was not retained as unavailable: %+v", manifest.Cells)
+	}
+	cfg.TrafficAdapter = &model.TrafficAdapterConfig{Kind: "challenge-token-oci", Image: "sha256:" + strings.Repeat("a", 64)}
+	manifest, err = Build(cfg, selected, "test", time.Unix(100, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(manifest.Cells) != 1 || manifest.Cells[0].PlanState != "planned" {
+		t.Fatalf("configured challenge adapter did not enable the cell: %+v", manifest.Cells)
+	}
+}
+
 func TestDiscoveryBindingsAreDeterministicAndUnboundCellsRemainInDenominator(t *testing.T) {
 	all, _ := scenario.LoadCatalog()
 	selected, _ := scenario.Select(all, []string{"oat-011-catalog-scraping", "oat-018-footprinting"})

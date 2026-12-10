@@ -97,6 +97,14 @@ func Validate(cfg model.Config) error {
 			}
 		}
 	}
+	if cfg.TrafficAdapter != nil {
+		if cfg.TrafficAdapter.Kind != "challenge-token-oci" {
+			problems = append(problems, errors.New("traffic_adapter.kind must be challenge-token-oci"))
+		}
+		if !pinnedImagePattern.MatchString(cfg.TrafficAdapter.Image) {
+			problems = append(problems, errors.New("challenge-token-oci traffic adapter requires an image pinned by sha256 image ID or repository digest"))
+		}
+	}
 	if len(cfg.Selection.Scenarios) == 0 {
 		problems = append(problems, errors.New("selection.scenarios must not be empty"))
 	}

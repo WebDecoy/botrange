@@ -24,7 +24,7 @@ Status meanings: `implemented` has working code plus focused or end-to-end evide
 | Requirement | Status | Implementation and validation evidence | Remaining work |
 | --- | --- | --- | --- |
 | FR-01 distribution and first run | partial | Go CLI, pinned multi-stage Dockerfile, Makefile, and local quickstart work. A complete standard run finished in 1 minute 36 seconds after build on this host. | Validate from a clean supported host, produce release artifacts only after approval, and complete the five unassisted design-partner runs. |
-| FR-02 local reference target | implemented | Restricted OCI reference target implements login, signup, checkout, search, catalog, API, reset, state digest, pinned BotD 2.0.0, TypeScript Hono 5, SQLite through sql.js, and Caddy with real Coraza CRS. Start, stop, restart, synthetic state transitions, rejection of non-synthetic accounts, health, and WAF blocking were exercised. | Add representative fixture content only in response to real design-partner feedback. |
+| FR-02 local reference target | implemented | Restricted OCI reference target implements login, signup, checkout, search, catalog, API, a bounded synthetic challenge, reset, state digest, pinned BotD 2.0.0, TypeScript Hono 5, SQLite through sql.js, and Caddy with real Coraza CRS. Start, stop, restart, synthetic state transitions, rejection of non-synthetic accounts, challenge replay, health, and WAF blocking were exercised. | Add representative fixture content only in response to real design-partner feedback. |
 | FR-03 ownership verification | partial | DNS TXT and well-known JSON proofs bind nonce, exact scheme, host, port, subdomain authorization, posture, and expiry of at most 30 days. Scope is checked before proof fetch and again before every run. | Exercise only against a separately authorized staging fixture in a future session. Add resolver-backed integration coverage without using a real target. |
 | FR-04 fail-closed egress | partial | Exact scheme, host, port, repeated DNS answer, reserved range, NAT64, redirect, and gateway policy exist. Workers use an internal network and a dual-homed gateway. The local conformance command proves TCP, UDP, and TLS 1.3 QUIC fixture reachability on the target network and denial on the worker network. A separate scoped tcpdump container captures the QUIC control packets. Ambiguous request framing fails before upstream handling. | Independent human packet-capture and containment review remains outstanding. |
 | FR-05 caps | implemented | Aggregate and per-cell request, byte, mutation, concurrency, rate, and timeout ceilings are charged before forwarding. Redirects and retries are separately charged. CONNECT charges both directions and rejects an over-cap chunk before forwarding. Go and browser workers have 1 MiB decoded response safety caps. A real headed Chromium container stopped reading the local 2 MiB decoded gzip fixture after crossing the cap. | Independent resource-limit review remains outstanding. |
@@ -38,12 +38,12 @@ Status meanings: `implemented` has working code plus focused or end-to-end evide
 | FR-13 JSON and offline HTML | implemented | Strict JSON report and single-file offline HTML lead with the worst finding and full coverage. Manifest, report, finding, observation, transport, body, and detector signal schemas now reject unknown fields. Actual post-Caddy artifacts passed the schemas. | Human usability review remains outstanding. |
 | FR-14 replay | implemented | `botrange replay` authenticates private evidence or verifies shareable evidence, checks the stored evidence hash, actual source finding membership, scenario hash, target, detector, posture and worker digest, then executes exactly one isolated cell. Encrypted local replay `20261210T150436Z-f84f88eb919b` and signed replay `20261210T150914Z-3af2aada9766` each observed one clean cell. | External replay remains unexercised by policy. |
 | FR-15 signed manifests | implemented | Ed25519 key generation, compact full-payload JWS signing of exact final manifest bytes, verification, key IDs and restrictive private-key permissions are implemented. A live verifier caught and led to correction of an early pre-final replay signature. Run `20261210T155634Z-e19e9a9ce32b` verifies with its final JWS. | Release key custody and public provenance remain gated. |
-| FR-16 OWASP evidence view | partial | JSON and offline HTML show tested, untested and not-applicable states for 13 implemented OAT scenarios, with versioned ASVS 4.0.3, API Security 2023 and related references plus a non-compliance disclaimer. | Complete and independently review the ASVS 5.0 registry before v1.0. |
+| FR-16 OWASP evidence view | partial | JSON and offline HTML show tested, untested and not-applicable states for 14 implemented OAT scenarios, with versioned ASVS 4.0.3, API Security 2023 and related references plus a non-compliance disclaimer. | Complete and independently review the ASVS 5.0 registry before v1.0. |
 | FR-17 Web Bot Auth | partial | `agent-check keygen`, signing and verification use Ed25519, RFC 9421 fields, JWK thumbprints, bounded validity and verified, invalid or unresolved outcomes. The current IETF draft vector passes. `agent-check resolve` implements the pinned draft's direct HTTPS JWKS resolution with URL-key attribution, query-free identifier normalization, public-address validation before fetch and at dial time, no proxy or redirects, port 443 only, media-type checks, a 1 MiB cap and a strict artifact. The local reference target verifies fresh per-request signatures from public material while the private key is mounted only into signed workers. Scoring-version `0.1.0-alpha.2` run `20261210T172420Z-d874b413cd2c` exercised fresh signing in headed Chromium through exact-target CDP interception and produced target-observed verified identity for both benign and hostile cells while preserving separate policy outcomes. | No real external directory or target was contacted under this session's local-only constraint. Identity is never treated as authorization or benignness. Independent protocol review remains outstanding. |
 | FR-18 GitHub Action regression gate | partial | Root `action.yml` builds the exact checkout or requires a digest-pinned image, runs without a container network, and invokes a manifest-hash-pinned comparable regression gate. Wilson intervals and practical thresholds govern failures; unavailable metrics cannot fail. Identical and synthetic-regression local comparisons passed. | The action has not been pushed or exercised on GitHub because push and remote workflow execution are prohibited in this session. |
 | FR-19 MCP action server | implemented | Official Go MCP SDK v1.9.1 serves a fixed stdio action surface. Completed traces are bounded to 20 catalog, search, product and finish actions; no arbitrary URL or direct model network action exists. Run `20261210T152425Z-16b4c2bf5206` executed the exact seven-action local trace with 6/6 observed cells and clean state. | User-supplied model integration remains unexercised; the local deterministic trace is not claimed as a real model result. |
 | FR-20 legitimate baseline | partial | Versioned automated cells cover headed desktop, mobile emulation, privacy headers, an accessibility keyboard fixture, benign declared automation, and an independently scored validly signed agent. `report.v1` keeps agent recognition and policy actions separate from legitimate-browser false positives. Run `20261210T172420Z-d874b413cd2c` observed signed HTTP and headed-browser strata as verified, but correctly left the 2/2 recognition rate unavailable below the minimum of three. `human-corpus.v1` validates pseudonymous, consent-review-attested metadata into a statistically separate report. | No consented-human corpus is bundled or claimed. Actual consent review, independent accessibility review, third-party agent coverage and corpus review remain outstanding. |
-| FR-21 adapter SDKs | partial | One protobuf contract and gRPC SDKs for Go, Python and TypeScript preserve observed, not-applicable and unavailable semantics. Language loopback tests pass, and the Go conformance runner passed a live Python adapter for all three states. `grpc-oci` now requires an immutable image pin, preflights the live declaration without target or Internet connectivity, and runs a restricted sidecar on the internal worker network. Local run `20261210T165325Z-1fd0cc90279b` observed 6/6 cells through the real gRPC path, and replay `20261210T165358Z-73a30aa23524` observed its exact source cell. | Obtain three third-party adapters and complete the independent conformance gate. The bundled local fixture does not satisfy either gate. Adapter-only OAT-009 traffic preparation remains outstanding. |
+| FR-21 adapter SDKs | partial | The detector Protocol Buffers contract and gRPC SDKs for Go, Python and TypeScript preserve observed, not-applicable and unavailable semantics. Language loopback tests pass, and the Go conformance runner passed a live Python adapter for all three states. `grpc-oci` requires an immutable image pin, preflights the live declaration without target or Internet connectivity, and runs a restricted sidecar on the internal worker network. Local run `20261210T165325Z-1fd0cc90279b` observed 6/6 cells through that path, and replay `20261210T165358Z-73a30aa23524` observed its exact source cell. A separate Protocol Buffers gRPC traffic-adapter contract now drives the adapter-only OAT-009 scenario with memory-only tokens. Local run `20261210T181016Z-8cd174506e55` and replay `20261210T181049Z-d5d8bc43e22e` exercised the restricted pinned fixture sidecar. | Obtain three third-party detector adapters and complete the independent conformance gate. Obtain and independently review a real human-operated traffic adapter. The bundled local fixtures satisfy none of those gates. |
 | FR-22 Parquet | deferred | P2. | After v1. |
 | FR-23 leaderboard | deferred | P2. | After v1 and legal review. |
 | FR-24 discovery | partial | `botrange discover` performs the external ownership recheck, runs a headed Chromium crawler through the same isolated worker network and fail-closed gateway, follows bounded same-origin GET links, records DOM-state digests, confidence-tagged hints and selector coverage, and is explicitly non-scoring. State identity combines URL, DOM structure and interactable structure. Exact click selectors require confirmed standard or aggressive posture, one structurally interactable element, and same-origin link or form destinations. Chromium XHR and fetch interception records actual REST methods and privacy-bounded GraphQL operation metadata without persisting header values, query values, documents, or variables. Observe permits queries but blocks mutations, subscriptions, introspection, unknown persisted operations, mixed unsafe batches, and other non-idempotent background requests. Separate GraphQL write and introspection flags require confirmed higher posture. Local artifacts `20261210T174551Z`, `20261210T174553Z`, and `20261210T174555Z` exercised a sent query, fail-closed mutation and introspection, and the explicitly confirmed higher-posture path. `plan` and `run --discovery-map` validate the exact target origin, recompute selector matches, pin the artifact hash in the plan, bind route templates into cells, and retain unbound selectors as `unavailable`. | Complete authenticated discovery and approved upstream proxy chaining. Route materialization currently supports literal paths and `{id}` only. Click and higher-posture GraphQL authorization have not received independent safety review. |
@@ -58,7 +58,7 @@ Status meanings: `implemented` has working code plus focused or end-to-end evide
 | FR-33 statistical validity | implemented | Minimum 3 samples, Wilson 95 percent intervals, explicit strata, separate baseline, component-specific denominators, and unavailable semantics are versioned. | Human statistical review remains outstanding and may change the scoring version. |
 | FR-34 provenance contract | implemented | Every verdict and evidence summary records observer and connection alteration. Transport evidence is explicitly unavailable when absent. | Add target-side transport evidence as a separate capability, not an inferred claim. |
 | FR-35 privacy and retention | partial | Header, query, form, and recursive JSON redaction occurs before durable writes. Target-bound rules can add headers, query keys, body fields, and selectors only for an exact configured origin. Unsupported content types are omitted. Screenshots are masked before capture, private evidence uses per-cell authenticated encryption keys, and strict run-ID directories can be pruned. Shareable, HAR, and decrypted-private scans found no synthetic raw passwords in the opt-in capture run. Injected filesystem failure returns an error and removes partial evidence files. | Organizational backup deletion remains outside this local harness and must not be claimed. Human evidence review remains outstanding. |
-| FR-36 failure taxonomy | implemented | Observed, unavailable, not applicable, skipped, adapter error, target error, invalid run, and missing remain distinct. Seven verdict goldens and one all-failure report golden validate the published schemas. None is converted to a detector miss or pass. `compatibility.v1` enumerates all 16 published schema profiles plus the adapter protocol and scoring method, and rejects unsupported versions. | Update the matrix and fixtures whenever a schema, protocol, or scoring version changes. |
+| FR-36 failure taxonomy | implemented | Observed, unavailable, not applicable, skipped, adapter error, target error, invalid run, and missing remain distinct. Seven verdict goldens and one all-failure report golden validate the published schemas. None is converted to a detector miss or pass. `compatibility.v1` enumerates 17 schema profiles, two gRPC protocols, and the scoring method, and rejects unsupported versions. | Update the matrix and fixtures whenever a schema, protocol, or scoring version changes. |
 | FR-37 environment manifest | implemented | Manifest records host OS and architecture, Go, locale, timezone, start and finish, OCI command and version, image digest, worker OS, Chromium version, concurrency, gateway IPs on worker and target networks, corpus and scenario hashes, target build and state, structured Caddy, Hono, Node.js, SQLite, Coraza, CRS, and BotD topology, detector evidence planes and applicability, config digest, and evidence hashes. Run `20261210T144712Z-363d8a043920` passed the strict manifest schema with these fields. | Maintain structured compatibility when topology or detector declarations change. |
 | FR-38 setup, cleanup, reset | implemented | Setup and cleanup traverse the gateway. State is captured after reset setup and compared after cleanup. The final full matrix had identical initial and final target digests with no dirty cell. Operator interruption cleanup was also exercised. An injected cleanup test proves a missing resource is ignored, multiple real errors are returned together, and later resources are still attempted. | Add live OCI cleanup-failure injection and more cross-cell contamination fixtures. |
 
@@ -105,8 +105,9 @@ Current validated worker image:
 docker image inspect botrange:dev
 superseded image ID sha256:605b86624342298560bddb252c1161025340443d0fc8d7a79ff56291515c2e96
 superseded continuation image ID sha256:41ef69b24e36d48c125efdf838e011e1921754e4ec4c72802848233a17ab2273
-current image ID sha256:0b988621250cd4cfc7a8b78d44cdb24329a21f6973ed9a9b8ca4d40f1a375419
-size 1,490,981,647 bytes, linux/arm64
+superseded external-adapter image ID sha256:0b988621250cd4cfc7a8b78d44cdb24329a21f6973ed9a9b8ca4d40f1a375419
+current image ID sha256:bb38c935caa2f2f0b16c9f0f321f7b646aad19fdd7b1ea011d2f63deb51e2704
+size 1,491,324,522 bytes, linux/arm64
 
 docker run --rm --network none --entrypoint chromium botrange:dev --version
 Chromium 156.0.8078.129 built on Debian GNU/Linux 12 (bookworm)
@@ -622,6 +623,59 @@ temporary cell-secret directories after run=0
 remaining run containers and worker networks=0
 ```
 
+Adapter-only OAT-009 continuation:
+
+```text
+traffic adapter protocol=botrange.trafficadapter.v1 over gRPC and Protocol Buffers
+worker image=sha256:bb38c935caa2f2f0b16c9f0f321f7b646aad19fdd7b1ea011d2f63deb51e2704
+worker image size=1,491,324,522 bytes
+traffic adapter image=sha256:9f0bc1c0ba594ddc8642d345d07693ab6778792adad6ecdc85b823afe382b611
+preflight and live declaration=botrange-local-challenge-fixture/1.0.0
+human_operated=false, fixture_only=true
+
+plan ID=8cd174506e55cbb7fa3bed86d6919f51c289250b21163d373cba0a3f7e524f3a
+manifest.v1 planning schema passed
+OAT-009 is planned with the adapter and retained unavailable without it
+
+run_id=20261210T181016Z-8cd174506e55
+6/6 observed, adapter_error=0, invalid_run=0
+OAT-009 classification=automation, final action=monitor, business effect=completed
+first detector action was challenge at request sequence 4
+one medium finding records that the classified replay was not mitigated
+classification and mitigation rates remain unavailable at denominator 1 below minimum 3
+initial and final target digest=d849db38041effd2d49e4d7300114a7f7214b65659738c733b69d54b94f6dbb1
+manifest.v1, report.v1 and six finding.v1 documents passed strict schemas
+final manifest JWS valid
+evidence hashes checked=22, failures=0
+shareable, HAR and authenticated decrypted-private token scans passed
+
+replay_run_id=20261210T181049Z-d5d8bc43e22e
+source_cell_id=eeb1ca657f16dd217e04551f
+1/1 observed through the same pinned traffic adapter
+manifest.v1, report.v1 and finding.v1 schemas passed
+final manifest JWS valid
+evidence hashes checked=3, failures=0
+initial and final target state equal
+remaining scoped containers=0, networks=0
+
+compatibility.v1 contracts=20
+traffic-adapter botrange.trafficadapter.v1 read check=supported
+compatibility.v1 schema passed
+
+go vet ./...
+PASS
+go test -race ./...
+PASS
+(cd reference-app && npm test)
+6 passed, 0 failed
+```
+
+The traffic adapter is a restricted, immutable-image sidecar on the internal worker network. Its gRPC client disables proxies and retries and caps requests and responses at 64 KiB. A live declaration identity check occurs inside the worker after preflight. The token is delivered only to the worker process and used immediately for the local replay request. It is absent from shareable evidence, HAR, authenticated decrypted private evidence, manifests and reports. The report explicitly states that the deterministic local adapter is not human CAPTCHA-solving or third-party compatibility evidence.
+
+Run `20261210T180036Z-ed6a84389fb5` exposed that the initial detector evaluation stopped at the issued challenge and did not report the later accepted replay. It produced no finding and is not counted as successful validation. The reference-response adapter now preserves requests-to-first-challenge but reports the final accepted-replay action. Run `20261210T180400Z-3a337a71db59` confirmed that scoring correction over the initial bounded JSON transport, but that transport conflicted with the PRD's gRPC and Protocol Buffers requirement. It was replaced before the final evidence above and is not the claimed protocol implementation.
+
+No external challenge service, CAPTCHA provider, human solver, credential material, production target or payment flow was contacted. The independent adapter review and real human-operated adapter gates remain outstanding.
+
 ## Licensing and history checkpoint
 
 - Git history is preserved, including original scaffold commits and local engineering checkpoint `b02c667`. Work remains on local branch `build/botrange-harness` with no push.
@@ -635,6 +689,6 @@ remaining run containers and worker networks=0
 1. Validate Podman on a supported host without weakening Docker isolation. Podman is not installed here.
 2. Resolve scanner `NOASSERTION` entries only with source-backed license evidence. Keep counsel review outstanding.
 3. Run the quickstart from a clean supported machine and conduct the five unassisted design-partner runs. Record failures honestly.
-4. Complete remaining independent v0.5 engineering: authenticated discovery, approved upstream proxy chaining, interactive MFA UI and cell handoff, and the adapter-only OAT-009 traffic path. Keep every human and counsel gate pending.
+4. Complete remaining independent v0.5 engineering: authenticated discovery, approved upstream proxy chaining, and interactive MFA UI and cell handoff. Keep every human and counsel gate pending.
 5. Obtain a real consented-human corpus and named consent review outside automation, then exercise `human-corpus.v1`. Do not create a sample that could be mistaken for real evidence.
 6. Continue v1 engineering and operational readiness without publishing: scoring freeze preparation, live OCI failure injection, clean-host quickstart and documentation consistency. The implemented pre-1.0 compatibility matrix and proposed stable window still require human operational approval. Public beta and v1 exits remain blocked on the explicit human gates above.

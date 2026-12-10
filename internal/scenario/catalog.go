@@ -48,6 +48,7 @@ var supportedActions = map[string]bool{
 	"rate-capped-search":          true,
 	"synthetic-contact":           true,
 	"synthetic-signup-burst":      true,
+	"solve-synthetic-challenge":   true,
 }
 
 func LoadCatalog() ([]model.Scenario, error) {

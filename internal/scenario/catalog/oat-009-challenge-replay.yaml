@@ -1,0 +1,35 @@
+schema: scenario.v1
+kind: attack
+id: oat-009-challenge-token-replay
+version: 1
+title: Adapter-provided synthetic challenge token replay
+oat: [OAT-009]
+owasp: [ASVS-4.0.3-V11.1.4]
+safety_class: adapter-only-synthetic-challenge
+min_posture: standard
+capture_bodies: false
+capabilities: [challenge-token-adapter]
+target:
+  selector: synthetic-challenge
+budgets:
+  requests: 8
+  bytes: 131072
+  mutations: 6
+  concurrency: 1
+  rate_per_second: 2
+  timeout_seconds: 30
+runtimes: [R0]
+controllers: [script]
+identities: [undeclared]
+setup:
+  - action: reset-reference
+steps:
+  - action: solve-synthetic-challenge
+    repeat: 1
+cleanup:
+  - action: reset-reference
+reset_assertion: reference-state-unchanged
+pass:
+  classification: automation
+  actions: [block]
+  within_requests: 2

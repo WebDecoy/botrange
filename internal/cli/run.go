@@ -102,6 +102,20 @@ func newRun() *cobra.Command {
 			m.Environment.AdditionalFacts["detector_adapter_name"] = declaration.ID
 			m.Environment.AdditionalFacts["detector_adapter_image_digest"] = imageDigest
 		}
+		if cfg.TrafficAdapter != nil && cfg.TrafficAdapter.Kind == "challenge-token-oci" {
+			declaration, imageDigest, probeErr := ocirun.ProbeTrafficAdapter(cmd.Context(), cfg.Isolation.OCICommand, cfg.Isolation.Image, cfg.TrafficAdapter.Image)
+			if probeErr != nil {
+				return fmt.Errorf("traffic adapter preflight: %w", probeErr)
+			}
+			if m.Environment.AdditionalFacts == nil {
+				m.Environment.AdditionalFacts = map[string]string{}
+			}
+			m.Environment.AdditionalFacts["traffic_adapter_name"] = declaration.Name
+			m.Environment.AdditionalFacts["traffic_adapter_version"] = declaration.Version
+			m.Environment.AdditionalFacts["traffic_adapter_image_digest"] = imageDigest
+			m.Environment.AdditionalFacts["traffic_adapter_human_operated"] = fmt.Sprintf("%t", declaration.HumanOperated)
+			m.Environment.AdditionalFacts["traffic_adapter_fixture_only"] = fmt.Sprintf("%t", declaration.FixtureOnly)
+		}
 		if cfg.Target.Mode == model.TargetExternal {
 			record, verifyErr := ownership.Verify(cmd.Context(), cfg.Target, cfg.Posture, now)
 			if verifyErr != nil {

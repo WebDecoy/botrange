@@ -4,7 +4,7 @@ The private alpha is validated on macOS arm64 with Go 1.27 and Docker 29. The so
 
 Docker is the only OCI runtime validated in the current implementation evidence. Podman compatibility is intended but unavailable until its containment suite passes.
 
-Schemas, the detector-adapter protocol, and scoring are versioned independently. Before 1.0, BotRange reads and writes only the exact versions in its active compatibility matrix. It performs no implicit schema upgrade or downgrade and never converts results between scoring versions. Reconstruction, replay, and run comparison apply their additional exact-pin checks.
+Schemas, the detector-adapter and traffic-adapter protocols, and scoring are versioned independently. Before 1.0, BotRange reads and writes only the exact versions in its active compatibility matrix. It performs no implicit schema upgrade or downgrade and never converts results between scoring versions. Reconstruction, replay, and run comparison apply their additional exact-pin checks.
 
 Inspect the machine-readable matrix or fail closed on a specific contract with:
 

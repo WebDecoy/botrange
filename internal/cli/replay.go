@@ -102,6 +102,25 @@ func newReplay() *cobra.Command {
 		} else {
 			manifest.Target.Build, manifest.Target.StateDigest, manifest.Target.Topology = observeReference(cfg.Target.BaseURL)
 		}
+		if cfg.TrafficAdapter != nil && cfg.TrafficAdapter.Kind == "challenge-token-oci" {
+			declaration, imageDigest, probeErr := ocirun.ProbeTrafficAdapter(cmd.Context(), cfg.Isolation.OCICommand, cfg.Isolation.Image, cfg.TrafficAdapter.Image)
+			if probeErr != nil {
+				return fmt.Errorf("traffic adapter replay preflight: %w", probeErr)
+			}
+			facts := map[string]string{
+				"traffic_adapter_name":           declaration.Name,
+				"traffic_adapter_version":        declaration.Version,
+				"traffic_adapter_image_digest":   imageDigest,
+				"traffic_adapter_human_operated": fmt.Sprintf("%t", declaration.HumanOperated),
+				"traffic_adapter_fixture_only":   fmt.Sprintf("%t", declaration.FixtureOnly),
+			}
+			for key, value := range facts {
+				if source.Environment.AdditionalFacts[key] != value {
+					return fmt.Errorf("traffic adapter replay provenance changed for %s", key)
+				}
+				manifest.Environment.AdditionalFacts[key] = value
+			}
+		}
 		if cfg.Detector.Adapter == "grpc-oci" {
 			decl, imageDigest, probeErr := ocirun.ProbeExternalAdapter(cmd.Context(), cfg.Isolation.OCICommand, cfg.Isolation.Image, cfg.Detector.Options["image"])
 			if probeErr != nil {

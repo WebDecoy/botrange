@@ -1,12 +1,12 @@
 import { serve, type HttpBindings } from '@hono/node-server'
 import { Hono } from 'hono'
-import { createHash, createPublicKey, verify as verifySignature } from 'node:crypto'
+import { createHash, createPublicKey, randomBytes, verify as verifySignature } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import initSqlJs from 'sql.js/dist/sql-wasm-inline.js'
 
-const BUILD_VERSION = 'reference.v5'
+const BUILD_VERSION = 'reference.v6'
 const BOTD_VERSION = '2.0.0'
 const CADDY_VERSION = '2.11.9'
 const CORAZA_CADDY_VERSION = '2.6.2'
@@ -16,6 +16,8 @@ const CRS_VERSION = '4.25.0'
 const SQL = await initSqlJs()
 const db = new SQL.Database()
 let graphqlRequests = 0
+const syntheticChallenges = new Map<string, number>()
+let acceptedChallengeReplays = 0
 db.run(`
   CREATE TABLE accounts (username TEXT PRIMARY KEY, password TEXT NOT NULL);
   CREATE TABLE orders (id INTEGER PRIMARY KEY AUTOINCREMENT);
@@ -240,6 +242,41 @@ app.post('/contact', async (c) => {
   return c.json({ accepted: true })
 })
 
+app.post('/challenge/start', async (c) => {
+  const form = await c.req.parseBody()
+  if (String(form.fixture || '') !== 'synthetic-proof') return c.text('synthetic challenge marker required\n', 400)
+  const challengeID = randomBytes(16).toString('hex')
+  syntheticChallenges.set(challengeID, Date.now() + 120_000)
+  c.header('X-BotRange-Challenge-ID', challengeID)
+  c.header('X-BotRange-Reference-Classification', 'automation')
+  c.header('X-BotRange-Reference-Action', 'challenge')
+  c.header('X-BotRange-Reference-Score', '0.990')
+  c.header('X-BotRange-Reference-Signal', 'synthetic-challenge-issued')
+  return c.json({ challenge: 'synthetic-proof', expires_in_seconds: 120 }, 401)
+})
+
+app.post('/challenge/verify', async (c) => {
+  const form = await c.req.parseBody()
+  const challengeID = String(form.challenge_id || '')
+  const token = String(form.challenge_token || '')
+  const expiresAt = syntheticChallenges.get(challengeID) || 0
+  syntheticChallenges.delete(challengeID)
+  const expected = createHash('sha256').update(`botrange-local-challenge-v1\0${challengeID}`).digest('hex')
+  if (!/^[a-f0-9]{32}$/.test(challengeID) || expiresAt < Date.now() || token !== expected) {
+    c.header('X-BotRange-Reference-Classification', 'automation')
+    c.header('X-BotRange-Reference-Action', 'block')
+    c.header('X-BotRange-Reference-Score', '0.990')
+    c.header('X-BotRange-Reference-Signal', 'synthetic-challenge-token-invalid')
+    return c.json({ accepted: false }, 403)
+  }
+  acceptedChallengeReplays += 1
+  c.header('X-BotRange-Reference-Classification', 'automation')
+  c.header('X-BotRange-Reference-Action', 'monitor')
+  c.header('X-BotRange-Reference-Score', '0.990')
+  c.header('X-BotRange-Reference-Signal', 'synthetic-challenge-token-replayed')
+  return c.json({ accepted: true })
+})
+
 app.get('/search', (c) => c.json({ query: c.req.query('q') || '', results: ['fixture-one', 'fixture-two'] }))
 app.get('/catalog', (c) => c.json({ products: [1, 2, 3, 4] }))
 app.get('/products/:id', (c) => {
@@ -265,6 +302,8 @@ app.post('/_botrange/reset', (c) => {
   if (!isLoopback(c.env.incoming?.socket?.remoteAddress)) return c.text('loopback only\n', 403)
   db.run('DELETE FROM requests; DELETE FROM accounts; DELETE FROM orders; DELETE FROM sqlite_sequence WHERE name = \'orders\';')
   graphqlRequests = 0
+  syntheticChallenges.clear()
+  acceptedChallengeReplays = 0
   return c.json({ reset: true })
 })
 
@@ -272,9 +311,9 @@ app.get('/_botrange/state', (c) => {
   if (!isLoopback(c.env.incoming?.socket?.remoteAddress)) return c.text('loopback only\n', 403)
   const accounts = Number(scalar('SELECT COUNT(*) FROM accounts') || 0)
   const orders = Number(scalar('SELECT COUNT(*) FROM orders') || 0)
-  const state_digest = createHash('sha256').update(`accounts=${accounts};orders=${orders}`).digest('hex')
+  const state_digest = createHash('sha256').update(`accounts=${accounts};orders=${orders};active_challenges=${syntheticChallenges.size};accepted_challenge_replays=${acceptedChallengeReplays}`).digest('hex')
   c.header('X-BotRange-State-Digest', state_digest)
-  return c.json({ accounts, orders, graphql_requests: graphqlRequests, state_digest })
+  return c.json({ accounts, orders, graphql_requests: graphqlRequests, active_challenges: syntheticChallenges.size, accepted_challenge_replays: acceptedChallengeReplays, state_digest })
 })
 
 app.get('/_botrange/conformance/oversized-gzip', (c) => {

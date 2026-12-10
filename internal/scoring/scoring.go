@@ -135,6 +135,9 @@ func Score(manifest model.Manifest, results []model.CellResult) Report {
 		byCell[result.Cell.ID] = result
 	}
 	report := Report{Schema: model.ReportSchema, RunID: manifest.RunID, PlanID: manifest.PlanID, GeneratedAt: time.Now().UTC(), ScoringVersion: model.ScoringVersion, Discovery: manifest.Discovery, Findings: []Finding{}, Limitations: []string{"The legitimate baseline is an automated fixture corpus, not a production-human false-positive estimate.", "Transport fingerprints are unavailable unless observed and supplied by the target or detector.", "This run does not include consented human traffic or external score publication. Manifest signature status is verified separately."}}
+	if manifest.Environment.AdditionalFacts["traffic_adapter_fixture_only"] == "true" {
+		report.Limitations = append(report.Limitations, "OAT-009 used a purpose-built synthetic challenge adapter. It does not evidence human CAPTCHA solving or third-party challenge-service compatibility.")
+	}
 	report.Coverage = coverage(manifest.Cells, byCell)
 	oatSet := map[string]bool{}
 	for _, cell := range manifest.Cells {
@@ -214,6 +217,7 @@ func buildOWASPEvidence(cells []model.Cell, results map[string]model.CellResult)
 		{"OAT-006", references{asvs: []string{"ASVS-4.0.3-V11.1.1", "ASVS-4.0.3-V11.1.2"}}},
 		{"OAT-007", references{asvs: []string{"ASVS-4.0.3-V2.2.1"}, api: []string{"API2:2023"}, related: []string{"WSTG-ATHN-03"}}},
 		{"OAT-008", references{asvs: []string{"ASVS-4.0.3-V2.2.1"}, api: []string{"API2:2023"}}},
+		{"OAT-009", references{asvs: []string{"ASVS-4.0.3-V11.1.4"}}},
 		{"OAT-011", references{asvs: []string{"ASVS-4.0.3-V11.1.4"}, api: []string{"API4:2023", "API6:2023"}}},
 		{"OAT-014", references{related: []string{"OWASP-CRS-913", "WSTG"}}},
 		{"OAT-015", references{api: []string{"API4:2023"}, related: []string{"LLM10:2025"}}},

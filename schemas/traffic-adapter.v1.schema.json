@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://botrange.dev/schemas/traffic-adapter.v1.schema.json",
+  "title": "BotRange traffic-adapter.v1 declaration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "name", "version", "capabilities", "applicable_oat", "human_operated", "fixture_only"],
+  "properties": {
+    "schema": {"const": "traffic-adapter.v1"},
+    "name": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"},
+    "version": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"},
+    "capabilities": {"type": "array", "minItems": 1, "maxItems": 16, "uniqueItems": true, "contains": {"const": "challenge-token"}, "items": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"}},
+    "applicable_oat": {"type": "array", "minItems": 1, "maxItems": 16, "uniqueItems": true, "contains": {"const": "OAT-009"}, "items": {"type": "string", "pattern": "^OAT-[0-9]{3}$"}},
+    "human_operated": {"type": "boolean"},
+    "fixture_only": {"type": "boolean"}
+  },
+  "allOf": [
+    {"if": {"properties": {"fixture_only": {"const": true}}}, "then": {"properties": {"human_operated": {"const": false}}}}
+  ]
+}

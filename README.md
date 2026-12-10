@@ -170,12 +170,16 @@ The versioned detector-adapter contract is [adapter.proto](proto/botrange/adapte
 
 Production runs can select `grpc-oci` with an adapter image pinned by immutable image ID or repository digest. BotRange validates the live declaration on a temporary internal-only network, then runs the adapter with a read-only root filesystem, dropped capabilities, fixed resource limits, and only the internal worker network. Workers send bounded response status, filtered response headers, and timestamps. Request headers, URLs, bodies, cookies, tokens, and secret-like response headers are not sent. See [the adapter SDK contract](sdk/README.md) for the container requirements.
 
+OAT-009 uses the separate versioned [traffic-adapter gRPC contract](proto/botrange/trafficadapter/v1/traffic_adapter.proto). The scenario remains `unavailable` unless `traffic_adapter.kind: challenge-token-oci` names an immutable image. The adapter runs on the internal worker network with the same restricted sidecar posture. Challenge tokens exist only in worker memory and are never added to observations or evidence. The bundled image recipe is a synthetic local fixture only. It does not represent a human CAPTCHA solver or third-party challenge-service compatibility.
+
 The pre-1.0 compatibility boundary is explicit and fail closed. Show the machine-readable matrix or check one schema, protocol, or scoring version without sending traffic:
 
 ```sh
 bin/botrange compatibility show
 bin/botrange compatibility check --contract detector-adapter \
   --version botrange.adapter.v1 --mode read
+bin/botrange compatibility check --contract traffic-adapter \
+  --version botrange.trafficadapter.v1 --mode read
 ```
 
 The proposed stable compatibility window in [SUPPORT.md](SUPPORT.md) is not active until its human operational gates are approved.
@@ -206,7 +210,7 @@ The proof binds the nonce, exact scheme, host, port, subdomain choice, maximum p
 - R0, R1, and headed Chromium R2 runners exist. The local Caddy target reports the HTTP protocol it observed for the egress-boundary connection. That value is explicitly not attributed to the worker. Worker TLS, HTTP/2/3 fingerprint, and JA4 evidence remain unavailable.
 - The default baseline is automated fixture traffic. It is not a production-human false-positive estimate. Human-corpus reporting support exists, but the actual consented corpus and its review remain outstanding.
 - Docker and the local Caddy topology are validated. Podman is not installed on the validation host and remains unvalidated.
-- Finding replay, signed manifests, bounded Web Bot Auth verification and directory resolution, signed HTTP-worker and headed-browser traffic, model traces, discovery, non-MFA recorder replay, release diff, regression gates, SARIF, ZAP, and three adapter SDKs are implemented and locally exercised. No real external Web Bot Auth directory or target was contacted. Interactive MFA, production-human collection, third-party adapters, and public scorecards remain unavailable or gated.
+- Finding replay, signed manifests, bounded Web Bot Auth verification and directory resolution, signed HTTP-worker and headed-browser traffic, model traces, discovery, non-MFA recorder replay, release diff, regression gates, SARIF, ZAP, three detector-adapter SDKs, and the synthetic OAT-009 traffic-adapter path are implemented and locally exercised. No real external Web Bot Auth directory or target was contacted. Interactive MFA, production-human collection, human-operated challenge solving, third-party adapters, and public scorecards remain unavailable or gated.
 - Counsel review, design-partner completion, independent conformance, statistical review, and public benchmark gates remain outstanding.
 
 See [implementation status](docs/implementation-status.md), [scoring](SCORING.md), [security policy](SECURITY.md), [acceptable use](ACCEPTABLE_USE.md), and [contribution requirements](CONTRIBUTING.md).

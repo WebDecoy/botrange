@@ -49,9 +49,11 @@ func Current() Document {
 			schema("report", "report.v1", "derived reports retain the source scoring version"),
 			schema("sarif-export", "sarif-2.1.0", "the local export profile is a strict subset of SARIF 2.1.0"),
 			schema("scenario", "scenario.v1", "scenario content versions are pinned separately in manifests"),
+			schema("traffic-adapter-declaration", "traffic-adapter.v1", "human-operated and fixture-only claims remain explicit and mutually exclusive"),
 			schema("verdict", "verdict.v1", "failure states are not converted"),
 			schema("zap-export", "zap-alerts.v1", "the local ZAP alert export profile is versioned independently"),
 			{Name: "detector-adapter", Kind: "protocol", Readable: []string{"botrange.adapter.v1"}, Writable: []string{"botrange.adapter.v1"}, Policy: "OCI images and declarations are pinned exactly per run"},
+			{Name: "traffic-adapter", Kind: "protocol", Readable: []string{"botrange.trafficadapter.v1"}, Writable: []string{"botrange.trafficadapter.v1"}, Policy: "challenge tokens remain memory-only and OCI images and declarations are pinned exactly per run"},
 			{Name: "scoring", Kind: "method", Readable: []string{"0.1.0-alpha.2"}, Writable: []string{"0.1.0-alpha.2"}, ExactForComparison: true, Policy: "results from different scoring versions are incompatible, never converted"},
 		},
 		Limitations: []string{
