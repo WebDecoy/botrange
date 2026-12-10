@@ -91,3 +91,32 @@ func TestOfflineHTMLShowsOWASPRegistryAndPendingReview(t *testing.T) {
 		}
 	}
 }
+
+func TestOfflineHTMLProminentlyShowsDimensionsCountsIntervalsAndMissingCoverage(t *testing.T) {
+	path := t.TempDir() + "/report.html"
+	rate := 2.0 / 3.0
+	condition := model.Condition{ID: "rotating", PacingMillis: 25, Concurrency: 2, NetworkClass: "direct", Fingerprint: "rotating"}
+	metric := scoring.Metric{State: "observed", Value: &rate, Numerator: 2, Denominator: 3, MinimumSamples: 3, Interval: &scoring.Interval{Lower: 0.208, Upper: 0.939, Method: "Wilson score", Confidence: 0.95}}
+	coverage := scoring.Coverage{Planned: 3, Executed: 2, Observed: 1, Unavailable: 1, Missing: 1}
+	value := scoring.Report{
+		RunID:              "r",
+		OAT:                []scoring.OATMetrics{{OAT: "OAT-011", Coverage: coverage, ClassificationRate: metric, MitigationRate: metric, BusinessEffects: map[string]int{"completed": 1}}},
+		AttackStrata:       []scoring.AttackStratumMetrics{{OAT: "OAT-011", ScenarioID: "catalog-read", ScenarioVersion: 1, Runtime: "R1", Controller: "model", Identity: "validly_signed", Condition: condition, Posture: "observe", LabelMode: "blind", Coverage: coverage, ClassificationRate: metric, MitigationRate: metric, BusinessEffects: map[string]int{"completed": 1}}},
+		CellMatrix:         []scoring.CellMatrixEntry{{CellID: "r1-unavailable", Kind: "attack", ScenarioID: "catalog-read", ScenarioVersion: 1, OAT: []string{"OAT-011"}, Runtime: "R1", Controller: "model", Identity: "validly_signed", Condition: condition, Posture: "observe", LabelMode: "blind", PlanState: "planned", Outcome: scoring.CellOutcome{State: "unavailable", Reason: "transport fixture unavailable", Classification: "unknown", Identity: "unresolved", Action: "unknown", BusinessEffect: "unobserved", StateReset: "unverified"}}},
+		LegitimateBaseline: scoring.BaselineMetrics{Limitation: "fixture only", FalsePositiveRate: scoring.Metric{State: "unavailable", Numerator: 0, Denominator: 1, MinimumSamples: 3, Reason: "denominator below published minimum sample count"}, ByStratum: map[string]scoring.Metric{}},
+		Findings:           []scoring.Finding{},
+	}
+	if err := WriteHTML(path, value); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	for _, expected := range []string{"Component metrics by OAT", "Attack metrics by complete dimension stratum", "Complete planned cell matrix", "R1", "model", "validly_signed", "rotating", "transport fixture unavailable", "observed: 2/3 = 0.667", "Wilson score 95% CI 0.208 to 0.939", "1 missing"} {
+		if !strings.Contains(text, expected) {
+			t.Fatalf("missing dimensional report evidence %q", expected)
+		}
+	}
+}

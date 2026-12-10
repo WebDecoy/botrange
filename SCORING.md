@@ -8,6 +8,8 @@ This file defines the scoring semantics used by the private alpha. Changes requi
 
 The primary unit is a planned cell: scenario version, OAT ID, runtime, controller, identity, condition, posture, and label mode. Repeated cells remain separate observations. Results are stratified by at least OAT ID, runtime, controller, identity, posture, corpus stratum, and evidence completeness.
 
+`report.v1.cell_matrix` contains every manifest cell in manifest order, including its complete dimensions, plan state, outcome state and reason, component outcomes, traffic counts, reset state and available provenance. `report.v1.attack_strata` groups attack cells only when OAT, scenario version, route selector, runtime, controller, identity, condition, posture and label mode are all equal. The per-OAT aggregate is secondary and does not replace either view.
+
 No unavailable, not-applicable, skipped, adapter-error, target-error, invalid-run, or missing cell enters a positive or negative metric denominator. Coverage reports every such cell separately against the fixed planned denominator. An observed cell can still lack one component. Unknown classification is excluded only from the classification denominator, and unknown action is excluded only from the mitigation denominator.
 
 ## Component metrics

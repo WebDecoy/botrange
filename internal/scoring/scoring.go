@@ -53,6 +53,64 @@ type OATMetrics struct {
 	MedianVerdictLatencyMillis *float64       `json:"median_verdict_latency_millis,omitempty"`
 	BusinessEffects            map[string]int `json:"business_effects"`
 }
+
+type CellOutcome struct {
+	State              string                 `json:"state"`
+	Reason             string                 `json:"reason,omitempty"`
+	Applicable         bool                   `json:"applicable"`
+	Classification     string                 `json:"classification"`
+	Identity           string                 `json:"identity"`
+	Action             string                 `json:"action"`
+	BusinessEffect     string                 `json:"business_effect"`
+	BusinessOutcome    *model.BusinessOutcome `json:"business_outcome,omitempty"`
+	Requests           int                    `json:"requests"`
+	Bytes              int64                  `json:"bytes"`
+	Mutations          int                    `json:"mutations"`
+	RequestsToVerdict  *int                   `json:"requests_to_first_verdict,omitempty"`
+	VerdictLatencyMS   *int64                 `json:"verdict_latency_millis,omitempty"`
+	StateReset         string                 `json:"state_reset"`
+	StateResetReason   string                 `json:"state_reset_reason,omitempty"`
+	DetectorProvenance *model.Provenance      `json:"detector_provenance,omitempty"`
+}
+
+type CellMatrixEntry struct {
+	CellID               string          `json:"cell_id"`
+	Kind                 string          `json:"kind"`
+	CorpusStratum        string          `json:"corpus_stratum,omitempty"`
+	ScenarioID           string          `json:"scenario_id"`
+	ScenarioVersion      int             `json:"scenario_version"`
+	RouteSelector        string          `json:"route_selector,omitempty"`
+	OAT                  []string        `json:"oat"`
+	Runtime              string          `json:"runtime"`
+	Controller           string          `json:"controller"`
+	Identity             string          `json:"identity"`
+	Condition            model.Condition `json:"condition"`
+	Posture              string          `json:"posture"`
+	LabelMode            string          `json:"label_mode"`
+	ExpectedTrafficClass string          `json:"expected_traffic_class"`
+	PlanState            string          `json:"plan_state"`
+	PlanReason           string          `json:"plan_reason,omitempty"`
+	Outcome              CellOutcome     `json:"outcome"`
+}
+
+type AttackStratumMetrics struct {
+	OAT                        string          `json:"oat"`
+	ScenarioID                 string          `json:"scenario_id"`
+	ScenarioVersion            int             `json:"scenario_version"`
+	RouteSelector              string          `json:"route_selector,omitempty"`
+	Runtime                    string          `json:"runtime"`
+	Controller                 string          `json:"controller"`
+	Identity                   string          `json:"identity"`
+	Condition                  model.Condition `json:"condition"`
+	Posture                    string          `json:"posture"`
+	LabelMode                  string          `json:"label_mode"`
+	Coverage                   Coverage        `json:"coverage"`
+	ClassificationRate         Metric          `json:"classification_rate"`
+	MitigationRate             Metric          `json:"mitigation_rate"`
+	MedianRequestsToVerdict    *float64        `json:"median_requests_to_verdict,omitempty"`
+	MedianVerdictLatencyMillis *float64        `json:"median_verdict_latency_millis,omitempty"`
+	BusinessEffects            map[string]int  `json:"business_effects"`
+}
 type BaselineMetrics struct {
 	Corpus            string            `json:"corpus"`
 	Limitation        string            `json:"limitation"`
@@ -124,22 +182,24 @@ type ReleaseDiff struct {
 	Entries       []DiffEntry `json:"entries"`
 }
 type Report struct {
-	Schema             string                `json:"schema"`
-	RunID              string                `json:"run_id"`
-	PlanID             string                `json:"plan_id"`
-	GeneratedAt        time.Time             `json:"generated_at"`
-	ScoringVersion     string                `json:"scoring_version"`
-	Coverage           Coverage              `json:"coverage"`
-	OAT                []OATMetrics          `json:"oat_metrics"`
-	OWASPRegistry      OWASPRegistryMetadata `json:"owasp_registry"`
-	OWASPEvidence      []OWASPEvidence       `json:"owasp_evidence"`
-	LegitimateBaseline BaselineMetrics       `json:"legitimate_baseline"`
-	VerifiedAgents     VerifiedAgentMetrics  `json:"verified_agents"`
-	Discovery          *model.DiscoveryPlan  `json:"discovery,omitempty"`
-	WorstFinding       *Finding              `json:"worst_finding,omitempty"`
-	Findings           []Finding             `json:"findings"`
-	Diff               *ReleaseDiff          `json:"diff,omitempty"`
-	Limitations        []string              `json:"limitations"`
+	Schema             string                 `json:"schema"`
+	RunID              string                 `json:"run_id"`
+	PlanID             string                 `json:"plan_id"`
+	GeneratedAt        time.Time              `json:"generated_at"`
+	ScoringVersion     string                 `json:"scoring_version"`
+	Coverage           Coverage               `json:"coverage"`
+	OAT                []OATMetrics           `json:"oat_metrics"`
+	AttackStrata       []AttackStratumMetrics `json:"attack_strata"`
+	CellMatrix         []CellMatrixEntry      `json:"cell_matrix"`
+	OWASPRegistry      OWASPRegistryMetadata  `json:"owasp_registry"`
+	OWASPEvidence      []OWASPEvidence        `json:"owasp_evidence"`
+	LegitimateBaseline BaselineMetrics        `json:"legitimate_baseline"`
+	VerifiedAgents     VerifiedAgentMetrics   `json:"verified_agents"`
+	Discovery          *model.DiscoveryPlan   `json:"discovery,omitempty"`
+	WorstFinding       *Finding               `json:"worst_finding,omitempty"`
+	Findings           []Finding              `json:"findings"`
+	Diff               *ReleaseDiff           `json:"diff,omitempty"`
+	Limitations        []string               `json:"limitations"`
 }
 
 func Score(manifest model.Manifest, results []model.CellResult) (Report, error) {
@@ -151,12 +211,14 @@ func Score(manifest model.Manifest, results []model.CellResult) (Report, error) 
 	for _, result := range results {
 		byCell[result.Cell.ID] = result
 	}
-	report := Report{Schema: model.ReportSchema, RunID: manifest.RunID, PlanID: manifest.PlanID, GeneratedAt: time.Now().UTC(), ScoringVersion: model.ScoringVersion, Discovery: manifest.Discovery, Findings: []Finding{}, Limitations: []string{"The legitimate baseline is an automated fixture corpus, not a production-human false-positive estimate.", "Transport fingerprints are unavailable unless observed and supplied by the target or detector.", "This run does not include consented human traffic or external score publication. Manifest signature status is verified separately."}}
+	report := Report{Schema: model.ReportSchema, RunID: manifest.RunID, PlanID: manifest.PlanID, GeneratedAt: time.Now().UTC(), ScoringVersion: model.ScoringVersion, Discovery: manifest.Discovery, Findings: []Finding{}, AttackStrata: []AttackStratumMetrics{}, CellMatrix: []CellMatrixEntry{}, Limitations: []string{"The legitimate baseline is an automated fixture corpus, not a production-human false-positive estimate.", "Transport fingerprints are unavailable unless observed and supplied by the target or detector.", "This run does not include consented human traffic or external score publication. Manifest signature status is verified separately."}}
 	report.OWASPRegistry = OWASPRegistryMetadata{Schema: registry.Schema, Version: registry.Version, SHA256: registry.SHA256, ASVSVersion: registry.ASVSVersion, APISecurityVersion: registry.APISecurityVersion, OATOntologyVersion: registry.OATOntologyVersion, IndependentReview: registry.IndependentReview}
 	if manifest.Environment.AdditionalFacts["traffic_adapter_fixture_only"] == "true" {
 		report.Limitations = append(report.Limitations, "OAT-009 used a purpose-built synthetic challenge adapter. It does not evidence human CAPTCHA solving or third-party challenge-service compatibility.")
 	}
 	report.Coverage = coverage(manifest.Cells, byCell)
+	report.CellMatrix = buildCellMatrix(manifest.Cells, byCell)
+	report.AttackStrata = scoreAttackStrata(manifest.Cells, byCell)
 	oatSet := map[string]bool{}
 	for _, cell := range manifest.Cells {
 		if cell.Kind == "attack" {
@@ -218,6 +280,157 @@ func Score(manifest model.Manifest, results []model.CellResult) (Report, error) 
 		report.WorstFinding = &worst
 	}
 	return report, nil
+}
+
+func buildCellMatrix(cells []model.Cell, results map[string]model.CellResult) []CellMatrixEntry {
+	out := make([]CellMatrixEntry, 0, len(cells))
+	for _, cell := range cells {
+		planState := cell.PlanState
+		if planState == "" {
+			planState = "planned"
+		}
+		entry := CellMatrixEntry{
+			CellID:               cell.ID,
+			Kind:                 cell.Kind,
+			CorpusStratum:        cell.CorpusStratum,
+			ScenarioID:           cell.ScenarioID,
+			ScenarioVersion:      cell.ScenarioVersion,
+			RouteSelector:        cell.RouteSelector,
+			OAT:                  nonNil(cell.OAT),
+			Runtime:              cell.Runtime,
+			Controller:           cell.Controller,
+			Identity:             cell.Identity,
+			Condition:            cell.Condition,
+			Posture:              cell.Posture,
+			LabelMode:            cell.LabelMode,
+			ExpectedTrafficClass: cell.ExpectedTrafficClass,
+			PlanState:            planState,
+			PlanReason:           cell.PlanReason,
+			Outcome: CellOutcome{
+				State:          "missing",
+				Reason:         "no result was recorded for planned cell",
+				Classification: "unknown",
+				Identity:       "unresolved",
+				Action:         "unknown",
+				BusinessEffect: "unobserved",
+				StateReset:     "unverified",
+			},
+		}
+		if result, ok := results[cell.ID]; ok {
+			entry.Outcome = cellOutcome(result)
+		}
+		out = append(out, entry)
+	}
+	return out
+}
+
+func cellOutcome(result model.CellResult) CellOutcome {
+	verdict := result.Verdict
+	state := verdict.State
+	if state == "" {
+		state = "unavailable"
+	}
+	reason := verdict.Reason
+	if reason == "" && state != "observed" {
+		reason = "result state " + state + " supplied no reason"
+	}
+	classification := verdict.Classification
+	if classification == "" {
+		classification = "unknown"
+	}
+	identity := verdict.Identity
+	if identity == "" {
+		identity = "unresolved"
+	}
+	action := verdict.Action
+	if action == "" {
+		action = "unknown"
+	}
+	businessEffect := verdict.BusinessEffect
+	if businessEffect == "" {
+		businessEffect = "unobserved"
+	}
+	stateReset := result.StateReset
+	if stateReset == "" {
+		stateReset = "unverified"
+	}
+	provenance := verdict.Provenance
+	return CellOutcome{
+		State:              state,
+		Reason:             reason,
+		Applicable:         verdict.Applicable,
+		Classification:     classification,
+		Identity:           identity,
+		Action:             action,
+		BusinessEffect:     businessEffect,
+		BusinessOutcome:    verdict.BusinessOutcome,
+		Requests:           result.Requests,
+		Bytes:              result.Bytes,
+		Mutations:          result.Mutations,
+		RequestsToVerdict:  verdict.RequestsToFirst,
+		VerdictLatencyMS:   verdict.LatencyMillis,
+		StateReset:         stateReset,
+		StateResetReason:   result.StateResetReason,
+		DetectorProvenance: &provenance,
+	}
+}
+
+type attackStratumKey struct {
+	OAT             string
+	ScenarioID      string
+	ScenarioVersion int
+	RouteSelector   string
+	Runtime         string
+	Controller      string
+	Identity        string
+	Condition       model.Condition
+	Posture         string
+	LabelMode       string
+}
+
+func scoreAttackStrata(cells []model.Cell, results map[string]model.CellResult) []AttackStratumMetrics {
+	groups := map[attackStratumKey][]model.Cell{}
+	for _, cell := range cells {
+		if cell.Kind != "attack" {
+			continue
+		}
+		for _, oat := range cell.OAT {
+			key := attackStratumKey{OAT: oat, ScenarioID: cell.ScenarioID, ScenarioVersion: cell.ScenarioVersion, RouteSelector: cell.RouteSelector, Runtime: cell.Runtime, Controller: cell.Controller, Identity: cell.Identity, Condition: cell.Condition, Posture: cell.Posture, LabelMode: cell.LabelMode}
+			groups[key] = append(groups[key], cell)
+		}
+	}
+	keys := make([]attackStratumKey, 0, len(groups))
+	for key := range groups {
+		keys = append(keys, key)
+	}
+	sort.Slice(keys, func(i, j int) bool { return attackStratumSortKey(keys[i]) < attackStratumSortKey(keys[j]) })
+	out := make([]AttackStratumMetrics, 0, len(keys))
+	for _, key := range keys {
+		aggregate := scoreOAT(key.OAT, groups[key], results)
+		out = append(out, AttackStratumMetrics{
+			OAT:                        key.OAT,
+			ScenarioID:                 key.ScenarioID,
+			ScenarioVersion:            key.ScenarioVersion,
+			RouteSelector:              key.RouteSelector,
+			Runtime:                    key.Runtime,
+			Controller:                 key.Controller,
+			Identity:                   key.Identity,
+			Condition:                  key.Condition,
+			Posture:                    key.Posture,
+			LabelMode:                  key.LabelMode,
+			Coverage:                   aggregate.Coverage,
+			ClassificationRate:         aggregate.ClassificationRate,
+			MitigationRate:             aggregate.MitigationRate,
+			MedianRequestsToVerdict:    aggregate.MedianRequestsToVerdict,
+			MedianVerdictLatencyMillis: aggregate.MedianVerdictLatencyMillis,
+			BusinessEffects:            aggregate.BusinessEffects,
+		})
+	}
+	return out
+}
+
+func attackStratumSortKey(key attackStratumKey) string {
+	return strings.Join([]string{key.OAT, key.ScenarioID, strconv.Itoa(key.ScenarioVersion), key.RouteSelector, key.Runtime, key.Controller, key.Identity, key.Condition.ID, strconv.Itoa(key.Condition.PacingMillis), strconv.Itoa(key.Condition.Concurrency), key.Condition.NetworkClass, key.Condition.Fingerprint, key.Posture, key.LabelMode}, "\x00")
 }
 
 func buildOWASPEvidence(cells []model.Cell, results map[string]model.CellResult, registry owaspmap.Registry) []OWASPEvidence {

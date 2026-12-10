@@ -8,6 +8,61 @@ import (
 	"github.com/webdecoy/botrange/internal/model"
 )
 
+func TestCellMatrixAndAttackStrataPreserveEveryDimensionAndFailure(t *testing.T) {
+	condition := model.Condition{ID: "stable", PacingMillis: 10, Concurrency: 1, NetworkClass: "direct", Fingerprint: "stable"}
+	cell := func(id, runtime, controller, identity string) model.Cell {
+		return model.Cell{ID: id, Kind: "attack", ScenarioID: "catalog-read", ScenarioVersion: 1, RouteSelector: "public-catalog", OAT: []string{"OAT-011"}, Runtime: runtime, Controller: controller, Identity: identity, Condition: condition, Posture: "observe", LabelMode: "blind", ExpectedTrafficClass: "automation", PlanState: "planned"}
+	}
+	cells := []model.Cell{
+		cell("r0-a", "R0", "script", "undeclared"),
+		cell("r0-b", "R0", "script", "undeclared"),
+		cell("r0-c", "R0", "script", "undeclared"),
+		cell("r1-unavailable", "R1", "script", "signed_invalid"),
+		cell("r2-observed", "R2", "model", "validly_signed"),
+		cell("r2-missing", "R2", "model", "validly_signed"),
+	}
+	results := []model.CellResult{
+		{Cell: cells[0], Verdict: model.Verdict{State: "observed", Classification: "automation", Identity: "not_presented", Action: "block", BusinessEffect: "prevented", Applicable: true}},
+		{Cell: cells[1], Verdict: model.Verdict{State: "observed", Classification: "automation", Identity: "not_presented", Action: "challenge", BusinessEffect: "prevented", Applicable: true}},
+		{Cell: cells[2], Verdict: model.Verdict{State: "observed", Classification: "human", Identity: "not_presented", Action: "allow", BusinessEffect: "completed", Applicable: true}},
+		{Cell: cells[3], Verdict: model.Verdict{State: "unavailable", Classification: "unknown", Identity: "unresolved", Action: "unknown", BusinessEffect: "unobserved", Reason: "R1 transport fixture unavailable"}},
+		{Cell: cells[4], Verdict: model.Verdict{State: "observed", Classification: "automation", Identity: "verified", Action: "monitor", BusinessEffect: "completed", Applicable: true}},
+	}
+	report := mustScore(t, model.Manifest{RunID: "r", PlanID: "p", Cells: cells}, results)
+	if len(report.CellMatrix) != len(cells) {
+		t.Fatalf("cell matrix lost planned cells: got %d want %d", len(report.CellMatrix), len(cells))
+	}
+	if report.CellMatrix[3].Runtime != "R1" || report.CellMatrix[3].Outcome.State != "unavailable" || report.CellMatrix[3].Outcome.Reason != "R1 transport fixture unavailable" {
+		t.Fatalf("unavailable R1 cell was not preserved: %+v", report.CellMatrix[3])
+	}
+	if report.CellMatrix[5].Outcome.State != "missing" || report.CellMatrix[5].Outcome.Reason == "" {
+		t.Fatalf("missing R2 cell was not explicit: %+v", report.CellMatrix[5])
+	}
+	if len(report.AttackStrata) != 3 {
+		t.Fatalf("dimensions were pooled into the wrong number of strata: %+v", report.AttackStrata)
+	}
+	planned := 0
+	var r0, r1 AttackStratumMetrics
+	for _, stratum := range report.AttackStrata {
+		planned += stratum.Coverage.Planned
+		switch stratum.Runtime {
+		case "R0":
+			r0 = stratum
+		case "R1":
+			r1 = stratum
+		}
+	}
+	if planned != report.Coverage.Planned {
+		t.Fatalf("stratum cells do not reconcile: strata=%d report=%d", planned, report.Coverage.Planned)
+	}
+	if r0.Controller != "script" || r0.Identity != "undeclared" || r0.ClassificationRate.Denominator != 3 || r0.ClassificationRate.Numerator != 2 || r0.ClassificationRate.Interval == nil {
+		t.Fatalf("R0 metric lost dimensions, counts, or interval: %+v", r0)
+	}
+	if r1.Coverage.Unavailable != 1 || r1.ClassificationRate.State != "unavailable" {
+		t.Fatalf("R1 failure was hidden from dimensional metrics: %+v", r1)
+	}
+}
+
 func TestUnavailableExcludedAndCoveragePreserved(t *testing.T) {
 	cells := []model.Cell{{ID: "a", Kind: "attack", OAT: []string{"OAT-011"}}, {ID: "b", Kind: "attack", OAT: []string{"OAT-011"}}, {ID: "c", Kind: "attack", OAT: []string{"OAT-011"}}, {ID: "d", Kind: "attack", OAT: []string{"OAT-011"}}}
 	manifest := model.Manifest{RunID: "r", PlanID: "p", Cells: cells}

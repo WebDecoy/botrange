@@ -300,6 +300,8 @@ The proposed stable compatibility window in [SUPPORT.md](../SUPPORT.md) is not a
 
 The OWASP evidence view is driven by the separately versioned [mapping registry](../mappings/owasp-mapping-registry.v1.json), not by scenario-local ASVS or API Security strings. The registry covers OAT-001 through OAT-021, pins ASVS 5.0.0, API Security Top 10 2023, the OAT ontology, and their official source hashes, and participates in deterministic plan identity. JSON and offline HTML reports preserve its version, digest, and `pending` independent-review state. A tested mapping is scenario evidence only. It is not a compliance result or an application-wide vulnerability determination.
 
+The JSON and offline HTML reports include a complete planned-cell matrix and attack metrics split by the full scenario, route, runtime, controller, identity, condition, posture and label tuple. Missing, unavailable and failed cells remain in those views with their reasons. Available rates show numerator, denominator and Wilson interval; below-minimum rates remain explicitly unavailable.
+
 Human-operated corpus metadata can be validated and summarized into a separate report with `botrange corpus`. BotRange requires an external consent-record hash and named human reviewer, accepts no raw credentials, cookies, addresses, or user agents, and never merges this report into automated baseline metrics. No consented-human corpus is included in this repository.
 
 ## Planning without traffic
