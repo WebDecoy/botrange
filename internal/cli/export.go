@@ -9,8 +9,27 @@ import (
 
 func newExport() *cobra.Command {
 	root := &cobra.Command{Use: "export", Short: "Export report findings without sending traffic"}
-	root.AddCommand(newExportSARIF(), newExportZAP())
+	root.AddCommand(newExportSARIF(), newExportZAP(), newExportParquet())
 	return root
+}
+
+func newExportParquet() *cobra.Command {
+	var manifestPath, resultsPath, outputPath string
+	cmd := &cobra.Command{Use: "parquet", Short: "Export privacy-bounded cell traces as Apache Parquet", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		rows, err := exporter.WriteTraceParquet(manifestPath, resultsPath, outputPath)
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Fprintf(cmd.OutOrStdout(), "format=%s\nrows=%d\noutput=%s\n", exporter.TraceParquetSchema, rows, outputPath)
+		return err
+	}}
+	cmd.Flags().StringVar(&manifestPath, "manifest", "", "source manifest.v1 JSON")
+	cmd.Flags().StringVar(&resultsPath, "results", "", "source bounded cell results JSON")
+	cmd.Flags().StringVar(&outputPath, "output", "", "new Parquet output path")
+	for _, name := range []string{"manifest", "results", "output"} {
+		_ = cmd.MarkFlagRequired(name)
+	}
+	return cmd
 }
 
 func newExportSARIF() *cobra.Command {

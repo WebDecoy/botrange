@@ -228,7 +228,11 @@ bin/botrange diff --help
 bin/botrange ci compare --help
 bin/botrange export sarif --report report.json --output findings.sarif.json
 bin/botrange export zap --report report.json --output findings.zap.json
+bin/botrange export parquet --manifest manifest.json \
+  --results results.json --output traces.parquet
 ```
+
+The Parquet export uses Apache Arrow and emits one row for every planned cell, including missing and failure states. It contains dimensions, verdict semantics, aggregate counts and provenance names, but no URLs, headers, bodies, cookies, tokens, screenshots or decrypted private evidence. The command refuses to overwrite an existing output file.
 
 The Web Bot Auth track is under `agent-check` and is pinned to `draft-ietf-webbotauth-httpsig-protocol-01`. Local verification accepts an explicit JWKS file. `agent-check resolve` can fetch the exact HTTPS Signature-Agent URL with public-address validation before resolution and again at dial time, no proxy, no redirects, port 443 only, strict response limits, and a durable resolution result. A verified signature identifies the URL and key pair only. It does not grant authorization or prove benign intent.
 

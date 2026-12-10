@@ -52,6 +52,7 @@ func Current() Document {
 			schema("report", "report.v1", "derived reports retain the source scoring version"),
 			schema("sarif-export", "sarif-2.1.0", "the local export profile is a strict subset of SARIF 2.1.0"),
 			schema("scenario", "scenario.v1", "scenario content versions are pinned separately in manifests"),
+			schema("trace-parquet", "botrange.trace.parquet.v1", "cell rows preserve planned denominators and explicit failure states without request or response content"),
 			schema("traffic-adapter-declaration", "traffic-adapter.v1", "human-operated and fixture-only claims remain explicit and mutually exclusive"),
 			schema("verdict", "verdict.v1", "failure states are not converted"),
 			schema("zap-export", "zap-alerts.v1", "the local ZAP alert export profile is versioned independently"),

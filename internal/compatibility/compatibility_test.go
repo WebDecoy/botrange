@@ -4,7 +4,7 @@ import "testing"
 
 func TestCurrentWindowIsExplicitAndFailClosed(t *testing.T) {
 	doc := Current()
-	if doc.Schema != Schema || len(doc.Contracts) != 23 || len(doc.Limitations) == 0 {
+	if doc.Schema != Schema || len(doc.Contracts) != 24 || len(doc.Limitations) == 0 {
 		t.Fatalf("incomplete compatibility document: %+v", doc)
 	}
 	if err := Check("manifest", "manifest.v1", "read"); err != nil {
@@ -18,6 +18,7 @@ func TestCurrentWindowIsExplicitAndFailClosed(t *testing.T) {
 		{"owasp-mapping-registry", "owasp-mapping-registry.v1"},
 		{"ownership-proof", "ownership-proof.v1"},
 		{"sarif-export", "sarif-2.1.0"},
+		{"trace-parquet", "botrange.trace.parquet.v1"},
 		{"zap-export", "zap-alerts.v1"},
 	} {
 		if err := Check(supported.name, supported.version, "write"); err != nil {
