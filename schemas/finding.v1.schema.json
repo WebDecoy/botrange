@@ -1,0 +1,24 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://botrange.dev/schemas/finding.v1.schema.json",
+  "type":"object","additionalProperties":false,
+  "required":["schema","cell","verdict","observations","limitations"],
+  "properties":{
+    "schema":{"const":"finding.v1"},
+    "cell":{"type":"object"},
+    "verdict":{"$ref":"verdict.v1.schema.json"},
+    "observations":{"type":"array","items":{"type":"object"}},
+    "limitations":{"type":"array","items":{"type":"string"}},
+    "screenshot":{
+      "type":"object",
+      "additionalProperties":false,
+      "required":["path","sha256","redaction_selectors","provenance"],
+      "properties":{
+        "path":{"type":"string","minLength":1},
+        "sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"},
+        "redaction_selectors":{"type":"array","items":{"type":"string","minLength":1}},
+        "provenance":{"$ref":"verdict.v1.schema.json#/$defs/provenance"}
+      }
+    }
+  }
+}

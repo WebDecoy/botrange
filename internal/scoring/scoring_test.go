@@ -1,0 +1,48 @@
+package scoring
+
+import (
+	"testing"
+
+	"github.com/webdecoy/botrange/internal/model"
+)
+
+func TestUnavailableExcludedAndCoveragePreserved(t *testing.T) {
+	cells := []model.Cell{{ID: "a", Kind: "attack", OAT: []string{"OAT-011"}}, {ID: "b", Kind: "attack", OAT: []string{"OAT-011"}}, {ID: "c", Kind: "attack", OAT: []string{"OAT-011"}}, {ID: "d", Kind: "attack", OAT: []string{"OAT-011"}}}
+	manifest := model.Manifest{RunID: "r", PlanID: "p", Cells: cells}
+	results := []model.CellResult{{Cell: cells[0], Verdict: model.Verdict{State: "observed", Classification: "automation", Action: "block"}}, {Cell: cells[1], Verdict: model.Verdict{State: "observed", Classification: "unknown", Action: "allow"}}, {Cell: cells[2], Verdict: model.Verdict{State: "unavailable"}}}
+	report := Score(manifest, results)
+	metric := report.OAT[0].ClassificationRate
+	if metric.State != "unavailable" || metric.Denominator != 1 {
+		t.Fatalf("%#v", metric)
+	}
+	if report.Coverage.Unavailable != 1 || report.Coverage.Missing != 1 {
+		t.Fatalf("%#v", report.Coverage)
+	}
+}
+
+func TestClassificationOnlyAdapterDoesNotFabricateMitigationMetric(t *testing.T) {
+	cells := []model.Cell{{ID: "a", Kind: "attack", OAT: []string{"OAT-018"}}, {ID: "b", Kind: "attack", OAT: []string{"OAT-018"}}, {ID: "c", Kind: "attack", OAT: []string{"OAT-018"}}}
+	results := make([]model.CellResult, 0, len(cells))
+	for _, cell := range cells {
+		results = append(results, model.CellResult{Cell: cell, Verdict: model.Verdict{State: "observed", Classification: "automation", Action: "unknown"}})
+	}
+	report := Score(model.Manifest{RunID: "r", PlanID: "p", Cells: cells}, results)
+	if report.OAT[0].ClassificationRate.State != "observed" || report.OAT[0].ClassificationRate.Denominator != 3 {
+		t.Fatalf("classification=%+v", report.OAT[0].ClassificationRate)
+	}
+	if report.OAT[0].MitigationRate.State != "unavailable" || report.OAT[0].MitigationRate.Denominator != 0 {
+		t.Fatalf("mitigation=%+v", report.OAT[0].MitigationRate)
+	}
+	if len(report.Findings) != 0 {
+		t.Fatalf("classification-only adapter created mitigation findings: %+v", report.Findings)
+	}
+}
+func TestWilsonRateAtMinimum(t *testing.T) {
+	metric := rate(2, 3)
+	if metric.State != "observed" || metric.Value == nil || metric.Interval == nil {
+		t.Fatalf("%#v", metric)
+	}
+	if metric.Interval.Lower < 0 || metric.Interval.Upper > 1 {
+		t.Fatal("invalid interval")
+	}
+}

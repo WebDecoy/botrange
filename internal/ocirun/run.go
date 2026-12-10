@@ -1,0 +1,276 @@
+package ocirun
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/webdecoy/botrange/internal/evidence"
+	"github.com/webdecoy/botrange/internal/model"
+	"github.com/webdecoy/botrange/internal/scenario"
+	"github.com/webdecoy/botrange/internal/worker"
+)
+
+type GatewayInput struct {
+	Config   model.Config       `json:"config"`
+	Manifest model.Manifest     `json:"manifest"`
+	Target   model.TargetConfig `json:"target"`
+}
+
+type RunOutput struct {
+	Results          []model.CellResult `json:"results"`
+	Errors           []string           `json:"errors"`
+	EnvironmentFacts map[string]string  `json:"environment_facts,omitempty"`
+}
+
+func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, configPath, runDir string) (output RunOutput, err error) {
+	if cfg.Isolation.Mode != "oci" {
+		return output, errors.New("OCI isolation is required")
+	}
+	if err := command(cfg.Isolation.OCICommand, "image", "inspect", cfg.Isolation.Image); err != nil {
+		return output, err
+	}
+	masterEvidenceKey, err := evidence.LoadKey(cfg.Evidence)
+	if err != nil {
+		return output, fmt.Errorf("load master evidence key: %w", err)
+	}
+	secretDir, err := os.MkdirTemp("", "botrange-cell-secrets-")
+	if err != nil {
+		return output, fmt.Errorf("create cell secret directory: %w", err)
+	}
+	if err := os.Chmod(secretDir, 0o700); err != nil {
+		_ = os.RemoveAll(secretDir)
+		return output, err
+	}
+	defer os.RemoveAll(secretDir)
+	all, err := scenario.LoadCatalog()
+	if err != nil {
+		return output, err
+	}
+	byID := map[string]model.Scenario{}
+	for _, value := range all {
+		byID[value.ID] = value
+	}
+	suffix := sanitize(manifest.RunID)
+	if len(suffix) > 32 {
+		suffix = suffix[len(suffix)-32:]
+	}
+	workerNetwork := "botrange-workers-" + suffix
+	gatewayContainer := "botrange-egress-" + suffix
+	workerContainers := make([]string, 0, len(manifest.Cells))
+	for _, cell := range manifest.Cells {
+		workerContainers = append(workerContainers, "botrange-cell-"+cell.ID)
+	}
+	var targetNetwork string
+	removeTargetNetwork := false
+	target := cfg.Target
+	if cfg.Target.Mode == model.TargetLocal {
+		runtime, readErr := ReadRuntime(RuntimePath(filepath.Dir(configPath)))
+		if readErr != nil {
+			return output, fmt.Errorf("local reference runtime unavailable; run botrange init: %w", readErr)
+		}
+		targetNetwork = runtime.Network
+		target.BaseURL = cfg.Target.InternalBaseURL
+	} else {
+		targetNetwork = "botrange-target-" + suffix
+		removeTargetNetwork = true
+		if err := command(cfg.Isolation.OCICommand, "network", "create", targetNetwork); err != nil {
+			return output, err
+		}
+	}
+	if err := command(cfg.Isolation.OCICommand, "network", "create", "--internal", workerNetwork); err != nil {
+		if removeTargetNetwork {
+			_ = command(cfg.Isolation.OCICommand, "network", "rm", targetNetwork)
+		}
+		return output, err
+	}
+	defer func() {
+		cleanupErr := cleanupRun(cfg.Isolation.OCICommand, workerContainers, gatewayContainer, workerNetwork, func() string {
+			if removeTargetNetwork {
+				return targetNetwork
+			}
+			return ""
+		}())
+		if err == nil && cleanupErr != nil {
+			err = cleanupErr
+		}
+	}()
+	if err := os.MkdirAll(runDir, 0o750); err != nil {
+		return output, err
+	}
+	gatewayInput := GatewayInput{Config: cfg, Manifest: manifest, Target: target}
+	gatewayPath := filepath.Join(runDir, "gateway-input.json")
+	if err := writeJSON(gatewayPath, gatewayInput, 0o640); err != nil {
+		return output, err
+	}
+	uidgid := strconv.Itoa(os.Getuid()) + ":" + strconv.Itoa(os.Getgid())
+	args := []string{"run", "-d", "--name", gatewayContainer, "--network", targetNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=128", "--memory=256m", "--cpus=1", "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m", "--user", uidgid, "-v", gatewayPath + ":/input/gateway.json:ro", cfg.Isolation.Image, "internal", "gateway", "--input", "/input/gateway.json", "--listen", "0.0.0.0:8081"}
+	if err := command(cfg.Isolation.OCICommand, args...); err != nil {
+		return output, err
+	}
+	if err := command(cfg.Isolation.OCICommand, "network", "connect", "--alias", "egress", workerNetwork, gatewayContainer); err != nil {
+		return output, err
+	}
+	if err := waitContainer(ctx, cfg.Isolation.OCICommand, gatewayContainer); err != nil {
+		return output, err
+	}
+	output.EnvironmentFacts = map[string]string{}
+	if address, inspectErr := inspectNetworkIP(cfg.Isolation.OCICommand, gatewayContainer, targetNetwork); inspectErr == nil && address != "" {
+		output.EnvironmentFacts["egress_target_network_ip"] = address
+	}
+	if address, inspectErr := inspectNetworkIP(cfg.Isolation.OCICommand, gatewayContainer, workerNetwork); inspectErr == nil && address != "" {
+		output.EnvironmentFacts["egress_worker_network_ip"] = address
+	}
+	for _, cell := range manifest.Cells {
+		if ctx.Err() != nil {
+			output.Errors = append(output.Errors, "operator kill: "+ctx.Err().Error())
+			return output, ctx.Err()
+		}
+		s, ok := byID[cell.ScenarioID]
+		if !ok {
+			output.Errors = append(output.Errors, "scenario missing for cell "+cell.ID)
+			continue
+		}
+		cellDir := filepath.Join(runDir, "cells", cell.ID)
+		if err := os.MkdirAll(cellDir, 0o750); err != nil {
+			return output, err
+		}
+		workerConfig := cfg
+		workerConfig.Evidence.PrivateKeyEnv = ""
+		workerConfig.Evidence.PrivateKeyFile = "/run/secrets/evidence.key"
+		input := worker.Input{Config: workerConfig, Cell: cell, Scenario: s, TargetURL: target.BaseURL, ProxyURL: "http://egress:8081", OutputDir: "/output/evidence", EvidenceKeyDerivation: evidence.CellKeyDerivation}
+		inputPath := filepath.Join(cellDir, "input.json")
+		if err := writeJSON(inputPath, input, 0o640); err != nil {
+			return output, err
+		}
+		containerName := "botrange-cell-" + cell.ID
+		cellKeyPath := filepath.Join(secretDir, cell.ID+".key")
+		cellKey := evidence.DeriveCellKey(masterEvidenceKey, cell.ID)
+		if err := os.WriteFile(cellKeyPath, []byte(base64.StdEncoding.EncodeToString(cellKey)+"\n"), 0o600); err != nil {
+			return output, err
+		}
+		workerArgs := []string{"run", "--rm", "--name", containerName, "--network", workerNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=256", "--memory=768m", "--cpus=1", "--tmpfs", "/tmp:rw,nosuid,size=128m", "--tmpfs", "/tmp/.X11-unix:rw,nosuid,size=1m,mode=1777,uid=0,gid=0", "--user", uidgid, "-e", "HOME=/tmp", "-v", cellDir + ":/output", "-v", inputPath + ":/input/input.json:ro"}
+		workerArgs = append(workerArgs, "-e", "BOTRANGE_EVIDENCE_KEY_FILE=/run/secrets/evidence.key", "-v", cellKeyPath+":/run/secrets/evidence.key:ro")
+		workerArgs = append(workerArgs, cfg.Isolation.Image, "internal", "worker", "--input", "/input/input.json", "--output", "/output/result.json")
+		data, runErr := outputCommandContext(ctx, cfg.Isolation.OCICommand, workerArgs...)
+		if removeErr := os.Remove(cellKeyPath); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
+			output.Errors = append(output.Errors, fmt.Sprintf("cell %s secret cleanup failed: %v", cell.ID, removeErr))
+		}
+		if runErr != nil {
+			output.Errors = append(output.Errors, fmt.Sprintf("cell %s container failed: %v: %s", cell.ID, runErr, strings.TrimSpace(data)))
+		}
+		resultData, readErr := os.ReadFile(filepath.Join(cellDir, "result.json"))
+		if readErr != nil {
+			output.Errors = append(output.Errors, fmt.Sprintf("cell %s result unavailable: %v", cell.ID, readErr))
+			continue
+		}
+		var workerOutput worker.Output
+		if decodeErr := json.Unmarshal(resultData, &workerOutput); decodeErr != nil {
+			output.Errors = append(output.Errors, fmt.Sprintf("cell %s result invalid: %v", cell.ID, decodeErr))
+			continue
+		}
+		for index := range workerOutput.Result.Evidence {
+			if strings.HasPrefix(workerOutput.Result.Evidence[index].Path, "/output/") {
+				workerOutput.Result.Evidence[index].Path = filepath.Join(cellDir, strings.TrimPrefix(workerOutput.Result.Evidence[index].Path, "/output/"))
+			}
+		}
+		output.Results = append(output.Results, workerOutput.Result)
+		if workerOutput.Error != "" {
+			output.Errors = append(output.Errors, fmt.Sprintf("cell %s: %s", cell.ID, workerOutput.Error))
+		}
+	}
+	if err := writeJSON(filepath.Join(runDir, "results.json"), output, 0o640); err != nil {
+		return output, err
+	}
+	return output, nil
+}
+
+func cleanupRun(oci string, workers []string, gateway, workerNetwork, targetNetwork string) error {
+	var failures []error
+	for _, worker := range workers {
+		if safeName(worker) {
+			if err := command(oci, "rm", "-f", worker); err != nil && !strings.Contains(err.Error(), "No such container") {
+				failures = append(failures, err)
+			}
+		}
+	}
+	if safeName(gateway) {
+		if err := command(oci, "rm", "-f", gateway); err != nil && !strings.Contains(err.Error(), "No such container") {
+			failures = append(failures, err)
+		}
+	}
+	for _, network := range []string{workerNetwork, targetNetwork} {
+		if network != "" && safeName(network) {
+			if err := command(oci, "network", "rm", network); err != nil {
+				failures = append(failures, err)
+			}
+		}
+	}
+	return errors.Join(failures...)
+}
+func waitContainer(ctx context.Context, oci, name string) error {
+	for i := 0; i < 50; i++ {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		default:
+		}
+		data, err := output(oci, "inspect", "-f", "{{.State.Running}}", name)
+		if err == nil && strings.TrimSpace(data) == "true" {
+			time.Sleep(250 * time.Millisecond)
+			return nil
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	logs, _ := output(oci, "logs", name)
+	return fmt.Errorf("egress container failed to start: %s", logs)
+}
+func writeJSON(path string, value any, mode os.FileMode) error {
+	data, err := json.MarshalIndent(value, "", "  ")
+	if err != nil {
+		return err
+	}
+	data = append(data, '\n')
+	return os.WriteFile(path, data, mode)
+}
+func outputCommandContext(ctx context.Context, name string, args ...string) (string, error) {
+	value := exec.CommandContext(ctx, name, args...)
+	data, err := value.CombinedOutput()
+	return string(data), err
+}
+
+func inspectNetworkIP(oci, container, network string) (string, error) {
+	data, err := output(oci, "inspect", "--format", "{{json .NetworkSettings.Networks}}", container)
+	if err != nil {
+		return "", err
+	}
+	return parseNetworkIP([]byte(strings.TrimSpace(data)), network)
+}
+
+func parseNetworkIP(data []byte, network string) (string, error) {
+	var networks map[string]struct {
+		IPAddress string `json:"IPAddress"`
+	}
+	if err := json.Unmarshal(data, &networks); err != nil {
+		return "", err
+	}
+	return networks[network].IPAddress, nil
+}
+func sanitize(value string) string {
+	value = strings.ToLower(value)
+	var builder strings.Builder
+	for _, r := range value {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '-' {
+			builder.WriteRune(r)
+		}
+	}
+	return builder.String()
+}

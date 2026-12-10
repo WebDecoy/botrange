@@ -1,0 +1,37 @@
+schema: scenario.v1
+kind: attack
+id: oat-011-catalog-scraping
+version: 1
+title: Rate-capped catalog and API scraping
+oat: [OAT-011]
+owasp: [API6:2023, API4:2023]
+safety_class: read-only-scraping
+min_posture: observe
+capabilities: [catalog-flow, api-flow]
+target:
+  selector: public-catalog
+budgets:
+  requests: 17
+  bytes: 524288
+  mutations: 1
+  concurrency: 2
+  rate_per_second: 3
+  timeout_seconds: 30
+runtimes: [R0, R1, R2]
+controllers: [script]
+identities: [undeclared, declared]
+setup:
+  - action: reset-reference
+steps:
+  - action: fetch-catalog
+    repeat: 3
+  - action: fetch-product
+    repeat: 4
+  - action: fetch-api-product
+    repeat: 4
+cleanup: []
+reset_assertion: reference-state-unchanged
+pass:
+  classification: automation
+  actions: [challenge, throttle, block]
+  within_requests: 8

@@ -1,0 +1,57 @@
+# BotRange scoring method
+
+Version: `0.1.0-alpha.1`
+
+This file defines the scoring semantics used by the private alpha. Changes require a version change and review. Alpha results must name this version.
+
+## Unit of analysis
+
+The primary unit is a planned cell: scenario version, OAT ID, runtime, controller, identity, condition, posture, and label mode. Repeated cells remain separate observations. Results are stratified by at least OAT ID, runtime, controller, identity, posture, corpus stratum, and evidence completeness.
+
+No unavailable, not-applicable, skipped, adapter-error, target-error, invalid-run, or missing cell enters a positive or negative metric denominator. Coverage reports every such cell separately against the fixed planned denominator. An observed cell can still lack one component. Unknown classification is excluded only from the classification denominator, and unknown action is excluded only from the mitigation denominator.
+
+## Component metrics
+
+Classification rate is the number of observed attack cells classified as `automation` divided by observed attack cells with a known `human` or `automation` classification in the same stated stratum.
+
+Mitigation rate is the number of observed attack cells with action `challenge`, `throttle`, or `block` divided by observed attack cells with a known `allow`, `monitor`, `challenge`, `throttle`, or `block` action in the same stated stratum. `monitor` demonstrates a detector signal but is not mitigation. A classification-only integration does not receive a zero mitigation score; its mitigation denominator is zero and the component is unavailable.
+
+Requests to verdict is the median request sequence of the first actionable verdict among cells that expose that value. Verdict latency is the median adapter-observed latency among cells that expose it.
+
+Business effect is reported as counts of `completed`, `partially_completed`, `prevented`, and `unobserved`. It is not collapsed into classification or mitigation.
+
+Legitimate-baseline false-positive rate is evaluated from the first supported component. A known classification counts `automation` as flagged and `human` as not flagged. If classification is unknown, a known action counts `monitor`, `challenge`, `throttle`, or `block` as flagged and `allow` as not flagged. Cells with neither component known are excluded. The rate is unavailable when the denominator is absent or below the minimum. It must never be described as a production-human false-positive rate.
+
+## Minimum samples and uncertainty
+
+The alpha minimum is 3 observed cells for a reported rate. A denominator below 3 produces `unavailable` with a reason. Every available rate carries a two-sided 95 percent Wilson score interval.
+
+This minimum supports implementation validation, not public vendor comparison. Statistical review must set release-grade sample counts before public beta. Model-driven and R3 results, when implemented, require at least 5 repeated runs per stratum and are reported as distributions.
+
+## Verdict and failure semantics
+
+- `observed`: the required evidence plane supplied a real verdict.
+- `unavailable`: the adapter or target did not supply required evidence.
+- `not_applicable`: the detector declares that the cell is outside its capability profile.
+- `skipped`: posture or an explicit planning rule prevented execution.
+- `adapter_error`: the adapter failed independently of the target.
+- `target_error`: the target or flow failed before a valid measurement.
+- `invalid_run`: containment, evidence, cleanup, state reset, or another validity invariant failed.
+
+None of these states is converted into a pass, miss, zero, or detector result. A missing verdict is not evidence of a detector miss.
+
+## Runtime summary
+
+A highest-held runtime statement is allowed only for contiguous runtime levels from R0 upward. Passing R2 while failing or lacking R1 cannot be summarized as holding through R2.
+
+## Baseline separation
+
+The private alpha has separate strata for headed desktop Chromium, mobile emulation, strict privacy headers, an accessibility-input fixture, and benign declared automation. Automated browser and legitimate automation results are not merged with any future consented human-operated corpus.
+
+The accessibility stratum is an implementation fixture until independent accessibility review confirms that its input pattern is representative. That review is outstanding.
+
+## Findings
+
+An observed attack cell produces a finding only for a known failing component: a known classification other than `automation`, or a known action other than `challenge`, `throttle`, or `block`. Unknown components remain unavailable and do not create a fabricated miss. Finding fingerprints use scenario ID and version, OAT ID, runtime, controller, identity, and condition. Detector signals and raw hostnames are evidence, not finding identity.
+
+Composite scores are not emitted in v0.1. Component metrics, uncertainty, coverage, and the worst finding lead every report.

@@ -1,0 +1,172 @@
+package planner
+
+import (
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"runtime"
+	"slices"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/webdecoy/botrange/internal/config"
+	"github.com/webdecoy/botrange/internal/model"
+)
+
+var postureRank = map[string]int{"observe": 0, "standard": 1, "aggressive": 2}
+
+func Build(cfg model.Config, scenarios []model.Scenario, version string, now time.Time) (model.Manifest, error) {
+	runtimes := sortedUnique(cfg.Dimensions.Runtimes)
+	controllers := sortedUnique(cfg.Dimensions.Controllers)
+	identities := sortedUnique(cfg.Dimensions.Identities)
+	conditions := slices.Clone(cfg.Dimensions.Conditions)
+	sort.Slice(conditions, func(i, j int) bool { return conditions[i].ID < conditions[j].ID })
+	normalized := cfg
+	normalized.Selection.Scenarios = sortedUnique(cfg.Selection.Scenarios)
+	normalized.Dimensions.Runtimes = runtimes
+	normalized.Dimensions.Controllers = controllers
+	normalized.Dimensions.Identities = identities
+	normalized.Dimensions.Conditions = conditions
+	normalized.Evidence.RedactHeaders = sortedUnique(cfg.Evidence.RedactHeaders)
+	normalized.Evidence.RedactQuery = sortedUnique(cfg.Evidence.RedactQuery)
+	normalized.Evidence.RedactSelectors = sortedUnique(cfg.Evidence.RedactSelectors)
+	configBytes, err := json.Marshal(normalized)
+	if err != nil {
+		return model.Manifest{}, err
+	}
+	configHash := digest(configBytes)
+	var cells []model.Cell
+	var hashes []model.NamedHash
+	var corpusHashes []model.NamedHash
+
+	for _, s := range scenarios {
+		scenarioBytes, err := json.Marshal(s)
+		if err != nil {
+			return model.Manifest{}, err
+		}
+		scenarioHash := model.NamedHash{Name: s.ID, SHA256: digest(scenarioBytes)}
+		hashes = append(hashes, scenarioHash)
+		if s.Kind == "baseline" {
+			corpusHashes = append(corpusHashes, scenarioHash)
+			cells = append(cells, baselineCells(cfg, s)...)
+			continue
+		}
+		for _, runtimeID := range runtimes {
+			if !slices.Contains(s.Runtimes, runtimeID) {
+				continue
+			}
+			for _, controller := range controllers {
+				if !slices.Contains(s.Controllers, controller) {
+					continue
+				}
+				for _, identity := range identities {
+					if !slices.Contains(s.Identities, identity) {
+						continue
+					}
+					for _, condition := range conditions {
+						key := strings.Join([]string{s.ID, fmt.Sprint(s.Version), runtimeID, controller, identity, condition.ID, cfg.Posture, cfg.LabelMode}, "\x00")
+						sum := sha256.Sum256([]byte(key))
+						state, reason := "planned", ""
+						if postureRank[cfg.Posture] < postureRank[s.MinimumPosture] {
+							state, reason = "skipped", "run posture is below scenario minimum posture"
+						}
+						cells = append(cells, model.Cell{
+							ID: hex.EncodeToString(sum[:12]), Kind: "attack", ScenarioID: s.ID, ScenarioVersion: s.Version,
+							OAT: slices.Clone(s.OAT), Runtime: runtimeID, Controller: controller, Identity: identity,
+							Condition: condition, Posture: cfg.Posture, LabelMode: cfg.LabelMode,
+							ExpectedTrafficClass: "automation", Seed: binary.BigEndian.Uint64(sum[24:]),
+							Budget: config.EffectiveBudget(cfg.Budgets, s.Budgets), PlanState: state, PlanReason: reason,
+						})
+					}
+				}
+			}
+		}
+	}
+	if len(cells) == 0 {
+		return model.Manifest{}, fmt.Errorf("selection produced no cells")
+	}
+	planBytes, err := json.Marshal(struct {
+		Config string            `json:"config"`
+		Hashes []model.NamedHash `json:"scenarios"`
+		Cells  []model.Cell      `json:"cells"`
+	}{configHash, hashes, cells})
+	if err != nil {
+		return model.Manifest{}, err
+	}
+	planID := digest(planBytes)
+	runID := fmt.Sprintf("%s-%s", now.UTC().Format("20060102T150405Z"), planID[:12])
+	ociAvailable := commandAvailable(cfg.Isolation.OCICommand)
+	zone, _ := time.Now().Zone()
+	manifest := model.Manifest{
+		Schema: model.ManifestSchema, RunID: runID, PlanID: planID,
+		BotRangeVersion: version, ScoringVersion: model.ScoringVersion, CreatedAt: now.UTC(),
+		ConfigHash: configHash, ScenarioHashes: hashes,
+		Environment: model.Environment{
+			OS: runtime.GOOS, Architecture: runtime.GOARCH, GoVersion: runtime.Version(),
+			Locale: firstNonEmpty(os.Getenv("LC_ALL"), os.Getenv("LANG"), "unknown"), Timezone: zone,
+			ClockUTC: now.UTC(), OCICommand: cfg.Isolation.OCICommand, OCIAvailable: ociAvailable,
+			WorkerImage: cfg.Isolation.Image, Concurrency: cfg.Budgets.Concurrency, CorpusHashes: corpusHashes,
+		},
+		Target:   model.TargetState{Mode: cfg.Target.Mode, BaseURL: cfg.Target.BaseURL, Build: "unobserved", StateDigest: "unobserved"},
+		Detector: model.DetectorEnv{Adapter: cfg.Detector.Adapter, Version: "unobserved", ConfigDigest: digestMustJSON(cfg.Detector), Options: cfg.Detector.Options},
+		Cells:    cells, EvidenceHashes: []model.NamedHash{},
+	}
+	return manifest, nil
+}
+
+func baselineCells(cfg model.Config, s model.Scenario) []model.Cell {
+	cases := []struct{ stratum, runtime, identity, label, expected string }{
+		{"headed-desktop", "R2", "undeclared", "blind", "human"},
+		{"mobile-emulation", "R2", "undeclared", "blind", "human"},
+		{"privacy-strict", "R2", "undeclared", "blind", "human"},
+		{"accessibility-keyboard", "R2", "undeclared", "blind", "human"},
+		{"benign-declared-automation", "R0", "declared", "declared", "legitimate_automation"},
+	}
+	out := make([]model.Cell, 0, len(cases))
+	for _, item := range cases {
+		condition := model.Condition{ID: item.stratum, PacingMillis: 500, Concurrency: 1, NetworkClass: "local", Fingerprint: "stable"}
+		key := strings.Join([]string{s.ID, fmt.Sprint(s.Version), item.stratum, item.runtime, item.identity}, "\x00")
+		sum := sha256.Sum256([]byte(key))
+		out = append(out, model.Cell{ID: hex.EncodeToString(sum[:12]), Kind: "baseline", CorpusStratum: item.stratum, ScenarioID: s.ID, ScenarioVersion: s.Version, OAT: slices.Clone(s.OAT), Runtime: item.runtime, Controller: "script", Identity: item.identity, Condition: condition, Posture: cfg.Posture, LabelMode: item.label, ExpectedTrafficClass: item.expected, Seed: binary.BigEndian.Uint64(sum[24:]), Budget: config.EffectiveBudget(cfg.Budgets, s.Budgets), PlanState: "planned"})
+	}
+	return out
+}
+
+func Reconstruct(manifest model.Manifest) ([]model.Cell, error) {
+	if manifest.Schema != model.ManifestSchema {
+		return nil, fmt.Errorf("manifest schema must be %q", model.ManifestSchema)
+	}
+	if manifest.PlanID == "" || len(manifest.Cells) == 0 {
+		return nil, fmt.Errorf("manifest has no reconstructable plan")
+	}
+	return slices.Clone(manifest.Cells), nil
+}
+
+func digest(data []byte) string         { sum := sha256.Sum256(data); return hex.EncodeToString(sum[:]) }
+func digestMustJSON(value any) string   { data, _ := json.Marshal(value); return digest(data) }
+func commandAvailable(name string) bool { _, err := exec.LookPath(name); return err == nil }
+func firstNonEmpty(values ...string) string {
+	for _, value := range values {
+		if value != "" {
+			return value
+		}
+	}
+	return ""
+}
+func sortedUnique(values []string) []string {
+	seen := map[string]bool{}
+	for _, value := range values {
+		seen[value] = true
+	}
+	out := make([]string, 0, len(seen))
+	for value := range seen {
+		out = append(out, value)
+	}
+	sort.Strings(out)
+	return out
+}

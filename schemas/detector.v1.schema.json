@@ -1,0 +1,7 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://botrange.dev/schemas/detector.v1.schema.json",
+  "type":"object","additionalProperties":false,
+  "required":["schema","id","version","capabilities","evidence_planes","applicable_runtimes","applicable_oat"],
+  "properties":{"schema":{"const":"detector.v1"},"id":{"type":"string"},"version":{"type":"string"},"capabilities":{"type":"array","items":{"type":"string"}},"evidence_planes":{"type":"array","items":{"enum":["worker","egress","target","detector"]}},"applicable_runtimes":{"type":"array","items":{"enum":["R0","R1","R2"]}},"applicable_oat":{"type":"array","items":{"type":"string","pattern":"^OAT-"}}}
+}

@@ -1,0 +1,158 @@
+package config
+
+import (
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/webdecoy/botrange/internal/model"
+	"gopkg.in/yaml.v3"
+)
+
+const (
+	MaxRequests    = 500
+	MaxBytes       = 16 << 20
+	MaxMutations   = 100
+	MaxConcurrency = 4
+	MaxRatePerSec  = 10
+	MaxTimeoutSec  = 300
+)
+
+func Load(path string) (model.Config, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return model.Config{}, fmt.Errorf("read config: %w", err)
+	}
+	var cfg model.Config
+	dec := yaml.NewDecoder(strings.NewReader(string(data)))
+	dec.KnownFields(true)
+	if err := dec.Decode(&cfg); err != nil {
+		return model.Config{}, fmt.Errorf("decode config: %w", err)
+	}
+	if cfg.OutputDir != "" && !filepath.IsAbs(cfg.OutputDir) {
+		cfg.OutputDir = filepath.Join(filepath.Dir(path), cfg.OutputDir)
+	}
+	if cfg.Evidence.PrivateKeyFile != "" && !filepath.IsAbs(cfg.Evidence.PrivateKeyFile) {
+		cfg.Evidence.PrivateKeyFile = filepath.Join(filepath.Dir(path), cfg.Evidence.PrivateKeyFile)
+	}
+	if err := Validate(cfg); err != nil {
+		return model.Config{}, err
+	}
+	return cfg, nil
+}
+
+func Validate(cfg model.Config) error {
+	var problems []error
+	if cfg.Schema != model.ConfigSchema {
+		problems = append(problems, fmt.Errorf("schema must be %q", model.ConfigSchema))
+	}
+	if cfg.Target.Mode != model.TargetLocal && cfg.Target.Mode != model.TargetExternal {
+		problems = append(problems, errors.New("target.mode must be local_reference or verified_external"))
+	}
+	u, err := url.Parse(cfg.Target.BaseURL)
+	if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		problems = append(problems, errors.New("target.base_url must be an absolute http or https URL"))
+	}
+	if cfg.Target.Mode == model.TargetExternal && cfg.Target.VerificationNonce == "" {
+		problems = append(problems, errors.New("verified_external target requires verification_nonce"))
+	}
+	if cfg.Target.Mode == model.TargetLocal {
+		internal, internalErr := url.Parse(cfg.Target.InternalBaseURL)
+		if internalErr != nil || internal.Hostname() == "" || internal.Scheme != "http" {
+			problems = append(problems, errors.New("local_reference target.internal_base_url must be an absolute http URL for the isolated target network"))
+		}
+	}
+	if !slices.Contains([]string{"reference-response", "coraza-crs-response", "botd-response", "generic-response"}, cfg.Detector.Adapter) {
+		problems = append(problems, errors.New("detector.adapter is unsupported"))
+	}
+	if len(cfg.Selection.Scenarios) == 0 {
+		problems = append(problems, errors.New("selection.scenarios must not be empty"))
+	}
+	validRuntime := []string{"R0", "R1", "R2"}
+	for _, runtime := range cfg.Dimensions.Runtimes {
+		if !slices.Contains(validRuntime, runtime) {
+			problems = append(problems, fmt.Errorf("runtime %q is unsupported in v0.1", runtime))
+		}
+	}
+	if !slices.Contains([]string{"observe", "standard", "aggressive"}, cfg.Posture) {
+		problems = append(problems, errors.New("posture must be observe, standard, or aggressive"))
+	}
+	if !slices.Contains([]string{"blind", "declared"}, cfg.LabelMode) {
+		problems = append(problems, errors.New("label_mode must be blind or declared"))
+	}
+	problems = append(problems, validateBudget("aggregate", cfg.Budgets)...)
+	if cfg.Isolation.Mode != "oci" {
+		problems = append(problems, errors.New("v0.1 execution requires isolation.mode=oci; host execution is not accepted"))
+	}
+	if cfg.Isolation.OCICommand != "docker" && cfg.Isolation.OCICommand != "podman" {
+		problems = append(problems, errors.New("isolation.oci_command must be docker or podman"))
+	}
+	if (cfg.Evidence.PrivateKeyEnv == "") == (cfg.Evidence.PrivateKeyFile == "") {
+		problems = append(problems, errors.New("set exactly one of evidence.private_key_env or evidence.private_key_file"))
+	}
+	if cfg.Evidence.MaxCapturedBodyByte <= 0 || cfg.Evidence.MaxCapturedBodyByte > 1<<20 {
+		problems = append(problems, errors.New("evidence.max_captured_body_bytes must be 1..1048576"))
+	}
+	if cfg.Evidence.CaptureBodies {
+		problems = append(problems, errors.New("evidence.capture_bodies=true is unavailable in v0.1; body capture must fail closed until bounded redaction is implemented"))
+	}
+	if cfg.Evidence.RetentionHours <= 0 {
+		problems = append(problems, errors.New("evidence.retention_hours must be positive"))
+	}
+	for _, selector := range cfg.Evidence.RedactSelectors {
+		if strings.TrimSpace(selector) == "" {
+			problems = append(problems, errors.New("evidence.redact_selectors must not contain empty selectors"))
+		}
+	}
+	if cfg.Health.MaxServerErrors <= 0 || cfg.Health.MaxRateLimits <= 0 || cfg.Health.MaxLatencyMs <= 0 {
+		problems = append(problems, errors.New("health thresholds must be positive"))
+	}
+	return errors.Join(problems...)
+}
+
+func validateBudget(prefix string, b model.Budget) []error {
+	var problems []error
+	check := func(name string, value, max int) {
+		if value <= 0 || value > max {
+			problems = append(problems, fmt.Errorf("%s.%s must be 1..%d", prefix, name, max))
+		}
+	}
+	check("requests", b.Requests, MaxRequests)
+	if b.Bytes <= 0 || b.Bytes > MaxBytes {
+		problems = append(problems, fmt.Errorf("%s.bytes must be 1..%d", prefix, MaxBytes))
+	}
+	if b.Mutations < 0 || b.Mutations > MaxMutations {
+		problems = append(problems, fmt.Errorf("%s.mutations must be 0..%d", prefix, MaxMutations))
+	}
+	check("concurrency", b.Concurrency, MaxConcurrency)
+	check("rate_per_second", b.RatePerSec, MaxRatePerSec)
+	check("timeout_seconds", b.TimeoutSec, MaxTimeoutSec)
+	return problems
+}
+
+func EffectiveBudget(aggregate, scenario model.Budget) model.Budget {
+	min := func(a, b int) int {
+		if a < b {
+			return a
+		}
+		return b
+	}
+	min64 := func(a, b int64) int64 {
+		if a < b {
+			return a
+		}
+		return b
+	}
+	return model.Budget{
+		Requests:    min(aggregate.Requests, scenario.Requests),
+		Bytes:       min64(aggregate.Bytes, scenario.Bytes),
+		Mutations:   min(aggregate.Mutations, scenario.Mutations),
+		Concurrency: min(aggregate.Concurrency, scenario.Concurrency),
+		RatePerSec:  min(aggregate.RatePerSec, scenario.RatePerSec),
+		TimeoutSec:  min(aggregate.TimeoutSec, scenario.TimeoutSec),
+	}
+}

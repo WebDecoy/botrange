@@ -1,0 +1,45 @@
+package adapter
+
+import (
+	"testing"
+	"time"
+
+	"github.com/webdecoy/botrange/internal/model"
+)
+
+func TestUnavailableIsNeverConvertedToPassOrMiss(t *testing.T) {
+	cell := model.Cell{ID: "c", Runtime: "R2", OAT: []string{"OAT-018"}}
+	for _, name := range []string{"reference-response", "coraza-crs-response", "botd-response"} {
+		value, err := New(name, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		verdict := value.Evaluate(cell, nil)
+		if verdict.State != "unavailable" {
+			t.Errorf("%s state=%s", name, verdict.State)
+		}
+		if verdict.Action != "unknown" || verdict.Classification != "unknown" || verdict.Applicable {
+			t.Errorf("%s fabricated outcome: %#v", name, verdict)
+		}
+	}
+}
+
+func TestReferenceAdapterUsesTargetObservedEvidence(t *testing.T) {
+	value, _ := New("reference-response", nil)
+	now := time.Now()
+	headers := model.NewHeaders(map[string][]string{"X-BotRange-Reference-Classification": {"automation"}, "X-BotRange-Reference-Action": {"throttle"}, "X-BotRange-Reference-Score": {"0.97"}, "X-BotRange-Reference-Signal": {"bounded-request-burst"}})
+	verdict := value.Evaluate(model.Cell{ID: "c"}, []model.HTTPObservation{{Sequence: 3, ResponseHeaders: headers, StartedAt: now, FinishedAt: now.Add(time.Millisecond)}})
+	if verdict.State != "observed" || verdict.Action != "throttle" || verdict.RequestsToFirst == nil || *verdict.RequestsToFirst != 3 {
+		t.Fatalf("%#v", verdict)
+	}
+}
+
+func TestBotDAdapterUsesDetectorSignalWithoutInventingMitigation(t *testing.T) {
+	value, _ := New("botd-response", nil)
+	now := time.Now()
+	signal := model.DetectorSignal{Detector: "@fingerprintjs/botd", Version: "2.0.0", Classification: "automation", Identity: "unresolved", Action: "unknown", Signal: "headless_chrome", ObservedAt: now, Provenance: model.Provenance{Observer: model.PlaneDetector, Implementation: "@fingerprintjs/botd", ImplementationVer: "2.0.0", CapturedAt: now}}
+	verdict := value.Evaluate(model.Cell{ID: "c", Runtime: "R2"}, []model.HTTPObservation{{Sequence: 2, StartedAt: now.Add(-time.Millisecond), DetectorSignals: []model.DetectorSignal{signal}}})
+	if verdict.State != "observed" || verdict.Classification != "automation" || verdict.Action != "unknown" || verdict.Signal != "headless_chrome" {
+		t.Fatalf("%#v", verdict)
+	}
+}

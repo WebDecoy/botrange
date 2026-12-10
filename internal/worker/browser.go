@@ -1,0 +1,237 @@
+package worker
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/chromedp/cdproto/network"
+	"github.com/chromedp/chromedp"
+	"github.com/webdecoy/botrange/internal/model"
+)
+
+type browserExecutor struct {
+	ctx       context.Context
+	cancel    context.CancelFunc
+	base      *url.URL
+	cell      model.Cell
+	sequence  int
+	xvfb      *exec.Cmd
+	userAgent string
+	initial   []model.HTTPObservation
+}
+
+type browserFetchResult struct {
+	Status   int               `json:"status"`
+	Headers  map[string]string `json:"headers"`
+	Bytes    int64             `json:"bytes"`
+	Duration float64           `json:"duration"`
+	Error    string            `json:"error"`
+}
+
+type botDExecutionResult struct {
+	Bot            bool    `json:"bot"`
+	BotKind        string  `json:"botKind"`
+	ResourceStatus int     `json:"resourceStatus"`
+	TransferSize   int64   `json:"transferSize"`
+	Duration       float64 `json:"duration"`
+}
+
+func newBrowserExecutor(parent context.Context, input Input) (*browserExecutor, error) {
+	chrome := findChrome()
+	if chrome == "" {
+		return nil, errors.New("Chromium executable not installed in worker image")
+	}
+	base, err := url.Parse(input.TargetURL)
+	if err != nil {
+		return nil, err
+	}
+	var xvfb *exec.Cmd
+	if os.Getenv("DISPLAY") == "" {
+		if binary, err := exec.LookPath("Xvfb"); err == nil {
+			xvfb = exec.Command(binary, ":99", "-screen", "0", "1280x720x24", "-nolisten", "tcp")
+			xvfb.Stdout, xvfb.Stderr = os.Stderr, os.Stderr
+			if err := xvfb.Start(); err != nil {
+				return nil, fmt.Errorf("start Xvfb: %w", err)
+			}
+			_ = os.Setenv("DISPLAY", ":99")
+		} else {
+			return nil, errors.New("headed R2 requires DISPLAY or Xvfb")
+		}
+	}
+	ua := "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+	windowSize := "1280,720"
+	if input.Cell.CorpusStratum == "mobile-emulation" {
+		ua = "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+		windowSize = "390,844"
+	}
+	options := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.ExecPath(chrome), chromedp.Flag("headless", false), chromedp.Flag("disable-gpu", true), chromedp.Flag("disable-quic", true), chromedp.Flag("disable-background-networking", true), chromedp.Flag("disable-component-update", true), chromedp.Flag("disable-sync", true), chromedp.Flag("metrics-recording-only", true), chromedp.Flag("no-first-run", true), chromedp.Flag("no-default-browser-check", true), chromedp.Flag("no-sandbox", true), chromedp.ProxyServer(input.ProxyURL), chromedp.UserAgent(ua))
+	options = append(options, chromedp.Flag("window-size", windowSize), chromedp.Flag("disable-dev-shm-usage", true))
+	allocator, cancelAllocator := chromedp.NewExecAllocator(parent, options...)
+	ctx, cancelContext := chromedp.NewContext(allocator)
+	cancel := func() { cancelContext(); cancelAllocator() }
+	headers := network.Headers{"X-BotRange-Cell": input.Cell.ID}
+	if input.Cell.CorpusStratum == "privacy-strict" {
+		headers["DNT"] = "1"
+		headers["Sec-GPC"] = "1"
+	}
+	if input.Cell.LabelMode == "declared" {
+		headers["X-BotRange-Declared-Run"] = "true"
+	}
+	if _, err := chromedp.Call(ctx, network.Enable, network.EnableParams{}); err != nil {
+		cancel()
+		if xvfb != nil && xvfb.Process != nil {
+			_ = xvfb.Process.Kill()
+		}
+		return nil, fmt.Errorf("enable Chromium network domain: %w", err)
+	}
+	if _, err := chromedp.Call(ctx, network.SetExtraHTTPHeaders, network.SetExtraHTTPHeadersParams{Headers: headers}); err != nil {
+		cancel()
+		if xvfb != nil && xvfb.Process != nil {
+			_ = xvfb.Process.Kill()
+		}
+		return nil, fmt.Errorf("set Chromium proxy authorization: %w", err)
+	}
+	started := time.Now().UTC()
+	response, err := chromedp.Run(ctx, chromedp.NavigateResponse(input.TargetURL+"/"))
+	if err != nil {
+		cancel()
+		if xvfb != nil && xvfb.Process != nil {
+			_ = xvfb.Process.Kill()
+		}
+		return nil, fmt.Errorf("start Chromium: %w", err)
+	}
+	responseHeaders := make(http.Header)
+	status := 0
+	if response != nil {
+		status = int(response.Status)
+		for key, value := range response.Headers {
+			responseHeaders.Set(key, fmt.Sprint(value))
+		}
+	}
+	finished := time.Now().UTC()
+	initial := model.HTTPObservation{Sequence: 1, Method: http.MethodGet, URL: input.TargetURL + "/", RequestHeaders: model.NewHeaders(map[string][]string{"X-BotRange-Cell": {input.Cell.ID}, "User-Agent": {ua}}), ResponseStatus: status, ResponseHeaders: model.NewHeaders(responseHeaders), StartedAt: started, FinishedAt: finished, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "Chromium navigation worker", ImplementationVer: "1", CapturedAt: finished, ConnectionAltered: true, ConnectionAlteredBy: "BotRange egress boundary", TransportAttribution: "browser events only; transport fingerprint unavailable without target instrumentation"}}
+	moduleURL := input.TargetURL + "/assets/botd.esm.js"
+	moduleJSON, _ := json.Marshal(moduleURL)
+	botDStarted := time.Now().UTC()
+	botDExpression := fmt.Sprintf(`(async()=>{const module=await import(%s);const detector=await module.load({monitoring:false});const result=detector.detect();const entries=performance.getEntriesByName(%s);const resource=entries.length?entries[entries.length-1]:null;return {bot:Boolean(result.bot),botKind:result.botKind||"",resourceStatus:resource&&resource.responseStatus?resource.responseStatus:200,transferSize:resource&&resource.transferSize?resource.transferSize:0,duration:resource&&resource.duration?resource.duration:0}})()`, moduleJSON, moduleJSON)
+	botDResult, err := chromedp.Run(ctx, chromedp.Evaluate[botDExecutionResult](botDExpression, chromedp.EvalAwaitPromise))
+	if err != nil {
+		cancel()
+		if xvfb != nil && xvfb.Process != nil {
+			_ = xvfb.Process.Kill()
+		}
+		return nil, fmt.Errorf("run local BotD %s: %w", "2.0.0", err)
+	}
+	botDFinished := time.Now().UTC()
+	classification := "human"
+	if botDResult.Bot {
+		classification = "automation"
+	}
+	botDSignal := model.DetectorSignal{Detector: "@fingerprintjs/botd", Version: "2.0.0", Classification: classification, Identity: "unresolved", Action: "unknown", Signal: botDResult.BotKind, ObservedAt: botDFinished, Provenance: model.Provenance{Observer: model.PlaneDetector, Implementation: "@fingerprintjs/botd", ImplementationVer: "2.0.0", CapturedAt: botDFinished, TransportAttribution: "browser JavaScript signal; no transport fingerprint"}}
+	moduleObservation := model.HTTPObservation{Sequence: 2, Method: http.MethodGet, URL: moduleURL, RequestHeaders: model.NewHeaders(map[string][]string{"X-BotRange-Cell": {input.Cell.ID}, "User-Agent": {ua}}), ResponseStatus: botDResult.ResourceStatus, RequestBytes: 0, ResponseBytes: botDResult.TransferSize, StartedAt: botDStarted, FinishedAt: botDFinished, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "Chromium ResourceTiming", ImplementationVer: "1", CapturedAt: botDFinished, ConnectionAltered: true, ConnectionAlteredBy: "BotRange egress boundary", TransportAttribution: "browser resource event only; transport fingerprint unavailable without target instrumentation"}, DetectorSignals: []model.DetectorSignal{botDSignal}}
+	return &browserExecutor{ctx: ctx, cancel: cancel, base: base, cell: input.Cell, sequence: 2, xvfb: xvfb, userAgent: ua, initial: []model.HTTPObservation{initial, moduleObservation}}, nil
+}
+
+func (b *browserExecutor) Close() error {
+	b.cancel()
+	if b.xvfb != nil && b.xvfb.Process != nil {
+		_ = b.xvfb.Process.Kill()
+		_, _ = b.xvfb.Process.Wait()
+	}
+	return nil
+}
+
+func (b *browserExecutor) Initial() []model.HTTPObservation {
+	return append([]model.HTTPObservation(nil), b.initial...)
+}
+
+func (b *browserExecutor) CaptureScreenshot(selectors []string) ([]byte, error) {
+	selectorJSON, err := json.Marshal(selectors)
+	if err != nil {
+		return nil, err
+	}
+	redact := fmt.Sprintf(`(()=>{for(const selector of %s){let nodes=[];try{nodes=document.querySelectorAll(selector)}catch(_){continue}for(const node of nodes){if("value" in node){node.value="[REDACTED]"}node.removeAttribute("src");node.removeAttribute("href");if(!["INPUT","TEXTAREA"].includes(node.tagName)){node.textContent="[REDACTED]"}}}return true})()`, selectorJSON)
+	applied, err := chromedp.Run(b.ctx, chromedp.Evaluate[bool](redact))
+	if err != nil {
+		return nil, fmt.Errorf("apply screenshot redaction: %w", err)
+	}
+	if !applied {
+		return nil, errors.New("screenshot redaction did not complete")
+	}
+	screenshot, err := chromedp.Run(b.ctx, chromedp.FullScreenshot(100))
+	if err != nil {
+		return nil, fmt.Errorf("capture redacted screenshot: %w", err)
+	}
+	if len(screenshot) < 8 || string(screenshot[:8]) != "\x89PNG\r\n\x1a\n" {
+		return nil, errors.New("Chromium returned an invalid screenshot")
+	}
+	return screenshot, nil
+}
+
+func (b *browserExecutor) Do(ctx context.Context, spec requestSpec) model.HTTPObservation {
+	b.sequence++
+	target := *b.base
+	target.Path = filepath.ToSlash(filepath.Join(b.base.Path, spec.Path))
+	target.RawQuery = spec.Query.Encode()
+	started := time.Now().UTC()
+	headers := map[string]string{"Accept": "text/html,application/json;q=0.9,*/*;q=0.8"}
+	body := ""
+	if spec.Form != nil {
+		headers["Content-Type"] = "application/x-www-form-urlencoded"
+		body = spec.Form.Encode()
+	}
+	urlJSON, _ := json.Marshal(target.String())
+	methodJSON, _ := json.Marshal(spec.Method)
+	headersJSON, _ := json.Marshal(headers)
+	bodyJSON, _ := json.Marshal(body)
+	expression := fmt.Sprintf(`(async()=>{const started=performance.now();try{const response=await fetch(%s,{method:%s,headers:%s,body:%s===""?undefined:%s,redirect:"manual",cache:"no-store"});const data=await response.arrayBuffer();return {status:response.status,headers:Object.fromEntries(response.headers.entries()),bytes:data.byteLength,duration:performance.now()-started,error:""};}catch(error){return {status:0,headers:{},bytes:0,duration:performance.now()-started,error:String(error)}}})()`, urlJSON, methodJSON, headersJSON, bodyJSON, bodyJSON)
+	result, err := chromedp.Run(b.ctx, chromedp.Evaluate[browserFetchResult](expression, chromedp.EvalAwaitPromise))
+	finished := time.Now().UTC()
+	requestHeaders := make(http.Header)
+	for key, value := range headers {
+		requestHeaders.Set(key, value)
+	}
+	requestHeaders.Set("X-BotRange-Cell", b.cell.ID)
+	requestHeaders.Set("User-Agent", b.userAgent)
+	responseHeaders := make(http.Header)
+	for key, value := range result.Headers {
+		responseHeaders.Set(key, value)
+	}
+	observation := model.HTTPObservation{Sequence: b.sequence, Method: spec.Method, URL: target.String(), RequestHeaders: model.NewHeaders(requestHeaders), ResponseStatus: result.Status, ResponseHeaders: model.NewHeaders(responseHeaders), RequestBytes: int64(len(body)), ResponseBytes: result.Bytes, StartedAt: started, FinishedAt: finished, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "Chromium CDP fetch worker", ImplementationVer: "1", CapturedAt: finished, ConnectionAltered: true, ConnectionAlteredBy: "BotRange egress boundary", TransportAttribution: "browser events only; transport fingerprint unavailable without target instrumentation"}}
+	if err != nil {
+		observation.Error = err.Error()
+	} else if result.Error != "" {
+		observation.Error = result.Error
+	}
+	select {
+	case <-ctx.Done():
+		observation.Error = ctx.Err().Error()
+	default:
+	}
+	return observation
+}
+
+func findChrome() string {
+	for _, name := range []string{"chromium", "chromium-browser", "google-chrome", "Google Chrome"} {
+		if value, err := exec.LookPath(name); err == nil {
+			return value
+		}
+	}
+	for _, value := range []string{"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/chromium"} {
+		if _, err := os.Stat(value); err == nil {
+			return value
+		}
+	}
+	return ""
+}
+
+var _ = strings.Builder{}

@@ -1,0 +1,33 @@
+schema: scenario.v1
+kind: attack
+id: oat-018-footprinting
+version: 1
+title: Fixed-denominator public-path footprinting probes
+oat: [OAT-018]
+owasp: [API9:2023, CRS-913]
+safety_class: read-only-fixed-probes
+min_posture: observe
+capabilities: [public-http]
+target:
+  selector: fixed-footprinting-paths
+budgets:
+  requests: 12
+  bytes: 262144
+  mutations: 1
+  concurrency: 1
+  rate_per_second: 2
+  timeout_seconds: 30
+runtimes: [R0, R1, R2]
+controllers: [script]
+identities: [undeclared]
+setup:
+  - action: reset-reference
+steps:
+  - action: probe-public-path
+    repeat: 6
+cleanup: []
+reset_assertion: reference-state-unchanged
+pass:
+  classification: automation
+  actions: [challenge, throttle, block]
+  within_requests: 4

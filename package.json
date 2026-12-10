@@ -1,8 +1,9 @@
 {
   "name": "botrange",
-  "version": "0.0.1",
-  "description": "Check whether an IP address belongs to a bot or crawler's published ranges.",
-  "license": "MIT",
+  "version": "0.1.0-alpha.1",
+  "description": "Target-owned bot-defense measurement harness implemented in Go.",
+  "license": "Apache-2.0",
+  "private": true,
   "author": "WebDecoy",
   "homepage": "https://github.com/WebDecoy/botrange#readme",
   "repository": {
@@ -12,19 +13,5 @@
   "bugs": {
     "url": "https://github.com/WebDecoy/botrange/issues"
   },
-  "keywords": [
-    "bot",
-    "crawler",
-    "ip",
-    "verification",
-    "googlebot",
-    "gptbot"
-  ],
-  "main": "index.js",
-  "files": [
-    "index.js"
-  ],
-  "publishConfig": {
-    "access": "public"
-  }
+  "keywords": ["bot", "security", "owasp", "testing", "harness"]
 }

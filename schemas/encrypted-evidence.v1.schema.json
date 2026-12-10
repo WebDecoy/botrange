@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://botrange.dev/schemas/encrypted-evidence.v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "algorithm", "nonce", "ciphertext"],
+  "properties": {
+    "schema": {"const": "encrypted-evidence.v1"},
+    "algorithm": {"const": "AES-256-GCM"},
+    "key_derivation": {"enum": ["hmac-sha256-cell-v1"]},
+    "nonce": {"type": "string", "minLength": 16},
+    "ciphertext": {"type": "string", "minLength": 24}
+  }
+}

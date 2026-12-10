@@ -1,0 +1,6 @@
+.git
+.botrange
+bin
+runs
+docs/product
+*.log

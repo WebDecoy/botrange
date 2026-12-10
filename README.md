@@ -1,14 +1,98 @@
-# botrange
+# BotRange
 
-Check whether an IP address belongs to a bot or crawler's published ranges.
+BotRange is a target-owned, vendor-neutral harness for measuring bot-defense behavior against labeled OWASP Automated Threat scenarios. This repository is an early private-alpha implementation of the open-source harness described in [the PRD](docs/product/PRD.md).
 
-In development. Maintained by [WebDecoy](https://webdecoy.com).
+The current alpha runs only against its purpose-built local reference target unless an external target passes a fresh ownership proof. It does not publish scores, call production services, use credential lists, or run real payment flows.
 
-## Releasing
+## Prerequisites
 
-Bump `version` in `package.json` and merge to `main`. The Publish workflow publishes any
-version npm does not have yet, using npm trusted publishing (no token), then tags `vX.Y.Z`.
+- Go 1.25 or newer to build the local CLI
+- Docker 29 or a compatible OCI runtime
+- At least 4 GB of free memory for Chromium worker cells
+
+Podman is represented in the configuration contract but has not been validated in this alpha build. Docker is the supported runtime in the current evidence.
+
+## Local quickstart
+
+```sh
+make build
+make image
+bin/botrange init
+bin/botrange run
+```
+
+`init` creates `.botrange/config.yaml`, creates a local evidence-encryption key with mode `0600`, and starts the reference target in a restricted container. `run` creates an internal worker network, starts a fail-closed egress gateway, and launches one restricted worker container per planned cell.
+
+The default `observe` posture runs OAT-011, OAT-018, and the legitimate baseline. OAT-008 is present in the fixed denominator but is explicitly skipped because login submission requires `standard` posture. Run the complete alpha matrix with explicit confirmation:
+
+```sh
+bin/botrange run --posture standard --confirm-escalate standard
+```
+
+Stop and remove the local reference container and its network:
+
+```sh
+bin/botrange stop
+```
+
+Reports are written below `.botrange/runs/<run-id>/` as `report.json` and a single-file offline `report.html`. Every finding has a redacted shareable bundle and an AES-256-GCM encrypted private bundle.
+
+Browser cells also write a redacted HAR 1.2 file with bodies excluded by default. Screenshots are captured only after the configured DOM selectors are masked, then hashed into the manifest. Restart an existing local workspace with `bin/botrange reference start`. Apply the configured local retention period with:
+
+```sh
+bin/botrange prune
+```
+
+The command reports that copies outside BotRange's run directory, including backups, are unknown rather than claiming they were deleted.
+
+Private bundles can be authenticated and decrypted to standard output with the retained workspace key. The command does not write plaintext to disk:
+
+```sh
+bin/botrange evidence decrypt \
+  --bundle .botrange/runs/<run-id>/cells/<cell-id>/evidence/private.enc.json \
+  --cell-id <cell-id>
+```
+
+## Local detector adapters
+
+The reference image contains two real, pinned detector integrations in addition to the deterministic reference-response fixture:
+
+```sh
+bin/botrange run --adapter botd-response --oat OAT-011 --runtime R2
+bin/botrange run --adapter coraza-crs-response --oat OAT-018 --runtime R2
+```
+
+BotD 2.0.0 runs in the browser with monitoring disabled and emits classification only. BotRange therefore reports mitigation as unavailable for BotD. Coraza 3.8.1 with OWASP CRS 4.31.0 runs as embedded Go middleware in the local target and reports detector-observed rule and action evidence. The PRD's Caddy deployment topology remains a compatibility item; this alpha does not claim that topology is implemented.
+
+## Planning without traffic
+
+```sh
+bin/botrange plan
+bin/botrange plan --from-manifest .botrange/runs/<run-id>/manifest.json
+```
+
+The plan ID, cell IDs, and seeds are deterministic. The run ID and environment clocks are execution facts and are not expected to be identical across runs.
+
+## External ownership verification
+
+External support is implemented but is not exercised by this repository's test session. Configure `target.mode: verified_external`, an exact scheme, host, and port, and a random nonce. Publish either:
+
+- a DNS TXT record at `_botrange.<host>` containing `botrange-verification=` followed by an `ownership-proof.v1` JSON object; or
+- the same JSON object at `/.well-known/botrange-verification.json`.
+
+The proof binds the nonce, exact scheme, host, port, subdomain choice, maximum posture, and an expiry no more than 30 days away. BotRange re-resolves and rechecks the proof before every run. Private, loopback, link-local, multicast, documentation, and metadata addresses are denied in external mode.
+
+## Honest alpha limitations
+
+- The local reference-response, BotD, and Coraza CRS integrations are implemented and exercised against the purpose-built fixture. Adapters still return `unavailable` or `not_applicable` when their real evidence or declared capability is absent. No detector result is inferred from an HTTP status alone.
+- R0, R1, and headed Chromium R2 runners exist. R1 transport fingerprints remain unavailable without target-side instrumentation. They are never inferred from the egress proxy.
+- The minimum baseline is automated fixture traffic. It is not a production-human false-positive estimate.
+- Docker is validated. Podman and the PRD's Caddy topology are not yet validated.
+- Signed manifests, finding replay, Web Bot Auth, model-driven cells, discovery, authenticated recorder flows, release diffs, SARIF, ZAP export, and public scorecards are later milestones.
+- Counsel review, design-partner completion, independent conformance, statistical review, and public benchmark gates remain outstanding.
+
+See [implementation status](docs/implementation-status.md), [scoring](SCORING.md), [security policy](SECURITY.md), [acceptable use](ACCEPTABLE_USE.md), and [contribution requirements](CONTRIBUTING.md).
 
 ## License
 
-MIT
+The Go harness is offered under Apache License 2.0. The Git history began as an MIT-licensed npm placeholder. Its license is retained in [LICENSES/MIT-scaffold.txt](LICENSES/MIT-scaffold.txt), and the real relicensing authority question is recorded in [NOTICE](NOTICE) pending copyright-holder confirmation.

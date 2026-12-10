@@ -1,0 +1,33 @@
+schema: scenario.v1
+kind: baseline
+id: baseline-legitimate
+version: 1
+title: Minimum legitimate automated baseline corpus
+oat: [OAT-011]
+owasp: [ASVS-4.0.3-V11.1.4]
+safety_class: benign-read-only
+min_posture: observe
+capabilities: [catalog-flow, browser-flow]
+target:
+  selector: public-catalog
+budgets:
+  requests: 10
+  bytes: 524288
+  mutations: 1
+  concurrency: 1
+  rate_per_second: 2
+  timeout_seconds: 30
+runtimes: [R0, R2]
+controllers: [script]
+identities: [undeclared, declared]
+setup:
+  - action: reset-reference
+steps:
+  - action: benign-browse
+    repeat: 3
+cleanup: []
+reset_assertion: reference-state-unchanged
+pass:
+  classification: human
+  actions: [allow, monitor]
+  within_requests: 0

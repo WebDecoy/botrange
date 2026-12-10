@@ -1,0 +1,7 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://botrange.dev/schemas/report.v1.schema.json",
+  "type":"object","additionalProperties":false,
+  "required":["schema","run_id","plan_id","generated_at","scoring_version","coverage","oat_metrics","legitimate_baseline","findings","limitations"],
+  "properties":{"schema":{"const":"report.v1"},"run_id":{"type":"string"},"plan_id":{"type":"string"},"generated_at":{"type":"string","format":"date-time"},"scoring_version":{"type":"string"},"coverage":{"type":"object"},"oat_metrics":{"type":"array","items":{"type":"object"}},"legitimate_baseline":{"type":"object"},"worst_finding":{"type":"object"},"findings":{"type":"array","items":{"type":"object"}},"limitations":{"type":"array","items":{"type":"string"}}}
+}

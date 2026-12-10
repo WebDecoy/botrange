@@ -1,0 +1,63 @@
+package planner
+
+import (
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/webdecoy/botrange/internal/model"
+	"github.com/webdecoy/botrange/internal/scenario"
+)
+
+func TestPlanDeterministicAcrossDimensionOrder(t *testing.T) {
+	all, err := scenario.LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	selected, err := scenario.Select(all, []string{"oat-011-catalog-scraping", "oat-018-footprinting"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := testConfig()
+	cfg.Selection.Scenarios = []string{"oat-018-footprinting", "oat-011-catalog-scraping"}
+	first, err := Build(cfg, selected, "test", time.Unix(100, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Dimensions.Runtimes = []string{"R2", "R0", "R1"}
+	cfg.Dimensions.Identities = []string{"declared", "undeclared"}
+	second, err := Build(cfg, selected, "test", time.Unix(200, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.PlanID != second.PlanID {
+		t.Fatalf("plan IDs differ: %s != %s", first.PlanID, second.PlanID)
+	}
+	if !reflect.DeepEqual(first.Cells, second.Cells) {
+		t.Fatal("cells differ")
+	}
+	if first.RunID == second.RunID {
+		t.Fatal("run IDs should retain execution time while plan stays stable")
+	}
+}
+
+func TestPostureProducesExplicitSkippedCells(t *testing.T) {
+	all, _ := scenario.LoadCatalog()
+	selected, _ := scenario.Select(all, []string{"oat-008-credential-stuffing"})
+	cfg := testConfig()
+	cfg.Posture = "observe"
+	cfg.Dimensions.Identities = []string{"undeclared"}
+	manifest, err := Build(cfg, selected, "test", time.Unix(100, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, cell := range manifest.Cells {
+		if cell.PlanState != "skipped" || cell.PlanReason == "" {
+			t.Fatalf("cell not explicitly skipped: %#v", cell)
+		}
+	}
+}
+
+func testConfig() model.Config {
+	return model.Config{Schema: model.ConfigSchema, Target: model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://127.0.0.1:8787"}, Detector: model.DetectorConfig{Adapter: "reference-response"}, Selection: model.Selection{Scenarios: []string{"oat-011-catalog-scraping"}}, Dimensions: model.Dimensions{Runtimes: []string{"R0", "R1", "R2"}, Controllers: []string{"script"}, Identities: []string{"undeclared", "declared"}, Conditions: []model.Condition{{ID: "stable", Concurrency: 1, NetworkClass: "local", Fingerprint: "stable"}}}, Posture: "observe", LabelMode: "blind", Budgets: model.Budget{Requests: 100, Bytes: 1000000, Mutations: 10, Concurrency: 4, RatePerSec: 10, TimeoutSec: 100}, Evidence: model.EvidenceConfig{PrivateKeyFile: "key", MaxCapturedBodyByte: 1000}, Isolation: model.Isolation{Mode: "oci", OCICommand: "docker", Image: "test"}}
+}

@@ -1,0 +1,412 @@
+package worker
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"path"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/webdecoy/botrange/internal/adapter"
+	"github.com/webdecoy/botrange/internal/evidence"
+	"github.com/webdecoy/botrange/internal/model"
+)
+
+type Input struct {
+	Config                model.Config   `json:"config"`
+	Cell                  model.Cell     `json:"cell"`
+	Scenario              model.Scenario `json:"scenario"`
+	TargetURL             string         `json:"target_url"`
+	ProxyURL              string         `json:"proxy_url"`
+	OutputDir             string         `json:"output_dir"`
+	EvidenceKeyDerivation string         `json:"evidence_key_derivation,omitempty"`
+}
+
+type Output struct {
+	Result model.CellResult `json:"result"`
+	Error  string           `json:"error,omitempty"`
+}
+
+type executor interface {
+	Do(context.Context, requestSpec) model.HTTPObservation
+	Initial() []model.HTTPObservation
+	Close() error
+}
+
+type screenshotter interface {
+	CaptureScreenshot([]string) ([]byte, error)
+}
+
+type requestSpec struct {
+	Method string
+	Path   string
+	Form   url.Values
+	Query  url.Values
+	Action string
+}
+
+type pacedExecutor struct {
+	inner executor
+	delay time.Duration
+	mu    sync.Mutex
+	last  time.Time
+}
+
+func (p *pacedExecutor) Do(ctx context.Context, spec requestSpec) model.HTTPObservation {
+	p.mu.Lock()
+	wait := p.delay - time.Since(p.last)
+	if !p.last.IsZero() && wait > 0 {
+		timer := time.NewTimer(wait)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			p.mu.Unlock()
+			return model.HTTPObservation{Method: spec.Method, Error: ctx.Err().Error(), StartedAt: time.Now().UTC(), FinishedAt: time.Now().UTC()}
+		case <-timer.C:
+		}
+	}
+	p.last = time.Now()
+	p.mu.Unlock()
+	return p.inner.Do(ctx, spec)
+}
+func (p *pacedExecutor) Close() error                     { return p.inner.Close() }
+func (p *pacedExecutor) Initial() []model.HTTPObservation { return p.inner.Initial() }
+
+func Run(ctx context.Context, input Input) Output {
+	started := time.Now().UTC()
+	result := model.CellResult{Cell: input.Cell, StartedAt: started, StateReset: "unverified"}
+	if input.Cell.PlanState == "skipped" {
+		result.Verdict = model.Verdict{Schema: model.VerdictSchema, CellID: input.Cell.ID, Classification: "unknown", Action: "unknown", BusinessEffect: "unobserved", State: "skipped", Reason: input.Cell.PlanReason, Applicable: false, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "planner", ImplementationVer: "1", CapturedAt: started, TransportAttribution: "none"}}
+		result.FinishedAt = time.Now().UTC()
+		return Output{Result: result}
+	}
+	ctx, cancel := context.WithTimeout(ctx, time.Duration(input.Cell.Budget.TimeoutSec)*time.Second)
+	defer cancel()
+	runner, err := newExecutor(ctx, input)
+	if err != nil {
+		result.Verdict = failureVerdict(input.Cell, "unavailable", "runner unavailable: "+err.Error())
+		result.FinishedAt = time.Now().UTC()
+		return Output{Result: result, Error: err.Error()}
+	}
+	defer runner.Close()
+	observations := runner.Initial()
+	_, stateInitial := stateObservation(ctx, runner, len(observations)+1)
+	observations = append(observations, stateInitial...)
+	sequence := len(observations) + 1
+	appendSteps := func(steps []model.Step) error {
+		for _, step := range steps {
+			specs, err := expand(step)
+			if err != nil {
+				return err
+			}
+			for _, spec := range specs {
+				observation := runner.Do(ctx, spec)
+				observation.Sequence = sequence
+				sequence++
+				observations = append(observations, observation)
+				if observation.Error != "" {
+					return errors.New(observation.Error)
+				}
+			}
+		}
+		return nil
+	}
+	var setupErr error
+	baseline := ""
+	for _, step := range input.Scenario.Setup {
+		if setupErr = appendSteps([]model.Step{step}); setupErr != nil {
+			break
+		}
+		if step.Action == "reset-reference" {
+			var stateBaseline []model.HTTPObservation
+			baseline, stateBaseline = stateObservation(ctx, runner, sequence)
+			observations = append(observations, stateBaseline...)
+			sequence += len(stateBaseline)
+			if baseline == "" {
+				setupErr = errors.New("post-reset target state unavailable")
+				break
+			}
+		}
+	}
+	if setupErr == nil && baseline == "" {
+		var stateBaseline []model.HTTPObservation
+		baseline, stateBaseline = stateObservation(ctx, runner, sequence)
+		observations = append(observations, stateBaseline...)
+		sequence += len(stateBaseline)
+	}
+	var runErr error
+	if setupErr == nil && baseline != "" {
+		runErr = appendSteps(input.Scenario.Steps)
+	} else if setupErr == nil {
+		runErr = errors.New("post-setup target state unavailable")
+	}
+	cleanupErr := appendSteps(input.Scenario.Cleanup)
+	after, stateObservations := stateObservation(ctx, runner, sequence)
+	observations = append(observations, stateObservations...)
+	result.Requests = len(observations)
+	for _, observation := range observations {
+		result.Bytes += observation.RequestBytes + observation.ResponseBytes
+		if observation.Method != "GET" && observation.Method != "HEAD" && observation.Method != "OPTIONS" {
+			result.Mutations++
+		}
+	}
+	adapt, adapterErr := adapter.New(input.Config.Detector.Adapter, input.Config.Detector.Options)
+	if adapterErr != nil {
+		result.Verdict = failureVerdict(input.Cell, "adapter_error", adapterErr.Error())
+	} else {
+		result.Verdict = adapt.Evaluate(input.Cell, observations)
+	}
+	if setupErr != nil || runErr != nil {
+		result.Verdict = failureVerdict(input.Cell, "target_error", firstError(setupErr, runErr).Error())
+	}
+	if cleanupErr != nil || baseline == "" || after == "" || baseline != after {
+		result.StateReset = "dirty"
+		result.StateResetReason = firstNonEmpty(errorString(cleanupErr), "target state digest changed or was unavailable")
+		result.Verdict = failureVerdict(input.Cell, "invalid_run", "target reset verification failed")
+	} else {
+		result.StateReset = "clean"
+	}
+	if result.Verdict.State == "observed" {
+		if result.Verdict.Action == "block" || result.Verdict.Action == "throttle" {
+			if result.Verdict.RequestsToFirst != nil && *result.Verdict.RequestsToFirst <= 1 {
+				result.Verdict.BusinessEffect = "prevented"
+			} else {
+				result.Verdict.BusinessEffect = "partially_completed"
+			}
+		} else {
+			result.Verdict.BusinessEffect = "completed"
+		}
+	}
+	var screenshot []byte
+	var screenshotErr error
+	if paced, ok := runner.(*pacedExecutor); ok {
+		runner = paced.inner
+	}
+	if browser, ok := runner.(screenshotter); ok {
+		screenshot, screenshotErr = browser.CaptureScreenshot(input.Config.Evidence.RedactSelectors)
+		if screenshotErr != nil {
+			result.Verdict = failureVerdict(input.Cell, "invalid_run", "browser screenshot capture failed")
+		}
+	}
+	key, keyErr := evidence.LoadKey(input.Config.Evidence)
+	if keyErr != nil {
+		result.Verdict = failureVerdict(input.Cell, "invalid_run", "evidence encryption key unavailable")
+		result.FinishedAt = time.Now().UTC()
+		return Output{Result: result, Error: keyErr.Error()}
+	}
+	summaries, evidenceErr := evidence.WriteBundles(input.OutputDir, input.Cell, result.Verdict, observations, screenshot, input.Config.Evidence, key, input.EvidenceKeyDerivation)
+	if evidenceErr != nil {
+		result.Verdict = failureVerdict(input.Cell, "invalid_run", "evidence write failed")
+		result.FinishedAt = time.Now().UTC()
+		return Output{Result: result, Error: evidenceErr.Error()}
+	}
+	result.Evidence = summaries
+	result.FinishedAt = time.Now().UTC()
+	if screenshotErr != nil {
+		return Output{Result: result, Error: screenshotErr.Error()}
+	}
+	return Output{Result: result}
+}
+
+type httpExecutor struct {
+	client   *http.Client
+	base     *url.URL
+	cell     model.Cell
+	runtime  string
+	sequence int
+}
+
+func newHTTPExecutor(input Input) (*httpExecutor, error) {
+	proxy, err := url.Parse(input.ProxyURL)
+	if err != nil {
+		return nil, err
+	}
+	base, err := url.Parse(input.TargetURL)
+	if err != nil {
+		return nil, err
+	}
+	transport := &http.Transport{Proxy: http.ProxyURL(proxy), DisableCompression: true, ForceAttemptHTTP2: false, ProxyConnectHeader: http.Header{"Proxy-Authorization": []string{"BotRange " + input.Cell.ID}}}
+	return &httpExecutor{client: &http.Client{Transport: transport, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}, base: base, cell: input.Cell, runtime: input.Cell.Runtime}, nil
+}
+func (e *httpExecutor) Close() error                     { e.client.CloseIdleConnections(); return nil }
+func (e *httpExecutor) Initial() []model.HTTPObservation { return nil }
+func (e *httpExecutor) Do(ctx context.Context, spec requestSpec) model.HTTPObservation {
+	e.sequence++
+	target := *e.base
+	target.Path = path.Join(e.base.Path, spec.Path)
+	if strings.HasSuffix(spec.Path, "/") {
+		target.Path += "/"
+	}
+	target.RawQuery = spec.Query.Encode()
+	var body io.Reader
+	var bodyBytes int64
+	if spec.Form != nil {
+		encoded := spec.Form.Encode()
+		body = strings.NewReader(encoded)
+		bodyBytes = int64(len(encoded))
+	}
+	request, err := http.NewRequestWithContext(ctx, spec.Method, target.String(), body)
+	started := time.Now().UTC()
+	observation := model.HTTPObservation{Sequence: e.sequence, Method: spec.Method, URL: target.String(), RequestBytes: bodyBytes, StartedAt: started, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "Go net/http worker", ImplementationVer: "1", CapturedAt: started, ConnectionAltered: true, ConnectionAlteredBy: "BotRange egress boundary", TransportAttribution: "worker HTTP semantics only; transport fingerprint unavailable"}}
+	if err != nil {
+		observation.Error = err.Error()
+		observation.FinishedAt = time.Now().UTC()
+		return observation
+	}
+	request.Header.Set("Proxy-Authorization", "BotRange "+e.cell.ID)
+	request.Header.Set("User-Agent", userAgent(e.runtime))
+	request.Header.Set("Accept", "text/html,application/json;q=0.9,*/*;q=0.8")
+	if e.runtime == "R1" {
+		request.Header.Set("Sec-CH-UA", `"Chromium";v="124", "Not-A.Brand";v="99"`)
+		request.Header.Set("Sec-Fetch-Mode", "navigate")
+		request.Header.Set("Accept-Language", "en-US,en;q=0.9")
+	}
+	if spec.Form != nil {
+		request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	}
+	if e.cell.LabelMode == "declared" {
+		request.Header.Set("X-BotRange-Declared-Run", "true")
+	}
+	observation.RequestHeaders = model.NewHeaders(request.Header)
+	response, err := e.client.Do(request)
+	observation.FinishedAt = time.Now().UTC()
+	if err != nil {
+		observation.Error = err.Error()
+		return observation
+	}
+	defer response.Body.Close()
+	read, readErr := io.ReadAll(io.LimitReader(response.Body, 1<<20))
+	observation.ResponseStatus = response.StatusCode
+	observation.ResponseHeaders = model.NewHeaders(response.Header)
+	observation.ResponseBytes = int64(len(read))
+	if readErr != nil {
+		observation.Error = readErr.Error()
+	}
+	return observation
+}
+
+func newExecutor(ctx context.Context, input Input) (executor, error) {
+	var base executor
+	var err error
+	if input.Cell.Runtime == "R2" {
+		base, err = newBrowserExecutor(ctx, input)
+	} else {
+		base, err = newHTTPExecutor(input)
+	}
+	if err != nil {
+		return nil, err
+	}
+	delay := time.Duration(input.Cell.Condition.PacingMillis) * time.Millisecond
+	if input.Cell.Budget.RatePerSec > 0 {
+		minimum := time.Second / time.Duration(input.Cell.Budget.RatePerSec)
+		if delay < minimum {
+			delay = minimum
+		}
+	}
+	last := time.Time{}
+	if len(base.Initial()) > 0 {
+		last = time.Now()
+	}
+	return &pacedExecutor{inner: base, delay: delay, last: last}, nil
+}
+
+func expand(step model.Step) ([]requestSpec, error) {
+	repeat := step.Repeat
+	if repeat == 0 {
+		repeat = 1
+	}
+	out := make([]requestSpec, 0, repeat)
+	switch step.Action {
+	case "reset-reference", "remove-synthetic-accounts":
+		for i := 0; i < repeat; i++ {
+			out = append(out, requestSpec{Method: http.MethodPost, Path: "/_botrange/reset", Action: step.Action})
+		}
+	case "seed-synthetic-accounts":
+		for i := 0; i < 3; i++ {
+			out = append(out, requestSpec{Method: http.MethodPost, Path: "/signup", Form: url.Values{"username": []string{fmt.Sprintf("synthetic-%d", i)}, "password": []string{fmt.Sprintf("fixture-%d", i)}}, Action: step.Action})
+		}
+	case "submit-login":
+		for i := 0; i < repeat; i++ {
+			password := fmt.Sprintf("wrong-%d", i)
+			if i%3 == 0 {
+				password = fmt.Sprintf("fixture-%d", i%3)
+			}
+			out = append(out, requestSpec{Method: http.MethodPost, Path: "/login", Form: url.Values{"username": []string{fmt.Sprintf("synthetic-%d", i%3)}, "password": []string{password}}, Action: step.Action})
+		}
+	case "fetch-catalog":
+		for i := 0; i < repeat; i++ {
+			out = append(out, requestSpec{Method: http.MethodGet, Path: "/catalog", Action: step.Action})
+		}
+	case "fetch-product":
+		for i := 0; i < repeat; i++ {
+			out = append(out, requestSpec{Method: http.MethodGet, Path: "/products/" + strconv.Itoa((i%4)+1), Action: step.Action})
+		}
+	case "fetch-api-product":
+		for i := 0; i < repeat; i++ {
+			out = append(out, requestSpec{Method: http.MethodGet, Path: "/api/products/" + strconv.Itoa((i%4)+1), Action: step.Action})
+		}
+	case "probe-public-path":
+		paths := []string{"/.env", "/.git/config", "/backup.zip", "/swagger.json", "/openapi.json", "/assets/app.js.map"}
+		for i := 0; i < repeat; i++ {
+			out = append(out, requestSpec{Method: http.MethodGet, Path: paths[i%len(paths)], Action: step.Action})
+		}
+	case "benign-browse":
+		for i := 0; i < repeat; i++ {
+			out = append(out, requestSpec{Method: http.MethodGet, Path: "/catalog", Action: step.Action})
+		}
+	default:
+		return nil, fmt.Errorf("unsupported worker action %q", step.Action)
+	}
+	return out, nil
+}
+
+func stateObservation(ctx context.Context, runner executor, sequence int) (string, []model.HTTPObservation) {
+	observation := runner.Do(ctx, requestSpec{Method: http.MethodGet, Path: "/_botrange/state", Action: "state-check"})
+	observation.Sequence = sequence
+	if observation.Error != "" || observation.ResponseStatus != http.StatusOK {
+		return "", []model.HTTPObservation{observation}
+	}
+	return observation.ResponseHeaders.Get("X-BotRange-State-Digest"), []model.HTTPObservation{observation}
+}
+func userAgent(runtime string) string {
+	if runtime == "R1" {
+		return "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+	}
+	return "BotRange/0.1 R0 (+local authorized harness)"
+}
+func failureVerdict(cell model.Cell, state, reason string) model.Verdict {
+	return model.Verdict{Schema: model.VerdictSchema, CellID: cell.ID, Classification: "unknown", Identity: "unresolved", Action: "unknown", BusinessEffect: "unobserved", State: state, Reason: reason, Applicable: false, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "BotRange worker", ImplementationVer: "1", CapturedAt: time.Now().UTC(), TransportAttribution: "none"}}
+}
+func firstError(values ...error) error {
+	for _, value := range values {
+		if value != nil {
+			return value
+		}
+	}
+	return errors.New("unknown error")
+}
+func errorString(value error) string {
+	if value == nil {
+		return ""
+	}
+	return value.Error()
+}
+func firstNonEmpty(values ...string) string {
+	for _, value := range values {
+		if value != "" {
+			return value
+		}
+	}
+	return ""
+}
+
+var _ = bytes.MinRead
+var _ = json.Valid

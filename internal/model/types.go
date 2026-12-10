@@ -1,0 +1,327 @@
+package model
+
+import (
+	"strings"
+	"time"
+)
+
+const (
+	ConfigSchema   = "config.v1"
+	ScenarioSchema = "scenario.v1"
+	ManifestSchema = "manifest.v1"
+	VerdictSchema  = "verdict.v1"
+	FindingSchema  = "finding.v1"
+	ReportSchema   = "report.v1"
+	ScoringVersion = "0.1.0-alpha.1"
+)
+
+type TargetMode string
+
+const (
+	TargetLocal    TargetMode = "local_reference"
+	TargetExternal TargetMode = "verified_external"
+)
+
+type Config struct {
+	Schema     string         `yaml:"schema" json:"schema"`
+	Target     TargetConfig   `yaml:"target" json:"target"`
+	Detector   DetectorConfig `yaml:"detector" json:"detector"`
+	Selection  Selection      `yaml:"selection" json:"selection"`
+	Dimensions Dimensions     `yaml:"dimensions" json:"dimensions"`
+	Posture    string         `yaml:"posture" json:"posture"`
+	LabelMode  string         `yaml:"label_mode" json:"label_mode"`
+	Budgets    Budget         `yaml:"budgets" json:"budgets"`
+	Health     HealthGuard    `yaml:"health" json:"health"`
+	Evidence   EvidenceConfig `yaml:"evidence" json:"evidence"`
+	Isolation  Isolation      `yaml:"isolation" json:"isolation"`
+	OutputDir  string         `yaml:"output_dir" json:"output_dir"`
+}
+
+type TargetConfig struct {
+	Mode              TargetMode `yaml:"mode" json:"mode"`
+	BaseURL           string     `yaml:"base_url" json:"base_url"`
+	InternalBaseURL   string     `yaml:"internal_base_url,omitempty" json:"internal_base_url,omitempty"`
+	VerificationFile  string     `yaml:"verification_file,omitempty" json:"verification_file,omitempty"`
+	VerificationNonce string     `yaml:"verification_nonce,omitempty" json:"verification_nonce,omitempty"`
+	AllowSubdomains   bool       `yaml:"allow_subdomains" json:"allow_subdomains"`
+}
+
+type DetectorConfig struct {
+	Adapter string            `yaml:"adapter" json:"adapter"`
+	Options map[string]string `yaml:"options,omitempty" json:"options,omitempty"`
+}
+
+type Selection struct {
+	Scenarios []string `yaml:"scenarios" json:"scenarios"`
+}
+
+type Dimensions struct {
+	Runtimes    []string    `yaml:"runtimes" json:"runtimes"`
+	Controllers []string    `yaml:"controllers" json:"controllers"`
+	Identities  []string    `yaml:"identities" json:"identities"`
+	Conditions  []Condition `yaml:"conditions" json:"conditions"`
+}
+
+type Condition struct {
+	ID           string `yaml:"id" json:"id"`
+	PacingMillis int    `yaml:"pacing_millis" json:"pacing_millis"`
+	Concurrency  int    `yaml:"concurrency" json:"concurrency"`
+	NetworkClass string `yaml:"network_class" json:"network_class"`
+	Fingerprint  string `yaml:"fingerprint" json:"fingerprint"`
+}
+
+type Budget struct {
+	Requests    int   `yaml:"requests" json:"requests"`
+	Bytes       int64 `yaml:"bytes" json:"bytes"`
+	Mutations   int   `yaml:"mutations" json:"mutations"`
+	Concurrency int   `yaml:"concurrency" json:"concurrency"`
+	RatePerSec  int   `yaml:"rate_per_second" json:"rate_per_second"`
+	TimeoutSec  int   `yaml:"timeout_seconds" json:"timeout_seconds"`
+}
+
+type HealthGuard struct {
+	MaxServerErrors int `yaml:"max_server_errors" json:"max_server_errors"`
+	MaxRateLimits   int `yaml:"max_rate_limits" json:"max_rate_limits"`
+	MaxLatencyMs    int `yaml:"max_latency_ms" json:"max_latency_ms"`
+}
+
+type EvidenceConfig struct {
+	PrivateKeyEnv       string   `yaml:"private_key_env" json:"private_key_env"`
+	PrivateKeyFile      string   `yaml:"private_key_file" json:"private_key_file"`
+	RetentionHours      int      `yaml:"retention_hours" json:"retention_hours"`
+	CaptureBodies       bool     `yaml:"capture_bodies" json:"capture_bodies"`
+	RedactHeaders       []string `yaml:"redact_headers" json:"redact_headers"`
+	RedactQuery         []string `yaml:"redact_query" json:"redact_query"`
+	RedactSelectors     []string `yaml:"redact_selectors" json:"redact_selectors"`
+	MaxCapturedBodyByte int64    `yaml:"max_captured_body_bytes" json:"max_captured_body_bytes"`
+}
+
+type Isolation struct {
+	Mode       string `yaml:"mode" json:"mode"`
+	OCICommand string `yaml:"oci_command" json:"oci_command"`
+	Image      string `yaml:"image" json:"image"`
+}
+
+type Scenario struct {
+	Schema         string         `yaml:"schema" json:"schema"`
+	Kind           string         `yaml:"kind" json:"kind"`
+	ID             string         `yaml:"id" json:"id"`
+	Version        int            `yaml:"version" json:"version"`
+	Title          string         `yaml:"title" json:"title"`
+	OAT            []string       `yaml:"oat" json:"oat"`
+	OWASP          []string       `yaml:"owasp" json:"owasp"`
+	SafetyClass    string         `yaml:"safety_class" json:"safety_class"`
+	MinimumPosture string         `yaml:"min_posture" json:"min_posture"`
+	Capabilities   []string       `yaml:"capabilities" json:"capabilities"`
+	Target         ScenarioTarget `yaml:"target" json:"target"`
+	Budgets        Budget         `yaml:"budgets" json:"budgets"`
+	Runtimes       []string       `yaml:"runtimes" json:"runtimes"`
+	Controllers    []string       `yaml:"controllers" json:"controllers"`
+	Identities     []string       `yaml:"identities" json:"identities"`
+	Setup          []Step         `yaml:"setup" json:"setup"`
+	Steps          []Step         `yaml:"steps" json:"steps"`
+	Cleanup        []Step         `yaml:"cleanup" json:"cleanup"`
+	ResetAssertion string         `yaml:"reset_assertion" json:"reset_assertion"`
+	Pass           PassCriteria   `yaml:"pass" json:"pass"`
+}
+
+type ScenarioTarget struct {
+	Selector string `yaml:"selector" json:"selector"`
+}
+
+type Step struct {
+	Action string            `yaml:"action" json:"action"`
+	Repeat int               `yaml:"repeat,omitempty" json:"repeat,omitempty"`
+	Params map[string]string `yaml:"params,omitempty" json:"params,omitempty"`
+}
+
+type PassCriteria struct {
+	Classification string   `yaml:"classification" json:"classification"`
+	Actions        []string `yaml:"actions" json:"actions"`
+	WithinRequests int      `yaml:"within_requests" json:"within_requests"`
+}
+
+type Manifest struct {
+	Schema          string      `json:"schema"`
+	RunID           string      `json:"run_id"`
+	PlanID          string      `json:"plan_id"`
+	BotRangeVersion string      `json:"botrange_version"`
+	ScoringVersion  string      `json:"scoring_version"`
+	CreatedAt       time.Time   `json:"created_at"`
+	FinishedAt      *time.Time  `json:"finished_at,omitempty"`
+	ConfigHash      string      `json:"config_hash"`
+	ScenarioHashes  []NamedHash `json:"scenario_hashes"`
+	Environment     Environment `json:"environment"`
+	Target          TargetState `json:"target"`
+	Detector        DetectorEnv `json:"detector"`
+	Cells           []Cell      `json:"cells"`
+	EvidenceHashes  []NamedHash `json:"evidence_hashes"`
+}
+
+type NamedHash struct {
+	Name   string `json:"name"`
+	SHA256 string `json:"sha256"`
+}
+
+type Environment struct {
+	OS              string            `json:"os"`
+	Architecture    string            `json:"architecture"`
+	GoVersion       string            `json:"go_version"`
+	Locale          string            `json:"locale"`
+	Timezone        string            `json:"timezone"`
+	ClockUTC        time.Time         `json:"clock_utc"`
+	OCICommand      string            `json:"oci_command"`
+	OCIAvailable    bool              `json:"oci_available"`
+	WorkerImage     string            `json:"worker_image"`
+	WorkerDigest    string            `json:"worker_digest,omitempty"`
+	WorkerOS        string            `json:"worker_os,omitempty"`
+	BrowserVersion  string            `json:"browser_version,omitempty"`
+	OCIVersion      string            `json:"oci_version,omitempty"`
+	Concurrency     int               `json:"concurrency"`
+	CorpusHashes    []NamedHash       `json:"corpus_hashes"`
+	AdditionalFacts map[string]string `json:"additional_facts,omitempty"`
+}
+
+type TargetState struct {
+	Mode             TargetMode `json:"mode"`
+	BaseURL          string     `json:"base_url"`
+	Build            string     `json:"build"`
+	StateDigest      string     `json:"state_digest"`
+	FinalStateDigest string     `json:"final_state_digest,omitempty"`
+	VerifiedAt       *time.Time `json:"verified_at,omitempty"`
+	VerificationKind string     `json:"verification_kind,omitempty"`
+}
+
+type DetectorEnv struct {
+	Adapter      string            `json:"adapter"`
+	Version      string            `json:"version"`
+	ConfigDigest string            `json:"config_digest"`
+	Capabilities []string          `json:"capabilities"`
+	Options      map[string]string `json:"options,omitempty"`
+}
+
+type Cell struct {
+	ID                   string    `json:"id"`
+	Kind                 string    `json:"kind"`
+	CorpusStratum        string    `json:"corpus_stratum,omitempty"`
+	ScenarioID           string    `json:"scenario_id"`
+	ScenarioVersion      int       `json:"scenario_version"`
+	OAT                  []string  `json:"oat"`
+	Runtime              string    `json:"runtime"`
+	Controller           string    `json:"controller"`
+	Identity             string    `json:"identity"`
+	Condition            Condition `json:"condition"`
+	Posture              string    `json:"posture"`
+	LabelMode            string    `json:"label_mode"`
+	ExpectedTrafficClass string    `json:"expected_traffic_class"`
+	Seed                 uint64    `json:"seed"`
+	Budget               Budget    `json:"budget"`
+	PlanState            string    `json:"plan_state"`
+	PlanReason           string    `json:"plan_reason,omitempty"`
+}
+
+type EvidencePlane string
+
+const (
+	PlaneWorker   EvidencePlane = "worker"
+	PlaneEgress   EvidencePlane = "egress"
+	PlaneTarget   EvidencePlane = "target"
+	PlaneDetector EvidencePlane = "detector"
+)
+
+type Provenance struct {
+	Observer             EvidencePlane `json:"observer"`
+	Implementation       string        `json:"implementation"`
+	ImplementationVer    string        `json:"implementation_version"`
+	ConnectionAltered    bool          `json:"connection_altered"`
+	ConnectionAlteredBy  string        `json:"connection_altered_by,omitempty"`
+	CapturedAt           time.Time     `json:"captured_at"`
+	TransportAttribution string        `json:"transport_attribution"`
+}
+
+type Verdict struct {
+	Schema          string     `json:"schema"`
+	CellID          string     `json:"cell_id"`
+	Classification  string     `json:"classification"`
+	Identity        string     `json:"identity"`
+	Action          string     `json:"action"`
+	BusinessEffect  string     `json:"business_effect"`
+	State           string     `json:"state"`
+	Reason          string     `json:"reason,omitempty"`
+	RawScore        *float64   `json:"raw_score,omitempty"`
+	Threshold       *float64   `json:"threshold,omitempty"`
+	Signal          string     `json:"signal,omitempty"`
+	ObservedAt      *time.Time `json:"observed_at,omitempty"`
+	LatencyMillis   *int64     `json:"latency_millis,omitempty"`
+	RequestsToFirst *int       `json:"requests_to_first_verdict,omitempty"`
+	Applicable      bool       `json:"applicable"`
+	Provenance      Provenance `json:"provenance"`
+}
+
+type CellResult struct {
+	Cell             Cell              `json:"cell"`
+	Verdict          Verdict           `json:"verdict"`
+	Requests         int               `json:"requests"`
+	Bytes            int64             `json:"bytes"`
+	Mutations        int               `json:"mutations"`
+	StartedAt        time.Time         `json:"started_at"`
+	FinishedAt       time.Time         `json:"finished_at"`
+	StateReset       string            `json:"state_reset"`
+	StateResetReason string            `json:"state_reset_reason,omitempty"`
+	Evidence         []EvidenceSummary `json:"evidence"`
+}
+
+type EvidenceSummary struct {
+	Kind       string     `json:"kind"`
+	Path       string     `json:"path"`
+	SHA256     string     `json:"sha256"`
+	Shareable  bool       `json:"shareable"`
+	Encrypted  bool       `json:"encrypted"`
+	Provenance Provenance `json:"provenance"`
+}
+
+type HTTPObservation struct {
+	Sequence        int              `json:"sequence"`
+	Method          string           `json:"method"`
+	URL             string           `json:"url"`
+	RequestHeaders  Headers          `json:"request_headers"`
+	ResponseStatus  int              `json:"response_status"`
+	ResponseHeaders Headers          `json:"response_headers"`
+	RequestBytes    int64            `json:"request_bytes"`
+	ResponseBytes   int64            `json:"response_bytes"`
+	StartedAt       time.Time        `json:"started_at"`
+	FinishedAt      time.Time        `json:"finished_at"`
+	Error           string           `json:"error,omitempty"`
+	Provenance      Provenance       `json:"provenance"`
+	DetectorSignals []DetectorSignal `json:"detector_signals,omitempty"`
+}
+
+type DetectorSignal struct {
+	Detector       string     `json:"detector"`
+	Version        string     `json:"version"`
+	Classification string     `json:"classification"`
+	Identity       string     `json:"identity"`
+	Action         string     `json:"action"`
+	Signal         string     `json:"signal,omitempty"`
+	ObservedAt     time.Time  `json:"observed_at"`
+	Provenance     Provenance `json:"provenance"`
+}
+
+type Headers map[string][]string
+
+func NewHeaders(values map[string][]string) Headers {
+	out := make(Headers, len(values))
+	for key, items := range values {
+		out[key] = append([]string(nil), items...)
+	}
+	return out
+}
+
+func (h Headers) Get(key string) string {
+	for candidate, values := range h {
+		if strings.EqualFold(candidate, key) && len(values) > 0 {
+			return values[0]
+		}
+	}
+	return ""
+}
