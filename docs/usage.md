@@ -1,0 +1,338 @@
+# Usage guide
+
+[← Back to BotRange](../README.md)
+
+> Development reference. These commands describe the implementation, not a release-readiness guarantee. The [PRD audit](audits/2026-12-10-prd-audit.md) identifies open correctness and integration gaps, including HTTPS enforcement and external-target compatibility. Start with the bundled local fixture.
+
+BotRange is a target-owned, vendor-neutral harness for measuring bot-defense behavior against labeled OWASP Automated Threat scenarios. This development branch contains the v0.1 private-alpha core and substantial v0.5 engineering from [the PRD](../docs/product/PRD.md). It is not release-ready because design-partner, counsel, accessibility, statistical, containment, and independent-adapter gates remain open.
+
+The current alpha runs only against its purpose-built local reference target unless an external target passes a fresh ownership proof. It does not publish scores, call production services, use credential lists, or run real payment flows.
+
+## Prerequisites
+
+- Go 1.26 or newer to build the local CLI
+- Docker 29 or a compatible OCI runtime
+- At least 4 GB of free memory for Chromium worker cells
+
+Podman is represented in the configuration contract but has not been validated in this alpha build. Docker is the supported runtime in the current evidence.
+
+## Local quickstart
+
+```sh
+make build
+make image
+bin/botrange init
+bin/botrange run
+```
+
+`init` creates `.botrange/config.yaml`, a local evidence-encryption key with mode `0600`, a manifest-signing key pair, and a separate Web Bot Auth fixture key pair. It starts the reference target in a restricted container with only the public agent JWKS mounted. `run` creates an internal worker network, starts a fail-closed egress gateway, and launches one restricted worker container per planned cell. The agent private key is mounted only into cells whose identity is `validly_signed`.
+
+The default `observe` posture runs OAT-011, OAT-018, and the legitimate baseline. OAT-008 is present in the fixed denominator but is explicitly skipped because login submission requires `standard` posture. In a local terminal, omitting `--confirm-escalate` produces a prompt that accepts only the exact posture name. Noninteractive and CI runs fail closed unless they provide the matching flag:
+
+```sh
+bin/botrange run --posture standard --confirm-escalate standard
+```
+
+The same confirmation rule applies to replay, authenticated replay, and active discovery. Read-only discovery at `observe` posture does not prompt.
+
+Stop and remove the local reference container and its network:
+
+```sh
+bin/botrange stop
+```
+
+Reports are written below `.botrange/runs/<run-id>/` as `report.json` and a single-file offline `report.html`. Every finding has a redacted shareable bundle and an AES-256-GCM encrypted private bundle.
+
+Completed runs are transactionally projected into `.botrange/runs/index.sqlite`, a local SQLite index with mode `0640`. The signed manifest binds a privacy-bounded `events.jsonl` stream containing cell states and aggregate counts but no URLs, headers, bodies, detector signals, secrets, or evidence content. Inspect the index without traffic or upload:
+
+```sh
+bin/botrange runs list --limit 20
+```
+
+Retention cleanup removes expired run directories and reconciles their index rows. The files remain the source artifacts, and each index entry records their SHA-256 hashes.
+
+Browser cells also write a redacted HAR 1.2 file with bodies excluded by default. HTTP body capture requires both `evidence.capture_bodies: true` and a scenario with `capture_bodies: true`. Captured form and JSON bodies are size-bounded and field-redacted before any durable write. Unsupported, malformed, or oversized bodies are omitted. Browser body capture remains fail-closed until CDP capture has equivalent redaction. Screenshots are captured only after the configured DOM selectors are masked, then hashed into the manifest. Restart an existing local workspace with `bin/botrange reference start`. Apply the configured local retention period with:
+
+```sh
+bin/botrange prune
+```
+
+The command reports that copies outside BotRange's run directory, including backups, are unknown rather than claiming they were deleted.
+
+Runs sign the exact final manifest bytes as compact JWS. Verify a run with:
+
+```sh
+bin/botrange manifest verify .botrange/runs/<run-id>/manifest.json \
+  --jws .botrange/runs/<run-id>/manifest.jws \
+  --public-key .botrange/manifest-signing-public.pem
+```
+
+Replay one actual finding from its encrypted private or redacted shareable bundle:
+
+```sh
+bin/botrange replay .botrange/runs/<run-id>/cells/<cell-id>/evidence/private.enc.json
+```
+
+Replay verifies the source evidence hash, source manifest identity, scenario hash, target, adapter, posture, and worker-image digest before sending the one reconstructed cell.
+
+Target-specific rules can add redaction without weakening the global rules. A rule is accepted only when its origin exactly matches the configured target origin:
+
+```yaml
+evidence:
+  target_rules:
+    - origin: http://127.0.0.1:8787
+      redact_headers: [x-private-fixture]
+      redact_query: [fixture_token]
+      redact_body_fields: [fixture_secret]
+      redact_selectors: ['[data-private-fixture]']
+```
+
+Private bundles can be authenticated and decrypted to standard output with the retained workspace key. The command does not write plaintext to disk:
+
+```sh
+bin/botrange evidence decrypt \
+  --bundle .botrange/runs/<run-id>/cells/<cell-id>/evidence/private.enc.json \
+  --cell-id <cell-id>
+```
+
+## Local detector adapters
+
+The reference image contains two real, pinned detector integrations in addition to the deterministic reference-response fixture:
+
+```sh
+bin/botrange run --adapter botd-response --oat OAT-011 --runtime R2
+bin/botrange run --adapter coraza-crs-response --oat OAT-018 --runtime R2
+```
+
+BotD 2.0.0 runs in the browser with monitoring disabled and emits classification only. BotRange therefore reports mitigation as unavailable for BotD. The reference stack runs Caddy 2.11.9 with Coraza-Caddy 2.6.2, Coraza 3.8.1, and OWASP CRS 4.25.0 in front of a TypeScript Hono 5 application backed by in-memory SQLite through sql.js. Caddy interruption evidence is reported without inventing a rule ID that the response integration did not expose.
+
+Run the local-only containment suite while the reference target is running:
+
+```sh
+bin/botrange conformance containment
+bin/botrange conformance cleanup
+bin/botrange conformance performance
+```
+
+It uses only purpose-built local TCP, UDP, QUIC, and oversized gzip fixtures. It proves a TLS 1.3 QUIC control handshake, captures its UDP packets with a separate scoped tcpdump container, denies the same handshake from the worker network, and checks TCP and UDP denial, PID limits, memory limits, and the decoded-response cap in a real headed Chromium container. It cleans up its exact temporary containers and network. The packet capture container alone receives the narrow capabilities required by tcpdump; normal targets, gateways, and workers remain capability-dropped.
+
+The cleanup conformance probe creates two uniquely named internal networks and one resource-bounded sleeping container. Its attached endpoint forces a real OCI error when the first network is removed. The probe passes only if the ordinary cleanup routine still removes the later network and a scoped fallback removes every probe resource. It never joins the reference target network and sends no traffic.
+
+The performance conformance command uses only an in-process loopback HTTP fixture. It compares paired direct and gateway requests after warmup, with capture and detector adapters disabled, and fails unless median pass-through overhead is below the PRD's 5 ms requirement. Its result is a bounded `egress-performance.v1` document. This is a single-host latency check, not a capacity or external-network benchmark.
+
+Generate the local image SBOM and dependency inventories with Syft 1.57.2 or a reviewed compatible version:
+
+```sh
+make sbom
+```
+
+Generated inventories live in `docs/sbom/`. They support engineering review but do not replace the outstanding counsel license audit or release provenance.
+
+## v0.5 development commands
+
+Bounded headed-browser discovery is non-scoring and uses the same isolated worker network and egress gateway:
+
+```sh
+bin/botrange discover
+bin/botrange discover --openapi testdata/reference-openapi.json --supplied-only
+```
+
+Local `discovery.v1` route maps and OpenAPI 3 files can replace or supplement the browser crawl. Repeatable `--include` and `--exclude` regexes, `--entry-point`, and the existing route and time limits are recorded in the artifact. Supplied OpenAPI server URLs and references are never fetched. Bound path templates accept up to eight bounded names such as `{product_id}` or `{slug}`. The worker derives their synthetic value from the scenario's existing local fixture path and rejects malformed, unresolved, or oversized templates.
+
+The headed crawler identifies a state by exact URL, privacy-preserving DOM structure, and interactable-element structure, so explicit same-URL SPA transitions remain distinct. Observe posture rejects every click selector before traffic. Standard and aggressive posture accept only exact `--click-selector` entries as an action allowlist and require interactive confirmation or the matching `--confirm-escalate` value. A selector must identify exactly one enabled link, button, input, select, textarea, or button-role element. Explicit link and form destinations must remain on the exact target origin. The gateway applies its configured controls; the audit identifies incomplete request-level enforcement inside opaque HTTPS tunnels.
+
+Chromium XHR and fetch interception records the actual method and query-parameter names without retaining query values, request headers, GraphQL documents, or variables. GraphQL capture stores only operation type, a bounded operation name, request state, introspection state, and a document SHA-256 digest. Naturally emitted queries are permitted in observe posture. Mutations, subscriptions, and introspection fail closed unless their separate flags are supplied at standard or aggressive posture with the matching `--confirm-escalate` value:
+
+```sh
+bin/botrange discover --graphql-write-discovery \
+  --graphql-introspection --confirm-escalate=standard
+```
+
+Authenticated discovery replays the same sanitized Recorder format in the crawler's ephemeral browser before visiting the entry point. The recording and success selector are required together. Only referenced environment-variable names are passed to the isolated worker, while their values stay out of command arguments and durable artifacts:
+
+```sh
+bin/botrange discover \
+  --auth-recording recording.json \
+  --auth-success-selector '#authenticated' \
+  --entry-point /account/discovery-fixture
+```
+
+Authenticated non-idempotent XHR or fetch remains blocked in observe posture. It requires both a real authenticated request and explicit confirmation at standard or aggressive posture:
+
+```sh
+bin/botrange discover \
+  --auth-recording recording.json \
+  --auth-success-selector '#authenticated' \
+  --entry-point /account/discovery-fixture \
+  --authenticated-write-discovery \
+  --confirm-escalate=standard
+```
+
+The route map distinguishes `sent` from `blocked`. Here, `sent` means Chromium's interception allowed the request to continue. It is not evidence that the application received or accepted the request. The browser profile and cookies are destroyed with the worker. Authenticated discovery does not accept interactive MFA because its noninteractive crawl has no operator completion channel.
+
+An operator-approved local ZAP, Burp, or other HTTP proxy can be chained after BotRange's own egress enforcement:
+
+```yaml
+egress:
+  upstream_proxy:
+    url: http://host.docker.internal:8080
+    approved: true
+```
+
+The proxy must be an unauthenticated HTTP origin that resolves to loopback or a private address from the gateway container. User info, paths, query strings, public proxy destinations, and implicit environment proxy settings are rejected. BotRange validates the target URL, reserves request and mutation budgets, repeats target resolution immediately before dispatch, and sends the proxy an IP-pinned CONNECT destination. The original target Host header and TLS server name stay inside the tunnel. Plain HTTP redirects require new checks. Opaque HTTPS tunnels do not yet provide equivalent per-request enforcement; see audit finding A01.
+
+The manifest pins the proxy URL and records that transport evidence may have changed. Finding provenance names both the BotRange boundary and the approved proxy. Proxy credentials are not supported in `config.v1`. The bundled private-address-only fixture proves the protocol path locally, but it is not ZAP or Burp compatibility evidence.
+
+A validated discovery artifact can bind scenario selectors during planning and execution:
+
+```sh
+bin/botrange plan --discovery-map .botrange/discovery/<timestamp>/discovery.json
+bin/botrange run --discovery-map .botrange/discovery/<timestamp>/discovery.json
+```
+
+BotRange recomputes selector matches from the artifact's routes, pins the exact artifact hash into the plan, and carries bound route provenance into each affected cell. An unbound selector remains in the fixed denominator as `unavailable`; it is never dropped or scored as a miss. The report shows observed, supplied, bound, and unbound discovery coverage. Bound OpenAPI `{id}` templates are materialized with synthetic fixture identifiers. Other unresolved path templates fail closed.
+
+Sanitized Chrome DevTools Recorder files use `{{secret:ENV_NAME}}` values. Literal change values, cross-origin navigation, and sensitive URL query keys are rejected. A replay injects only referenced environment variables into one ephemeral worker:
+
+```sh
+bin/botrange auth validate recording.json --origin http://127.0.0.1:8787
+bin/botrange auth replay recording.json --success-selector '#authenticated'
+```
+
+Add a `botrangeMFA` step with one bounded CSS selector at the one-time-code field. The recording must not contain a code. Local replay pauses exactly at that step, prompts without echo on a terminal, sends the value once through worker standard input, and resumes the same ephemeral browser:
+
+```sh
+bin/botrange auth replay recording.json \
+  --success-selector '#authenticated' \
+  --interactive-mfa
+```
+
+Without `--interactive-mfa`, BotRange refuses before traffic. `--ci` records an explicit skip. The one-time code is not placed in a command argument, environment variable, config, or BotRange artifact.
+
+An attack scenario declaring `authenticated-session` can replay the same flow inside its R2 browser before scenario steps. Put the config beside the reference runtime in `.botrange`, for example:
+
+```yaml
+authenticated_flow:
+  recording_file: ../testdata/auth-local-mfa-recorder.json
+  success_selector: '#auth-success'
+  interactive_mfa: true
+```
+
+The plan pins the recording SHA-256 digest instead of its host path. Only referenced environment-variable names and the read-only recording enter the one applicable worker. The session never leaves that browser process. Authentication requests consume the same cell and aggregate egress budgets but are not scored as detector observations. `botrange plan --ci` and `botrange run --ci` retain MFA-dependent cells as skipped with the reason. The purpose-built local example is `testdata/authenticated-flow-config.yaml`; its relative runtime location is for planning tests, so copy the authenticated-flow block into `.botrange/config.yaml` for a live reference run.
+
+Recorder secrets default to the named host environment variables. On macOS, an individual reference can instead use a generic-password Keychain item without placing its value in config or command arguments:
+
+```yaml
+authenticated_flow:
+  recording_file: ../testdata/auth-local-mfa-recorder.json
+  success_selector: '#auth-success'
+  interactive_mfa: true
+  secret_sources:
+    BOTRANGE_AUTH_PASSWORD:
+      provider: macos-keychain
+      service: dev.botrange.local-reference
+      account: password
+```
+
+An optional `keychain` path selects a non-default keychain and is normalized away from deterministic plan identity. Run `bin/botrange auth secrets-check --config .botrange/config.yaml` to resolve every configured reference without traffic or value output. Values enter the Docker client only through its process environment, are exposed only to the applicable ephemeral worker by name, and are zeroed from mutable host buffers after the worker exits. The operating system and Docker may retain their own process-memory copies during execution. No claim of perfect memory erasure is made. The complete synthetic local example is [authenticated-flow-keychain-config.yaml](../testdata/authenticated-flow-keychain-config.yaml).
+
+The release diff and regression gate both require an exact baseline-manifest SHA-256 pin. Incompatible runs produce unavailable diff entries and never new or fixed labels. Findings export without new traffic:
+
+```sh
+bin/botrange diff --help
+bin/botrange ci compare --help
+bin/botrange export sarif --report report.json --output findings.sarif.json
+bin/botrange export zap --report report.json --output findings.zap.json
+bin/botrange export parquet --manifest manifest.json \
+  --results results.json --output traces.parquet
+```
+
+The Parquet export uses Apache Arrow and emits one row for every planned cell, including missing and failure states. It contains dimensions, verdict semantics, aggregate counts and provenance names, but no URLs, headers, bodies, cookies, tokens, screenshots or decrypted private evidence. The command refuses to overwrite an existing output file.
+
+Prepare and technically verify an aggregate-only leaderboard artifact from a completed local run:
+
+```sh
+bin/botrange leaderboard prepare \
+  --manifest .botrange/runs/<run-id>/manifest.json \
+  --report .botrange/runs/<run-id>/report.json \
+  --jws .botrange/runs/<run-id>/manifest.jws \
+  --public-key .botrange/manifest-signing-public.pem \
+  --output .botrange/exports/<run-id>.leaderboard.json
+
+bin/botrange leaderboard verify \
+  --submission .botrange/exports/<run-id>.leaderboard.json \
+  --manifest .botrange/runs/<run-id>/manifest.json \
+  --report .botrange/runs/<run-id>/report.json \
+  --jws .botrange/runs/<run-id>/manifest.jws \
+  --public-key .botrange/manifest-signing-public.pem
+```
+
+The submission exposes aggregate metrics, coverage, confidence data, and a bounded environment summary. It omits findings, routes, target URLs, requests, responses, and reproduction steps. Preparation verifies the manifest signature and every evidence hash declared by the manifest. Verification is technical only: both artifact schemas force counsel review, publication-policy approval, and independent reproduction to remain `pending`, and force `publication_ready` to `false`. The command does not upload or publish anything.
+
+The Web Bot Auth track is under `agent-check` and is pinned to `draft-ietf-webbotauth-httpsig-protocol-01`. Local verification accepts an explicit JWKS file. `agent-check resolve` can fetch the exact HTTPS Signature-Agent URL with public-address validation before resolution and again at dial time, no proxy, no redirects, port 443 only, strict response limits, and a durable resolution result. A verified signature identifies the URL and key pair only. It does not grant authorization or prove benign intent.
+
+```sh
+bin/botrange agent-check verify agent-check.json --jwks agent-jwks.json
+bin/botrange agent-check resolve agent-check.json --output agent-directory-resolution.json
+```
+
+The local reference target verifies fresh signatures from its mounted public JWKS and reports identity independently from classification and policy action. The report keeps verified-agent recognition separate from legitimate-browser false positives. Signed R2 cells intercept only exact-target Chromium requests, replace any stale signature fields with a fresh per-request signature, and fail the request closed if signing or continuation fails. The signing key remains scoped to signed workers. This path has been exercised only against the purpose-built local fixture, not an external directory or target.
+
+The model controller consumes only a bounded, completed MCP action trace and gives the model no direct target network access. `botrange mcp serve` exposes the fixed catalog, search, open-product, and finish actions over stdio.
+
+The versioned detector-adapter contract is [adapter.proto](../proto/botrange/adapter/v1/adapter.proto). Go, Python, and TypeScript SDKs and loopback conformance tests live under [sdk](../sdk). A first-party pass does not satisfy the independent-adapter gate.
+
+Production runs can select `grpc-oci` with an adapter image pinned by immutable image ID or repository digest. BotRange validates the live declaration on a temporary internal-only network, then runs the adapter with a read-only root filesystem, dropped capabilities, fixed resource limits, and only the internal worker network. Workers send bounded response status, filtered response headers, and timestamps. Request headers, URLs, bodies, cookies, tokens, and secret-like response headers are not sent. See [the adapter SDK contract](../sdk/README.md) for the container requirements.
+
+OAT-009 uses the separate versioned [traffic-adapter gRPC contract](../proto/botrange/trafficadapter/v1/traffic_adapter.proto). The scenario remains `unavailable` unless `traffic_adapter.kind: challenge-token-oci` names an immutable image. The adapter runs on the internal worker network with the same restricted sidecar posture. Challenge tokens exist only in worker memory and are never added to observations or evidence. The bundled image recipe is a synthetic local fixture only. It does not represent a human CAPTCHA solver or third-party challenge-service compatibility.
+
+The pre-1.0 compatibility boundary is explicit and fail closed. Show the machine-readable matrix or check one schema, protocol, or scoring version without sending traffic:
+
+```sh
+bin/botrange compatibility show
+bin/botrange compatibility check --contract detector-adapter \
+  --version botrange.adapter.v1 --mode read
+bin/botrange compatibility check --contract traffic-adapter \
+  --version botrange.trafficadapter.v1 --mode read
+```
+
+The proposed stable compatibility window in [SUPPORT.md](../SUPPORT.md) is not active until its human operational gates are approved.
+
+The OWASP evidence view is driven by the separately versioned [mapping registry](../mappings/owasp-mapping-registry.v1.json), not by scenario-local ASVS or API Security strings. The registry covers OAT-001 through OAT-021, pins ASVS 5.0.0, API Security Top 10 2023, the OAT ontology, and their official source hashes, and participates in deterministic plan identity. JSON and offline HTML reports preserve its version, digest, and `pending` independent-review state. A tested mapping is scenario evidence only. It is not a compliance result or an application-wide vulnerability determination.
+
+Human-operated corpus metadata can be validated and summarized into a separate report with `botrange corpus`. BotRange requires an external consent-record hash and named human reviewer, accepts no raw credentials, cookies, addresses, or user agents, and never merges this report into automated baseline metrics. No consented-human corpus is included in this repository.
+
+## Planning without traffic
+
+```sh
+bin/botrange plan
+bin/botrange plan --from-manifest .botrange/runs/<run-id>/manifest.json
+```
+
+The plan ID, cell IDs, and seeds are deterministic. The run ID and environment clocks are execution facts and are not expected to be identical across runs.
+
+## External ownership verification
+
+Ownership verification exists, but external execution remains incomplete: workers still depend on reference-target lifecycle endpoints and browser instrumentation. HTTPS enforcement is also under audit remediation. A successful proof alone does not establish that a target can be tested correctly. Configure `target.mode: verified_external`, an exact scheme, host, and port, and a random nonce. Publish either:
+
+- a DNS TXT record at `_botrange.<host>` containing `botrange-verification=` followed by an `ownership-proof.v1` JSON object; or
+- the same JSON object at `/.well-known/botrange-verification.json`.
+
+The strict [ownership proof schema](../schemas/ownership-proof.v1.schema.json) binds a 16 to 256 byte nonce, exact scheme, host, port, subdomain choice, maximum posture, and an expiry no more than 30 days away. Unknown fields and trailing JSON are rejected. BotRange re-resolves and rechecks the proof before every run. Private, loopback, link-local, multicast, documentation, and metadata addresses are denied in external mode.
+
+## Honest alpha limitations
+
+- The local reference-response, BotD, and Coraza CRS integrations are implemented and exercised against the purpose-built fixture. Adapters still return `unavailable` or `not_applicable` when their real evidence or declared capability is absent. The generic-response adapter can infer actions from HTTP status; this is not evidence of a vendor classification.
+- R0 and headed Chromium R2 execution paths exist. The current R1 path changes HTTP headers rather than implementing the full transport-mimicry requirement; R3 is not implemented. The local Caddy target reports the HTTP protocol it observed for the egress-boundary connection. That value is explicitly not attributed to the worker. Worker TLS, HTTP/2/3 fingerprint, and JA4 evidence remain unavailable.
+- The default baseline is automated fixture traffic. It is not a production-human false-positive estimate. Human-corpus reporting support exists, but the actual consented corpus and its review remain outstanding.
+- Docker and the local Caddy topology are validated. Podman is not installed on the validation host and remains unvalidated.
+- Finding replay, signed manifests, bounded Web Bot Auth verification and directory resolution, signed HTTP-worker and headed-browser traffic, model traces, authenticated discovery without MFA, Recorder replay with local terminal MFA, authenticated R2 attack-cell session handoff, macOS Keychain secret lookup, release diff, regression gates, SARIF, ZAP, three detector-adapter SDKs, and the synthetic OAT-009 traffic-adapter path are implemented and locally exercised. No real external Web Bot Auth directory or target was contacted. Non-Keychain pluggable secret providers, production-human collection, human-operated challenge solving, third-party adapters, and public scorecards remain unavailable or gated.
+- Counsel review, design-partner completion, independent conformance, statistical review, and public benchmark gates remain outstanding.
+
+See [implementation status](../docs/implementation-status.md), [scoring](../SCORING.md), [security policy](../SECURITY.md), [acceptable use](../ACCEPTABLE_USE.md), and [contribution requirements](../CONTRIBUTING.md).
+
+Scenario contributors should also read [scenario authoring](../docs/scenario-authoring.md) and validate the executable example with `bin/botrange scenario validate docs/examples/scenario-read-only.yaml` before changing the embedded catalog.
+
+## License
+
+The Go harness is offered under Apache License 2.0. The Git history began as an MIT-licensed npm placeholder. Its license is retained in [LICENSES/MIT-scaffold.txt](../LICENSES/MIT-scaffold.txt), and the real relicensing authority question is recorded in [NOTICE](../NOTICE) pending copyright-holder confirmation.
