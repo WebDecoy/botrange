@@ -94,6 +94,19 @@ func TestCaptureBodyIsBoundedAndBrowserCaptureFailsClosed(t *testing.T) {
 	}
 }
 
+func TestRouteBindingsRewriteTemplatesAndFailClosedOnMethodMismatch(t *testing.T) {
+	specs, err := applyRouteBindings([]model.RouteBinding{{Path: "/store/items/{id}?source=discovery", Method: "GET"}}, []requestSpec{{Method: "GET", Path: "/products/3", Action: "fetch-product"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if specs[0].Path != "/store/items/3" || specs[0].Query.Get("source") != "discovery" {
+		t.Fatalf("binding was not materialized: %+v", specs[0])
+	}
+	if _, err := applyRouteBindings([]model.RouteBinding{{Path: "/login", Method: "GET"}}, []requestSpec{{Method: "POST", Path: "/login", Action: "submit-login"}}); err == nil {
+		t.Fatal("method-incompatible binding was accepted")
+	}
+}
+
 func TestTargetTransportAttributesGatewayConnectionNotWorker(t *testing.T) {
 	observed := targetTransport(model.NewHeaders(map[string][]string{
 		"X-BotRange-Transport-HTTP-Version": {"HTTP/1.1"},

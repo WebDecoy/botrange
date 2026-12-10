@@ -2,6 +2,8 @@ package discovery
 
 import (
 	"context"
+	"encoding/json"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -9,11 +11,55 @@ import (
 
 func TestSelectorCoverageKeepsUnboundDenominatorVisible(t *testing.T) {
 	views := selectorCoverage([]Route{{Path: "/catalog", Method: "GET"}, {Path: "/products/1", Method: "GET"}})
-	if views[0].State != "unbound" || views[1].State != "bound" || views[2].State != "unbound" {
-		t.Fatalf("unexpected coverage: %+v", views)
+	states := map[string]SelectorCoverage{}
+	for _, view := range views {
+		states[view.Selector] = view
 	}
-	if views[0].Reason == "" || views[2].Reason == "" {
+	if states["login-form"].State != "unbound" || states["public-catalog"].State != "bound" || states["fixed-footprinting-paths"].State != "unbound" {
+		t.Fatalf("unexpected coverage: %+v", states)
+	}
+	if states["login-form"].Reason == "" || states["fixed-footprinting-paths"].Reason == "" {
 		t.Fatal("unbound selectors need an explicit fixed-denominator reason")
+	}
+}
+
+func TestReadPlanRecomputesBindingsAndPinsSource(t *testing.T) {
+	doc, err := Crawl(context.Background(), Input{
+		TargetURL: "http://reference:8080", OutputOrigin: "https://example.test",
+		Options: Options{MaxDepth: 1, MaxRoutes: 10, MaxChildren: 2, Timeout: time.Second},
+		SuppliedRoutes: []Route{
+			{Path: "/catalog", Method: "GET", EndpointType: "openapi", Provenance: "test", Confidence: "high", DiscoveredVia: []string{"unit"}},
+			{Path: "/login", Method: "POST", EndpointType: "openapi", Provenance: "test", Confidence: "high", DiscoveredVia: []string{"unit"}},
+		}, SuppliedOnly: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "discovery.json")
+	if err := Write(path, doc); err != nil {
+		t.Fatal(err)
+	}
+	plan, err := ReadPlan(path, "https://example.test/base")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.SourceSHA256) != 64 || plan.TargetOrigin != "https://example.test" || len(plan.Selectors) != len(selectorDefinitions()) {
+		t.Fatalf("incomplete planner projection: %+v", plan)
+	}
+	for _, binding := range plan.Selectors {
+		if binding.Selector == "login-form" && (binding.State != "bound" || len(binding.MatchedRoutes) != 1 || binding.MatchedRoutes[0].Method != "POST") {
+			t.Fatalf("login binding not preserved: %+v", binding)
+		}
+	}
+
+	doc.Selectors[0].State = "bound"
+	doc.Selectors[0].MatchedRoutes = []string{"/forged"}
+	data, _ := json.Marshal(doc)
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReadPlan(path, "https://example.test"); err == nil {
+		t.Fatal("forged derived selector coverage was accepted")
 	}
 }
 

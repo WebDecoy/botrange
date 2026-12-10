@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"regexp"
 	"runtime"
 	"slices"
 	"sort"
@@ -22,7 +23,17 @@ import (
 
 var postureRank = map[string]int{"observe": 0, "standard": 1, "aggressive": 2}
 
-func Build(cfg model.Config, scenarios []model.Scenario, version string, now time.Time) (model.Manifest, error) {
+func Build(cfg model.Config, scenarios []model.Scenario, version string, now time.Time, discoveryPlans ...*model.DiscoveryPlan) (model.Manifest, error) {
+	if len(discoveryPlans) > 1 {
+		return model.Manifest{}, fmt.Errorf("at most one discovery plan may be applied")
+	}
+	var discoveryPlan *model.DiscoveryPlan
+	if len(discoveryPlans) == 1 {
+		discoveryPlan = discoveryPlans[0]
+		if err := validateDiscoveryPlan(discoveryPlan); err != nil {
+			return model.Manifest{}, err
+		}
+	}
 	runtimes := sortedUnique(cfg.Dimensions.Runtimes)
 	controllers := sortedUnique(cfg.Dimensions.Controllers)
 	identities := sortedUnique(cfg.Dimensions.Identities)
@@ -71,6 +82,7 @@ func Build(cfg model.Config, scenarios []model.Scenario, version string, now tim
 	corpusHashes := []model.NamedHash{}
 
 	for _, s := range scenarios {
+		bindings, bindingAvailable, bindingReason := routeBindings(discoveryPlan, s.Target.Selector)
 		scenarioBytes, err := json.Marshal(s)
 		if err != nil {
 			return model.Manifest{}, err
@@ -79,7 +91,7 @@ func Build(cfg model.Config, scenarios []model.Scenario, version string, now tim
 		hashes = append(hashes, scenarioHash)
 		if s.Kind == "baseline" {
 			corpusHashes = append(corpusHashes, scenarioHash)
-			cells = append(cells, baselineCells(cfg, s)...)
+			cells = append(cells, baselineCells(cfg, s, bindings, bindingAvailable, bindingReason, discoveryPlan != nil)...)
 			continue
 		}
 		for _, runtimeID := range runtimes {
@@ -95,15 +107,13 @@ func Build(cfg model.Config, scenarios []model.Scenario, version string, now tim
 						continue
 					}
 					for _, condition := range conditions {
-						key := strings.Join([]string{s.ID, fmt.Sprint(s.Version), runtimeID, controller, identity, condition.ID, cfg.Posture, cfg.LabelMode}, "\x00")
+						key := strings.Join([]string{s.ID, fmt.Sprint(s.Version), runtimeID, controller, identity, condition.ID, cfg.Posture, cfg.LabelMode, digestMustJSON(bindings)}, "\x00")
 						sum := sha256.Sum256([]byte(key))
-						state, reason := "planned", ""
-						if postureRank[cfg.Posture] < postureRank[s.MinimumPosture] {
-							state, reason = "skipped", "run posture is below scenario minimum posture"
-						}
+						state, reason := planState(cfg, s, bindingAvailable, bindingReason, discoveryPlan != nil)
 						cells = append(cells, model.Cell{
 							ID: hex.EncodeToString(sum[:12]), Kind: "attack", ScenarioID: s.ID, ScenarioVersion: s.Version,
 							RouteSelector: s.Target.Selector,
+							RouteBindings: slices.Clone(bindings),
 							OAT:           slices.Clone(s.OAT), Runtime: runtimeID, Controller: controller, Identity: identity,
 							Condition: condition, Posture: cfg.Posture, LabelMode: cfg.LabelMode,
 							ExpectedTrafficClass: "automation", Seed: binary.BigEndian.Uint64(sum[24:]),
@@ -118,10 +128,11 @@ func Build(cfg model.Config, scenarios []model.Scenario, version string, now tim
 		return model.Manifest{}, fmt.Errorf("selection produced no cells")
 	}
 	planBytes, err := json.Marshal(struct {
-		Config string            `json:"config"`
-		Hashes []model.NamedHash `json:"scenarios"`
-		Cells  []model.Cell      `json:"cells"`
-	}{configHash, hashes, cells})
+		Config    string               `json:"config"`
+		Hashes    []model.NamedHash    `json:"scenarios"`
+		Discovery *model.DiscoveryPlan `json:"discovery,omitempty"`
+		Cells     []model.Cell         `json:"cells"`
+	}{configHash, hashes, discoveryPlan, cells})
 	if err != nil {
 		return model.Manifest{}, err
 	}
@@ -139,14 +150,14 @@ func Build(cfg model.Config, scenarios []model.Scenario, version string, now tim
 			ClockUTC: now.UTC(), OCICommand: cfg.Isolation.OCICommand, OCIAvailable: ociAvailable,
 			WorkerImage: cfg.Isolation.Image, Concurrency: cfg.Budgets.Concurrency, CorpusHashes: corpusHashes, AdditionalFacts: agentFacts,
 		},
-		Target:   model.TargetState{Mode: cfg.Target.Mode, BaseURL: cfg.Target.BaseURL, Build: "unobserved", StateDigest: "unobserved"},
-		Detector: model.DetectorEnv{Adapter: cfg.Detector.Adapter, Version: "unobserved", ConfigDigest: digestMustJSON(cfg.Detector), Capabilities: []string{}, Options: cfg.Detector.Options},
-		Cells:    cells, EvidenceHashes: []model.NamedHash{}, Model: modelState,
+		Target:    model.TargetState{Mode: cfg.Target.Mode, BaseURL: cfg.Target.BaseURL, Build: "unobserved", StateDigest: "unobserved"},
+		Detector:  model.DetectorEnv{Adapter: cfg.Detector.Adapter, Version: "unobserved", ConfigDigest: digestMustJSON(cfg.Detector), Capabilities: []string{}, Options: cfg.Detector.Options},
+		Discovery: cloneDiscoveryPlan(discoveryPlan), Cells: cells, EvidenceHashes: []model.NamedHash{}, Model: modelState,
 	}
 	return manifest, nil
 }
 
-func baselineCells(cfg model.Config, s model.Scenario) []model.Cell {
+func baselineCells(cfg model.Config, s model.Scenario, bindings []model.RouteBinding, bindingAvailable bool, bindingReason string, discoveryApplied bool) []model.Cell {
 	cases := []struct{ stratum, runtime, identity, label, expected string }{
 		{"headed-desktop", "R2", "undeclared", "blind", "human"},
 		{"mobile-emulation", "R2", "undeclared", "blind", "human"},
@@ -160,11 +171,65 @@ func baselineCells(cfg model.Config, s model.Scenario) []model.Cell {
 	out := make([]model.Cell, 0, len(cases))
 	for _, item := range cases {
 		condition := model.Condition{ID: item.stratum, PacingMillis: 500, Concurrency: 1, NetworkClass: "local", Fingerprint: "stable"}
-		key := strings.Join([]string{s.ID, fmt.Sprint(s.Version), item.stratum, item.runtime, item.identity}, "\x00")
+		key := strings.Join([]string{s.ID, fmt.Sprint(s.Version), item.stratum, item.runtime, item.identity, digestMustJSON(bindings)}, "\x00")
 		sum := sha256.Sum256([]byte(key))
-		out = append(out, model.Cell{ID: hex.EncodeToString(sum[:12]), Kind: "baseline", CorpusStratum: item.stratum, ScenarioID: s.ID, ScenarioVersion: s.Version, RouteSelector: s.Target.Selector, OAT: slices.Clone(s.OAT), Runtime: item.runtime, Controller: "script", Identity: item.identity, Condition: condition, Posture: cfg.Posture, LabelMode: item.label, ExpectedTrafficClass: item.expected, Seed: binary.BigEndian.Uint64(sum[24:]), Budget: config.EffectiveBudget(cfg.Budgets, s.Budgets), PlanState: "planned"})
+		state, reason := planState(cfg, s, bindingAvailable, bindingReason, discoveryApplied)
+		out = append(out, model.Cell{ID: hex.EncodeToString(sum[:12]), Kind: "baseline", CorpusStratum: item.stratum, ScenarioID: s.ID, ScenarioVersion: s.Version, RouteSelector: s.Target.Selector, RouteBindings: slices.Clone(bindings), OAT: slices.Clone(s.OAT), Runtime: item.runtime, Controller: "script", Identity: item.identity, Condition: condition, Posture: cfg.Posture, LabelMode: item.label, ExpectedTrafficClass: item.expected, Seed: binary.BigEndian.Uint64(sum[24:]), Budget: config.EffectiveBudget(cfg.Budgets, s.Budgets), PlanState: state, PlanReason: reason})
 	}
 	return out
+}
+
+func routeBindings(plan *model.DiscoveryPlan, selector string) ([]model.RouteBinding, bool, string) {
+	if plan == nil {
+		return nil, true, ""
+	}
+	for _, binding := range plan.Selectors {
+		if binding.Selector != selector {
+			continue
+		}
+		if binding.State != "bound" || len(binding.MatchedRoutes) == 0 {
+			return []model.RouteBinding{}, false, firstNonEmpty(binding.Reason, "discovery selector is unbound; fixed denominator retained")
+		}
+		return slices.Clone(binding.MatchedRoutes), true, ""
+	}
+	return []model.RouteBinding{}, false, "discovery artifact has no binding for the scenario selector; fixed denominator retained"
+}
+
+func planState(cfg model.Config, scenario model.Scenario, bindingAvailable bool, bindingReason string, discoveryApplied bool) (string, string) {
+	if postureRank[cfg.Posture] < postureRank[scenario.MinimumPosture] {
+		return "skipped", "run posture is below scenario minimum posture"
+	}
+	if discoveryApplied && !bindingAvailable {
+		return "unavailable", bindingReason
+	}
+	return "planned", ""
+}
+
+func validateDiscoveryPlan(plan *model.DiscoveryPlan) error {
+	if plan == nil || plan.Schema != "discovery.v1" || !plan.NonScoring || !regexp.MustCompile(`^[a-f0-9]{64}$`).MatchString(plan.SourceSHA256) {
+		return fmt.Errorf("invalid discovery plan provenance")
+	}
+	seen := map[string]bool{}
+	for _, selector := range plan.Selectors {
+		if selector.Selector == "" || seen[selector.Selector] || !slices.Contains([]string{"bound", "unbound", "skipped", "untested"}, selector.State) {
+			return fmt.Errorf("invalid discovery selector binding %q", selector.Selector)
+		}
+		seen[selector.Selector] = true
+		if selector.State == "bound" && len(selector.MatchedRoutes) == 0 {
+			return fmt.Errorf("bound discovery selector %q has no routes", selector.Selector)
+		}
+	}
+	return nil
+}
+
+func cloneDiscoveryPlan(plan *model.DiscoveryPlan) *model.DiscoveryPlan {
+	if plan == nil {
+		return nil
+	}
+	data, _ := json.Marshal(plan)
+	var cloned model.DiscoveryPlan
+	_ = json.Unmarshal(data, &cloned)
+	return &cloned
 }
 
 func Reconstruct(manifest model.Manifest) ([]model.Cell, error) {

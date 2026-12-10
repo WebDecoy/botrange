@@ -46,7 +46,7 @@ Status meanings: `implemented` has working code plus focused or end-to-end evide
 | FR-21 adapter SDKs | partial | One protobuf contract and gRPC SDKs for Go, Python and TypeScript preserve observed, not-applicable and unavailable semantics. Language loopback tests pass, and the Go conformance runner passed a live Python adapter for all three states. `grpc-oci` now requires an immutable image pin, preflights the live declaration without target or Internet connectivity, and runs a restricted sidecar on the internal worker network. Local run `20261210T165325Z-1fd0cc90279b` observed 6/6 cells through the real gRPC path, and replay `20261210T165358Z-73a30aa23524` observed its exact source cell. | Obtain three third-party adapters and complete the independent conformance gate. The bundled local fixture does not satisfy either gate. Adapter-only OAT-009 traffic preparation remains outstanding. |
 | FR-22 Parquet | deferred | P2. | After v1. |
 | FR-23 leaderboard | deferred | P2. | After v1 and legal review. |
-| FR-24 discovery | partial | `botrange discover` performs the external ownership recheck, runs a headed Chromium crawler through the same isolated worker network and fail-closed gateway, follows bounded same-origin GET links, records DOM-state digests, confidence-tagged hints and selector coverage, and is explicitly non-scoring. Explicit local `discovery.v1` and OpenAPI 3 inputs can supplement or replace the browser crawl without fetching document servers or references. Entry point, include and exclude regexes, limits, route parameters, provenance, authentication hints and selector coverage are recorded. Supplied-only artifact `20261210T160732Z` contained three filtered routes and observed artifact `20261210T160744Z` contained two routes; both passed the strict schema and cleaned up fully. | Complete true state-based SPA exploration, authenticated discovery, safely authorized opt-in clicks, GraphQL capture, planner consumption of selector bindings and approved upstream proxy chaining. Observe posture currently refuses click selectors before traffic. |
+| FR-24 discovery | partial | `botrange discover` performs the external ownership recheck, runs a headed Chromium crawler through the same isolated worker network and fail-closed gateway, follows bounded same-origin GET links, records DOM-state digests, confidence-tagged hints and selector coverage, and is explicitly non-scoring. Explicit local `discovery.v1` and OpenAPI 3 inputs can supplement or replace the browser crawl without fetching document servers or references. `plan` and `run --discovery-map` validate the exact target origin, recompute selector matches, pin the artifact hash in the plan, bind route templates into cells, and retain unbound selectors as `unavailable`. Runs `20261210T171121Z-776b9f9f2e0f` and `20261210T171301Z-6e8f6669f5f0` exercised bound and unbound paths through isolated workers. | Complete true state-based SPA exploration, authenticated discovery, safely authorized opt-in clicks, GraphQL capture and approved upstream proxy chaining. Route materialization currently supports literal paths and `{id}` only. Observe posture refuses click selectors before traffic. |
 | FR-25 graduated posture | implemented | Observe is the default. Scenario minimum posture, explicit skipped states, compiled ceilings, and exact `--confirm-escalate` confirmation for standard and aggressive are enforced. | Add an optional interactive local confirmation and verified-external posture integration tests. |
 | FR-26 finding evidence | implemented | Each cell writes a redacted shareable finding, per-cell AES-256-GCM private bundle, HAR, and optional screenshot captured after DOM selector masking. HTTP bodies require global and scenario opt-in, are limited, and support form and recursive JSON redaction. Malformed, unsupported, truncated, and browser bodies fail closed. Run `20261210T142209Z-4294e5d5dc87` captured synthetic credential bodies without durable raw-password leakage. | Finding replay remains v0.5. Human evidence-usability review remains outstanding. |
 | FR-27 release diff | implemented | Stable fingerprints now include scenario version, normalized route selector, OAT, runtime, controller and identity. Exact baseline pins and full comparability checks produce new, fixed and unchanged only for compatible runs. The live self-diff had one unchanged finding; an incompatible live comparison produced two unavailable entries and zero new or fixed. JSON and offline HTML carry the diff. | A hosted CI invocation remains unexercised. |
@@ -312,6 +312,58 @@ remaining discovery containers and networks=0
 
 The rebuilt local image was `sha256:2ece928b978e92e12831b8fedc033b903f8f904fc9e6a40daafbb878b327b25a`. The supplied-only run did not start Chromium or make target requests, but it still processed the input in the isolated worker path. OpenAPI extraction was tested for public and authenticated operations plus path, query and header parameters. OpenAPI references remain unresolved by design.
 
+Discovery-to-planner binding continuation:
+
+```text
+go vet ./...
+go test -race ./...
+PASS
+
+worker image ID=sha256:ae4aee5b12e4816c36c3d0d2dd94effde03061a7aebbcccd053b505d7470b6be
+size=1,491,000,200 bytes
+
+bin/botrange plan --config .botrange/config.yaml \
+  --discovery-map .botrange/discovery/20261210T160732Z/discovery.json \
+  --output <temporary>/manifest.json
+plan_id=bf6f23cfef95d6a03f3c4dafb4934f9dfc19710b0539ea7161acdcee53aa1f7c
+cells=21
+manifest.v1 schema passed
+reconstruction plan ID, cells and discovery provenance equal
+temporary plan directory removed
+```
+
+The planner recomputed 12 known selectors from the supplied routes, pinned source hash `5677c27f2a602fc8b5b9969fdeb35a10253fc151ec19b3cd5009b0298446810f`, bound `public-catalog` to `/catalog` and `/products/{id}`, and preserved the three OAT-018 cells as unavailable in the no-traffic plan. A forged derived selector-coverage unit fixture was rejected. Changing only the discovery source hash changed the plan ID.
+
+Bound local reference run:
+
+```text
+run_id=20261210T171121Z-776b9f9f2e0f
+OAT-011 R0 attack cells plus six automated baseline strata
+9/9 observed, unavailable=0, invalid_run=0
+bound paths observed=/catalog and /products/1 through /products/4
+initial and final target state digest equal
+manifest.v1, report.v1, 9 finding.v1 and 9 encrypted-evidence.v1 documents passed
+final manifest JWS valid
+evidence hashes checked=31, failures=0
+remaining run containers and worker networks=0
+```
+
+Unbound fixed-denominator run:
+
+```text
+run_id=20261210T171301Z-6e8f6669f5f0
+7/7 executed: 6 baseline observed, 1 OAT-018 attack unavailable
+reason=no discovered route matched; the scoring denominator must remain unchanged
+initial and final target state digest equal
+manifest.v1, report.v1 and 6 finding.v1 documents passed
+final manifest JWS valid
+evidence hashes checked=22, failures=0
+offline HTML discovery coverage present
+remaining run containers and worker networks=0
+```
+
+The first evidence-hash audit for the bound run used the wrong manifest label for four browser screenshots and therefore reported four unknown kinds after checking 27 other files. The corrected audit mapped `browser-screenshot-shareable` to `screenshot.png` and checked all 31 files with zero failures. Only the corrected result is counted. Both traffic runs used the purpose-built local reference fixture. No external target was contacted.
+
 Pinned Web Bot Auth directory resolution:
 
 ```text
@@ -476,6 +528,6 @@ remaining run containers and worker networks=0
 1. Validate Podman on a supported host without weakening Docker isolation. Podman is not installed here.
 2. Resolve scanner `NOASSERTION` entries only with source-backed license evidence. Keep counsel review outstanding.
 3. Run the quickstart from a clean supported machine and conduct the five unassisted design-partner runs. Record failures honestly.
-4. Complete remaining independent v0.5 engineering: true state-based and safely interactive discovery, planner consumption of authenticated selector bindings, interactive MFA UI and cell handoff, signed browser traffic, and the adapter-only OAT-009 traffic path. Keep every human and counsel gate pending.
+4. Complete remaining independent v0.5 engineering: true state-based and safely interactive discovery, authenticated discovery, interactive MFA UI and cell handoff, signed browser traffic, and the adapter-only OAT-009 traffic path. Keep every human and counsel gate pending.
 5. Obtain a real consented-human corpus and named consent review outside automation, then exercise `human-corpus.v1`. Do not create a sample that could be mistaken for real evidence.
 6. Continue v1 engineering and operational readiness without publishing: scoring freeze preparation, live OCI failure injection, clean-host quickstart and documentation consistency. The implemented pre-1.0 compatibility matrix and proposed stable window still require human operational approval. Public beta and v1 exits remain blocked on the explicit human gates above.

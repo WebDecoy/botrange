@@ -16,7 +16,6 @@ import (
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/ocirun"
 	"github.com/webdecoy/botrange/internal/ownership"
-	"github.com/webdecoy/botrange/internal/planner"
 	"github.com/webdecoy/botrange/internal/report"
 	"github.com/webdecoy/botrange/internal/retention"
 	"github.com/webdecoy/botrange/internal/scenario"
@@ -24,7 +23,7 @@ import (
 )
 
 func newRun() *cobra.Command {
-	var configPath, posture, confirmation, adapterName string
+	var configPath, posture, confirmation, adapterName, discoveryPath string
 	var oats, runtimes []string
 	cmd := &cobra.Command{Use: "run", Short: "Execute an isolated, scoped run and write JSON and offline HTML reports", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		cfg, err := config.Load(configPath)
@@ -87,7 +86,7 @@ func newRun() *cobra.Command {
 			return err
 		}
 		now := time.Now()
-		m, err := planner.Build(cfg, selected, Version, now)
+		m, err := buildManifest(cfg, selected, now, discoveryPath)
 		if err != nil {
 			return err
 		}
@@ -178,6 +177,7 @@ func newRun() *cobra.Command {
 	cmd.Flags().StringVar(&posture, "posture", "", "override configured posture")
 	cmd.Flags().StringVar(&confirmation, "confirm-escalate", "", "confirm standard or aggressive posture")
 	cmd.Flags().StringVar(&adapterName, "adapter", "", "override the configured detector adapter")
+	cmd.Flags().StringVar(&discoveryPath, "discovery-map", "", "validated local discovery.v1 artifact used to bind route selectors")
 	cmd.Flags().StringSliceVar(&oats, "oat", nil, "limit attack scenarios to OAT IDs")
 	cmd.Flags().StringSliceVar(&runtimes, "runtime", nil, "limit attack runtimes to R0, R1, or R2")
 	return cmd

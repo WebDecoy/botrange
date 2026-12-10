@@ -47,3 +47,21 @@ func TestOfflineHTMLProvidesEscapedCopyableReplayCommand(t *testing.T) {
 		t.Fatal("report must not include a process-launching handler")
 	}
 }
+
+func TestOfflineHTMLShowsDiscoveryCoverage(t *testing.T) {
+	path := t.TempDir() + "/report.html"
+	value := scoring.Report{RunID: "r", Findings: []scoring.Finding{}, Discovery: &model.DiscoveryPlan{NonScoring: true, ObservedRoutes: 2, SuppliedRoutes: 1, Selectors: []model.SelectorBinding{{Selector: "public-catalog", State: "bound", MatchedRoutes: []model.RouteBinding{{Path: "/catalog"}}}}}}
+	if err := WriteHTML(path, value); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	for _, expected := range []string{"Discovery route coverage", "public-catalog", "Observed routes: 2", "Supplied routes: 1"} {
+		if !strings.Contains(text, expected) {
+			t.Fatalf("missing discovery coverage %q", expected)
+		}
+	}
+}

@@ -177,21 +177,51 @@ type PassCriteria struct {
 }
 
 type Manifest struct {
-	Schema          string      `json:"schema"`
-	RunID           string      `json:"run_id"`
-	PlanID          string      `json:"plan_id"`
-	BotRangeVersion string      `json:"botrange_version"`
-	ScoringVersion  string      `json:"scoring_version"`
-	CreatedAt       time.Time   `json:"created_at"`
-	FinishedAt      *time.Time  `json:"finished_at,omitempty"`
-	ConfigHash      string      `json:"config_hash"`
-	ScenarioHashes  []NamedHash `json:"scenario_hashes"`
-	Environment     Environment `json:"environment"`
-	Target          TargetState `json:"target"`
-	Detector        DetectorEnv `json:"detector"`
-	Cells           []Cell      `json:"cells"`
-	EvidenceHashes  []NamedHash `json:"evidence_hashes"`
-	Model           *ModelState `json:"model,omitempty"`
+	Schema          string         `json:"schema"`
+	RunID           string         `json:"run_id"`
+	PlanID          string         `json:"plan_id"`
+	BotRangeVersion string         `json:"botrange_version"`
+	ScoringVersion  string         `json:"scoring_version"`
+	CreatedAt       time.Time      `json:"created_at"`
+	FinishedAt      *time.Time     `json:"finished_at,omitempty"`
+	ConfigHash      string         `json:"config_hash"`
+	ScenarioHashes  []NamedHash    `json:"scenario_hashes"`
+	Environment     Environment    `json:"environment"`
+	Target          TargetState    `json:"target"`
+	Detector        DetectorEnv    `json:"detector"`
+	Discovery       *DiscoveryPlan `json:"discovery,omitempty"`
+	Cells           []Cell         `json:"cells"`
+	EvidenceHashes  []NamedHash    `json:"evidence_hashes"`
+	Model           *ModelState    `json:"model,omitempty"`
+}
+
+type RouteBinding struct {
+	Path         string   `json:"path"`
+	Method       string   `json:"method"`
+	AuthRequired bool     `json:"auth_required"`
+	EndpointType string   `json:"endpoint_type"`
+	Provenance   string   `json:"provenance"`
+	Confidence   string   `json:"confidence"`
+	Parameters   []string `json:"parameters"`
+}
+
+type SelectorBinding struct {
+	Selector      string         `json:"selector"`
+	State         string         `json:"state"`
+	MatchedRoutes []RouteBinding `json:"matched_routes"`
+	Reason        string         `json:"reason,omitempty"`
+}
+
+type DiscoveryPlan struct {
+	Schema         string            `json:"schema"`
+	SourceSHA256   string            `json:"source_sha256"`
+	TargetOrigin   string            `json:"target_origin"`
+	NonScoring     bool              `json:"non_scoring"`
+	ObservedRoutes int               `json:"observed_routes"`
+	SuppliedRoutes int               `json:"supplied_routes"`
+	Failures       []string          `json:"failures"`
+	Limitations    []string          `json:"limitations"`
+	Selectors      []SelectorBinding `json:"selectors"`
 }
 
 type ModelState struct {
@@ -264,24 +294,25 @@ type DetectorEnv struct {
 }
 
 type Cell struct {
-	ID                   string    `json:"id"`
-	Kind                 string    `json:"kind"`
-	CorpusStratum        string    `json:"corpus_stratum,omitempty"`
-	ScenarioID           string    `json:"scenario_id"`
-	ScenarioVersion      int       `json:"scenario_version"`
-	RouteSelector        string    `json:"route_selector,omitempty"`
-	OAT                  []string  `json:"oat"`
-	Runtime              string    `json:"runtime"`
-	Controller           string    `json:"controller"`
-	Identity             string    `json:"identity"`
-	Condition            Condition `json:"condition"`
-	Posture              string    `json:"posture"`
-	LabelMode            string    `json:"label_mode"`
-	ExpectedTrafficClass string    `json:"expected_traffic_class"`
-	Seed                 uint64    `json:"seed"`
-	Budget               Budget    `json:"budget"`
-	PlanState            string    `json:"plan_state"`
-	PlanReason           string    `json:"plan_reason,omitempty"`
+	ID                   string         `json:"id"`
+	Kind                 string         `json:"kind"`
+	CorpusStratum        string         `json:"corpus_stratum,omitempty"`
+	ScenarioID           string         `json:"scenario_id"`
+	ScenarioVersion      int            `json:"scenario_version"`
+	RouteSelector        string         `json:"route_selector,omitempty"`
+	RouteBindings        []RouteBinding `json:"route_bindings,omitempty"`
+	OAT                  []string       `json:"oat"`
+	Runtime              string         `json:"runtime"`
+	Controller           string         `json:"controller"`
+	Identity             string         `json:"identity"`
+	Condition            Condition      `json:"condition"`
+	Posture              string         `json:"posture"`
+	LabelMode            string         `json:"label_mode"`
+	ExpectedTrafficClass string         `json:"expected_traffic_class"`
+	Seed                 uint64         `json:"seed"`
+	Budget               Budget         `json:"budget"`
+	PlanState            string         `json:"plan_state"`
+	PlanReason           string         `json:"plan_reason,omitempty"`
 }
 
 type EvidencePlane string

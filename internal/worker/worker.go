@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -91,6 +92,11 @@ func Run(ctx context.Context, input Input) Output {
 		result.FinishedAt = time.Now().UTC()
 		return Output{Result: result}
 	}
+	if input.Cell.PlanState == "unavailable" {
+		result.Verdict = failureVerdict(input.Cell, "unavailable", input.Cell.PlanReason)
+		result.FinishedAt = time.Now().UTC()
+		return Output{Result: result}
+	}
 	ctx, cancel := context.WithTimeout(ctx, time.Duration(input.Cell.Budget.TimeoutSec)*time.Second)
 	defer cancel()
 	runner, err := newExecutor(ctx, input)
@@ -109,6 +115,12 @@ func Run(ctx context.Context, input Input) Output {
 			specs, err := expand(step)
 			if err != nil {
 				return err
+			}
+			if shouldBindAction(step.Action) {
+				specs, err = applyRouteBindings(input.Cell.RouteBindings, specs)
+				if err != nil {
+					return err
+				}
 			}
 			for _, spec := range specs {
 				observation := runner.Do(ctx, spec)
@@ -510,6 +522,90 @@ func expand(step model.Step) ([]requestSpec, error) {
 		return nil, fmt.Errorf("unsupported worker action %q", step.Action)
 	}
 	return out, nil
+}
+
+func shouldBindAction(action string) bool {
+	return slices.Contains([]string{
+		"submit-login", "fetch-catalog", "fetch-product", "fetch-api-product", "probe-public-path", "benign-browse",
+		"synthetic-checkout", "guess-synthetic-coupons", "reserve-synthetic-inventory", "synthetic-expedite", "credential-spray",
+		"rate-capped-search", "synthetic-contact", "synthetic-signup-burst",
+	}, action)
+}
+
+func applyRouteBindings(bindings []model.RouteBinding, specs []requestSpec) ([]requestSpec, error) {
+	if len(bindings) == 0 {
+		return specs, nil
+	}
+	out := make([]requestSpec, len(specs))
+	copy(out, specs)
+	for index := range out {
+		candidates := make([]model.RouteBinding, 0, len(bindings))
+		for _, binding := range bindings {
+			if binding.Method == out[index].Method {
+				candidates = append(candidates, binding)
+			}
+		}
+		if len(candidates) == 0 {
+			return nil, fmt.Errorf("discovery binding has no %s route for action %s", out[index].Method, out[index].Action)
+		}
+		selected := selectRouteBinding(candidates, out[index], index)
+		boundPath, boundQuery, err := materializeRoute(selected.Path, out[index].Path)
+		if err != nil {
+			return nil, fmt.Errorf("discovery route for action %s: %w", out[index].Action, err)
+		}
+		out[index].Path = boundPath
+		if out[index].Query == nil {
+			out[index].Query = url.Values{}
+		}
+		for key, values := range boundQuery {
+			if _, present := out[index].Query[key]; !present {
+				out[index].Query[key] = values
+			}
+		}
+	}
+	return out, nil
+}
+
+func selectRouteBinding(candidates []model.RouteBinding, spec requestSpec, index int) model.RouteBinding {
+	for _, candidate := range candidates {
+		if candidate.Path == spec.Path {
+			return candidate
+		}
+	}
+	prefixes := map[string][]string{
+		"fetch-catalog": {"/catalog"}, "benign-browse": {"/catalog"},
+		"fetch-product": {"/products"}, "fetch-api-product": {"/api/products", "/products"},
+		"submit-login": {"/login"}, "credential-spray": {"/login"}, "synthetic-checkout": {"/checkout"},
+		"guess-synthetic-coupons": {"/coupon"}, "reserve-synthetic-inventory": {"/cart"}, "synthetic-expedite": {"/expedite"},
+		"rate-capped-search": {"/search"}, "synthetic-contact": {"/contact"}, "synthetic-signup-burst": {"/signup"},
+	}
+	for _, prefix := range prefixes[spec.Action] {
+		for _, candidate := range candidates {
+			if strings.HasPrefix(candidate.Path, prefix) {
+				return candidate
+			}
+		}
+	}
+	return candidates[index%len(candidates)]
+}
+
+func materializeRoute(bindingPath, originalPath string) (string, url.Values, error) {
+	parsed, err := url.ParseRequestURI(bindingPath)
+	if err != nil || !strings.HasPrefix(parsed.Path, "/") {
+		return "", nil, fmt.Errorf("invalid bound path %q", bindingPath)
+	}
+	value := parsed.Path
+	if strings.Contains(value, "{") {
+		originalID := path.Base(originalPath)
+		if originalID == "." || originalID == "/" || strings.ContainsAny(originalID, "{}") {
+			return "", nil, fmt.Errorf("route template %q has no safe fixture parameter", bindingPath)
+		}
+		value = strings.ReplaceAll(value, "{id}", url.PathEscape(originalID))
+		if strings.ContainsAny(value, "{}") {
+			return "", nil, fmt.Errorf("unsupported route template %q", bindingPath)
+		}
+	}
+	return value, parsed.Query(), nil
 }
 
 func stateObservation(ctx context.Context, runner executor, sequence int) (string, []model.HTTPObservation) {

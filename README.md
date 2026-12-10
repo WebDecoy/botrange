@@ -119,6 +119,15 @@ bin/botrange discover --openapi testdata/reference-openapi.json --supplied-only
 
 Local `discovery.v1` route maps and OpenAPI 3 files can replace or supplement the browser crawl. Repeatable `--include` and `--exclude` regexes, `--entry-point`, and the existing route and time limits are recorded in the artifact. Supplied OpenAPI server URLs and references are never fetched. Observe posture rejects every `--click-selector` before traffic until safe click authorization is implemented.
 
+A validated discovery artifact can bind scenario selectors during planning and execution:
+
+```sh
+bin/botrange plan --discovery-map .botrange/discovery/<timestamp>/discovery.json
+bin/botrange run --discovery-map .botrange/discovery/<timestamp>/discovery.json
+```
+
+BotRange recomputes selector matches from the artifact's routes, pins the exact artifact hash into the plan, and carries bound route provenance into each affected cell. An unbound selector remains in the fixed denominator as `unavailable`; it is never dropped or scored as a miss. The report shows observed, supplied, bound, and unbound discovery coverage. Bound OpenAPI `{id}` templates are materialized with synthetic fixture identifiers. Other unresolved path templates fail closed.
+
 Sanitized Chrome DevTools Recorder files use `{{secret:ENV_NAME}}` values. Literal change values, cross-origin navigation, and sensitive URL query keys are rejected. A replay injects only referenced environment variables into one ephemeral worker:
 
 ```sh

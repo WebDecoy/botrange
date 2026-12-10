@@ -3,6 +3,7 @@ package planner
 import (
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -116,6 +117,48 @@ func TestAttackOnlyPlanSerializesEmptyCorpusHashArray(t *testing.T) {
 	}
 	if manifest.Environment.CorpusHashes == nil || len(manifest.Environment.CorpusHashes) != 0 {
 		t.Fatalf("attack-only corpus hashes must be an empty array: %#v", manifest.Environment.CorpusHashes)
+	}
+}
+
+func TestDiscoveryBindingsAreDeterministicAndUnboundCellsRemainInDenominator(t *testing.T) {
+	all, _ := scenario.LoadCatalog()
+	selected, _ := scenario.Select(all, []string{"oat-011-catalog-scraping", "oat-018-footprinting"})
+	plan := &model.DiscoveryPlan{
+		Schema: "discovery.v1", SourceSHA256: strings.Repeat("a", 64), TargetOrigin: "http://127.0.0.1:8787", NonScoring: true,
+		Selectors: []model.SelectorBinding{
+			{Selector: "public-catalog", State: "bound", MatchedRoutes: []model.RouteBinding{{Path: "/catalog", Method: "GET", EndpointType: "document", Provenance: "unit", Confidence: "high", Parameters: []string{}}}},
+			{Selector: "fixed-footprinting-paths", State: "unbound", MatchedRoutes: []model.RouteBinding{}, Reason: "blocked during discovery; fixed denominator retained"},
+		}, Failures: []string{"/.env blocked"}, Limitations: []string{},
+	}
+	first, err := Build(testConfig(), selected, "test", time.Unix(100, 0), plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := Build(testConfig(), selected, "test", time.Unix(200, 0), plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.PlanID != second.PlanID || first.Discovery == nil || first.Discovery.SourceSHA256 != plan.SourceSHA256 {
+		t.Fatalf("discovery plan was not deterministic or pinned: %+v", first.Discovery)
+	}
+	changedSource := *plan
+	changedSource.SourceSHA256 = strings.Repeat("b", 64)
+	third, err := Build(testConfig(), selected, "test", time.Unix(300, 0), &changedSource)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if third.PlanID == first.PlanID {
+		t.Fatal("discovery source hash did not affect the plan ID")
+	}
+	states := map[string]string{}
+	for _, cell := range first.Cells {
+		states[cell.ScenarioID] = cell.PlanState
+		if cell.ScenarioID == "oat-011-catalog-scraping" && len(cell.RouteBindings) != 1 {
+			t.Fatalf("bound route missing from cell: %+v", cell)
+		}
+	}
+	if states["oat-011-catalog-scraping"] != "planned" || states["oat-018-footprinting"] != "unavailable" || len(first.Cells) != len(second.Cells) {
+		t.Fatalf("fixed denominator states are wrong: %+v", states)
 	}
 }
 

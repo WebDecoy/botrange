@@ -434,7 +434,7 @@ func newStop() *cobra.Command {
 }
 
 func newPlan() *cobra.Command {
-	var configPath, fromManifest, output string
+	var configPath, fromManifest, output, discoveryPath string
 	cmd := &cobra.Command{Use: "plan", Short: "Create or reconstruct a deterministic traffic plan without sending traffic", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		if fromManifest != "" {
 			m, err := manifestio.Read(fromManifest)
@@ -474,7 +474,7 @@ func newPlan() *cobra.Command {
 		if err != nil {
 			return err
 		}
-		m, err := planner.Build(cfg, selected, Version, time.Now())
+		m, err := buildManifest(cfg, selected, time.Now(), discoveryPath)
 		if err != nil {
 			return err
 		}
@@ -489,6 +489,7 @@ func newPlan() *cobra.Command {
 	}}
 	cmd.Flags().StringVarP(&configPath, "config", "c", ".botrange/config.yaml", "run config")
 	cmd.Flags().StringVar(&fromManifest, "from-manifest", "", "reconstruct a stored plan")
+	cmd.Flags().StringVar(&discoveryPath, "discovery-map", "", "validated local discovery.v1 artifact used to bind route selectors")
 	cmd.Flags().StringVarP(&output, "output", "o", "", "manifest output path")
 	return cmd
 }

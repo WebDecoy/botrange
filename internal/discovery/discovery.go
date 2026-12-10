@@ -417,28 +417,64 @@ func firstNonEmpty(values ...string) string {
 	return ""
 }
 
-func selectorCoverage(routes []Route) []SelectorCoverage {
-	selectors := []struct {
-		name  string
-		match func(string) bool
-	}{{"login-form", func(path string) bool { return strings.HasPrefix(path, "/login") }}, {"public-catalog", func(path string) bool {
-		return strings.HasPrefix(path, "/catalog") || strings.HasPrefix(path, "/products") || strings.HasPrefix(path, "/api/products")
-	}}, {"fixed-footprinting-paths", func(path string) bool {
-		return strings.HasPrefix(path, "/.env") || strings.Contains(path, "swagger") || strings.Contains(path, "openapi") || strings.Contains(path, "backup")
-	}}, {"authenticated-write-endpoints", func(path string) bool {
-		for _, route := range routes {
-			if route.Path == path && route.AuthRequired && slices.Contains([]string{"POST", "PUT", "PATCH", "DELETE"}, route.Method) {
-				return true
+type selectorDefinition struct {
+	name  string
+	match func(Route) bool
+}
+
+func selectorDefinitions() []selectorDefinition {
+	writePath := func(prefix string) func(Route) bool {
+		return func(route Route) bool {
+			return strings.HasPrefix(route.Path, prefix) && slices.Contains([]string{"POST", "PUT", "PATCH", "DELETE"}, route.Method)
+		}
+	}
+	return []selectorDefinition{
+		{"login-form", writePath("/login")},
+		{"signup-form", writePath("/signup")},
+		{"public-catalog", func(route Route) bool {
+			return route.Method == "GET" && (strings.HasPrefix(route.Path, "/catalog") || strings.HasPrefix(route.Path, "/products") || strings.HasPrefix(route.Path, "/api/products"))
+		}},
+		{"fixed-footprinting-paths", func(route Route) bool {
+			return route.Method == "GET" && (strings.HasPrefix(route.Path, "/.env") || strings.Contains(route.Path, "swagger") || strings.Contains(route.Path, "openapi") || strings.Contains(route.Path, "backup"))
+		}},
+		{"fixed-read-only-scan-paths", func(route Route) bool {
+			return route.Method == "GET" && (strings.HasPrefix(route.Path, "/.env") || strings.Contains(route.Path, "swagger") || strings.Contains(route.Path, "openapi") || strings.Contains(route.Path, "backup"))
+		}},
+		{"synthetic-checkout", writePath("/checkout")},
+		{"synthetic-coupon", writePath("/coupon")},
+		{"synthetic-inventory-reservation", writePath("/cart")},
+		{"synthetic-expedite-flow", writePath("/expedite")},
+		{"bounded-search", func(route Route) bool { return route.Method == "GET" && strings.HasPrefix(route.Path, "/search") }},
+		{"synthetic-contact-form", writePath("/contact")},
+		{"authenticated-write-endpoints", func(route Route) bool {
+			return route.AuthRequired && slices.Contains([]string{"POST", "PUT", "PATCH", "DELETE"}, route.Method)
+		}},
+	}
+}
+
+func matchingRoutes(routes []Route, selector string) []Route {
+	for _, definition := range selectorDefinitions() {
+		if definition.name != selector {
+			continue
+		}
+		matched := []Route{}
+		for _, route := range mergeRoutes(routes) {
+			if definition.match(route) {
+				matched = append(matched, route)
 			}
 		}
-		return false
-	}}}
-	out := make([]SelectorCoverage, 0, len(selectors))
-	for _, selector := range selectors {
+		return matched
+	}
+	return []Route{}
+}
+
+func selectorCoverage(routes []Route) []SelectorCoverage {
+	out := make([]SelectorCoverage, 0, len(selectorDefinitions()))
+	for _, selector := range selectorDefinitions() {
 		entry := SelectorCoverage{Selector: selector.name, State: "unbound", MatchedRoutes: []string{}, Reason: "no discovered route matched; the scoring denominator must remain unchanged"}
-		for _, route := range routes {
-			if selector.match(route.Path) {
-				entry.MatchedRoutes = append(entry.MatchedRoutes, route.Path)
+		for _, route := range mergeRoutes(routes) {
+			if selector.match(route) {
+				entry.MatchedRoutes = appendUniqueStrings(entry.MatchedRoutes, route.Path)
 			}
 		}
 		if len(entry.MatchedRoutes) > 0 {

@@ -122,6 +122,7 @@ type Report struct {
 	OWASPEvidence      []OWASPEvidence      `json:"owasp_evidence"`
 	LegitimateBaseline BaselineMetrics      `json:"legitimate_baseline"`
 	VerifiedAgents     VerifiedAgentMetrics `json:"verified_agents"`
+	Discovery          *model.DiscoveryPlan `json:"discovery,omitempty"`
 	WorstFinding       *Finding             `json:"worst_finding,omitempty"`
 	Findings           []Finding            `json:"findings"`
 	Diff               *ReleaseDiff         `json:"diff,omitempty"`
@@ -133,7 +134,7 @@ func Score(manifest model.Manifest, results []model.CellResult) Report {
 	for _, result := range results {
 		byCell[result.Cell.ID] = result
 	}
-	report := Report{Schema: model.ReportSchema, RunID: manifest.RunID, PlanID: manifest.PlanID, GeneratedAt: time.Now().UTC(), ScoringVersion: model.ScoringVersion, Findings: []Finding{}, Limitations: []string{"The legitimate baseline is an automated fixture corpus, not a production-human false-positive estimate.", "Transport fingerprints are unavailable unless observed and supplied by the target or detector.", "This run does not include consented human traffic or external score publication. Manifest signature status is verified separately."}}
+	report := Report{Schema: model.ReportSchema, RunID: manifest.RunID, PlanID: manifest.PlanID, GeneratedAt: time.Now().UTC(), ScoringVersion: model.ScoringVersion, Discovery: manifest.Discovery, Findings: []Finding{}, Limitations: []string{"The legitimate baseline is an automated fixture corpus, not a production-human false-positive estimate.", "Transport fingerprints are unavailable unless observed and supplied by the target or detector.", "This run does not include consented human traffic or external score publication. Manifest signature status is verified separately."}}
 	report.Coverage = coverage(manifest.Cells, byCell)
 	oatSet := map[string]bool{}
 	for _, cell := range manifest.Cells {

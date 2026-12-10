@@ -74,7 +74,12 @@ func newReplay() *cobra.Command {
 			return errors.New("stored scenario version is unavailable in the current catalog")
 		}
 		now := time.Now().UTC()
-		manifest, err := planner.Build(cfg, []model.Scenario{*selected}, Version, now)
+		var manifest model.Manifest
+		if source.Discovery == nil {
+			manifest, err = planner.Build(cfg, []model.Scenario{*selected}, Version, now)
+		} else {
+			manifest, err = planner.Build(cfg, []model.Scenario{*selected}, Version, now, source.Discovery)
+		}
 		if err != nil {
 			return err
 		}
