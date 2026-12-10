@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://botrange.dev/schemas/run-event.v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "type", "run_id", "at", "limitation"],
+  "properties": {
+    "schema": {"const": "run-event.v1"},
+    "type": {"enum": ["cell-result", "run-summary"]},
+    "run_id": {"type": "string", "pattern": "^[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}$"},
+    "at": {"type": "string", "format": "date-time"},
+    "cell_id": {"type": "string", "pattern": "^[a-f0-9]{24}$"},
+    "verdict_state": {"enum": ["observed", "unavailable", "not_applicable", "skipped", "adapter_error", "target_error", "invalid_run"]},
+    "observer": {"enum": ["worker", "egress", "target", "detector"]},
+    "implementation": {"type": "string", "minLength": 1, "maxLength": 256},
+    "requests": {"type": "integer", "minimum": 0},
+    "bytes": {"type": "integer", "minimum": 0},
+    "mutations": {"type": "integer", "minimum": 0},
+    "state_reset": {"type": "string", "maxLength": 128},
+    "error_count": {"type": "integer", "minimum": 0},
+    "limitation": {"type": "string", "minLength": 1, "maxLength": 512}
+  },
+  "allOf": [
+    {"if": {"properties": {"type": {"const": "cell-result"}}}, "then": {"required": ["cell_id", "verdict_state", "requests", "bytes", "mutations", "state_reset"]}},
+    {"if": {"properties": {"type": {"const": "run-summary"}}}, "then": {"required": ["error_count"]}}
+  ]
+}

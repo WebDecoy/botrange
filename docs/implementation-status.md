@@ -58,8 +58,8 @@ Status meanings: `implemented` has working code plus focused or end-to-end evide
 | FR-33 statistical validity | implemented | Minimum 3 samples, Wilson 95 percent intervals, explicit strata, separate baseline, component-specific denominators, and unavailable semantics are versioned. | Human statistical review remains outstanding and may change the scoring version. |
 | FR-34 provenance contract | implemented | Every verdict and evidence summary records observer and connection alteration. Transport evidence is explicitly unavailable when absent. | Add target-side transport evidence as a separate capability, not an inferred claim. |
 | FR-35 privacy and retention | partial | Header, query, form, and recursive JSON redaction occurs before durable writes. Target-bound rules can add headers, query keys, body fields, and selectors only for an exact configured origin. Unsupported content types are omitted. Screenshots are masked before capture, private evidence uses per-cell authenticated encryption keys, and strict run-ID directories can be pruned. Shareable, HAR, and decrypted-private scans found no synthetic raw passwords in the opt-in capture run. Injected filesystem failure returns an error and removes partial evidence files. | Organizational backup deletion remains outside this local harness and must not be claimed. Human evidence review remains outstanding. |
-| FR-36 failure taxonomy | implemented | Observed, unavailable, not applicable, skipped, adapter error, target error, invalid run, and missing remain distinct. Seven verdict goldens and one all-failure report golden validate the published schemas. None is converted to a detector miss or pass. `compatibility.v1` enumerates 24 schema profiles, two gRPC protocols, and the scoring method, and rejects unsupported versions. | Update the matrix and fixtures whenever a schema, protocol, or scoring version changes. |
-| FR-37 environment manifest | implemented | Manifest records host OS and architecture, Go, locale, timezone, start and finish, OCI command and version, image digest, worker OS, Chromium version, concurrency, gateway IPs on worker and target networks, corpus and scenario hashes, target build and state, structured Caddy, Hono, Node.js, SQLite, Coraza, CRS, and BotD topology, detector evidence planes and applicability, config digest, and evidence hashes. Run `20261210T144712Z-363d8a043920` passed the strict manifest schema with these fields. | Maintain structured compatibility when topology or detector declarations change. |
+| FR-36 failure taxonomy | implemented | Observed, unavailable, not applicable, skipped, adapter error, target error, invalid run, and missing remain distinct. Seven verdict goldens and one all-failure report golden validate the published schemas. None is converted to a detector miss or pass. `compatibility.v1` enumerates 26 schema profiles, two gRPC protocols, and the scoring method, and rejects unsupported versions. | Update the matrix and fixtures whenever a schema, protocol, or scoring version changes. |
+| FR-37 environment manifest | implemented | Manifest records host OS and architecture, Go, locale, timezone, start and finish, OCI command and version, image digest, worker OS, Chromium version, concurrency, gateway IPs on worker and target networks, corpus and scenario hashes, target build and state, structured Caddy, Hono, Node.js, SQLite, Coraza, CRS, and BotD topology, detector evidence planes and applicability, config digest, evidence hashes, and the privacy-bounded run-event stream hash. Run `20261210T203148Z-5e95f138fd5d` passed the strict manifest schema with these fields. | Maintain structured compatibility when topology or detector declarations change. |
 | FR-38 setup, cleanup, reset | implemented | Setup and cleanup traverse the gateway. State is captured after reset setup and compared after cleanup. The final full matrix had identical initial and final target digests with no dirty cell. Operator interruption cleanup was also exercised. An injected cleanup test proves a missing resource is ignored, multiple real errors are returned together, and later resources are still attempted. Live OCI conformance forces a real attached-endpoint network-removal failure, proves later cleanup continues, and completes scoped fallback cleanup. | Add more cross-cell contamination fixtures as new stateful scenarios are introduced. Independent cleanup review remains outstanding. |
 
 ## Non-functional requirement mapping
@@ -69,9 +69,9 @@ Status meanings: `implemented` has working code plus focused or end-to-end evide
 | Safety | partial | Compiled scope and budget ceilings, isolated workers, synthetic-only account abuse, acceptable-use policy, disclosure policy and local containment conformance are implemented. | Independent containment review, Podman validation and counsel review remain outstanding. |
 | Measurement validity | partial | Versioned component metrics, fixed denominators, Wilson intervals, repeated-trial rules, explicit failure states and separate automated and consented-human report contracts are implemented. | Independent statistical review and a real consented-human corpus remain outstanding. |
 | Evidence privacy | partial | Capture-time redaction, body limits, masked screenshots, encrypted private bundles, restrictive modes, retention and shareable exports are implemented and locally exercised. | Human evidence review and organizational backup deletion controls remain outside this harness. |
-| Reproducibility | implemented | Signed complete manifests, exact plan reconstruction, replay environment checks, deterministic seeds and pinned scenario, corpus, image and configuration digests are implemented. | External outcomes are deliberately not claimed to be identical. Independent reproduction remains outstanding. |
+| Reproducibility | implemented | Signed complete manifests, exact plan reconstruction, replay environment checks, deterministic seeds and pinned scenario, corpus, image and configuration digests are implemented. A transactional local SQLite index binds each completed run to the hashes and relative paths of its manifest, report and JSONL event stream. | External outcomes are deliberately not claimed to be identical. Independent reproduction remains outstanding. |
 | Performance | partial | The detached local quickstart completed in 1 minute 36 seconds, below the 5 minute laptop requirement. `egress-performance.v1` separately measured 101 paired direct and pass-through requests with capture and adapters disabled: direct median 0.054 ms, gateway median 0.121 ms and median overhead 0.068 ms, below the 5 ms requirement. | Repeat on supported second-host hardware. The local fixture is not a capacity or external-network benchmark. |
-| Supply chain | partial | Pinned container bases and direct dependencies, local SPDX and CycloneDX inventories and immutable adapter image requirements are implemented. | Signed public releases, SLSA release provenance, OpenSSF badge review and the complete human license audit remain outstanding. No release was triggered. |
+| Supply chain | partial | Pinned container bases and direct dependencies, source-matching local SPDX and CycloneDX inventories and immutable adapter image requirements are implemented. The current image inventory has 514 package records and includes the pure-Go SQLite dependency. | Signed public releases, SLSA release provenance, OpenSSF badge review and the complete human license audit remain outstanding. No release was triggered. |
 | Licensing | partial | Apache-2.0 project files, retained MIT scaffold attribution, DCO terms, trademark policy and third-party inventory exist. | Relicensing authority and dependency conclusions require counsel and copyright-holder confirmation. |
 | Telemetry | implemented | The binary has no telemetry or automatic reporting path. Local artifacts are not uploaded. | Any future opt-in survey or reporting command requires separate review and exact payload preview. |
 | Governance and legal | outstanding gate | Acceptable use, security, support, contribution and trademark documents state explicit limitations. | Named maintainers, security-inbox service level, counsel review, publication policy and factual-correction operations require real humans. |
@@ -1099,13 +1099,46 @@ compatibility contracts=27
 
 The measurement alternates request order, reuses separate direct and proxy transports, verifies gateway provenance and rejects target-visible cell identity. It measures the complete in-process HTTP pass-through boundary, including scope validation, budget reservation, proxy handling and response forwarding, while excluding evidence capture and detector-adapter time. It does not measure container networking, target processing, Internet latency, throughput or maximum capacity.
 
+SQLite run index and privacy-bounded event stream:
+
+```text
+implementation=modernc.org/sqlite v1.64.0, pure Go, BSD-3-Clause
+database=.botrange/runs/index.sqlite
+database mode=0640
+event schema=run-event.v1
+index query schema=run-index.v1
+compatibility contracts=29
+source run=20261210T203148Z-5e95f138fd5d
+source coverage=7/7 observed, error_count=0
+source event records=8
+source event SHA-256=db1d1bcd21018b45c047ea931e9b180557b2151eb4c99d86dc6a16ef19aeaad1
+source manifest SHA-256=6ca2e13b9f3ff0b030e4cddcdaf67c28039d98c17e4baeab70a93c1d4a6a3740
+source report SHA-256=e7014dad3cfa5c6fe5f0e4cfdde7f058e8cac0e01d6d3ee19ff978b9555ffa33
+source manifest and report strict schemas passed
+eight event records passed run-event.v1
+final manifest JWS valid
+manifest event hash matched file
+all 25 evidence hashes matched
+plan reconstruction preserved plan ID, cells and scenario hashes
+initial and final target digest=d849db38041effd2d49e4d7300114a7f7214b65659738c733b69d54b94f6dbb1
+
+replay run=20261210T203437Z-580f78dc2798
+replay coverage=1/1 observed, error_count=0
+replay manifest, report, two events and run-index query passed strict schemas
+replay final manifest JWS valid
+run-index rows=2
+remaining scoped containers and worker networks=0
+```
+
+The index is a local projection, not a telemetry database. It stores aggregate coverage, environment identities, artifact-relative paths and exact hashes, but no URL, request, response, header, body, cookie, token, detector signal, screenshot or decrypted evidence. The JSONL stream records one bounded cell summary plus one run summary and is hashed into the signed manifest. Transactional upserts, strict run-directory paths, symlink rejection and bounded artifact hashing are tested. Retention reconciles rows whose strict run directory was removed. Full runs and finding replays both write the event stream and index. The detailed file artifacts remain authoritative.
+
 ## Licensing and history checkpoint
 
 - Git history is preserved, including original scaffold commits and local engineering checkpoint `b02c667`. Work remains on local branch `build/botrange-harness` with no push.
 - The obsolete npm automatic-publish workflow is deleted and `package.json` is private. No push, publish, deployment, or release workflow was triggered.
 - The new harness is offered under Apache-2.0. The original MIT scaffold license is retained in `LICENSES/MIT-scaffold.txt`.
 - `NOTICE` flags the real relicensing-authority uncertainty. Counsel and copyright-holder confirmation remain outstanding.
-- `THIRD-PARTY.md` records direct packages, pinned base digests, and the BotD tarball checksum. `docs/sbom/` contains an SPDX 2.3 image SBOM with 486 packages, complete Go module streams for the core, Caddy, and QUIC probe, and a CycloneDX reference application runtime inventory. Scanner `NOASSERTION` entries and counsel review remain outstanding, so this is not a completed license audit.
+- `THIRD-PARTY.md` records direct packages, pinned base digests, and the BotD tarball checksum. `docs/sbom/` contains a source-matching SPDX 2.3 image SBOM with 514 packages, complete Go module streams for the core, Caddy, and QUIC probe, and a CycloneDX reference application runtime inventory. Scanner `NOASSERTION` entries and counsel review remain outstanding, so this is not a completed license audit.
 
 ## Resume checklist
 
@@ -1116,3 +1149,4 @@ The measurement alternates request order, reuses separate direct and proxy trans
 5. Obtain a real consented-human corpus and named consent review outside automation, then exercise `human-corpus.v1`. Do not create a sample that could be mistaken for real evidence.
 6. Continue v1 engineering and operational readiness without publishing: clean-host quickstart and documentation consistency. Live Docker cleanup-failure injection is now implemented and validated locally. Scoring freeze preparation now includes the ASVS 5.0 mapping registry and `0.1.0-alpha.3`, but still requires independent statistical and mapping review. The implemented pre-1.0 compatibility matrix and proposed stable window still require human operational approval. Public beta and v1 exits remain blocked on the explicit human gates above.
 7. The aggregate-only leaderboard format and local verifier are implemented. Do not operate a public leaderboard or change any human gate from `pending` until counsel, publication-policy and independent-reproduction requirements are actually satisfied.
+8. The SQLite run index and signed, privacy-bounded event stream are implemented for full runs and finding replays. Keep the index local, preserve its no-payload field boundary, and regenerate the source-matching SBOM after dependency changes.

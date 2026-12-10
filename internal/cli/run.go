@@ -18,6 +18,7 @@ import (
 	"github.com/webdecoy/botrange/internal/ownership"
 	"github.com/webdecoy/botrange/internal/report"
 	"github.com/webdecoy/botrange/internal/retention"
+	"github.com/webdecoy/botrange/internal/runstore"
 	"github.com/webdecoy/botrange/internal/scenario"
 	"github.com/webdecoy/botrange/internal/scoring"
 )
@@ -53,6 +54,9 @@ func newRun() *cobra.Command {
 		}
 		for _, item := range removed {
 			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "retention_removed=%s recoverable_by_botrange=false external_or_backup_copies=unknown\n", item.Path)
+		}
+		if _, err := runstore.Reconcile(cfg.OutputDir); err != nil {
+			return fmt.Errorf("reconcile run index: %w", err)
 		}
 		if len(runtimes) > 0 {
 			cfg.Dimensions.Runtimes = runtimes
@@ -168,6 +172,16 @@ func newRun() *cobra.Command {
 				m.EvidenceHashes = append(m.EvidenceHashes, model.NamedHash{Name: result.Cell.ID + "/" + item.Kind, SHA256: item.SHA256})
 			}
 		}
+		eventPath := filepath.Join(runDir, "events.jsonl")
+		eventHash, err := runstore.WriteEvents(eventPath, m, runOutput)
+		if err != nil {
+			return fmt.Errorf("write run event stream: %w", err)
+		}
+		if m.Environment.AdditionalFacts == nil {
+			m.Environment.AdditionalFacts = map[string]string{}
+		}
+		m.Environment.AdditionalFacts["run_event_schema"] = runstore.EventSchema
+		m.Environment.AdditionalFacts["run_event_sha256"] = eventHash
 		if err := manifestio.Write(manifestPath, m); err != nil {
 			return err
 		}
@@ -187,7 +201,10 @@ func newRun() *cobra.Command {
 		if err := report.WriteHTML(htmlPath, scored); err != nil {
 			return err
 		}
-		_, _ = fmt.Fprintf(cmd.OutOrStdout(), "run_id=%s\nmanifest=%s\nmanifest_jws=%s\nreport_json=%s\nreport_html=%s\ncoverage=%d/%d observed\n", m.RunID, manifestPath, signaturePath, jsonPath, htmlPath, scored.Coverage.Observed, scored.Coverage.Planned)
+		if _, err := runstore.Record(cfg.OutputDir, m, scored, len(runOutput.Errors), manifestPath, jsonPath, eventPath); err != nil {
+			return fmt.Errorf("index completed run: %w", err)
+		}
+		_, _ = fmt.Fprintf(cmd.OutOrStdout(), "run_id=%s\nmanifest=%s\nmanifest_jws=%s\nreport_json=%s\nreport_html=%s\nevent_log=%s\nrun_index=%s\ncoverage=%d/%d observed\n", m.RunID, manifestPath, signaturePath, jsonPath, htmlPath, eventPath, filepath.Join(cfg.OutputDir, runstore.IndexName), scored.Coverage.Observed, scored.Coverage.Planned)
 		if runErr != nil {
 			return runErr
 		}

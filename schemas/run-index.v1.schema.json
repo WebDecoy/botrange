@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://botrange.dev/schemas/run-index.v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "runs"],
+  "properties": {
+    "schema": {"const": "run-index.v1"},
+    "runs": {"type": "array", "maxItems": 1000, "items": {"$ref": "#/$defs/run"}}
+  },
+  "$defs": {
+    "hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "coverage": {
+      "type": "object", "additionalProperties": false,
+      "required": ["planned", "executed", "observed", "unavailable", "not_applicable", "skipped", "adapter_error", "target_error", "invalid_run", "missing"],
+      "properties": {
+        "planned": {"type": "integer", "minimum": 0}, "executed": {"type": "integer", "minimum": 0}, "observed": {"type": "integer", "minimum": 0},
+        "unavailable": {"type": "integer", "minimum": 0}, "not_applicable": {"type": "integer", "minimum": 0}, "skipped": {"type": "integer", "minimum": 0},
+        "adapter_error": {"type": "integer", "minimum": 0}, "target_error": {"type": "integer", "minimum": 0}, "invalid_run": {"type": "integer", "minimum": 0}, "missing": {"type": "integer", "minimum": 0}
+      }
+    },
+    "run": {
+      "type": "object", "additionalProperties": false,
+      "required": ["run_id", "plan_id", "created_at", "finished_at", "status", "scoring_version", "target_mode", "target_build", "detector", "detector_version", "coverage", "error_count", "manifest_sha256", "report_sha256", "event_log_sha256", "manifest_path", "report_path", "event_log_path"],
+      "properties": {
+        "run_id": {"type": "string", "pattern": "^[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}$"}, "plan_id": {"$ref": "#/$defs/hash"},
+        "created_at": {"type": "string", "format": "date-time"}, "finished_at": {"type": "string", "format": "date-time"},
+        "status": {"enum": ["completed", "completed_with_errors"]}, "scoring_version": {"type": "string", "minLength": 1, "maxLength": 64},
+        "target_mode": {"enum": ["local_reference", "verified_external"]}, "target_build": {"type": "string", "minLength": 1, "maxLength": 256},
+        "detector": {"type": "string", "minLength": 1, "maxLength": 128}, "detector_version": {"type": "string", "minLength": 1, "maxLength": 128},
+        "coverage": {"$ref": "#/$defs/coverage"}, "error_count": {"type": "integer", "minimum": 0},
+        "manifest_sha256": {"$ref": "#/$defs/hash"}, "report_sha256": {"$ref": "#/$defs/hash"}, "event_log_sha256": {"$ref": "#/$defs/hash"},
+        "manifest_path": {"type": "string", "pattern": "^[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}/manifest\\.json$"},
+        "report_path": {"type": "string", "pattern": "^[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}/report\\.json$"},
+        "event_log_path": {"type": "string", "pattern": "^[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}/events\\.jsonl$"}
+      }
+    }
+  }
+}

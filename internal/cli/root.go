@@ -27,6 +27,7 @@ import (
 	"github.com/webdecoy/botrange/internal/planner"
 	"github.com/webdecoy/botrange/internal/reference"
 	"github.com/webdecoy/botrange/internal/retention"
+	"github.com/webdecoy/botrange/internal/runstore"
 	"github.com/webdecoy/botrange/internal/scenario"
 	"github.com/webdecoy/botrange/internal/signing"
 	"github.com/webdecoy/botrange/internal/webbotauth"
@@ -54,7 +55,7 @@ func newRoot() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.AddCommand(newInit(), newReference(), newStop(), newPrune(), newEvidence(), newManifest(), newLeaderboard(), newAgentCheck(), newAdapter(), newCompatibility(), newScenario(), newMCP(), newCI(), newDiscover(), newAuth(), newCorpus(), newDiff(), newExport(), newConformance(), newPlan(), newRun(), newReplay(), newVerify(), newVersion(), newInternal())
+	root.AddCommand(newInit(), newReference(), newStop(), newPrune(), newRuns(), newEvidence(), newManifest(), newLeaderboard(), newAgentCheck(), newAdapter(), newCompatibility(), newScenario(), newMCP(), newCI(), newDiscover(), newAuth(), newCorpus(), newDiff(), newExport(), newConformance(), newPlan(), newRun(), newReplay(), newVerify(), newVersion(), newInternal())
 	return root
 }
 
@@ -118,6 +119,9 @@ func newPrune() *cobra.Command {
 		}
 		for _, item := range removed {
 			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "removed=%s created_at=%s recoverable_by_botrange=false\n", item.Path, item.CreatedAt.Format(time.RFC3339))
+		}
+		if _, err := runstore.Reconcile(cfg.OutputDir); err != nil {
+			return fmt.Errorf("reconcile run index: %w", err)
 		}
 		_, err = fmt.Fprintf(cmd.OutOrStdout(), "retention_removed=%d external_or_backup_copies=unknown\n", len(removed))
 		return err

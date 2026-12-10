@@ -39,6 +39,14 @@ bin/botrange stop
 
 Reports are written below `.botrange/runs/<run-id>/` as `report.json` and a single-file offline `report.html`. Every finding has a redacted shareable bundle and an AES-256-GCM encrypted private bundle.
 
+Completed runs are transactionally projected into `.botrange/runs/index.sqlite`, a local SQLite index with mode `0640`. The signed manifest binds a privacy-bounded `events.jsonl` stream containing cell states and aggregate counts but no URLs, headers, bodies, detector signals, secrets, or evidence content. Inspect the index without traffic or upload:
+
+```sh
+bin/botrange runs list --limit 20
+```
+
+Retention cleanup removes expired run directories and reconciles their index rows. The files remain the source artifacts, and each index entry records their SHA-256 hashes.
+
 Browser cells also write a redacted HAR 1.2 file with bodies excluded by default. HTTP body capture requires both `evidence.capture_bodies: true` and a scenario with `capture_bodies: true`. Captured form and JSON bodies are size-bounded and field-redacted before any durable write. Unsupported, malformed, or oversized bodies are omitted. Browser body capture remains fail-closed until CDP capture has equivalent redaction. Screenshots are captured only after the configured DOM selectors are masked, then hashed into the manifest. Restart an existing local workspace with `bin/botrange reference start`. Apply the configured local retention period with:
 
 ```sh

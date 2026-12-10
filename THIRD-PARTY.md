@@ -14,6 +14,7 @@ This inventory covers Go packages linked into the current binary and major packa
 | github.com/modelcontextprotocol/go-sdk | v1.9.1 | Mixed Apache-2.0 and legacy MIT during the upstream licensing transition | Local stdio MCP action server |
 | google.golang.org/grpc | v1.85.0 | Apache-2.0 | Go adapter SDK and conformance client |
 | google.golang.org/protobuf | v1.36.12 | BSD-3-Clause | Generated adapter protocol messages |
+| modernc.org/sqlite | v1.64.0 | BSD-3-Clause | Pure Go local SQLite run index |
 | Caddy | v2.11.9 | Apache-2.0 | Local reference front proxy, built as a separate binary |
 | Coraza-Caddy | v2.6.2 | Apache-2.0 | Caddy WAF integration for the local reference target |
 | OWASP Core Rule Set in Coraza-Caddy | v4.25.0 | Apache-2.0 | Caddy reference-target ruleset |

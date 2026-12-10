@@ -23,6 +23,7 @@ import (
 	"github.com/webdecoy/botrange/internal/ownership"
 	"github.com/webdecoy/botrange/internal/planner"
 	"github.com/webdecoy/botrange/internal/report"
+	"github.com/webdecoy/botrange/internal/runstore"
 	"github.com/webdecoy/botrange/internal/scenario"
 	"github.com/webdecoy/botrange/internal/scoring"
 )
@@ -180,6 +181,13 @@ func newReplay() *cobra.Command {
 				manifest.EvidenceHashes = append(manifest.EvidenceHashes, model.NamedHash{Name: result.Cell.ID + "/" + item.Kind, SHA256: item.SHA256})
 			}
 		}
+		eventPath := filepath.Join(runDir, "events.jsonl")
+		eventHash, err := runstore.WriteEvents(eventPath, manifest, output)
+		if err != nil {
+			return fmt.Errorf("write replay event stream: %w", err)
+		}
+		manifest.Environment.AdditionalFacts["run_event_schema"] = runstore.EventSchema
+		manifest.Environment.AdditionalFacts["run_event_sha256"] = eventHash
 		if err := manifestio.Write(manifestPath, manifest); err != nil {
 			return err
 		}
@@ -191,13 +199,17 @@ func newReplay() *cobra.Command {
 		if err != nil {
 			return err
 		}
-		if err := report.WriteJSON(filepath.Join(runDir, "report.json"), scored); err != nil {
+		reportPath := filepath.Join(runDir, "report.json")
+		if err := report.WriteJSON(reportPath, scored); err != nil {
 			return err
 		}
 		if err := report.WriteHTML(filepath.Join(runDir, "report.html"), scored); err != nil {
 			return err
 		}
-		_, _ = fmt.Fprintf(cmd.OutOrStdout(), "replay_run_id=%s\nsource_run_id=%s\nsource_cell_id=%s\nmanifest=%s\nmanifest_jws=%s\ncoverage=%d/%d observed\n", manifest.RunID, source.RunID, cell.ID, manifestPath, signaturePath, scored.Coverage.Observed, scored.Coverage.Planned)
+		if _, err := runstore.Record(cfg.OutputDir, manifest, scored, len(output.Errors), manifestPath, reportPath, eventPath); err != nil {
+			return fmt.Errorf("index completed replay: %w", err)
+		}
+		_, _ = fmt.Fprintf(cmd.OutOrStdout(), "replay_run_id=%s\nsource_run_id=%s\nsource_cell_id=%s\nmanifest=%s\nmanifest_jws=%s\nevent_log=%s\nrun_index=%s\ncoverage=%d/%d observed\n", manifest.RunID, source.RunID, cell.ID, manifestPath, signaturePath, eventPath, filepath.Join(cfg.OutputDir, runstore.IndexName), scored.Coverage.Observed, scored.Coverage.Planned)
 		if runErr != nil {
 			return runErr
 		}

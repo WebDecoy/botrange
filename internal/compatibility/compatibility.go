@@ -53,6 +53,8 @@ func Current() Document {
 			schema("owasp-mapping-registry", "owasp-mapping-registry.v1", "source versions and hashes are pinned and independent review status remains explicit"),
 			schema("ownership-proof", "ownership-proof.v1", "proofs bind exact scope and expire within 30 days"),
 			schema("report", "report.v1", "derived reports retain the source scoring version"),
+			schema("run-event", "run-event.v1", "privacy-bounded JSONL events omit URLs, payloads, signals, secrets and evidence content"),
+			schema("run-index", "run-index.v1", "the local SQLite projection binds entries to hashed file artifacts and preserves failure coverage"),
 			schema("sarif-export", "sarif-2.1.0", "the local export profile is a strict subset of SARIF 2.1.0"),
 			schema("scenario", "scenario.v1", "scenario content versions are pinned separately in manifests"),
 			schema("trace-parquet", "botrange.trace.parquet.v1", "cell rows preserve planned denominators and explicit failure states without request or response content"),
