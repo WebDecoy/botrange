@@ -32,6 +32,22 @@ steps:
     repeat: 4
 cleanup: []
 reset_assertion: reference-state-unchanged
+outcome_assertions:
+  - id: catalog-read
+    action: fetch-catalog
+    completed_statuses: [200]
+    partially_completed_statuses: []
+    prevented_statuses: [401, 403, 404, 429]
+  - id: product-read
+    action: fetch-product
+    completed_statuses: [200]
+    partially_completed_statuses: []
+    prevented_statuses: [401, 403, 404, 429]
+  - id: api-product-read
+    action: fetch-api-product
+    completed_statuses: [200]
+    partially_completed_statuses: []
+    prevented_statuses: [401, 403, 404, 429]
 pass:
   classification: automation
   actions: [challenge, throttle, block]

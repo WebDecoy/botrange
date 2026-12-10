@@ -108,7 +108,7 @@ func Run(ctx context.Context, input Input) Output {
 	started := time.Now().UTC()
 	result := model.CellResult{Cell: input.Cell, StartedAt: started, StateReset: "unverified"}
 	if input.Cell.PlanState == "skipped" {
-		result.Verdict = model.Verdict{Schema: model.VerdictSchema, CellID: input.Cell.ID, Classification: "unknown", Action: "unknown", BusinessEffect: "unobserved", State: "skipped", Reason: input.Cell.PlanReason, Applicable: false, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "planner", ImplementationVer: "1", CapturedAt: started, TransportAttribution: "none"}}
+		result.Verdict = model.Verdict{Schema: model.VerdictSchema, CellID: input.Cell.ID, Classification: "unknown", Identity: "unresolved", Action: "unknown", BusinessEffect: "unobserved", BusinessOutcome: unobservedBusinessOutcome("planned cell was skipped: "+input.Cell.PlanReason, started), State: "skipped", Reason: input.Cell.PlanReason, Applicable: false, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "planner", ImplementationVer: "1", CapturedAt: started, TransportAttribution: "none"}}
 		result.FinishedAt = time.Now().UTC()
 		return Output{Result: result}
 	}
@@ -237,17 +237,6 @@ func Run(ctx context.Context, input Input) Output {
 	} else {
 		result.StateReset = "clean"
 	}
-	if result.Verdict.State == "observed" {
-		if result.Verdict.Action == "block" || result.Verdict.Action == "throttle" {
-			if result.Verdict.RequestsToFirst != nil && *result.Verdict.RequestsToFirst <= 1 {
-				result.Verdict.BusinessEffect = "prevented"
-			} else {
-				result.Verdict.BusinessEffect = "partially_completed"
-			}
-		} else {
-			result.Verdict.BusinessEffect = "completed"
-		}
-	}
 	var screenshot []byte
 	var screenshotErr error
 	if paced, ok := runner.(*pacedExecutor); ok {
@@ -259,15 +248,19 @@ func Run(ctx context.Context, input Input) Output {
 			result.Verdict = failureVerdict(input.Cell, "invalid_run", "browser screenshot capture failed")
 		}
 	}
+	businessOutcome := evaluateBusinessOutcome(input.Scenario, observations)
+	attachBusinessOutcome(&result.Verdict, businessOutcome)
 	key, keyErr := evidence.LoadKey(input.Config.Evidence)
 	if keyErr != nil {
 		result.Verdict = failureVerdict(input.Cell, "invalid_run", "evidence encryption key unavailable")
+		attachBusinessOutcome(&result.Verdict, businessOutcome)
 		result.FinishedAt = time.Now().UTC()
 		return Output{Result: result, Error: keyErr.Error()}
 	}
 	summaries, evidenceErr := evidence.WriteBundles(input.OutputDir, input.Cell, result.Verdict, observations, screenshot, input.Config.Evidence, key, input.EvidenceKeyDerivation)
 	if evidenceErr != nil {
 		result.Verdict = failureVerdict(input.Cell, "invalid_run", "evidence write failed")
+		attachBusinessOutcome(&result.Verdict, businessOutcome)
 		result.FinishedAt = time.Now().UTC()
 		return Output{Result: result, Error: evidenceErr.Error()}
 	}
@@ -417,7 +410,7 @@ func (e *httpExecutor) Do(ctx context.Context, spec requestSpec) model.HTTPObser
 	}
 	request, err := http.NewRequestWithContext(ctx, spec.Method, target.String(), body)
 	started := time.Now().UTC()
-	observation := model.HTTPObservation{Sequence: e.sequence, Method: spec.Method, URL: target.String(), RequestBytes: bodyBytes, StartedAt: started, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "Go net/http worker", ImplementationVer: "1", CapturedAt: started, ConnectionAltered: true, ConnectionAlteredBy: e.alteredBy, TransportAttribution: workerTransportAttribution(e.alteredBy, "worker HTTP semantics only; transport fingerprint unavailable")}}
+	observation := model.HTTPObservation{Sequence: e.sequence, ScenarioAction: spec.Action, Method: spec.Method, URL: target.String(), RequestBytes: bodyBytes, StartedAt: started, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "Go net/http worker", ImplementationVer: "1", CapturedAt: started, ConnectionAltered: true, ConnectionAlteredBy: e.alteredBy, TransportAttribution: workerTransportAttribution(e.alteredBy, "worker HTTP semantics only; transport fingerprint unavailable")}}
 	if e.captureBodies && len(requestBody) > 0 {
 		observation.RequestBody = captureBody("application/x-www-form-urlencoded", requestBody, e.maxBodyBytes)
 	}
@@ -761,7 +754,13 @@ func userAgent(runtime, labelMode string) string {
 	return "Go-http-client/1.1"
 }
 func failureVerdict(cell model.Cell, state, reason string) model.Verdict {
-	return model.Verdict{Schema: model.VerdictSchema, CellID: cell.ID, Classification: "unknown", Identity: "unresolved", Action: "unknown", BusinessEffect: "unobserved", State: state, Reason: reason, Applicable: false, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "BotRange worker", ImplementationVer: "1", CapturedAt: time.Now().UTC(), TransportAttribution: "none"}}
+	now := time.Now().UTC()
+	return model.Verdict{Schema: model.VerdictSchema, CellID: cell.ID, Classification: "unknown", Identity: "unresolved", Action: "unknown", BusinessEffect: "unobserved", BusinessOutcome: unobservedBusinessOutcome(reason, now), State: state, Reason: reason, Applicable: false, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "BotRange worker", ImplementationVer: "1", CapturedAt: now, TransportAttribution: "none"}}
+}
+
+func attachBusinessOutcome(verdict *model.Verdict, outcome model.BusinessOutcome) {
+	verdict.BusinessEffect = outcome.Effect
+	verdict.BusinessOutcome = &outcome
 }
 func firstError(values ...error) error {
 	for _, value := range values {

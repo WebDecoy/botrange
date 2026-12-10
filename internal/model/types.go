@@ -172,27 +172,28 @@ type Isolation struct {
 }
 
 type Scenario struct {
-	Schema         string         `yaml:"schema" json:"schema"`
-	Kind           string         `yaml:"kind" json:"kind"`
-	ID             string         `yaml:"id" json:"id"`
-	Version        int            `yaml:"version" json:"version"`
-	Title          string         `yaml:"title" json:"title"`
-	OAT            []string       `yaml:"oat" json:"oat"`
-	OWASP          []string       `yaml:"owasp" json:"owasp"`
-	SafetyClass    string         `yaml:"safety_class" json:"safety_class"`
-	MinimumPosture string         `yaml:"min_posture" json:"min_posture"`
-	Capabilities   []string       `yaml:"capabilities" json:"capabilities"`
-	Target         ScenarioTarget `yaml:"target" json:"target"`
-	Budgets        Budget         `yaml:"budgets" json:"budgets"`
-	Runtimes       []string       `yaml:"runtimes" json:"runtimes"`
-	Controllers    []string       `yaml:"controllers" json:"controllers"`
-	Identities     []string       `yaml:"identities" json:"identities"`
-	Setup          []Step         `yaml:"setup" json:"setup"`
-	Steps          []Step         `yaml:"steps" json:"steps"`
-	Cleanup        []Step         `yaml:"cleanup" json:"cleanup"`
-	ResetAssertion string         `yaml:"reset_assertion" json:"reset_assertion"`
-	Pass           PassCriteria   `yaml:"pass" json:"pass"`
-	CaptureBodies  bool           `yaml:"capture_bodies" json:"capture_bodies"`
+	Schema            string             `yaml:"schema" json:"schema"`
+	Kind              string             `yaml:"kind" json:"kind"`
+	ID                string             `yaml:"id" json:"id"`
+	Version           int                `yaml:"version" json:"version"`
+	Title             string             `yaml:"title" json:"title"`
+	OAT               []string           `yaml:"oat" json:"oat"`
+	OWASP             []string           `yaml:"owasp" json:"owasp"`
+	SafetyClass       string             `yaml:"safety_class" json:"safety_class"`
+	MinimumPosture    string             `yaml:"min_posture" json:"min_posture"`
+	Capabilities      []string           `yaml:"capabilities" json:"capabilities"`
+	Target            ScenarioTarget     `yaml:"target" json:"target"`
+	Budgets           Budget             `yaml:"budgets" json:"budgets"`
+	Runtimes          []string           `yaml:"runtimes" json:"runtimes"`
+	Controllers       []string           `yaml:"controllers" json:"controllers"`
+	Identities        []string           `yaml:"identities" json:"identities"`
+	Setup             []Step             `yaml:"setup" json:"setup"`
+	Steps             []Step             `yaml:"steps" json:"steps"`
+	Cleanup           []Step             `yaml:"cleanup" json:"cleanup"`
+	ResetAssertion    string             `yaml:"reset_assertion" json:"reset_assertion"`
+	OutcomeAssertions []OutcomeAssertion `yaml:"outcome_assertions,omitempty" json:"outcome_assertions,omitempty"`
+	Pass              PassCriteria       `yaml:"pass" json:"pass"`
+	CaptureBodies     bool               `yaml:"capture_bodies" json:"capture_bodies"`
 }
 
 type ScenarioTarget struct {
@@ -209,6 +210,14 @@ type PassCriteria struct {
 	Classification string   `yaml:"classification" json:"classification"`
 	Actions        []string `yaml:"actions" json:"actions"`
 	WithinRequests int      `yaml:"within_requests" json:"within_requests"`
+}
+
+type OutcomeAssertion struct {
+	ID                         string `yaml:"id" json:"id"`
+	Action                     string `yaml:"action" json:"action"`
+	CompletedStatuses          []int  `yaml:"completed_statuses" json:"completed_statuses"`
+	PartiallyCompletedStatuses []int  `yaml:"partially_completed_statuses" json:"partially_completed_statuses"`
+	PreventedStatuses          []int  `yaml:"prevented_statuses" json:"prevented_statuses"`
 }
 
 type Manifest struct {
@@ -380,22 +389,40 @@ type Provenance struct {
 }
 
 type Verdict struct {
-	Schema          string     `json:"schema"`
-	CellID          string     `json:"cell_id"`
-	Classification  string     `json:"classification"`
-	Identity        string     `json:"identity"`
-	Action          string     `json:"action"`
-	BusinessEffect  string     `json:"business_effect"`
-	State           string     `json:"state"`
-	Reason          string     `json:"reason,omitempty"`
-	RawScore        *float64   `json:"raw_score,omitempty"`
-	Threshold       *float64   `json:"threshold,omitempty"`
-	Signal          string     `json:"signal,omitempty"`
-	ObservedAt      *time.Time `json:"observed_at,omitempty"`
-	LatencyMillis   *int64     `json:"latency_millis,omitempty"`
-	RequestsToFirst *int       `json:"requests_to_first_verdict,omitempty"`
-	Applicable      bool       `json:"applicable"`
-	Provenance      Provenance `json:"provenance"`
+	Schema          string           `json:"schema"`
+	CellID          string           `json:"cell_id"`
+	Classification  string           `json:"classification"`
+	Identity        string           `json:"identity"`
+	Action          string           `json:"action"`
+	BusinessEffect  string           `json:"business_effect"`
+	BusinessOutcome *BusinessOutcome `json:"business_outcome,omitempty"`
+	State           string           `json:"state"`
+	Reason          string           `json:"reason,omitempty"`
+	RawScore        *float64         `json:"raw_score,omitempty"`
+	Threshold       *float64         `json:"threshold,omitempty"`
+	Signal          string           `json:"signal,omitempty"`
+	ObservedAt      *time.Time       `json:"observed_at,omitempty"`
+	LatencyMillis   *int64           `json:"latency_millis,omitempty"`
+	RequestsToFirst *int             `json:"requests_to_first_verdict,omitempty"`
+	Applicable      bool             `json:"applicable"`
+	Provenance      Provenance       `json:"provenance"`
+}
+
+type BusinessOutcome struct {
+	Effect     string                           `json:"effect"`
+	Reason     string                           `json:"reason,omitempty"`
+	Assertions []BusinessOutcomeAssertionResult `json:"assertions"`
+	Provenance Provenance                       `json:"provenance"`
+}
+
+type BusinessOutcomeAssertionResult struct {
+	ID                 string `json:"id"`
+	Action             string `json:"action"`
+	Attempts           int    `json:"attempts"`
+	Completed          int    `json:"completed"`
+	PartiallyCompleted int    `json:"partially_completed"`
+	Prevented          int    `json:"prevented"`
+	Unobserved         int    `json:"unobserved"`
 }
 
 type CellResult struct {
@@ -422,6 +449,7 @@ type EvidenceSummary struct {
 
 type HTTPObservation struct {
 	Sequence        int                   `json:"sequence"`
+	ScenarioAction  string                `json:"scenario_action,omitempty"`
 	Method          string                `json:"method"`
 	URL             string                `json:"url"`
 	RequestHeaders  Headers               `json:"request_headers"`

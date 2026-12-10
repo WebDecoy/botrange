@@ -17,10 +17,11 @@ Every scenario must:
 - select only purpose-built target behavior and the lowest sufficient posture;
 - set request, byte, mutation, concurrency, rate, and timeout limits at or below the compiled ceilings;
 - include setup and cleanup that produce a verifiable state digest;
+- declare target outcome assertions for scenario-step actions using disjoint completed, partially completed, and prevented HTTP statuses. These assertions produce per-action counts from target-runner observations and never infer business completion from a detector action;
 - use only implemented actions and never embed credentials, authorization values, cookies, or tokens;
 - keep unsupported detector evidence `unavailable` or `not_applicable` instead of inferring a result;
 - add planner, worker, schema, cleanup, and local reference tests before entering the embedded catalog.
 
 The public schema is [scenario.v1.schema.json](../schemas/scenario.v1.schema.json). The executable catalog is under `internal/scenario/catalog/`. Catalog inclusion requires a Go rebuild because the sources are embedded into the binary. This prevents an unreviewed runtime file from silently changing a planned matrix.
 
-For a new action, add a narrow worker expansion, a purpose-built local fixture route, explicit mutation accounting, evidence redaction, and cleanup coverage. Do not make arbitrary URLs, shell commands, payload files, or secrets scenario parameters.
+For a new action, add a narrow worker expansion, a purpose-built local fixture route, explicit mutation accounting, target outcome semantics, evidence redaction, and cleanup coverage. Any status outside the declared assertion remains `unobserved`. Do not make arbitrary URLs, shell commands, payload files, or secrets scenario parameters.

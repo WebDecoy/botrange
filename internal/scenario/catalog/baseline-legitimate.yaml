@@ -28,6 +28,12 @@ steps:
     repeat: 3
 cleanup: []
 reset_assertion: reference-state-unchanged
+outcome_assertions:
+  - id: benign-catalog-read
+    action: benign-browse
+    completed_statuses: [200]
+    partially_completed_statuses: []
+    prevented_statuses: [401, 403, 404, 429]
 pass:
   classification: human
   actions: [allow, monitor]

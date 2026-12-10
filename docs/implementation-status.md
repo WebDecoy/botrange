@@ -34,7 +34,7 @@ Status meanings: `implemented` has working code plus focused or end-to-end evide
 | FR-09 ground-truth labels | partial | Cell identity reaches only the gateway through proxy authentication or the browser-only internal routing header. The gateway strips proxy authorization and cell identity from plaintext and decrypted HTTPS, and strips every internal `X-BotRange-*` request header for blind cells. Declared mode retains only its explicit target-visible marker. Local raw HTTP and real TLS target tests reject target-visible blind labels. | Add independent packet-capture review for R0 through R2. |
 | FR-10 detector adapters | partial | Real reference-response, BotD, Caddy Coraza CRS, and generic response adapters implement explicit declarations and unavailable semantics. Run `20261210T141811Z-363d8a043920` observed and blocked the OAT-018 attack through Caddy without inventing a rule ID. | WebDecoy is P1. Publish broader independent conformance fixtures later. |
 | FR-11 provenance capture | partial | HTTP and browser observations, redacted HAR 1.2 files, detector signals, screenshots, and verdicts record observer, implementation, time, connection alteration, and transport limits. HTTPS response provenance states that worker TLS terminated at the egress boundary, the target connection originated there, and the worker transport fingerprint is unavailable. Caddy supplies target-observed HTTP protocol evidence with subject `egress-boundary`. | Add target-observed TLS and HTTP/2/3 fingerprint fields only when real instrumentation exists. JA4 and worker fingerprints remain unavailable. |
-| FR-12 scoring | implemented | Component-specific classification and mitigation denominators, business effect, requests, latency, coverage, minimum samples, baseline FPR, Wilson intervals, and unavailable semantics are implemented and documented. | Independent statistical review is outstanding. |
+| FR-12 scoring | implemented | Component-specific classification and mitigation denominators, independently observed business effect, requests, latency, coverage, minimum samples, baseline FPR, Wilson intervals, and unavailable semantics are implemented and documented. Each scenario declares target outcome assertions. Final verdicts carry per-assertion attempts, completed, partially completed, prevented and unobserved counts with worker-plane provenance separate from detector provenance. | Independent statistical review is outstanding. Outcome assertions need target-owner review when a supplied business route uses status semantics different from the catalog fixture. |
 | FR-13 JSON and offline HTML | implemented | Strict JSON report and single-file offline HTML lead with the worst finding and full coverage. Manifest, report, finding, observation, transport, body, and detector signal schemas now reject unknown fields. Actual post-Caddy artifacts passed the schemas. | Human usability review remains outstanding. |
 | FR-14 replay | implemented | `botrange replay` authenticates private evidence or verifies shareable evidence, checks the stored evidence hash, actual source finding membership, scenario hash, target, detector, posture and worker digest, then executes exactly one isolated cell. Encrypted local replay `20261210T150436Z-f84f88eb919b` and signed replay `20261210T150914Z-3af2aada9766` each observed one clean cell. | External replay remains unexercised by policy. |
 | FR-15 signed manifests | implemented | Ed25519 key generation, compact full-payload JWS signing of exact final manifest bytes, verification, key IDs and restrictive private-key permissions are implemented. A live verifier caught and led to correction of an early pre-final replay signature. Run `20261210T155634Z-e19e9a9ce32b` verifies with its final JWS. | Release key custody and public provenance remain gated. |
@@ -69,7 +69,7 @@ The source audit at `docs/audits/2026-12-10-prd-audit.md` reviewed checkpoint `0
 | Finding | Disposition | Exact implementation change | Validation evidence | Remaining limits | Checkpoint |
 | --- | --- | --- | --- | --- | --- |
 | A01 HTTPS enforcement and blind labels | implemented, independently unaudited | Removed opaque CONNECT forwarding. CONNECT fails closed with `https-inspection-unavailable` unless a trusted boundary is loaded. OCI execution creates a short-lived per-run CA and stable server key in a `0700` temporary directory, mounts CA and server private keys only into the gateway, shares only the CA certificate and SPKI pin with workers, and issues an exact certificate after scope validation. Decrypted HTTP/1.1 and HTTP/2 requests re-enter request, mutation, concurrency, byte, scope, redirect and health enforcement. Blind internal headers are stripped. Approved proxy chaining occurs only after enforcement and target IP pinning. | `go test ./...` passed. Focused real TLS fixtures cover observe GET and forbidden POST, multiple requests on one connection, blind-label absence, browser-style identity binding, HTTP/2 protocol and concurrent streams, 429 and 500 health kills, redirect escape, approved proxy chaining, worker CA trust, dynamic subdomain certificate issuance and fail-closed missing credentials. Actual CLI and image builds passed. Local OCI run `20261210T222725Z-5e95f138fd5d` completed 7/7 observed, strict manifest, report, seven finding and seven encrypted-envelope schemas passed, its JWS verified, 25 evidence hashes verified, reconstruction passed, and scoped containers and networks were absent after cleanup. | TLS termination changes transport. The response and manifest state that worker TLS terminates at the gateway, the target connection originates there, and worker transport fingerprints are unavailable. The local reference OCI run still uses its internal HTTP origin, so trusted HTTPS container mounting is covered by source, argument and host TLS tests rather than a local HTTPS reference-stack run. Independent packet-capture review remains pending. | `dc7047e` |
-| A02 independent business outcomes | confirmed defect, in progress | Source verification confirms `internal/worker/worker.go` derives business completion from detector action. No disposition by relabeling is accepted. | Audit counterexample confirmed against current source. | Implement target-side outcome assertions, provenance and counts, then add success despite block, unresolved challenge and absent-outcome regressions. | pending |
+| A02 independent business outcomes | implemented, independently unaudited | Removed detector-action inference. `scenario.v1` now declares bounded target outcome assertions tied to scenario-step actions and disjoint HTTP status sets. The target runner records each observation's scenario action, evaluates every assertion independently, and writes per-assertion attempt, completed, partially completed, prevented and unobserved counts with worker-plane provenance. Any missing assertion, unknown status, transport error or mixed prevented and unknown evidence stays `unobserved`. | Unit coverage proves successful mutation plus a later block remains completed, unresolved challenge remains unobserved, absent assertions remain unobserved, and incomplete prevented evidence remains unobserved. An end-to-end worker fixture returns HTTP 201 while detector action is `block`; the final business effect is completed with separate provenance. Local OCI run `20261210T224204Z-42677d560c8e` completed 7/7 observed. Its OAT-008 cell recorded detector action `throttle` separately from business effect `completed`, with one completed and seven prevented synthetic login attempts. Strict manifest, report, seven finding and seven encrypted-envelope schemas passed and the final JWS verified. | Status-based assertions must be reviewed for each owned target route. They do not inspect private response bodies or infer completion from detector action. Independent measurement review remains pending. | pending this checkpoint |
 | A03 complete dimensional reports | confirmed defect, queued | Source verification confirms standalone scoring and HTML do not expose every planned cell with all dimensions and attack strata. | Audit counterexample confirmed against current source. | Add a full-cell matrix, dimension-stratified metrics, counts, intervals and missing coverage to JSON and offline HTML. | pending |
 | A04 external target coupling | open | No change yet. | Source verification and fixture reproduction pending after A03. | Remove reference-only endpoint requirements without weakening local reset validation. | pending |
 | A05 runtime claims | open | No change yet. | Source verification pending after A03. | Align runtime execution and claims using real implementation or honest unavailability. | pending |
@@ -674,7 +674,7 @@ OAT-009 is planned with the adapter and retained unavailable without it
 
 run_id=20261210T181016Z-8cd174506e55
 6/6 observed, adapter_error=0, invalid_run=0
-OAT-009 classification=automation, final action=monitor, business effect=completed
+OAT-009 classification=automation, final action=monitor, historical business effect=completed under superseded detector-derived semantics
 first detector action was challenge at request sequence 4
 one medium finding records that the classified replay was not mitigated
 classification and mitigation rates remain unavailable at denominator 1 below minimum 3
@@ -1007,7 +1007,7 @@ scenario_validation=passed
 schema=scenario.v1
 id=contributor-catalog-read
 version=1
-sha256=b72be2f6e4de6af6bc7e01af0d21e9e34c9697b0f3955a377943b7e49075fec3
+sha256=075f1846edffaca9dd7e582c65510b24b72a1e3e371ffaca3b6b0efba0365b6c
 traffic sent=none
 
 go test ./internal/scenario ./internal/cli
@@ -1237,17 +1237,52 @@ remaining scoped cell containers, gateways, worker networks, reference container
 
 The TLS fixtures use purpose-built local `httptest` servers only. The OCI reference run uses its local internal HTTP origin, so it validates the built image, secret-file argument path for ordinary execution and the broader run pipeline, but it is not represented as a containerized HTTPS fixture. No external target or production service was contacted.
 
+### A02 independent business-outcome checkpoint
+
+```text
+go test ./...
+PASS
+
+end-to-end worker counterexample:
+target mutation status=201 Created
+detector classification=automation
+detector action=block
+business effect=completed
+business outcome observer=worker
+completed=1, prevented=0, unobserved=0
+
+focused outcome regressions:
+successful mutation followed by block=completed with completed and prevented counts retained
+unresolved challenge=unobserved
+scenario without assertion=unobserved
+prevented plus transport-unknown evidence=unobserved
+
+run_id=20261210T224204Z-42677d560c8e
+plan_id=42677d560c8e29e92b20cf79fd589ae9a10db5e2849844b2bccb24171c9cd7fa
+OAT-008 R0 plus six automated baseline strata
+7/7 observed, unavailable=0, invalid_run=0, errors=0
+attack detector action=throttle
+attack business effect=completed
+attack target outcome counts: attempts=8, completed=1, prevented=7, unobserved=0
+business outcome observer=worker
+manifest.v1, report.v1, seven finding.v1 and seven encrypted-evidence.v1 documents passed
+final manifest JWS valid
+remaining scoped cell containers, gateways, worker networks, reference container and reference network=0
+```
+
+The first OAT-008 validation run exposed the reference login's target-owned successful 303 response as an undeclared status, so the evaluator correctly left the result unobserved. The catalog assertion was corrected to include the fixture's successful 302 and 303 login redirects, and the second run above produced one independently observed completion. This did not weaken any egress budget or detector threshold. No response body or detector action is used to decide completion.
+
 ## Licensing and history checkpoint
 
 - Git history is preserved, including original scaffold commits, local engineering checkpoint `b02c667`, and independent audit commit `91c09a5`. Work remains on `build/botrange-harness`. The user authorized ordinary checkpoint pushes to this branch, but no merge, package, image, release or deployment publication.
-- The obsolete npm automatic-publish workflow is deleted and `package.json` is private. No push, publish, deployment, or release workflow was triggered.
+- The obsolete npm automatic-publish workflow is deleted and `package.json` is private. Ordinary branch checkpoints were pushed after authorization. No package, image, deployment or release workflow was triggered.
 - The new harness is offered under Apache-2.0. The original MIT scaffold license is retained in `LICENSES/MIT-scaffold.txt`.
 - `NOTICE` flags the real relicensing-authority uncertainty. Counsel and copyright-holder confirmation remain outstanding.
 - `THIRD-PARTY.md` records direct packages, pinned base digests, and the BotD tarball checksum. `docs/sbom/` contains a source-matching SPDX 2.3 image SBOM with 514 packages, complete Go module streams for the core, Caddy, and QUIC probe, and a CycloneDX reference application runtime inventory. Scanner `NOASSERTION` entries and counsel review remain outstanding, so this is not a completed license audit.
 
 ## Resume checklist
 
-1. Continue the independent audit in priority order with A02 independent business outcomes, then A03 complete dimensional reports, then A04 through A11. Verify each source finding, fix root causes and add local regression evidence.
+1. Continue the independent audit in priority order with A03 complete dimensional reports, then A04 through A11. Verify each source finding, fix root causes and add local regression evidence.
 2. Validate Podman on a supported host without weakening Docker isolation. Podman is not installed here.
 3. Resolve scanner `NOASSERTION` entries only with source-backed license evidence. Keep counsel review outstanding.
 4. The detached same-host clean-worktree quickstart passed. Still run from a clean supported second machine and conduct the five unassisted design-partner runs. Record failures honestly.

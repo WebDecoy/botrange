@@ -50,3 +50,15 @@ func TestFailureTaxonomyGoldenFixtures(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestVerdictBusinessOutcomeCarriesIndependentProvenanceAndCounts(t *testing.T) {
+	dir := t.TempDir()
+	valid := filepath.Join(dir, "verdict.json")
+	document := `{"schema":"verdict.v1","cell_id":"cell","classification":"automation","identity":"not_presented","action":"block","business_effect":"completed","business_outcome":{"effect":"completed","assertions":[{"id":"checkout","action":"synthetic-checkout","attempts":2,"completed":1,"partially_completed":0,"prevented":1,"unobserved":0}],"provenance":{"observer":"worker","implementation":"scenario target-outcome evaluator","implementation_version":"1","connection_altered":true,"connection_altered_by":"BotRange egress boundary","captured_at":"2026-12-10T00:00:00Z","transport_attribution":"HTTP response status observed by the target runner; detector action was not used"}},"state":"observed","observed_at":"2026-12-10T00:00:00Z","applicable":true,"provenance":{"observer":"detector","implementation":"fixture detector","implementation_version":"1","connection_altered":false,"captured_at":"2026-12-10T00:00:00Z","transport_attribution":"none"}}`
+	if err := os.WriteFile(valid, []byte(document), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateFile(filepath.Join("..", "..", "schemas", "verdict.v1.schema.json"), valid); err != nil {
+		t.Fatal(err)
+	}
+}

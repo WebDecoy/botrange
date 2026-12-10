@@ -30,6 +30,17 @@ steps:
 cleanup:
   - action: reset-reference
 reset_assertion: target-state-digest-unchanged
+outcome_assertions:
+  - id: catalog-read
+    action: fetch-catalog
+    completed_statuses: [200]
+    partially_completed_statuses: []
+    prevented_statuses: [401, 403, 404, 429]
+  - id: product-read
+    action: fetch-product
+    completed_statuses: [200]
+    partially_completed_statuses: []
+    prevented_statuses: [401, 403, 404, 429]
 pass:
   classification: automation
   actions: [monitor, challenge, throttle, block]

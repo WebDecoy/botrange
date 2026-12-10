@@ -156,6 +156,55 @@ func TestHTTPSWorkerTrustsOnlyEphemeralBoundaryAndDoesNotLeakBlindLabels(t *test
 	}
 }
 
+func TestRunKeepsCompletedBusinessOutcomeWhenDetectorReportsBlock(t *testing.T) {
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/_botrange/state":
+			w.Header().Set("X-BotRange-State-Digest", "stable-fixture-state")
+			w.WriteHeader(http.StatusOK)
+		case "/checkout":
+			w.Header().Set("X-BotRange-Reference-Classification", "automation")
+			w.Header().Set("X-BotRange-Reference-Action", "block")
+			w.Header().Set("X-BotRange-Reference-Score", "0.99")
+			w.Header().Set("X-BotRange-Reference-Signal", "fixture-detector-block-after-business-commit")
+			w.WriteHeader(http.StatusCreated)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer target.Close()
+	budget := model.Budget{Requests: 8, Bytes: 1 << 20, Mutations: 2, Concurrency: 1, RatePerSec: 8, TimeoutSec: 10}
+	cell := model.Cell{ID: "outcome-cell", Kind: "attack", ScenarioID: "outcome-fixture", Runtime: "R0", LabelMode: "blind", Budget: budget, PlanState: "planned"}
+	gateway, err := egress.New(model.TargetConfig{Mode: model.TargetLocal, BaseURL: target.URL}, budget, []model.Cell{cell}, model.HealthGuard{MaxServerErrors: 3, MaxRateLimits: 3, MaxLatencyMs: 1000}, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	proxy := httptest.NewServer(gateway)
+	defer proxy.Close()
+	dir := t.TempDir()
+	keyPath := filepath.Join(dir, "evidence.key")
+	if err := os.WriteFile(keyPath, []byte(base64.StdEncoding.EncodeToString(make([]byte, 32))+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	scenario := model.Scenario{
+		ID:                cell.ScenarioID,
+		Steps:             []model.Step{{Action: "synthetic-checkout", Repeat: 1}},
+		OutcomeAssertions: []model.OutcomeAssertion{{ID: "checkout", Action: "synthetic-checkout", CompletedStatuses: []int{http.StatusCreated}, PartiallyCompletedStatuses: []int{}, PreventedStatuses: []int{http.StatusForbidden, http.StatusTooManyRequests}}},
+	}
+	cfg := model.Config{Detector: model.DetectorConfig{Adapter: "reference-response"}, Evidence: model.EvidenceConfig{PrivateKeyFile: keyPath, RedactHeaders: []string{"proxy-authorization"}}}
+	output := Run(context.Background(), Input{Config: cfg, Cell: cell, Scenario: scenario, TargetURL: target.URL, ProxyURL: proxy.URL, OutputDir: filepath.Join(dir, "evidence")})
+	if output.Error != "" {
+		t.Fatal(output.Error)
+	}
+	verdict := output.Result.Verdict
+	if verdict.Action != "block" || verdict.BusinessEffect != "completed" || verdict.BusinessOutcome == nil {
+		t.Fatalf("verdict=%+v", verdict)
+	}
+	if verdict.BusinessOutcome.Provenance.Observer != model.PlaneWorker || verdict.BusinessOutcome.Assertions[0].Completed != 1 {
+		t.Fatalf("business outcome=%+v", verdict.BusinessOutcome)
+	}
+}
+
 func TestCaptureBodyIsBoundedAndBrowserCaptureFailsClosed(t *testing.T) {
 	captured := captureBody("application/json", []byte(`{"token":"fixture"}`), 1024)
 	if captured.Text == "" || captured.Truncated || captured.Bytes == 0 {

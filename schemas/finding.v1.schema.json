@@ -26,7 +26,7 @@
       "type": "object", "additionalProperties": false,
       "required": ["sequence", "method", "url", "request_headers", "response_status", "response_headers", "request_bytes", "response_bytes", "started_at", "finished_at", "provenance"],
       "properties": {
-        "sequence": {"type": "integer", "minimum": 1}, "method": {"type": "string", "minLength": 1}, "url": {"type": "string", "format": "uri"},
+        "sequence": {"type": "integer", "minimum": 1}, "scenario_action": {"type": "string", "minLength": 1}, "method": {"type": "string", "minLength": 1}, "url": {"type": "string", "format": "uri"},
         "request_headers": {"$ref": "#/$defs/headers"}, "response_status": {"type": "integer", "minimum": 0, "maximum": 599}, "response_headers": {"$ref": "#/$defs/headers"},
         "request_bytes": {"type": "integer", "minimum": 0}, "response_bytes": {"type": "integer", "minimum": 0}, "request_body": {"$ref": "#/$defs/captured_body"}, "response_body": {"$ref": "#/$defs/captured_body"},
         "transport": {"$ref": "#/$defs/transport"}, "started_at": {"type": "string", "format": "date-time"}, "finished_at": {"type": "string", "format": "date-time"}, "error": {"type": "string", "minLength": 1},

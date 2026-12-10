@@ -29,6 +29,12 @@ steps:
 cleanup:
   - action: reset-reference
 reset_assertion: reference-state-unchanged
+outcome_assertions:
+  - id: synthetic-challenge-replay
+    action: solve-synthetic-challenge
+    completed_statuses: [200]
+    partially_completed_statuses: []
+    prevented_statuses: [403, 429]
 pass:
   classification: automation
   actions: [block]

@@ -387,7 +387,7 @@ func (b *browserExecutor) Do(ctx context.Context, spec requestSpec) model.HTTPOb
 		responseHeaders.Set(key, value)
 	}
 	observedHeaders := model.NewHeaders(responseHeaders)
-	observation := model.HTTPObservation{Sequence: b.sequence, Method: spec.Method, URL: target.String(), RequestHeaders: model.NewHeaders(requestHeaders), ResponseStatus: result.Status, ResponseHeaders: observedHeaders, Transport: targetTransport(observedHeaders, finished, b.alteredBy), RequestBytes: int64(len(body)), ResponseBytes: result.Bytes, StartedAt: started, FinishedAt: finished, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "Chromium CDP fetch worker", ImplementationVer: "1", CapturedAt: finished, ConnectionAltered: true, ConnectionAlteredBy: b.alteredBy, TransportAttribution: workerTransportAttribution(b.alteredBy, "browser events only; worker transport fingerprint unavailable")}}
+	observation := model.HTTPObservation{Sequence: b.sequence, ScenarioAction: spec.Action, Method: spec.Method, URL: target.String(), RequestHeaders: model.NewHeaders(requestHeaders), ResponseStatus: result.Status, ResponseHeaders: observedHeaders, Transport: targetTransport(observedHeaders, finished, b.alteredBy), RequestBytes: int64(len(body)), ResponseBytes: result.Bytes, StartedAt: started, FinishedAt: finished, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "Chromium CDP fetch worker", ImplementationVer: "1", CapturedAt: finished, ConnectionAltered: true, ConnectionAlteredBy: b.alteredBy, TransportAttribution: workerTransportAttribution(b.alteredBy, "browser events only; worker transport fingerprint unavailable")}}
 	if err != nil {
 		observation.Error = err.Error()
 	} else if result.Error != "" {

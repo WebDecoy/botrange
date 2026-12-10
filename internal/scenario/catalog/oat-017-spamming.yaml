@@ -18,4 +18,5 @@ setup: [{action: reset-reference}]
 steps: [{action: synthetic-contact, repeat: 6}]
 cleanup: []
 reset_assertion: reference-state-unchanged
+outcome_assertions: [{id: synthetic-contact-submission, action: synthetic-contact, completed_statuses: [200, 201, 202, 204], partially_completed_statuses: [], prevented_statuses: [400, 401, 403, 404, 409, 429]}]
 pass: {classification: automation, actions: [challenge, throttle, block], within_requests: 5}

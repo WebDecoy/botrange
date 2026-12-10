@@ -55,6 +55,9 @@ func TestCatalogIsValidAndRetainsAlphaScope(t *testing.T) {
 		if err := Validate(value); err != nil {
 			t.Fatalf("%s: %v", value.ID, err)
 		}
+		if len(value.OutcomeAssertions) == 0 {
+			t.Fatalf("%s has no target outcome assertion", value.ID)
+		}
 		if value.Kind == "attack" {
 			attackCount++
 		}
@@ -71,5 +74,22 @@ func TestCatalogIsValidAndRetainsAlphaScope(t *testing.T) {
 		if !found {
 			t.Errorf("missing %s", oat)
 		}
+	}
+}
+
+func TestScenarioOutcomeAssertionsMustBindStepsAndUseDisjointStatuses(t *testing.T) {
+	values, err := LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixture := values[0]
+	fixture.OutcomeAssertions[0].Action = "not-a-step"
+	if err := Validate(fixture); err == nil || !strings.Contains(err.Error(), "is not a scenario step") {
+		t.Fatalf("unknown assertion action accepted: %v", err)
+	}
+	fixture = values[0]
+	fixture.OutcomeAssertions[0].PreventedStatuses = append(fixture.OutcomeAssertions[0].PreventedStatuses, fixture.OutcomeAssertions[0].CompletedStatuses[0])
+	if err := Validate(fixture); err == nil || !strings.Contains(err.Error(), "appears in completed and prevented") {
+		t.Fatalf("overlapping assertion status accepted: %v", err)
 	}
 }

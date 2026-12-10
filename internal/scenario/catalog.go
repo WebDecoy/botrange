@@ -33,6 +33,7 @@ var compiledSchema struct {
 
 var oatPattern = regexp.MustCompile(`^OAT-(00[1-9]|0[12][0-9])$`)
 var registryOwnedOWASPPattern = regexp.MustCompile(`^API[0-9]+:`)
+var outcomeAssertionIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
 
 const maxScenarioFileBytes = 256 << 10
 
@@ -213,6 +214,46 @@ func Validate(s model.Scenario) error {
 			if strings.Contains(lower, "password=") || strings.Contains(lower, "authorization=") || strings.Contains(lower, "cookie=") || strings.Contains(lower, "token=") {
 				problems = append(problems, fmt.Errorf("action %q contains a literal secret-like parameter", step.Action))
 			}
+		}
+	}
+	stepActions := map[string]bool{}
+	for _, step := range s.Steps {
+		stepActions[step.Action] = true
+	}
+	nonStepActions := map[string]bool{}
+	for _, step := range append(slices.Clone(s.Setup), s.Cleanup...) {
+		nonStepActions[step.Action] = true
+	}
+	assertionIDs := map[string]bool{}
+	for _, assertion := range s.OutcomeAssertions {
+		if !outcomeAssertionIDPattern.MatchString(assertion.ID) || assertionIDs[assertion.ID] {
+			problems = append(problems, fmt.Errorf("outcome assertion ID %q is invalid or duplicated", assertion.ID))
+		}
+		assertionIDs[assertion.ID] = true
+		if !stepActions[assertion.Action] {
+			problems = append(problems, fmt.Errorf("outcome assertion %q action %q is not a scenario step", assertion.ID, assertion.Action))
+		}
+		if nonStepActions[assertion.Action] {
+			problems = append(problems, fmt.Errorf("outcome assertion %q action %q is ambiguous because setup or cleanup also uses it", assertion.ID, assertion.Action))
+		}
+		statuses := map[int]string{}
+		categories := []struct {
+			label  string
+			values []int
+		}{{"completed", assertion.CompletedStatuses}, {"partially_completed", assertion.PartiallyCompletedStatuses}, {"prevented", assertion.PreventedStatuses}}
+		for _, category := range categories {
+			for _, status := range category.values {
+				if status < 100 || status > 599 {
+					problems = append(problems, fmt.Errorf("outcome assertion %q status %d is invalid", assertion.ID, status))
+				}
+				if previous := statuses[status]; previous != "" {
+					problems = append(problems, fmt.Errorf("outcome assertion %q status %d appears in %s and %s", assertion.ID, status, previous, category.label))
+				}
+				statuses[status] = category.label
+			}
+		}
+		if len(assertion.CompletedStatuses) == 0 {
+			problems = append(problems, fmt.Errorf("outcome assertion %q requires at least one completed status", assertion.ID))
 		}
 	}
 	return errors.Join(problems...)

@@ -18,4 +18,5 @@ setup: [{action: reset-reference}]
 steps: [{action: rate-capped-search, repeat: 6}]
 cleanup: []
 reset_assertion: reference-state-unchanged
+outcome_assertions: [{id: bounded-search, action: rate-capped-search, completed_statuses: [200], partially_completed_statuses: [], prevented_statuses: [401, 403, 404, 429, 503]}]
 pass: {classification: automation, actions: [challenge, throttle, block], within_requests: 5}
