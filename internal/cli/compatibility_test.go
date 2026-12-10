@@ -20,7 +20,7 @@ func TestCompatibilityCommandsExposeAndEnforceMatrix(t *testing.T) {
 	if err := json.Unmarshal(shown.Bytes(), &doc); err != nil {
 		t.Fatal(err)
 	}
-	if doc.Schema != compatibility.Schema || len(doc.Contracts) != 24 {
+	if doc.Schema != compatibility.Schema || len(doc.Contracts) != 26 {
 		t.Fatalf("unexpected compatibility document: %+v", doc)
 	}
 

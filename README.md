@@ -234,6 +234,26 @@ bin/botrange export parquet --manifest manifest.json \
 
 The Parquet export uses Apache Arrow and emits one row for every planned cell, including missing and failure states. It contains dimensions, verdict semantics, aggregate counts and provenance names, but no URLs, headers, bodies, cookies, tokens, screenshots or decrypted private evidence. The command refuses to overwrite an existing output file.
 
+Prepare and technically verify an aggregate-only leaderboard artifact from a completed local run:
+
+```sh
+bin/botrange leaderboard prepare \
+  --manifest .botrange/runs/<run-id>/manifest.json \
+  --report .botrange/runs/<run-id>/report.json \
+  --jws .botrange/runs/<run-id>/manifest.jws \
+  --public-key .botrange/manifest-signing-public.pem \
+  --output .botrange/exports/<run-id>.leaderboard.json
+
+bin/botrange leaderboard verify \
+  --submission .botrange/exports/<run-id>.leaderboard.json \
+  --manifest .botrange/runs/<run-id>/manifest.json \
+  --report .botrange/runs/<run-id>/report.json \
+  --jws .botrange/runs/<run-id>/manifest.jws \
+  --public-key .botrange/manifest-signing-public.pem
+```
+
+The submission exposes aggregate metrics, coverage, confidence data, and a bounded environment summary. It omits findings, routes, target URLs, requests, responses, and reproduction steps. Preparation verifies the manifest signature and every evidence hash declared by the manifest. Verification is technical only: both artifact schemas force counsel review, publication-policy approval, and independent reproduction to remain `pending`, and force `publication_ready` to `false`. The command does not upload or publish anything.
+
 The Web Bot Auth track is under `agent-check` and is pinned to `draft-ietf-webbotauth-httpsig-protocol-01`. Local verification accepts an explicit JWKS file. `agent-check resolve` can fetch the exact HTTPS Signature-Agent URL with public-address validation before resolution and again at dial time, no proxy, no redirects, port 443 only, strict response limits, and a durable resolution result. A verified signature identifies the URL and key pair only. It does not grant authorization or prove benign intent.
 
 ```sh

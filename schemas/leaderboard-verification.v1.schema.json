@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://botrange.dev/schemas/leaderboard-verification.v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "technical_valid", "publication_ready", "run_id", "key_id", "evidence_hashes_verified", "human_gates", "limitation"],
+  "properties": {
+    "schema": {"const": "leaderboard-verification.v1"},
+    "technical_valid": {"const": true},
+    "publication_ready": {"const": false},
+    "run_id": {"type": "string", "minLength": 1, "maxLength": 128},
+    "key_id": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+    "evidence_hashes_verified": {"type": "integer", "minimum": 0},
+    "human_gates": {
+      "type": "object", "additionalProperties": false,
+      "required": ["counsel_review", "publication_policy", "independent_reproduction"],
+      "properties": {"counsel_review": {"const": "pending"}, "publication_policy": {"const": "pending"}, "independent_reproduction": {"const": "pending"}}
+    },
+    "limitation": {"type": "string", "minLength": 1, "maxLength": 512}
+  }
+}

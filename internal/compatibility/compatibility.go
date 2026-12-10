@@ -46,6 +46,8 @@ func Current() Document {
 			schema("finding", "finding.v1", "replay verifies the stored manifest and evidence hash"),
 			schema("human-baseline-report", "human-baseline-report.v1", "human and automated baselines remain statistically separate"),
 			schema("human-corpus", "human-corpus.v1", "consent-review metadata is mandatory and is never synthesized"),
+			schema("leaderboard-submission", "leaderboard-submission.v1", "aggregate-only submissions bind signed source artifacts while all publication gates remain pending"),
+			schema("leaderboard-verification", "leaderboard-verification.v1", "technical verification never grants publication readiness or authenticates human approvals"),
 			{Name: "manifest", Kind: "schema", Readable: []string{"manifest.v1"}, Writable: []string{"manifest.v1"}, ExactForComparison: true, Policy: "reconstruction and replay require exact scenario, detector, and image pins"},
 			schema("owasp-mapping-registry", "owasp-mapping-registry.v1", "source versions and hashes are pinned and independent review status remains explicit"),
 			schema("ownership-proof", "ownership-proof.v1", "proofs bind exact scope and expire within 30 days"),
