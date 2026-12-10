@@ -130,8 +130,32 @@ func TestRouteBindingsRewriteTemplatesAndFailClosedOnMethodMismatch(t *testing.T
 	if specs[0].Path != "/store/items/3" || specs[0].Query.Get("source") != "discovery" {
 		t.Fatalf("binding was not materialized: %+v", specs[0])
 	}
+	specs, err = applyRouteBindings([]model.RouteBinding{{Path: "/stores/{store_slug}/items/{product-id}", Method: "GET"}}, []requestSpec{{Method: "GET", Path: "/products/fixture-3", Action: "fetch-product"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if specs[0].Path != "/stores/fixture-3/items/fixture-3" {
+		t.Fatalf("named template parameters were not materialized: %+v", specs[0])
+	}
 	if _, err := applyRouteBindings([]model.RouteBinding{{Path: "/login", Method: "GET"}}, []requestSpec{{Method: "POST", Path: "/login", Action: "submit-login"}}); err == nil {
 		t.Fatal("method-incompatible binding was accepted")
+	}
+	for _, unsafe := range []string{"/stores/{9bad}/items", "/stores/{unclosed", "/stores/{a}{b}{c}{d}{e}{f}{g}{h}{i}"} {
+		if _, _, err := materializeRoute(unsafe, "/products/3"); err == nil {
+			t.Fatalf("unsafe template %q was accepted", unsafe)
+		}
+	}
+}
+
+func TestMinimumRatePacingIncludesRollingWindowGuardBand(t *testing.T) {
+	if got := minimumRatePacing(2); got != 510*time.Millisecond {
+		t.Fatalf("two-per-second pacing=%s", got)
+	}
+	if got := minimumRatePacing(10); got != 110*time.Millisecond {
+		t.Fatalf("ten-per-second pacing=%s", got)
+	}
+	if got := minimumRatePacing(0); got != 0 {
+		t.Fatalf("disabled pacing=%s", got)
 	}
 }
 

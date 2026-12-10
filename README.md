@@ -122,7 +122,7 @@ bin/botrange discover
 bin/botrange discover --openapi testdata/reference-openapi.json --supplied-only
 ```
 
-Local `discovery.v1` route maps and OpenAPI 3 files can replace or supplement the browser crawl. Repeatable `--include` and `--exclude` regexes, `--entry-point`, and the existing route and time limits are recorded in the artifact. Supplied OpenAPI server URLs and references are never fetched.
+Local `discovery.v1` route maps and OpenAPI 3 files can replace or supplement the browser crawl. Repeatable `--include` and `--exclude` regexes, `--entry-point`, and the existing route and time limits are recorded in the artifact. Supplied OpenAPI server URLs and references are never fetched. Bound path templates accept up to eight bounded names such as `{product_id}` or `{slug}`. The worker derives their synthetic value from the scenario's existing local fixture path and rejects malformed, unresolved, or oversized templates.
 
 The headed crawler identifies a state by exact URL, privacy-preserving DOM structure, and interactable-element structure, so explicit same-URL SPA transitions remain distinct. Observe posture rejects every click selector before traffic. Standard and aggressive posture accept only exact `--click-selector` entries as an action allowlist and require interactive confirmation or the matching `--confirm-escalate` value. A selector must identify exactly one enabled link, button, input, select, textarea, or button-role element. Explicit link and form destinations must remain on the exact target origin. The egress gateway still enforces scope and aggregate mutation budgets.
 

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -68,6 +69,8 @@ type requestSpec struct {
 	Query  url.Values
 	Action string
 }
+
+var routeTemplateParameter = regexp.MustCompile(`\{([A-Za-z_][A-Za-z0-9_.-]{0,63})\}`)
 
 type pacedExecutor struct {
 	inner executor
@@ -511,7 +514,7 @@ func newExecutor(ctx context.Context, input Input) (executor, error) {
 	}
 	delay := time.Duration(input.Cell.Condition.PacingMillis) * time.Millisecond
 	if input.Cell.Budget.RatePerSec > 0 {
-		minimum := time.Second / time.Duration(input.Cell.Budget.RatePerSec)
+		minimum := minimumRatePacing(input.Cell.Budget.RatePerSec)
 		if delay < minimum {
 			delay = minimum
 		}
@@ -521,6 +524,16 @@ func newExecutor(ctx context.Context, input Input) (executor, error) {
 		last = time.Now()
 	}
 	return &pacedExecutor{inner: base, delay: delay, last: last}, nil
+}
+
+func minimumRatePacing(ratePerSecond int) time.Duration {
+	if ratePerSecond <= 0 {
+		return 0
+	}
+	// A request exactly on a rolling-window boundary can arrive a few
+	// microseconds early after scheduler and clock rounding. Keep a small,
+	// deterministic guard band so an allowed rate does not trip its own cap.
+	return time.Second/time.Duration(ratePerSecond) + 10*time.Millisecond
 }
 
 func captureBody(contentType string, data []byte, limit int64) *model.CapturedBody {
@@ -693,11 +706,18 @@ func materializeRoute(bindingPath, originalPath string) (string, url.Values, err
 	value := parsed.Path
 	if strings.Contains(value, "{") {
 		originalID := path.Base(originalPath)
-		if originalID == "." || originalID == "/" || strings.ContainsAny(originalID, "{}") {
+		if originalID == "." || originalID == "/" || len(originalID) > 128 || strings.ContainsAny(originalID, "{}\x00\r\n") {
 			return "", nil, fmt.Errorf("route template %q has no safe fixture parameter", bindingPath)
 		}
-		value = strings.ReplaceAll(value, "{id}", url.PathEscape(originalID))
-		if strings.ContainsAny(value, "{}") {
+		matches := routeTemplateParameter.FindAllStringSubmatch(value, -1)
+		if len(matches) == 0 || len(matches) > 8 {
+			return "", nil, fmt.Errorf("unsupported route template %q", bindingPath)
+		}
+		fixtureValue := url.PathEscape(originalID)
+		for _, match := range matches {
+			value = strings.ReplaceAll(value, match[0], fixtureValue)
+		}
+		if strings.ContainsAny(value, "{}") || len(value) > 2048 {
 			return "", nil, fmt.Errorf("unsupported route template %q", bindingPath)
 		}
 	}

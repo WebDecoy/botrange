@@ -38,10 +38,10 @@
         }
       }
     },
-    "/products/{id}": {
+    "/products/{product_id}": {
       "parameters": [
         {
-          "name": "id",
+          "name": "product_id",
           "in": "path",
           "required": true,
           "schema": {

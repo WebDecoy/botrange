@@ -85,14 +85,14 @@ func TestReadOpenAPIExtractsRoutesParametersAndSecurity(t *testing.T) {
 		switch route.Path {
 		case "/expedite":
 			expedite = route
-		case "/products/{id}":
+		case "/products/{product_id}":
 			product = route
 		}
 	}
 	if expedite.Method != "POST" || !expedite.AuthRequired || len(expedite.Parameters) != 1 || expedite.Parameters[0] != "x-fixture-request" {
 		t.Fatalf("unexpected authenticated operation: %+v", expedite)
 	}
-	if product.Method != "GET" || product.AuthRequired || len(product.Parameters) != 1 || product.Parameters[0] != "id" {
+	if product.Method != "GET" || product.AuthRequired || len(product.Parameters) != 1 || product.Parameters[0] != "product_id" {
 		t.Fatalf("unexpected public operation: %+v", product)
 	}
 }
