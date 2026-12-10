@@ -3,8 +3,10 @@ package discovery
 import (
 	"context"
 	"encoding/json"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -128,7 +130,39 @@ func TestObserveDiscoveryRejectsClickSelectorsBeforeTraffic(t *testing.T) {
 		Timeout:        time.Second,
 		ClickSelectors: []string{"#buy"},
 	}})
-	if err == nil || err.Error() != "click selectors are unavailable in observe posture" {
+	if err == nil || err.Error() != "click selectors require standard or aggressive posture and an explicit action allowlist" {
 		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestStateMergeRetainsDistinctSameURLStates(t *testing.T) {
+	routes := mergeRoutes([]Route{
+		{Path: "/spa", Method: "GET", StateDigest: strings.Repeat("a", 64), DiscoveredVia: []string{"initial"}, Parameters: []string{}},
+		{Path: "/spa", Method: "GET", StateDigest: strings.Repeat("b", 64), DiscoveredVia: []string{"click"}, Parameters: []string{}},
+		{Path: "/spa", Method: "GET", StateDigest: strings.Repeat("b", 64), DiscoveredVia: []string{"repeat"}, Parameters: []string{}},
+	})
+	if len(routes) != 2 {
+		t.Fatalf("same-URL states were collapsed or duplicated: %+v", routes)
+	}
+	if len(routes[1].DiscoveredVia) != 2 {
+		t.Fatalf("same state provenance was not merged: %+v", routes[1])
+	}
+}
+
+func TestClickTargetValidationIsStructuralAndSameOrigin(t *testing.T) {
+	base, _ := url.Parse("https://example.test")
+	if err := validateClickTarget(clickTarget{Count: 1, Interactable: true, Href: "https://example.test/spa"}, base); err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range []clickTarget{
+		{Count: 2, Interactable: true},
+		{Count: 1, Interactable: false},
+		{Count: 1, Interactable: true, Disabled: true},
+		{Count: 1, Interactable: true, Href: "https://outside.invalid/"},
+		{Count: 1, Interactable: true, FormAction: "https://outside.invalid/submit"},
+	} {
+		if err := validateClickTarget(target, base); err == nil {
+			t.Fatalf("unsafe click target was accepted: %+v", target)
+		}
 	}
 }

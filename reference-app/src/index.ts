@@ -153,7 +153,9 @@ app.get('/healthz', (c) => c.json({
   node_version: process.version, hono_version: '5.0.0', sqlite_version: String(scalar('SELECT sqlite_version()')),
 }))
 
-app.get('/', (c) => c.html('<!doctype html><html><head><link rel="icon" href="data:,"></head><body><h1>BotRange reference target</h1><nav><a href="/catalog">Catalog</a><a href="/search?q=fixture">Search</a></nav></body></html>'))
+app.get('/', (c) => c.html('<!doctype html><html><head><link rel="icon" href="data:,"></head><body><h1>BotRange reference target</h1><nav><a href="/catalog">Catalog</a><a href="/search?q=fixture">Search</a><a href="/spa-fixture">SPA state fixture</a></nav></body></html>'))
+
+app.get('/spa-fixture', (c) => c.html(`<!doctype html><html><head><link rel="icon" href="data:,"></head><body><h1>Local SPA state fixture</h1><main id="spa-panel"><p id="spa-stage">Stage zero</p></main><button id="spa-next" type="button">Advance fixture state</button><script>(()=>{let stage=0;const panel=document.getElementById('spa-panel');const button=document.getElementById('spa-next');button.addEventListener('click',()=>{stage+=1;if(stage===1){panel.innerHTML='<p id="spa-stage">Stage one</p><section id="spa-detail"><a href="/products/1">Fixture detail</a></section>'}else{panel.innerHTML='<p id="spa-stage">Stage two</p><article id="spa-complete"><strong>Complete</strong></article>';button.remove()}})})()</script></body></html>`))
 
 app.get('/login', (c) => c.html('<!doctype html><html><body><h1>Local fixture login</h1><form method="post" action="/login"><label>Username <input id="username" name="username" autocomplete="username"></label><label>Password <input id="password" name="password" type="password" autocomplete="current-password"></label><button id="login-submit" type="submit">Sign in</button></form></body></html>'))
 

@@ -21,6 +21,7 @@ func newDiscover() *cobra.Command {
 	var include, exclude, clickSelectors []string
 	var routeMapPaths, openAPIPaths []string
 	var suppliedOnly bool
+	var confirmation string
 	cmd := &cobra.Command{
 		Use:   "discover",
 		Short: "Produce a bounded, non-scoring route map through the egress boundary",
@@ -30,8 +31,11 @@ func newDiscover() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if cfg.Posture != "observe" {
-				return fmt.Errorf("discovery currently supports observe posture only, got %q", cfg.Posture)
+			if len(clickSelectors) > 0 && cfg.Posture == "observe" {
+				return fmt.Errorf("click selectors require standard or aggressive posture")
+			}
+			if len(clickSelectors) > 0 && confirmation != cfg.Posture {
+				return fmt.Errorf("discovery clicks at posture %s require --confirm-escalate=%s", cfg.Posture, cfg.Posture)
 			}
 			suppliedRoutes := []discovery.Route{}
 			for _, path := range routeMapPaths {
@@ -67,6 +71,7 @@ func newDiscover() *cobra.Command {
 				Include:        include,
 				Exclude:        exclude,
 				ClickSelectors: clickSelectors,
+				Posture:        cfg.Posture,
 			}, suppliedRoutes, suppliedOnly)
 			if err != nil {
 				return err
@@ -83,7 +88,8 @@ func newDiscover() *cobra.Command {
 	cmd.Flags().StringVar(&entryPoint, "entry-point", "/", "absolute-path crawl entry point")
 	cmd.Flags().StringArrayVar(&include, "include", nil, "include route regex, repeatable")
 	cmd.Flags().StringArrayVar(&exclude, "exclude", nil, "exclude route regex, repeatable")
-	cmd.Flags().StringArrayVar(&clickSelectors, "click-selector", nil, "explicit CSS selector, repeatable; refused in observe posture")
+	cmd.Flags().StringArrayVar(&clickSelectors, "click-selector", nil, "exact CSS action allowlist, repeatable; standard or aggressive posture only")
+	cmd.Flags().StringVar(&confirmation, "confirm-escalate", "", "confirm configured posture when click actions are allowlisted")
 	cmd.Flags().StringArrayVar(&routeMapPaths, "route-map", nil, "local discovery.v1 route-map input, repeatable")
 	cmd.Flags().StringArrayVar(&openAPIPaths, "openapi", nil, "local OpenAPI 3 input, repeatable")
 	cmd.Flags().BoolVar(&suppliedOnly, "supplied-only", false, "replace browser discovery with supplied inputs")

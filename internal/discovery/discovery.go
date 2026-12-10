@@ -33,6 +33,7 @@ type Options struct {
 	Include        []string      `json:"include"`
 	Exclude        []string      `json:"exclude"`
 	ClickSelectors []string      `json:"click_selectors"`
+	Posture        string        `json:"posture"`
 }
 
 type Input struct {
@@ -97,17 +98,20 @@ type Coverage struct {
 }
 
 type pageData struct {
+	URL       string   `json:"url"`
 	Links     []string `json:"links"`
 	Resources []struct {
 		Name      string `json:"name"`
 		Initiator string `json:"initiator"`
 	} `json:"resources"`
-	Structure string `json:"structure"`
+	Structure     string `json:"structure"`
+	Interactables string `json:"interactables"`
 }
 
 type queued struct {
-	URL, Via string
-	Depth    int
+	URL, Via     string
+	Depth        int
+	ClickActions []string
 }
 
 func Crawl(parent context.Context, input Input) (Document, error) {
@@ -117,6 +121,9 @@ func Crawl(parent context.Context, input Input) (Document, error) {
 	input.Options.Include = nonNilStrings(input.Options.Include)
 	input.Options.Exclude = nonNilStrings(input.Options.Exclude)
 	input.Options.ClickSelectors = nonNilStrings(input.Options.ClickSelectors)
+	if input.Options.Posture == "" {
+		input.Options.Posture = "observe"
+	}
 	if input.Options.EntryPoint == "" {
 		input.Options.EntryPoint = "/"
 	}
@@ -126,8 +133,11 @@ func Crawl(parent context.Context, input Input) (Document, error) {
 	if len(input.Options.Include) > 50 || len(input.Options.Exclude) > 50 || len(input.Options.ClickSelectors) > 50 {
 		return Document{}, errors.New("discovery configuration allows at most 50 include, exclude, and click entries")
 	}
-	if len(input.Options.ClickSelectors) > 0 {
-		return Document{}, errors.New("click selectors are unavailable in observe posture")
+	if !slices.Contains([]string{"observe", "standard", "aggressive"}, input.Options.Posture) {
+		return Document{}, errors.New("discovery posture is invalid")
+	}
+	if len(input.Options.ClickSelectors) > 0 && input.Options.Posture == "observe" {
+		return Document{}, errors.New("click selectors require standard or aggressive posture and an explicit action allowlist")
 	}
 	include, exclude, err := compileFilters(input.Options.Include, input.Options.Exclude)
 	if err != nil {
@@ -143,7 +153,7 @@ func Crawl(parent context.Context, input Input) (Document, error) {
 	}
 	ctx, cancelTimeout := context.WithTimeout(parent, input.Options.Timeout)
 	defer cancelTimeout()
-	doc := Document{Schema: Schema, CreatedAt: time.Now().UTC(), TargetOrigin: outputOrigin.Scheme + "://" + outputOrigin.Host, NonScoring: true, Options: input.Options, Routes: []Route{}, Hints: []Hint{}, Failures: []string{}, Limitations: []string{"Discovery is non-scoring and cannot reduce the planned scoring denominator.", "Observe-mode discovery follows same-origin GET links only and never submits forms or clicks mutation-capable controls.", "Defense hints are evidence-backed candidates, not detector facts."}}
+	doc := Document{Schema: Schema, CreatedAt: time.Now().UTC(), TargetOrigin: outputOrigin.Scheme + "://" + outputOrigin.Host, NonScoring: true, Options: input.Options, Routes: []Route{}, Hints: []Hint{}, Failures: []string{}, Limitations: []string{"Discovery is non-scoring and cannot reduce the planned scoring denominator.", "Observe posture follows same-origin GET links only. Higher-posture clicks require exact operator selectors and remain bounded by the egress gateway.", "State identity combines URL, a privacy-preserving DOM structure digest, and interactable-element structure.", "Defense hints are evidence-backed candidates, not detector facts."}}
 	if len(input.SuppliedRoutes) > input.Options.MaxRoutes {
 		return Document{}, fmt.Errorf("supplied route count %d exceeds max-routes %d", len(input.SuppliedRoutes), input.Options.MaxRoutes)
 	}
@@ -204,41 +214,55 @@ func Crawl(parent context.Context, input Input) (Document, error) {
 		if parseErr != nil || parsed.Scheme != base.Scheme || parsed.Host != base.Host {
 			continue
 		}
-		key := parsed.EscapedPath()
-		if key == "" {
-			key = "/"
-		}
-		if parsed.RawQuery != "" {
-			key += "?" + parsed.RawQuery
-		}
-		if !filterAllows(key, include, exclude) {
+		requestedKey := routeKey(parsed)
+		if !filterAllows(requestedKey, include, exclude) {
 			continue
 		}
-		if seen[key] {
-			continue
-		}
-		seen[key] = true
 		response, navigateErr := chromedp.RunResponse(browser, chromedp.Navigate(item.URL))
 		status := 0
 		if response != nil {
 			status = int(response.Status)
 		}
 		if navigateErr != nil {
-			doc.Failures = append(doc.Failures, key+": "+navigateErr.Error())
+			doc.Failures = append(doc.Failures, requestedKey+": "+navigateErr.Error())
+			continue
+		}
+		if err := replayClicks(browser, base, item.ClickActions); err != nil {
+			doc.Failures = append(doc.Failures, requestedKey+": click sequence unavailable: "+err.Error())
+			continue
 		}
 		var data pageData
-		expression := `(()=>({links:Array.from(document.querySelectorAll('a[href]')).map(a=>a.href),resources:performance.getEntriesByType('resource').map(r=>({name:r.name,initiator:r.initiatorType})),structure:Array.from(document.querySelectorAll('*')).slice(0,2000).map(e=>e.tagName+'#'+(e.id||'')+'.'+Array.from(e.classList||[]).sort().join('.')).join('|')}))()`
+		expression := `(()=>({url:location.href,links:Array.from(document.querySelectorAll('a[href]')).map(a=>a.href),resources:performance.getEntriesByType('resource').map(r=>({name:r.name,initiator:r.initiatorType})),structure:Array.from(document.querySelectorAll('*')).slice(0,2000).map(e=>e.tagName+'#'+(e.id||'')+'.'+Array.from(e.classList||[]).sort().join('.')+'['+e.childElementCount+']').join('|'),interactables:Array.from(document.querySelectorAll('a[href],button,input,select,textarea,[role="button"]')).slice(0,500).map(e=>[e.tagName,e.id||'',e.getAttribute('class')||'',e.getAttribute('type')||'',e.getAttribute('name')||'',e.getAttribute('role')||'',e.hasAttribute('disabled')?'disabled':'enabled'].join('#')).join('|')}))()`
 		if result, evalErr := chromedp.Run(browser, chromedp.Evaluate[pageData](expression)); evalErr == nil {
 			data = result
 		} else {
-			doc.Failures = append(doc.Failures, key+": DOM inspection unavailable: "+evalErr.Error())
+			doc.Failures = append(doc.Failures, requestedKey+": DOM inspection unavailable: "+evalErr.Error())
+			continue
 		}
-		digest := sha256.Sum256([]byte(data.Structure))
+		current, currentErr := url.Parse(data.URL)
+		if currentErr != nil || current.Scheme != base.Scheme || current.Host != base.Host {
+			doc.Failures = append(doc.Failures, requestedKey+": click sequence left the exact target origin")
+			continue
+		}
+		key := routeKey(current)
+		if !filterAllows(key, include, exclude) {
+			continue
+		}
+		digest := sha256.Sum256([]byte(key + "\x00" + data.Structure + "\x00" + data.Interactables))
+		stateKey := key + "\x00" + hex.EncodeToString(digest[:])
+		if seen[stateKey] {
+			continue
+		}
+		seen[stateKey] = true
 		typeName := "document"
-		if strings.HasPrefix(parsed.Path, "/api/") {
+		if strings.HasPrefix(current.Path, "/api/") {
 			typeName = "api"
 		}
-		doc.Routes = append(doc.Routes, Route{Path: key, Method: http.MethodGet, AuthRequired: status == http.StatusUnauthorized || status == http.StatusForbidden, EndpointType: typeName, Provenance: "headed Chromium navigation", Confidence: "high", Status: status, StateDigest: hex.EncodeToString(digest[:]), DiscoveredVia: []string{item.Via}, Parameters: queryParameters(parsed)})
+		via := []string{item.Via}
+		for _, selector := range item.ClickActions {
+			via = append(via, "explicit allowlisted click "+selector)
+		}
+		doc.Routes = append(doc.Routes, Route{Path: key, Method: http.MethodGet, AuthRequired: status == http.StatusUnauthorized || status == http.StatusForbidden, EndpointType: typeName, Provenance: "headed Chromium state exploration", Confidence: "high", Status: status, StateDigest: hex.EncodeToString(digest[:]), DiscoveredVia: via, Parameters: queryParameters(current)})
 		doc.Coverage.ObservedRoutes++
 		if response != nil {
 			if server := response.Headers["server"]; server != nil {
@@ -258,8 +282,31 @@ func Crawl(parent context.Context, input Input) (Document, error) {
 					children++
 				}
 			}
+			for _, selector := range input.Options.ClickSelectors {
+				if children >= input.Options.MaxChildren {
+					break
+				}
+				target, inspectErr := inspectClickTarget(browser, selector)
+				if inspectErr != nil {
+					doc.Failures = append(doc.Failures, key+": click selector "+selector+": "+inspectErr.Error())
+					continue
+				}
+				if target.Count == 0 {
+					continue
+				}
+				if err := validateClickTarget(target, base); err != nil {
+					doc.Failures = append(doc.Failures, key+": click selector "+selector+": "+err.Error())
+					continue
+				}
+				actions := append(slices.Clone(item.ClickActions), selector)
+				queue = append(queue, queued{URL: item.URL, Via: "state transition on " + key, Depth: item.Depth + 1, ClickActions: actions})
+				children++
+			}
 		}
 		for _, resource := range data.Resources {
+			if item.Depth >= input.Options.MaxDepth || children >= input.Options.MaxChildren {
+				break
+			}
 			resourceURL, resourceErr := url.Parse(resource.Name)
 			if resourceErr != nil || resourceURL.Scheme != base.Scheme || resourceURL.Host != base.Host {
 				continue
@@ -269,6 +316,7 @@ func Crawl(parent context.Context, input Input) (Document, error) {
 			}
 			if resource.Initiator == "fetch" || resource.Initiator == "xmlhttprequest" {
 				queue = append(queue, queued{URL: resourceURL.String(), Via: resource.Initiator + " on " + key, Depth: item.Depth + 1})
+				children++
 			}
 		}
 	}
@@ -276,6 +324,88 @@ func Crawl(parent context.Context, input Input) (Document, error) {
 	doc.Selectors = selectorCoverage(doc.Routes)
 	finalizeCoverage(&doc)
 	return doc, nil
+}
+
+type clickTarget struct {
+	Count        int    `json:"count"`
+	Interactable bool   `json:"interactable"`
+	Disabled     bool   `json:"disabled"`
+	Href         string `json:"href"`
+	FormAction   string `json:"form_action"`
+}
+
+func routeKey(value *url.URL) string {
+	key := value.EscapedPath()
+	if key == "" {
+		key = "/"
+	}
+	if value.RawQuery != "" {
+		key += "?" + value.RawQuery
+	}
+	return key
+}
+
+func replayClicks(browser context.Context, base *url.URL, selectors []string) error {
+	for _, selector := range selectors {
+		target, err := inspectClickTarget(browser, selector)
+		if err != nil {
+			return fmt.Errorf("selector %q: %w", selector, err)
+		}
+		if err := validateClickTarget(target, base); err != nil {
+			return fmt.Errorf("selector %q: %w", selector, err)
+		}
+		if err := chromedp.Do(browser, chromedp.Click(selector), chromedp.Sleep(100*time.Millisecond)); err != nil {
+			return fmt.Errorf("selector %q click failed: %w", selector, err)
+		}
+	}
+	return nil
+}
+
+func inspectClickTarget(browser context.Context, selector string) (clickTarget, error) {
+	encoded, err := json.Marshal(selector)
+	if err != nil {
+		return clickTarget{}, err
+	}
+	expression := fmt.Sprintf(`(()=>{let nodes;try{nodes=document.querySelectorAll(%s)}catch(error){return {error:String(error),count:0,interactable:false,disabled:false,href:'',form_action:''}}if(nodes.length!==1)return {error:'',count:nodes.length,interactable:false,disabled:false,href:'',form_action:''};const e=nodes[0];const interactable=e.matches('a[href],button,input,select,textarea,[role="button"]');return {error:'',count:1,interactable,disabled:!!e.disabled||e.getAttribute('aria-disabled')==='true',href:e.href||'',form_action:e.formAction||(e.form&&e.form.action)||''}})()`, string(encoded))
+	var result struct {
+		clickTarget
+		Error string `json:"error"`
+	}
+	value, err := chromedp.Run(browser, chromedp.Evaluate[struct {
+		clickTarget
+		Error string `json:"error"`
+	}](expression))
+	if err != nil {
+		return clickTarget{}, err
+	}
+	result = value
+	if result.Error != "" {
+		return clickTarget{}, errors.New(result.Error)
+	}
+	return result.clickTarget, nil
+}
+
+func validateClickTarget(target clickTarget, base *url.URL) error {
+	if target.Count != 1 {
+		return fmt.Errorf("selector must match exactly one element, got %d", target.Count)
+	}
+	if !target.Interactable || target.Disabled {
+		return errors.New("selector does not identify one enabled interactable element")
+	}
+	for _, raw := range []string{target.Href, target.FormAction} {
+		if raw == "" {
+			continue
+		}
+		parsed, err := url.Parse(raw)
+		if err != nil {
+			return errors.New("click target URL is invalid")
+		}
+		resolved := base.ResolveReference(parsed)
+		if resolved.Scheme != base.Scheme || resolved.Host != base.Host {
+			return errors.New("click target leaves the exact target origin")
+		}
+	}
+	return nil
 }
 
 func compileFilters(includes, excludes []string) ([]*regexp.Regexp, []*regexp.Regexp, error) {
@@ -335,6 +465,9 @@ func mergeRoutes(routes []Route) []Route {
 	byKey := map[string]Route{}
 	for _, route := range routes {
 		key := route.Method + "\x00" + route.Path
+		if route.StateDigest != "" {
+			key += "\x00" + route.StateDigest
+		}
 		if previous, ok := byKey[key]; ok {
 			previous.DiscoveredVia = appendUniqueStrings(previous.DiscoveredVia, route.DiscoveredVia...)
 			previous.Parameters = appendUniqueStrings(previous.Parameters, route.Parameters...)
@@ -458,9 +591,12 @@ func matchingRoutes(routes []Route, selector string) []Route {
 			continue
 		}
 		matched := []Route{}
+		seen := map[string]bool{}
 		for _, route := range mergeRoutes(routes) {
-			if definition.match(route) {
+			key := route.Method + "\x00" + route.Path
+			if definition.match(route) && !seen[key] {
 				matched = append(matched, route)
+				seen[key] = true
 			}
 		}
 		return matched

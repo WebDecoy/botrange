@@ -23,6 +23,7 @@
         "include": {"type": "array", "maxItems": 50, "items": {"type": "string", "maxLength": 256}},
         "exclude": {"type": "array", "maxItems": 50, "items": {"type": "string", "maxLength": 256}},
         "click_selectors": {"type": "array", "maxItems": 50, "items": {"type": "string", "minLength": 1, "maxLength": 512}}
+        ,"posture": {"enum": ["observe", "standard", "aggressive"]}
       }
     },
     "routes": {

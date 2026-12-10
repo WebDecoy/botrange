@@ -67,3 +67,12 @@ test('Hono fixture verifies signed identity without changing policy', async () =
   const invalid = await request('/products/1', { headers })
   assert.equal(invalid.headers.get('x-botrange-reference-identity'), 'invalid')
 })
+
+test('Hono fixture exposes a same-URL SPA state transition fixture', async () => {
+  const response = await request('/spa-fixture')
+  assert.equal(response.status, 200)
+  const html = await response.text()
+  assert.match(html, /id="spa-next"/)
+  assert.match(html, /Stage zero/)
+  assert.match(html, /Stage two/)
+})

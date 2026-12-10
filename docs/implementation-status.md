@@ -46,7 +46,7 @@ Status meanings: `implemented` has working code plus focused or end-to-end evide
 | FR-21 adapter SDKs | partial | One protobuf contract and gRPC SDKs for Go, Python and TypeScript preserve observed, not-applicable and unavailable semantics. Language loopback tests pass, and the Go conformance runner passed a live Python adapter for all three states. `grpc-oci` now requires an immutable image pin, preflights the live declaration without target or Internet connectivity, and runs a restricted sidecar on the internal worker network. Local run `20261210T165325Z-1fd0cc90279b` observed 6/6 cells through the real gRPC path, and replay `20261210T165358Z-73a30aa23524` observed its exact source cell. | Obtain three third-party adapters and complete the independent conformance gate. The bundled local fixture does not satisfy either gate. Adapter-only OAT-009 traffic preparation remains outstanding. |
 | FR-22 Parquet | deferred | P2. | After v1. |
 | FR-23 leaderboard | deferred | P2. | After v1 and legal review. |
-| FR-24 discovery | partial | `botrange discover` performs the external ownership recheck, runs a headed Chromium crawler through the same isolated worker network and fail-closed gateway, follows bounded same-origin GET links, records DOM-state digests, confidence-tagged hints and selector coverage, and is explicitly non-scoring. Explicit local `discovery.v1` and OpenAPI 3 inputs can supplement or replace the browser crawl without fetching document servers or references. `plan` and `run --discovery-map` validate the exact target origin, recompute selector matches, pin the artifact hash in the plan, bind route templates into cells, and retain unbound selectors as `unavailable`. Runs `20261210T171121Z-776b9f9f2e0f` and `20261210T171301Z-6e8f6669f5f0` exercised bound and unbound paths through isolated workers. | Complete true state-based SPA exploration, authenticated discovery, safely authorized opt-in clicks, GraphQL capture and approved upstream proxy chaining. Route materialization currently supports literal paths and `{id}` only. Observe posture refuses click selectors before traffic. |
+| FR-24 discovery | partial | `botrange discover` performs the external ownership recheck, runs a headed Chromium crawler through the same isolated worker network and fail-closed gateway, follows bounded same-origin GET links, records DOM-state digests, confidence-tagged hints and selector coverage, and is explicitly non-scoring. State identity combines URL, DOM structure and interactable structure. Exact click selectors require confirmed standard or aggressive posture, one structurally interactable element, and same-origin link or form destinations. Local artifact `20261210T171925Z` retained three distinct states at `/spa-fixture` after zero, one and two allowlisted clicks. `plan` and `run --discovery-map` validate the exact target origin, recompute selector matches, pin the artifact hash in the plan, bind route templates into cells, and retain unbound selectors as `unavailable`. Runs `20261210T171121Z-776b9f9f2e0f` and `20261210T171301Z-6e8f6669f5f0` exercised bound and unbound paths through isolated workers. | Complete authenticated discovery, GraphQL operation capture and approved upstream proxy chaining. Route materialization currently supports literal paths and `{id}` only. Click authorization is exact-selector based and has not received independent safety review. |
 | FR-25 graduated posture | implemented | Observe is the default. Scenario minimum posture, explicit skipped states, compiled ceilings, and exact `--confirm-escalate` confirmation for standard and aggressive are enforced. | Add an optional interactive local confirmation and verified-external posture integration tests. |
 | FR-26 finding evidence | implemented | Each cell writes a redacted shareable finding, per-cell AES-256-GCM private bundle, HAR, and optional screenshot captured after DOM selector masking. HTTP bodies require global and scenario opt-in, are limited, and support form and recursive JSON redaction. Malformed, unsupported, truncated, and browser bodies fail closed. Run `20261210T142209Z-4294e5d5dc87` captured synthetic credential bodies without durable raw-password leakage. | Finding replay remains v0.5. Human evidence-usability review remains outstanding. |
 | FR-27 release diff | implemented | Stable fingerprints now include scenario version, normalized route selector, OAT, runtime, controller and identity. Exact baseline pins and full comparability checks produce new, fixed and unchanged only for compatible runs. The live self-diff had one unchanged finding; an incompatible live comparison produced two unavailable entries and zero new or fixed. JSON and offline HTML carry the diff. | A hosted CI invocation remains unexercised. |
@@ -364,6 +364,31 @@ remaining run containers and worker networks=0
 
 The first evidence-hash audit for the bound run used the wrong manifest label for four browser screenshots and therefore reported four unknown kinds after checking 27 other files. The corrected audit mapped `browser-screenshot-shareable` to `screenshot.png` and checked all 31 files with zero failures. Only the corrected result is counted. Both traffic runs used the purpose-built local reference fixture. No external target was contacted.
 
+State-based interactive discovery continuation:
+
+```text
+reference app build and tests: 4 passed, 0 failed
+worker image ID=sha256:ad934cf24748a9f454254149cfd175ba810aaa8fcf768452426b00f25dda40fb
+size=1,491,140,374 bytes
+local reference fixture restarted on the new image
+
+bin/botrange discover --config .botrange/body-capture-config.yaml \
+  --entry-point /spa-fixture --include '^/spa-fixture$' \
+  --click-selector '#spa-next' --max-depth 2 --max-routes 10 \
+  --max-children 3 --timeout 30s --confirm-escalate standard
+artifact=.botrange/discovery/20261210T171925Z/discovery.json
+routes=3, failures=0, non_scoring=true
+discovery.v1 schema passed
+three distinct state digests at the exact same /spa-fixture URL
+target state digest remained clean with zero accounts and orders
+remaining discovery containers and networks=0
+
+observe-posture invocation with the same click selector rejected before traffic
+no discovery worker output directory created
+```
+
+Each state digest covers the exact route key, privacy-preserving DOM tag, ID, class and child structure, plus bounded interactable tag and attribute structure. State one and state two provenance record one and two explicit allowlisted `#spa-next` clicks. The implementation never treats button text as authorization. Structural tests reject ambiguous, disabled, non-interactable and cross-origin link or form targets. The clicks are first-party local engineering evidence and have not received independent safety review.
+
 Pinned Web Bot Auth directory resolution:
 
 ```text
@@ -528,6 +553,6 @@ remaining run containers and worker networks=0
 1. Validate Podman on a supported host without weakening Docker isolation. Podman is not installed here.
 2. Resolve scanner `NOASSERTION` entries only with source-backed license evidence. Keep counsel review outstanding.
 3. Run the quickstart from a clean supported machine and conduct the five unassisted design-partner runs. Record failures honestly.
-4. Complete remaining independent v0.5 engineering: true state-based and safely interactive discovery, authenticated discovery, interactive MFA UI and cell handoff, signed browser traffic, and the adapter-only OAT-009 traffic path. Keep every human and counsel gate pending.
+4. Complete remaining independent v0.5 engineering: authenticated discovery, GraphQL capture, approved upstream proxy chaining, interactive MFA UI and cell handoff, signed browser traffic, and the adapter-only OAT-009 traffic path. Keep every human and counsel gate pending.
 5. Obtain a real consented-human corpus and named consent review outside automation, then exercise `human-corpus.v1`. Do not create a sample that could be mistaken for real evidence.
 6. Continue v1 engineering and operational readiness without publishing: scoring freeze preparation, live OCI failure injection, clean-host quickstart and documentation consistency. The implemented pre-1.0 compatibility matrix and proposed stable window still require human operational approval. Public beta and v1 exits remain blocked on the explicit human gates above.
