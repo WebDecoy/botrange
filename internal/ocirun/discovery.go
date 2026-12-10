@@ -16,6 +16,7 @@ import (
 	"github.com/webdecoy/botrange/internal/discovery"
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/secretprovider"
+	"github.com/webdecoy/botrange/internal/tlsboundary"
 )
 
 func Discover(ctx context.Context, cfg model.Config, configPath, outputDir string, options discovery.Options, suppliedRoutes []discovery.Route, suppliedOnly bool, authRecordingPath, authSuccessSelector string) (doc discovery.Document, resultErr error) {
@@ -70,6 +71,19 @@ func Discover(ctx context.Context, cfg model.Config, configPath, outputDir strin
 			return doc, err
 		}
 	}
+	secretDir, err := os.MkdirTemp("", "botrange-discovery-tls-")
+	if err != nil {
+		return doc, err
+	}
+	if err := os.Chmod(secretDir, 0o700); err != nil {
+		_ = os.RemoveAll(secretDir)
+		return doc, err
+	}
+	defer os.RemoveAll(secretDir)
+	tlsFiles, err := tlsboundary.Generate(secretDir, target.BaseURL, target.AllowSubdomains)
+	if err != nil {
+		return doc, fmt.Errorf("create ephemeral egress TLS boundary: %w", err)
+	}
 	if err := command(cfg.Isolation.OCICommand, "network", "create", "--internal", workerNetwork); err != nil {
 		if removeTargetNetwork {
 			_ = command(cfg.Isolation.OCICommand, "network", "rm", targetNetwork)
@@ -95,11 +109,11 @@ func Discover(ctx context.Context, cfg model.Config, configPath, outputDir strin
 	gatewayPath := filepath.Join(outputDir, "gateway-input.json")
 	gatewayConfig := cfg
 	gatewayConfig.AuthenticatedFlow = nil
-	if err := writeJSON(gatewayPath, GatewayInput{Config: gatewayConfig, Manifest: manifest, Target: target}, 0o640); err != nil {
+	if err := writeJSON(gatewayPath, GatewayInput{Config: gatewayConfig, Manifest: manifest, Target: target, TLSCACertificateFile: "/run/secrets/egress-ca.pem", TLSCAPrivateKeyFile: "/run/secrets/egress-ca-key.pem", TLSServerPrivateKeyFile: "/run/secrets/egress-server-key.pem"}, 0o640); err != nil {
 		return doc, err
 	}
 	uidgid := strconv.Itoa(os.Getuid()) + ":" + strconv.Itoa(os.Getgid())
-	args := []string{"run", "-d", "--name", gatewayContainer, "--network", targetNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=128", "--memory=256m", "--cpus=1", "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m", "--user", uidgid, "-v", gatewayPath + ":/input/gateway.json:ro", cfg.Isolation.Image, "internal", "gateway", "--input", "/input/gateway.json", "--listen", "0.0.0.0:8081"}
+	args := []string{"run", "-d", "--name", gatewayContainer, "--network", targetNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=128", "--memory=256m", "--cpus=1", "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m", "--user", uidgid, "-v", gatewayPath + ":/input/gateway.json:ro", "-v", tlsFiles.CACertificatePath + ":/run/secrets/egress-ca.pem:ro", "-v", tlsFiles.CAPrivateKeyPath + ":/run/secrets/egress-ca-key.pem:ro", "-v", tlsFiles.ServerPrivateKeyPath + ":/run/secrets/egress-server-key.pem:ro", cfg.Isolation.Image, "internal", "gateway", "--input", "/input/gateway.json", "--listen", "0.0.0.0:8081"}
 	if err := command(cfg.Isolation.OCICommand, args...); err != nil {
 		return doc, err
 	}
@@ -110,13 +124,14 @@ func Discover(ctx context.Context, cfg model.Config, configPath, outputDir strin
 		return doc, err
 	}
 	input := discovery.Input{
-		TargetURL:      target.BaseURL,
-		OutputOrigin:   cfg.Target.BaseURL,
-		ProxyURL:       "http://egress:8081",
-		CellID:         cell.ID,
-		Options:        options,
-		SuppliedRoutes: suppliedRoutes,
-		SuppliedOnly:   suppliedOnly,
+		TargetURL:                target.BaseURL,
+		OutputOrigin:             cfg.Target.BaseURL,
+		ProxyURL:                 "http://egress:8081",
+		EgressCertificateSPKIPin: tlsFiles.ServerSPKIPin,
+		CellID:                   cell.ID,
+		Options:                  options,
+		SuppliedRoutes:           suppliedRoutes,
+		SuppliedOnly:             suppliedOnly,
 	}
 	if options.Authenticated {
 		input.AuthRecording = "/input/auth-recording.json"
@@ -127,7 +142,7 @@ func Discover(ctx context.Context, cfg model.Config, configPath, outputDir strin
 		return doc, err
 	}
 	outputPath := filepath.Join(outputDir, "discovery.json")
-	workerArgs := []string{"run", "--rm", "--name", workerContainer, "--network", workerNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=256", "--memory=768m", "--cpus=1", "--tmpfs", "/tmp:rw,nosuid,size=128m", "--tmpfs", "/tmp/.X11-unix:rw,nosuid,size=1m,mode=1777,uid=0,gid=0", "--user", uidgid, "-e", "HOME=/tmp", "-v", outputDir + ":/output", "-v", inputPath + ":/input/discovery.json:ro"}
+	workerArgs := []string{"run", "--rm", "--name", workerContainer, "--network", workerNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=256", "--memory=768m", "--cpus=1", "--tmpfs", "/tmp:rw,nosuid,size=128m", "--tmpfs", "/tmp/.X11-unix:rw,nosuid,size=1m,mode=1777,uid=0,gid=0", "--user", uidgid, "-e", "HOME=/tmp", "-v", outputDir + ":/output", "-v", inputPath + ":/input/discovery.json:ro", "-v", tlsFiles.CACertificatePath + ":/run/secrets/egress-ca.pem:ro"}
 	if options.Authenticated {
 		absoluteRecording, err := filepath.Abs(authRecordingPath)
 		if err != nil {

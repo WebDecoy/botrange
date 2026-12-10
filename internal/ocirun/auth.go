@@ -14,6 +14,7 @@ import (
 	"github.com/webdecoy/botrange/internal/authflow"
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/secretprovider"
+	"github.com/webdecoy/botrange/internal/tlsboundary"
 )
 
 func ReplayAuth(ctx context.Context, cfg model.Config, configPath, recordingPath, outputDir, successSelector string, timeout int, options ...RunOptions) (result authflow.Result, resultErr error) {
@@ -57,6 +58,19 @@ func ReplayAuth(ctx context.Context, cfg model.Config, configPath, recordingPath
 			return result, err
 		}
 	}
+	secretDir, err := os.MkdirTemp("", "botrange-auth-tls-")
+	if err != nil {
+		return result, err
+	}
+	if err := os.Chmod(secretDir, 0o700); err != nil {
+		_ = os.RemoveAll(secretDir)
+		return result, err
+	}
+	defer os.RemoveAll(secretDir)
+	tlsFiles, err := tlsboundary.Generate(secretDir, target.BaseURL, target.AllowSubdomains)
+	if err != nil {
+		return result, fmt.Errorf("create ephemeral egress TLS boundary: %w", err)
+	}
 	if err := command(cfg.Isolation.OCICommand, "network", "create", "--internal", workerNetwork); err != nil {
 		if removeTargetNetwork {
 			_ = command(cfg.Isolation.OCICommand, "network", "rm", targetNetwork)
@@ -83,11 +97,11 @@ func ReplayAuth(ctx context.Context, cfg model.Config, configPath, recordingPath
 	gatewayConfig := cfg
 	gatewayConfig.AuthenticatedFlow = nil
 	gatewayConfig.CI = false
-	if err := writeJSON(gatewayPath, GatewayInput{Config: gatewayConfig, Manifest: manifest, Target: target}, 0o640); err != nil {
+	if err := writeJSON(gatewayPath, GatewayInput{Config: gatewayConfig, Manifest: manifest, Target: target, TLSCACertificateFile: "/run/secrets/egress-ca.pem", TLSCAPrivateKeyFile: "/run/secrets/egress-ca-key.pem", TLSServerPrivateKeyFile: "/run/secrets/egress-server-key.pem"}, 0o640); err != nil {
 		return result, err
 	}
 	uidgid := strconv.Itoa(os.Getuid()) + ":" + strconv.Itoa(os.Getgid())
-	gatewayArgs := []string{"run", "-d", "--name", gatewayContainer, "--network", targetNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=128", "--memory=256m", "--cpus=1", "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m", "--user", uidgid, "-v", gatewayPath + ":/input/gateway.json:ro", cfg.Isolation.Image, "internal", "gateway", "--input", "/input/gateway.json", "--listen", "0.0.0.0:8081"}
+	gatewayArgs := []string{"run", "-d", "--name", gatewayContainer, "--network", targetNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=128", "--memory=256m", "--cpus=1", "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m", "--user", uidgid, "-v", gatewayPath + ":/input/gateway.json:ro", "-v", tlsFiles.CACertificatePath + ":/run/secrets/egress-ca.pem:ro", "-v", tlsFiles.CAPrivateKeyPath + ":/run/secrets/egress-ca-key.pem:ro", "-v", tlsFiles.ServerPrivateKeyPath + ":/run/secrets/egress-server-key.pem:ro", cfg.Isolation.Image, "internal", "gateway", "--input", "/input/gateway.json", "--listen", "0.0.0.0:8081"}
 	if err := command(cfg.Isolation.OCICommand, gatewayArgs...); err != nil {
 		return result, err
 	}
@@ -97,7 +111,7 @@ func ReplayAuth(ctx context.Context, cfg model.Config, configPath, recordingPath
 	if err := waitContainer(ctx, cfg.Isolation.OCICommand, gatewayContainer); err != nil {
 		return result, err
 	}
-	workerInput := authflow.Input{PublicOrigin: cfg.Target.BaseURL, InternalOrigin: target.BaseURL, ProxyURL: "http://egress:8081", CellID: cell.ID, SuccessSelector: successSelector, Timeout: timeout, InteractiveMFA: validation.NeedsMFA}
+	workerInput := authflow.Input{PublicOrigin: cfg.Target.BaseURL, InternalOrigin: target.BaseURL, ProxyURL: "http://egress:8081", EgressCertificateSPKIPin: tlsFiles.ServerSPKIPin, CellID: cell.ID, SuccessSelector: successSelector, Timeout: timeout, InteractiveMFA: validation.NeedsMFA}
 	inputPath := filepath.Join(outputDir, "auth-input.json")
 	if err := writeJSON(inputPath, workerInput, 0o640); err != nil {
 		return result, err
@@ -106,7 +120,7 @@ func ReplayAuth(ctx context.Context, cfg model.Config, configPath, recordingPath
 	if err != nil {
 		return result, err
 	}
-	workerArgs := []string{"run", "--rm", "--name", workerContainer, "--network", workerNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=256", "--memory=768m", "--cpus=1", "--tmpfs", "/tmp:rw,nosuid,size=128m", "--tmpfs", "/tmp/.X11-unix:rw,nosuid,size=1m,mode=1777,uid=0,gid=0", "--user", uidgid, "-e", "HOME=/tmp", "-v", outputDir + ":/output", "-v", inputPath + ":/input/auth.json:ro", "-v", absoluteRecording + ":/input/recording.json:ro"}
+	workerArgs := []string{"run", "--rm", "--name", workerContainer, "--network", workerNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=256", "--memory=768m", "--cpus=1", "--tmpfs", "/tmp:rw,nosuid,size=128m", "--tmpfs", "/tmp/.X11-unix:rw,nosuid,size=1m,mode=1777,uid=0,gid=0", "--user", uidgid, "-e", "HOME=/tmp", "-v", outputDir + ":/output", "-v", inputPath + ":/input/auth.json:ro", "-v", absoluteRecording + ":/input/recording.json:ro", "-v", tlsFiles.CACertificatePath + ":/run/secrets/egress-ca.pem:ro"}
 	for _, name := range validation.SecretNames {
 		workerArgs = append(workerArgs, "-e", name)
 	}

@@ -3,12 +3,15 @@ package worker
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"path"
 	"regexp"
 	"slices"
@@ -26,18 +29,20 @@ import (
 )
 
 type Input struct {
-	Config                model.Config               `json:"config"`
-	Cell                  model.Cell                 `json:"cell"`
-	Scenario              model.Scenario             `json:"scenario"`
-	TargetURL             string                     `json:"target_url"`
-	ProxyURL              string                     `json:"proxy_url"`
-	OutputDir             string                     `json:"output_dir"`
-	EvidenceKeyDerivation string                     `json:"evidence_key_derivation,omitempty"`
-	ModelActions          []modelaction.Action       `json:"model_actions,omitempty"`
-	TrafficAdapterAddress string                     `json:"traffic_adapter_address,omitempty"`
-	TrafficAdapterName    string                     `json:"traffic_adapter_name,omitempty"`
-	TrafficAdapterVersion string                     `json:"traffic_adapter_version,omitempty"`
-	AuthenticatedSession  *AuthenticatedSessionInput `json:"authenticated_session,omitempty"`
+	Config                   model.Config               `json:"config"`
+	Cell                     model.Cell                 `json:"cell"`
+	Scenario                 model.Scenario             `json:"scenario"`
+	TargetURL                string                     `json:"target_url"`
+	ProxyURL                 string                     `json:"proxy_url"`
+	EgressCACertFile         string                     `json:"egress_ca_certificate_file,omitempty"`
+	EgressCertificateSPKIPin string                     `json:"egress_certificate_spki_pin,omitempty"`
+	OutputDir                string                     `json:"output_dir"`
+	EvidenceKeyDerivation    string                     `json:"evidence_key_derivation,omitempty"`
+	ModelActions             []modelaction.Action       `json:"model_actions,omitempty"`
+	TrafficAdapterAddress    string                     `json:"traffic_adapter_address,omitempty"`
+	TrafficAdapterName       string                     `json:"traffic_adapter_name,omitempty"`
+	TrafficAdapterVersion    string                     `json:"traffic_adapter_version,omitempty"`
+	AuthenticatedSession     *AuthenticatedSessionInput `json:"authenticated_session,omitempty"`
 }
 
 type AuthenticatedSessionInput struct {
@@ -364,7 +369,21 @@ func newHTTPExecutor(input Input) (*httpExecutor, error) {
 	if err != nil {
 		return nil, err
 	}
-	transport := &http.Transport{Proxy: http.ProxyURL(proxy), DisableCompression: true, ForceAttemptHTTP2: false, ProxyConnectHeader: http.Header{"Proxy-Authorization": []string{"BotRange " + input.Cell.ID}}}
+	transport := &http.Transport{Proxy: http.ProxyURL(proxy), DisableCompression: true, ForceAttemptHTTP2: true, ProxyConnectHeader: http.Header{"Proxy-Authorization": []string{"BotRange " + input.Cell.ID}}}
+	if base.Scheme == "https" {
+		if input.EgressCACertFile == "" {
+			return nil, errors.New("HTTPS worker requires the ephemeral egress CA certificate")
+		}
+		caPEM, readErr := os.ReadFile(input.EgressCACertFile)
+		if readErr != nil {
+			return nil, fmt.Errorf("read ephemeral egress CA certificate: %w", readErr)
+		}
+		roots := x509.NewCertPool()
+		if !roots.AppendCertsFromPEM(caPEM) {
+			return nil, errors.New("ephemeral egress CA certificate is invalid")
+		}
+		transport.TLSClientConfig = &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12}
+	}
 	var signer *webbotauth.Signer
 	if input.Cell.Identity == "validly_signed" {
 		if !input.Config.AgentIdentity.Enabled {

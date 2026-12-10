@@ -3,6 +3,8 @@ package egress
 import (
 	"bufio"
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
@@ -16,6 +18,8 @@ import (
 
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/scope"
+	"github.com/webdecoy/botrange/internal/tlsboundary"
+	"golang.org/x/net/http2"
 )
 
 const AuthScheme = "BotRange"
@@ -28,18 +32,69 @@ type Gateway struct {
 	health           model.HealthGuard
 	log              *slog.Logger
 	client           *http.Client
+	tlsBoundary      *tlsboundary.Authority
+	labelModes       map[string]string
 	mu               sync.Mutex
 	errors           int
 	limits           int
 }
 
-func New(target model.TargetConfig, aggregate model.Budget, cells []model.Cell, health model.HealthGuard, upstream *model.UpstreamProxyConfig, log *slog.Logger) (*Gateway, error) {
+type gatewayOptions struct {
+	tlsBoundary    *tlsboundary.Authority
+	targetTLSRoots *x509.CertPool
+}
+
+type Option func(*gatewayOptions) error
+
+func WithTLSBoundaryFiles(caCertificateFile, caPrivateKeyFile, serverPrivateKeyFile string) Option {
+	return func(options *gatewayOptions) error {
+		if caCertificateFile == "" || caPrivateKeyFile == "" || serverPrivateKeyFile == "" {
+			return errors.New("TLS boundary CA certificate, CA private key, and server private key files are required")
+		}
+		authority, err := tlsboundary.LoadAuthority(caCertificateFile, caPrivateKeyFile, serverPrivateKeyFile)
+		if err != nil {
+			return err
+		}
+		options.tlsBoundary = authority
+		return nil
+	}
+}
+
+// WithTargetTLSRoots is intended for purpose-built local HTTPS fixtures. Real
+// targets use the process trust store.
+func WithTargetTLSRoots(roots *x509.CertPool) Option {
+	return func(options *gatewayOptions) error {
+		if roots == nil {
+			return errors.New("target TLS roots cannot be nil")
+		}
+		options.targetTLSRoots = roots
+		return nil
+	}
+}
+
+func New(target model.TargetConfig, aggregate model.Budget, cells []model.Cell, health model.HealthGuard, upstream *model.UpstreamProxyConfig, log *slog.Logger, suppliedOptions ...Option) (*Gateway, error) {
+	options := gatewayOptions{}
+	for _, apply := range suppliedOptions {
+		if apply == nil {
+			return nil, errors.New("nil gateway option")
+		}
+		if err := apply(&options); err != nil {
+			return nil, err
+		}
+	}
 	policy, err := scope.New(target)
 	if err != nil {
 		return nil, err
 	}
-	transport := &http.Transport{Proxy: nil, DialContext: policy.DialContext, DisableCompression: true, ForceAttemptHTTP2: false}
-	gateway := &Gateway{policy: policy, tracker: NewTracker(aggregate, cells), health: health, log: log}
+	transport := &http.Transport{Proxy: nil, DialContext: policy.DialContext, DisableCompression: true, ForceAttemptHTTP2: true}
+	if options.targetTLSRoots != nil {
+		transport.TLSClientConfig = &tls.Config{RootCAs: options.targetTLSRoots, MinVersion: tls.VersionTLS12}
+	}
+	labelModes := make(map[string]string, len(cells))
+	for _, cell := range cells {
+		labelModes[cell.ID] = cell.LabelMode
+	}
+	gateway := &Gateway{policy: policy, tracker: NewTracker(aggregate, cells), health: health, log: log, tlsBoundary: options.tlsBoundary, labelModes: labelModes}
 	var roundTripper http.RoundTripper = transport
 	if upstream != nil {
 		proxyURL, parseErr := url.Parse(upstream.URL)
@@ -52,7 +107,11 @@ func New(target model.TargetConfig, aggregate model.Budget, cells []model.Cell, 
 		}
 		gateway.upstreamProxyURL = proxyURL
 		gateway.upstreamPolicy = proxyPolicy
-		roundTripper = &upstreamHTTPRoundTripper{proxyURL: proxyURL, policy: proxyPolicy}
+		targetTLSConfig := &tls.Config{MinVersion: tls.VersionTLS12, NextProtos: []string{"http/1.1"}}
+		if options.targetTLSRoots != nil {
+			targetTLSConfig.RootCAs = options.targetTLSRoots
+		}
+		roundTripper = &upstreamHTTPRoundTripper{proxyURL: proxyURL, policy: proxyPolicy, targetTLSConfig: targetTLSConfig}
 	}
 	gateway.client = &http.Client{Transport: roundTripper, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
 	return gateway, nil
@@ -65,21 +124,26 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte("{\"status\":\"ok\"}\n"))
 		return
 	}
+	if r.Method == http.MethodConnect {
+		cellID, _ := authenticateRequest(r)
+		g.connect(w, r, cellID)
+		return
+	}
 	cellID, ok := authenticateRequest(r)
 	if !ok {
 		http.Error(w, "proxy authentication required", http.StatusProxyAuthRequired)
 		return
 	}
+	g.forward(w, r, cellID, false)
+}
+
+func (g *Gateway) forward(w http.ResponseWriter, r *http.Request, cellID string, tlsTerminated bool) {
 	reservation, err := g.tracker.Reserve(cellID, r.Method, time.Now())
 	if err != nil {
 		g.deny(w, err)
 		return
 	}
 	defer reservation.Finish()
-	if r.Method == http.MethodConnect {
-		g.connect(w, r, reservation, cellID)
-		return
-	}
 	if !r.URL.IsAbs() {
 		http.Error(w, "absolute proxy URL required", http.StatusBadRequest)
 		return
@@ -103,6 +167,13 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	out.Header = r.Header.Clone()
 	out.Header.Del("Proxy-Authorization")
 	out.Header.Del("X-BotRange-Cell")
+	if g.labelModes[cellID] != "declared" {
+		for key := range out.Header {
+			if strings.HasPrefix(http.CanonicalHeaderKey(key), "X-Botrange-") {
+				out.Header.Del(key)
+			}
+		}
+	}
 	removeHopByHop(out.Header)
 	if g.upstreamProxyURL != nil {
 		pinned, err := g.pinnedTargetURL(r.Context(), r.URL)
@@ -139,6 +210,9 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	provenance := "observer=egress;connection_altered=true"
+	if tlsTerminated {
+		provenance += ";worker_tls_terminated_by=egress-boundary;target_connection_origin=egress-boundary;worker_transport_fingerprint=unavailable"
+	}
 	if g.upstreamProxyURL != nil {
 		provenance += ";upstream_proxy=true"
 	}
@@ -167,7 +241,11 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (g *Gateway) connect(w http.ResponseWriter, r *http.Request, reservation *Reservation, cellID string) {
+func (g *Gateway) connect(w http.ResponseWriter, r *http.Request, initialCellID string) {
+	if g.tlsBoundary == nil {
+		g.deny(w, ErrTLSBoundaryUnavailable)
+		return
+	}
 	host := r.URL.Host
 	if host == "" {
 		host = r.Host
@@ -177,60 +255,172 @@ func (g *Gateway) connect(w http.ResponseWriter, r *http.Request, reservation *R
 		g.deny(w, err)
 		return
 	}
-	var upstream net.Conn
-	var upstreamReader io.Reader
-	var err error
-	if g.upstreamProxyURL == nil {
-		upstream, err = g.policy.DialContext(r.Context(), "tcp", host)
-		upstreamReader = upstream
-	} else {
-		upstream, upstreamReader, err = g.dialUpstreamTunnel(r.Context(), u)
-	}
+	serverConfig, err := g.tlsBoundary.TLSConfig(authorityHost(host))
 	if err != nil {
-		g.deny(w, err)
+		g.deny(w, fmt.Errorf("prepare HTTPS inspection certificate: %w", err))
 		return
 	}
 	hijacker, ok := w.(http.Hijacker)
 	if !ok {
-		_ = upstream.Close()
 		http.Error(w, "CONNECT unavailable", http.StatusInternalServerError)
 		return
 	}
 	client, buffer, err := hijacker.Hijack()
 	if err != nil {
-		_ = upstream.Close()
 		return
 	}
 	defer client.Close()
-	defer upstream.Close()
 	_, _ = buffer.WriteString("HTTP/1.1 200 Connection Established\r\nProxy-Agent: BotRange\r\n\r\n")
-	_ = buffer.Flush()
-	ctx, cancel := context.WithCancel(r.Context())
-	defer cancel()
-	copyBounded := func(dst net.Conn, src io.Reader) {
-		buf := make([]byte, 32<<10)
-		for {
-			n, e := src.Read(buf)
-			if n > 0 {
-				if reservation.SpendBytes(int64(n)) != nil {
-					cancel()
-					return
-				}
-				if _, e = dst.Write(buf[:n]); e != nil {
-					cancel()
-					return
-				}
-			}
-			if e != nil {
-				cancel()
-				return
-			}
+	if err := buffer.Flush(); err != nil {
+		return
+	}
+	buffered := &bufferedConn{Conn: client, reader: buffer.Reader}
+	tlsConnection := tls.Server(buffered, serverConfig)
+	if err := tlsConnection.HandshakeContext(r.Context()); err != nil {
+		g.log.Warn("HTTPS boundary handshake failed", "target", host, "error", err)
+		return
+	}
+	if !matchingServerName(host, tlsConnection.ConnectionState().ServerName) {
+		g.log.Warn("HTTPS boundary SNI did not match CONNECT authority", "target", host, "sni", tlsConnection.ConnectionState().ServerName)
+		return
+	}
+	binding := &connectionIdentity{cellID: initialCellID}
+	handler := http.HandlerFunc(func(innerWriter http.ResponseWriter, inner *http.Request) {
+		if !sameHTTPSAuthority(host, inner.Host) {
+			g.deny(innerWriter, errors.New("decrypted request authority differs from CONNECT authority"))
+			return
+		}
+		cellID, ok := binding.authorize(inner, g.tracker)
+		if !ok {
+			http.Error(innerWriter, "proxy authentication required", http.StatusProxyAuthRequired)
+			return
+		}
+		targetURL := *inner.URL
+		targetURL.Scheme = "https"
+		targetURL.Host = host
+		decrypted := inner.Clone(inner.Context())
+		decrypted.URL = &targetURL
+		g.forward(innerWriter, decrypted, cellID, true)
+	})
+	if tlsConnection.ConnectionState().NegotiatedProtocol == "h2" {
+		server := &http2.Server{MaxConcurrentStreams: uint32(g.tracker.aggregate.Concurrency)}
+		server.ServeConn(tlsConnection, &http2.ServeConnOpts{Context: r.Context(), Handler: handler})
+	} else {
+		listener := newSingleConnListener(tlsConnection)
+		server := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 10 * time.Second, MaxHeaderBytes: 64 << 10}
+		if err := server.Serve(listener); err != nil && !errors.Is(err, net.ErrClosed) {
+			g.log.Debug("HTTPS boundary connection closed", "error", err)
 		}
 	}
-	go copyBounded(upstream, buffer)
-	copyBounded(client, upstreamReader)
-	<-ctx.Done()
-	g.log.Info("CONNECT tunnel closed", "cell_id", cellID, "target", host)
+	g.log.Info("HTTPS inspection connection closed", "cell_id", binding.value(), "target", host, "protocol", tlsConnection.ConnectionState().NegotiatedProtocol)
+}
+
+type connectionIdentity struct {
+	mu     sync.Mutex
+	cellID string
+}
+
+func (b *connectionIdentity) authorize(request *http.Request, tracker *Tracker) (string, bool) {
+	presented, presentedOK := authenticateRequest(request)
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.cellID == "" {
+		if !presentedOK {
+			return "", false
+		}
+		if _, _, _, _, ok := tracker.Snapshot(presented); !ok {
+			return "", false
+		}
+		b.cellID = presented
+		return b.cellID, true
+	}
+	if presentedOK && presented != b.cellID {
+		return "", false
+	}
+	return b.cellID, true
+}
+
+func (b *connectionIdentity) value() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.cellID
+}
+
+type bufferedConn struct {
+	net.Conn
+	reader *bufio.Reader
+}
+
+func (c *bufferedConn) Read(buffer []byte) (int, error) { return c.reader.Read(buffer) }
+
+type signalConn struct {
+	net.Conn
+	done chan struct{}
+	once sync.Once
+}
+
+func (c *signalConn) Close() error {
+	err := c.Conn.Close()
+	c.once.Do(func() { close(c.done) })
+	return err
+}
+
+type singleConnListener struct {
+	conn     *signalConn
+	accepted bool
+	mu       sync.Mutex
+}
+
+func newSingleConnListener(connection net.Conn) *singleConnListener {
+	return &singleConnListener{conn: &signalConn{Conn: connection, done: make(chan struct{})}}
+}
+
+func (l *singleConnListener) Accept() (net.Conn, error) {
+	l.mu.Lock()
+	if !l.accepted {
+		l.accepted = true
+		connection := l.conn
+		l.mu.Unlock()
+		return connection, nil
+	}
+	done := l.conn.done
+	l.mu.Unlock()
+	<-done
+	return nil, net.ErrClosed
+}
+
+func (l *singleConnListener) Close() error   { return l.conn.Close() }
+func (l *singleConnListener) Addr() net.Addr { return l.conn.LocalAddr() }
+
+func matchingServerName(authority, serverName string) bool {
+	host := authorityHost(authority)
+	if net.ParseIP(host) != nil {
+		return serverName == "" || strings.EqualFold(serverName, host)
+	}
+	return strings.EqualFold(serverName, host)
+}
+
+func sameHTTPSAuthority(connectAuthority, requestAuthority string) bool {
+	connectHost, connectPort := authorityParts(connectAuthority)
+	requestHost, requestPort := authorityParts(requestAuthority)
+	return strings.EqualFold(connectHost, requestHost) && connectPort == requestPort
+}
+
+func authorityHost(authority string) string {
+	host, _ := authorityParts(authority)
+	return host
+}
+
+func authorityParts(authority string) (string, string) {
+	parsed, err := url.Parse("https://" + authority)
+	if err != nil || parsed.Hostname() == "" {
+		return "", ""
+	}
+	port := parsed.Port()
+	if port == "" {
+		port = "443"
+	}
+	return parsed.Hostname(), port
 }
 
 func (g *Gateway) pinnedTargetURL(ctx context.Context, original *url.URL) (*url.URL, error) {
@@ -309,13 +499,14 @@ func dialApprovedProxyTunnel(ctx context.Context, proxyURL *url.URL, proxyPolicy
 }
 
 type upstreamHTTPRoundTripper struct {
-	proxyURL *url.URL
-	policy   *scope.Policy
+	proxyURL        *url.URL
+	policy          *scope.Policy
+	targetTLSConfig *tls.Config
 }
 
 func (t *upstreamHTTPRoundTripper) RoundTrip(request *http.Request) (*http.Response, error) {
-	if request == nil || request.URL == nil || request.URL.Scheme != "http" || request.URL.Host == "" {
-		return nil, errors.New("approved upstream proxy accepts only pinned HTTP requests")
+	if request == nil || request.URL == nil || (request.URL.Scheme != "http" && request.URL.Scheme != "https") || request.URL.Host == "" {
+		return nil, errors.New("approved upstream proxy accepts only pinned HTTP or HTTPS requests")
 	}
 	connection, tunnelReader, err := dialApprovedProxyTunnel(request.Context(), t.proxyURL, t.policy, request.URL.Host)
 	if err != nil {
@@ -327,6 +518,20 @@ func (t *upstreamHTTPRoundTripper) RoundTrip(request *http.Request) (*http.Respo
 			_ = connection.Close()
 		}
 	}()
+	if request.URL.Scheme == "https" {
+		serverName := authorityHost(request.Host)
+		if serverName == "" {
+			return nil, errors.New("HTTPS target Host is invalid")
+		}
+		config := t.targetTLSConfig.Clone()
+		config.ServerName = serverName
+		secured := tls.Client(&readConn{Conn: connection, reader: tunnelReader}, config)
+		if err := secured.HandshakeContext(request.Context()); err != nil {
+			return nil, fmt.Errorf("TLS handshake through approved upstream proxy: %w", err)
+		}
+		connection = secured
+		tunnelReader = secured
+	}
 	stop := context.AfterFunc(request.Context(), func() { _ = connection.Close() })
 	out := request.Clone(request.Context())
 	out.URL = &url.URL{Path: request.URL.Path, RawPath: request.URL.RawPath, RawQuery: request.URL.RawQuery, ForceQuery: request.URL.ForceQuery}
@@ -356,6 +561,13 @@ func (t *upstreamHTTPRoundTripper) RoundTrip(request *http.Request) (*http.Respo
 	failed = false
 	return response, nil
 }
+
+type readConn struct {
+	net.Conn
+	reader io.Reader
+}
+
+func (c *readConn) Read(buffer []byte) (int, error) { return c.reader.Read(buffer) }
 
 func readHeaderBlock(reader io.Reader, max int) (string, error) {
 	if max <= 0 {
@@ -398,6 +610,8 @@ func (g *Gateway) deny(w http.ResponseWriter, err error) {
 		reason = "budget"
 	} else if errors.Is(err, ErrKilled) {
 		reason = "health-kill"
+	} else if errors.Is(err, ErrTLSBoundaryUnavailable) {
+		reason = "https-inspection-unavailable"
 	}
 	w.Header().Set("X-BotRange-Egress-Denial", reason)
 	http.Error(w, "BotRange egress denied: "+err.Error(), http.StatusForbidden)

@@ -21,14 +21,18 @@ import (
 	"github.com/webdecoy/botrange/internal/modelaction"
 	"github.com/webdecoy/botrange/internal/scenario"
 	"github.com/webdecoy/botrange/internal/secretprovider"
+	"github.com/webdecoy/botrange/internal/tlsboundary"
 	"github.com/webdecoy/botrange/internal/trafficadapter"
 	"github.com/webdecoy/botrange/internal/worker"
 )
 
 type GatewayInput struct {
-	Config   model.Config       `json:"config"`
-	Manifest model.Manifest     `json:"manifest"`
-	Target   model.TargetConfig `json:"target"`
+	Config                  model.Config       `json:"config"`
+	Manifest                model.Manifest     `json:"manifest"`
+	Target                  model.TargetConfig `json:"target"`
+	TLSCACertificateFile    string             `json:"tls_ca_certificate_file"`
+	TLSCAPrivateKeyFile     string             `json:"tls_ca_private_key_file"`
+	TLSServerPrivateKeyFile string             `json:"tls_server_private_key_file"`
 }
 
 type RunOutput struct {
@@ -110,6 +114,10 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 			return output, err
 		}
 	}
+	tlsFiles, err := tlsboundary.Generate(secretDir, target.BaseURL, target.AllowSubdomains)
+	if err != nil {
+		return output, fmt.Errorf("create ephemeral egress TLS boundary: %w", err)
+	}
 	if err := command(cfg.Isolation.OCICommand, "network", "create", "--internal", workerNetwork); err != nil {
 		if removeTargetNetwork {
 			_ = command(cfg.Isolation.OCICommand, "network", "rm", targetNetwork)
@@ -154,13 +162,13 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 	gatewayConfig.AgentIdentity.PrivateKeyFile = ""
 	gatewayConfig.AuthenticatedFlow = nil
 	gatewayConfig.CI = false
-	gatewayInput := GatewayInput{Config: gatewayConfig, Manifest: manifest, Target: target}
+	gatewayInput := GatewayInput{Config: gatewayConfig, Manifest: manifest, Target: target, TLSCACertificateFile: "/run/secrets/egress-ca.pem", TLSCAPrivateKeyFile: "/run/secrets/egress-ca-key.pem", TLSServerPrivateKeyFile: "/run/secrets/egress-server-key.pem"}
 	gatewayPath := filepath.Join(runDir, "gateway-input.json")
 	if err := writeJSON(gatewayPath, gatewayInput, 0o640); err != nil {
 		return output, err
 	}
 	uidgid := strconv.Itoa(os.Getuid()) + ":" + strconv.Itoa(os.Getgid())
-	args := []string{"run", "-d", "--name", gatewayContainer, "--network", targetNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=128", "--memory=256m", "--cpus=1", "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m", "--user", uidgid, "-v", gatewayPath + ":/input/gateway.json:ro", cfg.Isolation.Image, "internal", "gateway", "--input", "/input/gateway.json", "--listen", "0.0.0.0:8081"}
+	args := []string{"run", "-d", "--name", gatewayContainer, "--network", targetNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=128", "--memory=256m", "--cpus=1", "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m", "--user", uidgid, "-v", gatewayPath + ":/input/gateway.json:ro", "-v", tlsFiles.CACertificatePath + ":/run/secrets/egress-ca.pem:ro", "-v", tlsFiles.CAPrivateKeyPath + ":/run/secrets/egress-ca-key.pem:ro", "-v", tlsFiles.ServerPrivateKeyPath + ":/run/secrets/egress-server-key.pem:ro", cfg.Isolation.Image, "internal", "gateway", "--input", "/input/gateway.json", "--listen", "0.0.0.0:8081"}
 	if err := command(cfg.Isolation.OCICommand, args...); err != nil {
 		return output, err
 	}
@@ -171,6 +179,10 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		return output, err
 	}
 	output.EnvironmentFacts = map[string]string{}
+	output.EnvironmentFacts["https_inspection"] = "ephemeral-target-scoped-ca"
+	output.EnvironmentFacts["worker_tls_terminated_by"] = "egress-boundary"
+	output.EnvironmentFacts["target_connection_origin"] = "egress-boundary"
+	output.EnvironmentFacts["worker_transport_fingerprint_attribution"] = "unavailable-after-egress-termination"
 	if address, inspectErr := inspectNetworkIP(cfg.Isolation.OCICommand, gatewayContainer, targetNetwork); inspectErr == nil && address != "" {
 		output.EnvironmentFacts["egress_target_network_ip"] = address
 	}
@@ -220,7 +232,7 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		} else {
 			workerConfig.AgentIdentity.PrivateKeyFile = ""
 		}
-		input := worker.Input{Config: workerConfig, Cell: cell, Scenario: s, TargetURL: target.BaseURL, ProxyURL: "http://egress:8081", OutputDir: "/output/evidence", EvidenceKeyDerivation: evidence.CellKeyDerivation}
+		input := worker.Input{Config: workerConfig, Cell: cell, Scenario: s, TargetURL: target.BaseURL, ProxyURL: "http://egress:8081", EgressCACertFile: "/run/secrets/egress-ca.pem", EgressCertificateSPKIPin: tlsFiles.ServerSPKIPin, OutputDir: "/output/evidence", EvidenceKeyDerivation: evidence.CellKeyDerivation}
 		authenticatedCell := cell.PlanState == "planned" && slices.Contains(s.Capabilities, "authenticated-session")
 		if authenticatedCell {
 			if cfg.AuthenticatedFlow == nil {
@@ -250,7 +262,7 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 			return output, err
 		}
 		workerArgs := []string{"run", "--rm", "--name", containerName, "--network", workerNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=256", "--memory=768m", "--cpus=1", "--tmpfs", "/tmp:rw,nosuid,size=128m", "--tmpfs", "/tmp/.X11-unix:rw,nosuid,size=1m,mode=1777,uid=0,gid=0", "--user", uidgid, "-e", "HOME=/tmp", "-v", cellDir + ":/output", "-v", inputPath + ":/input/input.json:ro"}
-		workerArgs = append(workerArgs, "-e", "BOTRANGE_EVIDENCE_KEY_FILE=/run/secrets/evidence.key", "-v", cellKeyPath+":/run/secrets/evidence.key:ro")
+		workerArgs = append(workerArgs, "-e", "BOTRANGE_EVIDENCE_KEY_FILE=/run/secrets/evidence.key", "-v", cellKeyPath+":/run/secrets/evidence.key:ro", "-v", tlsFiles.CACertificatePath+":/run/secrets/egress-ca.pem:ro")
 		if cell.Identity == "validly_signed" {
 			workerArgs = append(workerArgs, "-v", cfg.AgentIdentity.PrivateKeyFile+":/run/secrets/agent-private.pem:ro")
 		}

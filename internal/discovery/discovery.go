@@ -24,6 +24,7 @@ import (
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 	"github.com/webdecoy/botrange/internal/authflow"
+	"github.com/webdecoy/botrange/internal/tlsboundary"
 )
 
 const Schema = "discovery.v1"
@@ -47,15 +48,16 @@ type Options struct {
 }
 
 type Input struct {
-	TargetURL      string  `json:"target_url"`
-	OutputOrigin   string  `json:"output_origin"`
-	ProxyURL       string  `json:"proxy_url"`
-	CellID         string  `json:"cell_id"`
-	Options        Options `json:"options"`
-	SuppliedRoutes []Route `json:"supplied_routes"`
-	SuppliedOnly   bool    `json:"supplied_only"`
-	AuthRecording  string  `json:"auth_recording,omitempty"`
-	AuthSelector   string  `json:"auth_success_selector,omitempty"`
+	TargetURL                string  `json:"target_url"`
+	OutputOrigin             string  `json:"output_origin"`
+	ProxyURL                 string  `json:"proxy_url"`
+	EgressCertificateSPKIPin string  `json:"egress_certificate_spki_pin,omitempty"`
+	CellID                   string  `json:"cell_id"`
+	Options                  Options `json:"options"`
+	SuppliedRoutes           []Route `json:"supplied_routes"`
+	SuppliedOnly             bool    `json:"supplied_only"`
+	AuthRecording            string  `json:"auth_recording,omitempty"`
+	AuthSelector             string  `json:"auth_success_selector,omitempty"`
 }
 
 type Route struct {
@@ -200,8 +202,13 @@ func Crawl(parent context.Context, input Input) (Document, error) {
 		return Document{}, err
 	}
 	base, err := url.Parse(input.TargetURL)
-	if err != nil || base.Scheme != "http" || base.Host == "" {
-		return Document{}, errors.New("isolated discovery target must be an internal HTTP URL")
+	if err != nil || (base.Scheme != "http" && base.Scheme != "https") || base.Host == "" {
+		return Document{}, errors.New("isolated discovery target must be an internal HTTP or HTTPS URL")
+	}
+	if base.Scheme == "https" {
+		if err := tlsboundary.ValidateSPKIPin(input.EgressCertificateSPKIPin); err != nil {
+			return Document{}, err
+		}
 	}
 	outputOrigin, err := url.Parse(input.OutputOrigin)
 	if err != nil || outputOrigin.Host == "" {
@@ -256,6 +263,9 @@ func Crawl(parent context.Context, input Input) (Document, error) {
 		return Document{}, errors.New("Chromium executable not installed")
 	}
 	options := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.ExecPath(chrome), chromedp.Flag("headless", false), chromedp.Flag("disable-gpu", true), chromedp.Flag("disable-quic", true), chromedp.Flag("disable-background-networking", true), chromedp.Flag("disable-component-update", true), chromedp.Flag("disable-sync", true), chromedp.Flag("no-first-run", true), chromedp.Flag("no-default-browser-check", true), chromedp.Flag("no-sandbox", true), chromedp.Flag("disable-dev-shm-usage", true), chromedp.ProxyServer(input.ProxyURL))
+	if base.Scheme == "https" {
+		options = append(options, chromedp.Flag("ignore-certificate-errors-spki-list", input.EgressCertificateSPKIPin))
+	}
 	allocator, cancelAllocator := chromedp.NewExecAllocator(ctx, options...)
 	defer cancelAllocator()
 	browser, cancelBrowser := chromedp.NewContext(allocator)

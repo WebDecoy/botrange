@@ -10,9 +10,10 @@ import (
 )
 
 var (
-	ErrBudgetExceeded     = errors.New("egress budget exceeded")
-	ErrKilled             = errors.New("operator kill switch active")
-	ErrUnsupportedFraming = errors.New("unsupported request framing")
+	ErrBudgetExceeded         = errors.New("egress budget exceeded")
+	ErrKilled                 = errors.New("operator kill switch active")
+	ErrUnsupportedFraming     = errors.New("unsupported request framing")
+	ErrTLSBoundaryUnavailable = errors.New("HTTPS inspection boundary unavailable")
 )
 
 type usage struct {

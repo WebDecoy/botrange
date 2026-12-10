@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
 	"io"
@@ -21,6 +22,7 @@ import (
 	"github.com/webdecoy/botrange/internal/egress"
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/reference"
+	"github.com/webdecoy/botrange/internal/tlsboundary"
 	"github.com/webdecoy/botrange/internal/trafficadapter"
 	"github.com/webdecoy/botrange/internal/webbotauth"
 )
@@ -100,6 +102,57 @@ func TestBlindHTTPRunnerDoesNotExposeGroundTruthOnTargetWire(t *testing.T) {
 		if strings.Contains(strings.ToLower(wire), strings.ToLower(forbidden)) {
 			t.Fatalf("blind ground-truth label %q reached target wire:\n%s", forbidden, wire)
 		}
+	}
+}
+
+func TestHTTPSWorkerTrustsOnlyEphemeralBoundaryAndDoesNotLeakBlindLabels(t *testing.T) {
+	var targetProtocol string
+	var targetHeaders http.Header
+	target := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		targetProtocol = r.Proto
+		targetHeaders = r.Header.Clone()
+		_, _ = w.Write([]byte("secure"))
+	}))
+	target.EnableHTTP2 = true
+	target.StartTLS()
+	defer target.Close()
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	tlsFiles, err := tlsboundary.Generate(dir, target.URL, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	targetRoots := x509.NewCertPool()
+	targetRoots.AddCert(target.Certificate())
+	budget := model.Budget{Requests: 2, Bytes: 4096, Mutations: 1, Concurrency: 1, RatePerSec: 2, TimeoutSec: 10}
+	cell := model.Cell{ID: "blind-https-cell", Runtime: "R0", Controller: "script", Identity: "undeclared", ExpectedTrafficClass: "automation", LabelMode: "blind", Budget: budget}
+	gateway, err := egress.New(model.TargetConfig{Mode: model.TargetLocal, BaseURL: target.URL}, budget, []model.Cell{cell}, model.HealthGuard{MaxServerErrors: 3, MaxRateLimits: 3, MaxLatencyMs: 1000}, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), egress.WithTLSBoundaryFiles(tlsFiles.CACertificatePath, tlsFiles.CAPrivateKeyPath, tlsFiles.ServerPrivateKeyPath), egress.WithTargetTLSRoots(targetRoots))
+	if err != nil {
+		t.Fatal(err)
+	}
+	proxy := httptest.NewServer(gateway)
+	defer proxy.Close()
+	executor, err := newHTTPExecutor(Input{Cell: cell, TargetURL: target.URL, ProxyURL: proxy.URL, EgressCACertFile: tlsFiles.CACertificatePath, EgressCertificateSPKIPin: tlsFiles.ServerSPKIPin})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer executor.Close()
+	observation := executor.Do(context.Background(), requestSpec{Method: http.MethodGet, Path: "/fixture"})
+	if observation.Error != "" || observation.ResponseStatus != http.StatusOK {
+		t.Fatalf("observation error=%q status=%d", observation.Error, observation.ResponseStatus)
+	}
+	if targetProtocol != "HTTP/2.0" {
+		t.Fatalf("target protocol=%q", targetProtocol)
+	}
+	for key, values := range targetHeaders {
+		if strings.EqualFold(key, "Proxy-Authorization") || strings.HasPrefix(strings.ToLower(key), "x-botrange-") || strings.Contains(strings.ToLower(strings.Join(values, ",")), "blind-https-cell") {
+			t.Fatalf("blind control label leaked over HTTPS: %s=%q", key, values)
+		}
+	}
+	if !strings.Contains(observation.ResponseHeaders.Get("X-BotRange-Egress-Provenance"), "worker_tls_terminated_by=egress-boundary") {
+		t.Fatalf("missing HTTPS boundary provenance: %+v", observation.ResponseHeaders)
 	}
 }
 

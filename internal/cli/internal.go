@@ -253,7 +253,7 @@ func newInternalGateway() *cobra.Command {
 		if input.Config.Egress != nil {
 			upstream = input.Config.Egress.UpstreamProxy
 		}
-		gateway, err := egress.New(input.Target, input.Config.Budgets, input.Manifest.Cells, input.Config.Health, upstream, log)
+		gateway, err := egress.New(input.Target, input.Config.Budgets, input.Manifest.Cells, input.Config.Health, upstream, log, egress.WithTLSBoundaryFiles(input.TLSCACertificateFile, input.TLSCAPrivateKeyFile, input.TLSServerPrivateKeyFile))
 		if err != nil {
 			return err
 		}

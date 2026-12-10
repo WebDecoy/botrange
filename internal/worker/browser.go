@@ -21,6 +21,7 @@ import (
 	"github.com/chromedp/chromedp"
 	"github.com/webdecoy/botrange/internal/authflow"
 	"github.com/webdecoy/botrange/internal/model"
+	"github.com/webdecoy/botrange/internal/tlsboundary"
 	"github.com/webdecoy/botrange/internal/webbotauth"
 )
 
@@ -70,6 +71,11 @@ func newBrowserExecutor(parent context.Context, input Input) (*browserExecutor, 
 	if err != nil {
 		return nil, err
 	}
+	if base.Scheme == "https" {
+		if err := tlsboundary.ValidateSPKIPin(input.EgressCertificateSPKIPin); err != nil {
+			return nil, err
+		}
+	}
 	var xvfb *exec.Cmd
 	if os.Getenv("DISPLAY") == "" {
 		if binary, err := exec.LookPath("Xvfb"); err == nil {
@@ -90,6 +96,9 @@ func newBrowserExecutor(parent context.Context, input Input) (*browserExecutor, 
 		windowSize = "390,844"
 	}
 	options := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.ExecPath(chrome), chromedp.Flag("headless", false), chromedp.Flag("disable-gpu", true), chromedp.Flag("disable-quic", true), chromedp.Flag("disable-background-networking", true), chromedp.Flag("disable-component-update", true), chromedp.Flag("disable-sync", true), chromedp.Flag("metrics-recording-only", true), chromedp.Flag("no-first-run", true), chromedp.Flag("no-default-browser-check", true), chromedp.Flag("no-sandbox", true), chromedp.ProxyServer(input.ProxyURL), chromedp.UserAgent(ua))
+	if base.Scheme == "https" {
+		options = append(options, chromedp.Flag("ignore-certificate-errors-spki-list", input.EgressCertificateSPKIPin))
+	}
 	options = append(options, chromedp.Flag("window-size", windowSize), chromedp.Flag("disable-dev-shm-usage", true))
 	allocator, cancelAllocator := chromedp.NewExecAllocator(parent, options...)
 	ctx, cancelContext := chromedp.NewContext(allocator)
@@ -231,7 +240,7 @@ func establishAuthenticatedSession(browser context.Context, input Input) error {
 	if err != nil {
 		return fmt.Errorf("validate authenticated session recording: %w", err)
 	}
-	authInput := authflow.Input{PublicOrigin: input.Config.Target.BaseURL, InternalOrigin: input.TargetURL, ProxyURL: input.ProxyURL, CellID: input.Cell.ID, SuccessSelector: session.SuccessSelector, Timeout: input.Cell.Budget.TimeoutSec, InteractiveMFA: session.InteractiveMFA}
+	authInput := authflow.Input{PublicOrigin: input.Config.Target.BaseURL, InternalOrigin: input.TargetURL, ProxyURL: input.ProxyURL, EgressCertificateSPKIPin: input.EgressCertificateSPKIPin, CellID: input.Cell.ID, SuccessSelector: session.SuccessSelector, Timeout: input.Cell.Budget.TimeoutSec, InteractiveMFA: session.InteractiveMFA}
 	var result authflow.Result
 	if session.InteractiveMFA {
 		result, err = authflow.ReplayInBrowserWithMFA(browser, recording, authInput, os.Stdin, os.Stderr)

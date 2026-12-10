@@ -2,18 +2,23 @@ package egress
 
 import (
 	"bufio"
+	"crypto/tls"
+	"crypto/x509"
 	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/webdecoy/botrange/internal/model"
+	"github.com/webdecoy/botrange/internal/tlsboundary"
 )
 
 func TestGatewayForwardsScopedTrafficAndDeniesRedirectEscape(t *testing.T) {
@@ -151,48 +156,336 @@ func TestGatewayChainsHTTPOnlyAfterScopeAndBudgetAndPinsDestination(t *testing.T
 	}
 }
 
-func TestGatewayChainsCONNECTToPinnedDestination(t *testing.T) {
-	target, err := net.Listen("tcp", "127.0.0.1:0")
+func TestGatewayCONNECTFailsClosedWithoutTLSBoundary(t *testing.T) {
+	budget := model.Budget{Requests: 2, Bytes: 4096, Mutations: 1, Concurrency: 1, RatePerSec: 2, TimeoutSec: 10}
+	cell := model.Cell{ID: "cell", LabelMode: "blind", Budget: budget}
+	gateway, err := New(model.TargetConfig{Mode: model.TargetLocal, BaseURL: "https://127.0.0.1:443"}, budget, []model.Cell{cell}, model.HealthGuard{}, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
+	proxy := httptest.NewServer(gateway)
+	defer proxy.Close()
+	connection, err := net.Dial("tcp", strings.TrimPrefix(proxy.URL, "http://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer connection.Close()
+	_ = connection.SetDeadline(time.Now().Add(5 * time.Second))
+	_, _ = io.WriteString(connection, "CONNECT 127.0.0.1:443 HTTP/1.1\r\nHost: 127.0.0.1:443\r\nProxy-Authorization: BotRange cell\r\n\r\n")
+	response, err := http.ReadResponse(bufio.NewReader(connection), &http.Request{Method: http.MethodConnect})
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusForbidden || response.Header.Get("X-BotRange-Egress-Denial") != "https-inspection-unavailable" {
+		t.Fatalf("CONNECT status=%d denial=%q", response.StatusCode, response.Header.Get("X-BotRange-Egress-Denial"))
+	}
+	requests, bytesUsed, mutations, active, _ := gateway.tracker.Snapshot("cell")
+	if requests != 0 || bytesUsed != 0 || mutations != 0 || active != 0 {
+		t.Fatalf("rejected CONNECT consumed budget: requests=%d bytes=%d mutations=%d active=%d", requests, bytesUsed, mutations, active)
+	}
+}
+
+func TestGatewayHTTPSBoundaryEnforcesPerRequestBudgetsAndStripsBlindLabels(t *testing.T) {
+	var calls atomic.Int32
+	var mu sync.Mutex
+	var leaked []string
+	var protocols []string
+	target := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		mu.Lock()
+		protocols = append(protocols, r.Proto)
+		for key, values := range r.Header {
+			if strings.EqualFold(key, "Proxy-Authorization") || strings.HasPrefix(strings.ToLower(key), "x-botrange-") {
+				leaked = append(leaked, key+"="+strings.Join(values, ","))
+			}
+		}
+		mu.Unlock()
+		_, _ = w.Write([]byte("ok"))
+	}))
+	target.EnableHTTP2 = true
+	target.StartTLS()
 	defer target.Close()
-	targetDone := make(chan error, 1)
+	budget := model.Budget{Requests: 4, Bytes: 10000, Mutations: 1, Concurrency: 2, RatePerSec: 4, TimeoutSec: 10}
+	cell := model.Cell{ID: "blind-cell", LabelMode: "blind", Budget: budget}
+	gateway, proxy, client := newHTTPSBoundaryFixture(t, target, budget, cell, model.HealthGuard{MaxServerErrors: 3, MaxRateLimits: 3, MaxLatencyMs: 1000})
+	defer proxy.Close()
+	request := func(method string) *http.Response {
+		r, err := http.NewRequest(method, target.URL+"/fixture", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Header.Set("Proxy-Authorization", "BotRange "+cell.ID)
+		r.Header.Set("X-BotRange-Cell", cell.ID)
+		r.Header.Set("X-BotRange-Declared-Run", "must-not-leak-for-blind-cell")
+		response, err := client.Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return response
+	}
+	get := request(http.MethodGet)
+	get.Body.Close()
+	if get.StatusCode != http.StatusOK || get.ProtoMajor != 2 {
+		t.Fatalf("GET status=%d worker_protocol=%s", get.StatusCode, get.Proto)
+	}
+	if provenance := get.Header.Get("X-BotRange-Egress-Provenance"); !strings.Contains(provenance, "worker_tls_terminated_by=egress-boundary") || !strings.Contains(provenance, "target_connection_origin=egress-boundary") || !strings.Contains(provenance, "worker_transport_fingerprint=unavailable") {
+		t.Fatalf("HTTPS provenance=%q", provenance)
+	}
+	firstMutation := request(http.MethodPost)
+	firstMutation.Body.Close()
+	if firstMutation.StatusCode != http.StatusOK {
+		t.Fatalf("first mutation status=%d", firstMutation.StatusCode)
+	}
+	secondMutation := request(http.MethodPost)
+	secondMutation.Body.Close()
+	if secondMutation.StatusCode != http.StatusForbidden || secondMutation.Header.Get("X-BotRange-Egress-Denial") != "budget" {
+		t.Fatalf("second mutation status=%d denial=%q", secondMutation.StatusCode, secondMutation.Header.Get("X-BotRange-Egress-Denial"))
+	}
+	if calls.Load() != 2 {
+		t.Fatalf("target calls=%d", calls.Load())
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(leaked) != 0 {
+		t.Fatalf("blind labels leaked over HTTPS: %v", leaked)
+	}
+	for _, protocol := range protocols {
+		if protocol != "HTTP/2.0" {
+			t.Fatalf("target protocol=%q", protocol)
+		}
+	}
+	requests, _, mutations, active, _ := gateway.tracker.Snapshot(cell.ID)
+	if requests != 2 || mutations != 1 || active != 0 {
+		t.Fatalf("per-request accounting requests=%d mutations=%d active=%d", requests, mutations, active)
+	}
+}
+
+func TestGatewayHTTPSBoundaryAllowsObserveGETAndForbidsPOST(t *testing.T) {
+	var calls atomic.Int32
+	target := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	target.EnableHTTP2 = true
+	target.StartTLS()
+	defer target.Close()
+	budget := model.Budget{Requests: 2, Bytes: 4096, Mutations: 0, Concurrency: 1, RatePerSec: 2, TimeoutSec: 10}
+	cell := model.Cell{ID: "observe-cell", LabelMode: "blind", Budget: budget}
+	_, proxy, client := newHTTPSBoundaryFixture(t, target, budget, cell, model.HealthGuard{})
+	defer proxy.Close()
+	for _, test := range []struct {
+		method string
+		status int
+	}{
+		{method: http.MethodGet, status: http.StatusNoContent},
+		{method: http.MethodPost, status: http.StatusForbidden},
+	} {
+		request, _ := http.NewRequest(test.method, target.URL+"/observe", nil)
+		request.Header.Set("Proxy-Authorization", "BotRange "+cell.ID)
+		response, err := client.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		response.Body.Close()
+		if response.StatusCode != test.status {
+			t.Fatalf("%s status=%d want=%d", test.method, response.StatusCode, test.status)
+		}
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("forbidden POST reached target: calls=%d", calls.Load())
+	}
+}
+
+func TestGatewayHTTPSBoundaryHealthGuardStopsAfter429Or5xx(t *testing.T) {
+	for _, fixtureStatus := range []int{http.StatusTooManyRequests, http.StatusInternalServerError} {
+		t.Run(http.StatusText(fixtureStatus), func(t *testing.T) {
+			var calls atomic.Int32
+			target := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				calls.Add(1)
+				w.WriteHeader(fixtureStatus)
+			}))
+			target.EnableHTTP2 = true
+			target.StartTLS()
+			defer target.Close()
+			budget := model.Budget{Requests: 3, Bytes: 10000, Mutations: 1, Concurrency: 2, RatePerSec: 3, TimeoutSec: 10}
+			cell := model.Cell{ID: "cell", LabelMode: "blind", Budget: budget}
+			health := model.HealthGuard{MaxRateLimits: 1, MaxServerErrors: 1}
+			_, proxy, client := newHTTPSBoundaryFixture(t, target, budget, cell, health)
+			defer proxy.Close()
+			for index, want := range []int{fixtureStatus, http.StatusForbidden} {
+				request, _ := http.NewRequest(http.MethodGet, target.URL+"/health-guard", nil)
+				request.Header.Set("Proxy-Authorization", "BotRange "+cell.ID)
+				response, err := client.Do(request)
+				if err != nil {
+					t.Fatal(err)
+				}
+				response.Body.Close()
+				if response.StatusCode != want {
+					t.Fatalf("request %d status=%d want=%d", index+1, response.StatusCode, want)
+				}
+			}
+			if calls.Load() != 1 {
+				t.Fatalf("health guard allowed %d target calls", calls.Load())
+			}
+		})
+	}
+}
+
+func TestGatewayHTTPSBoundaryBindsBrowserIdentityOnFirstDecryptedRequest(t *testing.T) {
+	target := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	target.EnableHTTP2 = true
+	target.StartTLS()
+	defer target.Close()
+	budget := model.Budget{Requests: 2, Bytes: 4096, Mutations: 1, Concurrency: 1, RatePerSec: 2, TimeoutSec: 10}
+	cell := model.Cell{ID: "browser-cell", LabelMode: "blind", Budget: budget}
+	_, proxy, client := newHTTPSBoundaryFixture(t, target, budget, cell, model.HealthGuard{})
+	defer proxy.Close()
+	transport := client.Transport.(*http.Transport)
+	transport.ProxyConnectHeader = nil
+	request, _ := http.NewRequest(http.MethodGet, target.URL+"/browser", nil)
+	request.Header.Set("X-BotRange-Cell", cell.ID)
+	response, err := client.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusNoContent || response.ProtoMajor != 2 {
+		t.Fatalf("status=%d protocol=%s", response.StatusCode, response.Proto)
+	}
+}
+
+func TestGatewayHTTPSBoundaryRejectsRedirectOutsideVerifiedAuthority(t *testing.T) {
+	var escapeCalls atomic.Int32
+	escape := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		escapeCalls.Add(1)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	escape.EnableHTTP2 = true
+	escape.StartTLS()
+	defer escape.Close()
+	target := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, escape.URL+"/escaped", http.StatusFound)
+	}))
+	target.EnableHTTP2 = true
+	target.StartTLS()
+	defer target.Close()
+	budget := model.Budget{Requests: 3, Bytes: 4096, Mutations: 1, Concurrency: 1, RatePerSec: 3, TimeoutSec: 10}
+	cell := model.Cell{ID: "cell", LabelMode: "blind", Budget: budget}
+	_, proxy, client := newHTTPSBoundaryFixture(t, target, budget, cell, model.HealthGuard{})
+	defer proxy.Close()
+	client.CheckRedirect = nil
+	request, _ := http.NewRequest(http.MethodGet, target.URL+"/redirect", nil)
+	request.Header.Set("Proxy-Authorization", "BotRange "+cell.ID)
+	response, err := client.Do(request)
+	if response != nil {
+		response.Body.Close()
+	}
+	if err == nil {
+		t.Fatalf("out-of-scope HTTPS redirect unexpectedly returned status %d", response.StatusCode)
+	}
+	if escapeCalls.Load() != 0 {
+		t.Fatalf("out-of-scope redirect reached escape fixture %d times", escapeCalls.Load())
+	}
+}
+
+func TestGatewayHTTPSBoundaryEnforcesCellConcurrencyAcrossHTTP2Streams(t *testing.T) {
+	started := make(chan struct{}, 1)
+	release := make(chan struct{})
+	var calls atomic.Int32
+	target := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if calls.Add(1) == 1 {
+			started <- struct{}{}
+			<-release
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	target.EnableHTTP2 = true
+	target.StartTLS()
+	defer target.Close()
+	aggregate := model.Budget{Requests: 4, Bytes: 4096, Mutations: 1, Concurrency: 2, RatePerSec: 4, TimeoutSec: 10}
+	cellBudget := aggregate
+	cellBudget.Concurrency = 1
+	cell := model.Cell{ID: "cell", LabelMode: "blind", Budget: cellBudget}
+	_, proxy, client := newHTTPSBoundaryFixture(t, target, aggregate, cell, model.HealthGuard{})
+	defer proxy.Close()
+	firstDone := make(chan *http.Response, 1)
+	firstErr := make(chan error, 1)
 	go func() {
-		connection, acceptErr := target.Accept()
-		if acceptErr != nil {
-			targetDone <- acceptErr
+		request, _ := http.NewRequest(http.MethodGet, target.URL+"/first", nil)
+		request.Header.Set("Proxy-Authorization", "BotRange "+cell.ID)
+		response, err := client.Do(request)
+		if err != nil {
+			firstErr <- err
 			return
 		}
-		defer connection.Close()
-		payload := make([]byte, 4)
-		if _, readErr := io.ReadFull(connection, payload); readErr != nil {
-			targetDone <- readErr
-			return
-		}
-		_, writeErr := connection.Write(payload)
-		targetDone <- writeErr
+		firstDone <- response
 	}()
-	proxyTarget := make(chan string, 1)
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("first HTTP/2 stream did not reach target")
+	}
+	secondRequest, _ := http.NewRequest(http.MethodGet, target.URL+"/second", nil)
+	secondRequest.Header.Set("Proxy-Authorization", "BotRange "+cell.ID)
+	second, err := client.Do(secondRequest)
+	if err != nil {
+		close(release)
+		t.Fatal(err)
+	}
+	second.Body.Close()
+	if second.StatusCode != http.StatusForbidden || second.Header.Get("X-BotRange-Egress-Denial") != "budget" || second.ProtoMajor != 2 {
+		close(release)
+		t.Fatalf("second status=%d denial=%q protocol=%s", second.StatusCode, second.Header.Get("X-BotRange-Egress-Denial"), second.Proto)
+	}
+	close(release)
+	select {
+	case err := <-firstErr:
+		t.Fatal(err)
+	case first := <-firstDone:
+		first.Body.Close()
+		if first.StatusCode != http.StatusNoContent {
+			t.Fatalf("first status=%d", first.StatusCode)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("first HTTP/2 stream did not complete")
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("concurrency overflow reached target: calls=%d", calls.Load())
+	}
+}
+
+func TestGatewayHTTPSBoundaryChainsApprovedProxyAfterEnforcement(t *testing.T) {
+	var targetCalls atomic.Int32
+	target := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		targetCalls.Add(1)
+		if r.Header.Get("Proxy-Authorization") != "" || r.Header.Get("X-BotRange-Cell") != "" {
+			t.Error("control identity reached TLS target")
+		}
+		_, _ = w.Write([]byte("proxied-tls"))
+	}))
+	target.StartTLS()
+	defer target.Close()
+	var proxyCalls atomic.Int32
 	upstreamProxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		proxyCalls.Add(1)
 		if r.Method != http.MethodConnect {
 			http.Error(w, "CONNECT required", http.StatusMethodNotAllowed)
 			return
 		}
-		proxyTarget <- r.Host
-		destination, dialErr := net.Dial("tcp", r.Host)
-		if dialErr != nil {
-			http.Error(w, "dial failed", http.StatusBadGateway)
+		if r.Header.Get("Proxy-Authorization") != "" || r.Header.Get("X-BotRange-Cell") != "" {
+			t.Error("control identity reached approved upstream proxy")
+		}
+		destination, err := net.Dial("tcp", r.Host)
+		if err != nil {
+			http.Error(w, "fixture proxy dial failed", http.StatusBadGateway)
 			return
 		}
 		defer destination.Close()
-		hijacker, ok := w.(http.Hijacker)
-		if !ok {
-			http.Error(w, "hijack unavailable", http.StatusInternalServerError)
-			return
-		}
-		client, buffer, hijackErr := hijacker.Hijack()
-		if hijackErr != nil {
+		client, buffer, err := w.(http.Hijacker).Hijack()
+		if err != nil {
 			return
 		}
 		defer client.Close()
@@ -202,178 +495,62 @@ func TestGatewayChainsCONNECTToPinnedDestination(t *testing.T) {
 		_, _ = io.Copy(client, destination)
 	}))
 	defer upstreamProxy.Close()
-	targetURL := "https://localhost:" + strings.Split(target.Addr().String(), ":")[1]
-	budget := model.Budget{Requests: 1, Bytes: 8, Mutations: 1, Concurrency: 1, RatePerSec: 1, TimeoutSec: 10}
-	cell := model.Cell{ID: "cell", Budget: budget}
-	gateway, err := New(model.TargetConfig{Mode: model.TargetLocal, BaseURL: targetURL}, budget, []model.Cell{cell}, model.HealthGuard{MaxServerErrors: 3, MaxRateLimits: 3, MaxLatencyMs: 1000}, &model.UpstreamProxyConfig{URL: upstreamProxy.URL, Approved: true}, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	proxy := httptest.NewServer(gateway)
+	budget := model.Budget{Requests: 2, Bytes: 4096, Mutations: 1, Concurrency: 1, RatePerSec: 2, TimeoutSec: 10}
+	cell := model.Cell{ID: "cell", LabelMode: "blind", Budget: budget}
+	upstream := &model.UpstreamProxyConfig{URL: upstreamProxy.URL, Approved: true}
+	_, proxy, client := newHTTPSBoundaryFixtureWithUpstream(t, target, budget, cell, model.HealthGuard{}, upstream)
 	defer proxy.Close()
-	connection, err := net.Dial("tcp", strings.TrimPrefix(proxy.URL, "http://"))
+	request, _ := http.NewRequest(http.MethodGet, target.URL+"/fixture", nil)
+	request.Header.Set("Proxy-Authorization", "BotRange "+cell.ID)
+	response, err := client.Do(request)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer connection.Close()
-	_ = connection.SetDeadline(time.Now().Add(5 * time.Second))
-	if _, err := io.WriteString(connection, "CONNECT "+strings.TrimPrefix(targetURL, "https://")+" HTTP/1.1\r\nHost: "+strings.TrimPrefix(targetURL, "https://")+"\r\nProxy-Authorization: BotRange cell\r\n\r\n"); err != nil {
-		t.Fatal(err)
+	body, _ := io.ReadAll(response.Body)
+	response.Body.Close()
+	if response.StatusCode != http.StatusOK || string(body) != "proxied-tls" {
+		t.Fatalf("status=%d body=%q", response.StatusCode, body)
 	}
-	reader := bufio.NewReader(connection)
-	response, err := http.ReadResponse(reader, &http.Request{Method: http.MethodConnect})
-	if err != nil {
-		t.Fatal(err)
+	provenance := response.Header.Get("X-BotRange-Egress-Provenance")
+	if !strings.Contains(provenance, "worker_tls_terminated_by=egress-boundary") || !strings.Contains(provenance, "upstream_proxy=true") {
+		t.Fatalf("provenance=%q", provenance)
 	}
-	if response.StatusCode != http.StatusOK {
-		t.Fatalf("CONNECT status=%d", response.StatusCode)
-	}
-	if _, err := connection.Write([]byte("ping")); err != nil {
-		t.Fatal(err)
-	}
-	echo := make([]byte, 4)
-	if _, err := io.ReadFull(reader, echo); err != nil {
-		t.Fatal(err)
-	}
-	if string(echo) != "ping" {
-		t.Fatalf("echo=%q", echo)
-	}
-	if err := <-targetDone; err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case value := <-proxyTarget:
-		if strings.Contains(value, "localhost") || net.ParseIP(strings.Split(value, ":")[0]) == nil {
-			t.Fatalf("upstream CONNECT was not pinned: %q", value)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("upstream proxy did not receive CONNECT")
+	if proxyCalls.Load() != 1 || targetCalls.Load() != 1 {
+		t.Fatalf("proxy_calls=%d target_calls=%d", proxyCalls.Load(), targetCalls.Load())
 	}
 }
 
-func TestGatewayCONNECTAccountsBothDirections(t *testing.T) {
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer listener.Close()
-	serverDone := make(chan error, 1)
-	go func() {
-		connection, acceptErr := listener.Accept()
-		if acceptErr != nil {
-			serverDone <- acceptErr
-			return
-		}
-		defer connection.Close()
-		_ = connection.SetDeadline(time.Now().Add(5 * time.Second))
-		payload := make([]byte, 4)
-		if _, readErr := io.ReadFull(connection, payload); readErr != nil {
-			serverDone <- readErr
-			return
-		}
-		_, writeErr := connection.Write(payload)
-		serverDone <- writeErr
-	}()
-	budget := model.Budget{Requests: 1, Bytes: 8, Mutations: 1, Concurrency: 1, RatePerSec: 1, TimeoutSec: 10}
-	cell := model.Cell{ID: "cell", Budget: budget}
-	targetURL := "https://" + listener.Addr().String()
-	gateway, err := New(model.TargetConfig{Mode: model.TargetLocal, BaseURL: targetURL}, budget, []model.Cell{cell}, model.HealthGuard{MaxServerErrors: 3, MaxRateLimits: 3, MaxLatencyMs: 1000}, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	proxy := httptest.NewServer(gateway)
-	defer proxy.Close()
-	connection, err := net.Dial("tcp", strings.TrimPrefix(proxy.URL, "http://"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer connection.Close()
-	_ = connection.SetDeadline(time.Now().Add(5 * time.Second))
-	if _, err := io.WriteString(connection, "CONNECT "+listener.Addr().String()+" HTTP/1.1\r\nHost: "+listener.Addr().String()+"\r\nProxy-Authorization: BotRange cell\r\n\r\n"); err != nil {
-		t.Fatal(err)
-	}
-	reader := bufio.NewReader(connection)
-	response, err := http.ReadResponse(reader, &http.Request{Method: http.MethodConnect})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if response.StatusCode != http.StatusOK {
-		t.Fatalf("CONNECT status=%d", response.StatusCode)
-	}
-	if _, err := connection.Write([]byte("ping")); err != nil {
-		t.Fatal(err)
-	}
-	echo := make([]byte, 4)
-	if _, err := io.ReadFull(reader, echo); err != nil {
-		t.Fatal(err)
-	}
-	if string(echo) != "ping" {
-		t.Fatalf("echo=%q", echo)
-	}
-	if err := <-serverDone; err != nil {
-		t.Fatal(err)
-	}
-	requests, bytesUsed, _, _, ok := gateway.tracker.Snapshot("cell")
-	if !ok || requests != 1 || bytesUsed != 8 {
-		t.Fatalf("requests=%d bytes=%d ok=%v", requests, bytesUsed, ok)
-	}
+func newHTTPSBoundaryFixture(t *testing.T, target *httptest.Server, budget model.Budget, cell model.Cell, health model.HealthGuard) (*Gateway, *httptest.Server, *http.Client) {
+	return newHTTPSBoundaryFixtureWithUpstream(t, target, budget, cell, health, nil)
 }
 
-func TestGatewayCONNECTStopsChunkBeforeByteCapIsExceeded(t *testing.T) {
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
+func newHTTPSBoundaryFixtureWithUpstream(t *testing.T, target *httptest.Server, budget model.Budget, cell model.Cell, health model.HealthGuard, upstream *model.UpstreamProxyConfig) (*Gateway, *httptest.Server, *http.Client) {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	files, err := tlsboundary.Generate(dir, target.URL, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer listener.Close()
-	received := make(chan int, 1)
-	go func() {
-		connection, acceptErr := listener.Accept()
-		if acceptErr != nil {
-			received <- -1
-			return
-		}
-		defer connection.Close()
-		_ = connection.SetReadDeadline(time.Now().Add(5 * time.Second))
-		buffer := make([]byte, 32)
-		count, _ := connection.Read(buffer)
-		received <- count
-	}()
-	budget := model.Budget{Requests: 1, Bytes: 4, Mutations: 1, Concurrency: 1, RatePerSec: 1, TimeoutSec: 10}
-	cell := model.Cell{ID: "cell", Budget: budget}
-	targetURL := "https://" + listener.Addr().String()
-	gateway, err := New(model.TargetConfig{Mode: model.TargetLocal, BaseURL: targetURL}, budget, []model.Cell{cell}, model.HealthGuard{MaxServerErrors: 3, MaxRateLimits: 3, MaxLatencyMs: 1000}, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	targetRoots := x509.NewCertPool()
+	targetRoots.AddCert(target.Certificate())
+	gateway, err := New(model.TargetConfig{Mode: model.TargetLocal, BaseURL: target.URL}, budget, []model.Cell{cell}, health, upstream, slog.New(slog.NewTextHandler(io.Discard, nil)), WithTLSBoundaryFiles(files.CACertificatePath, files.CAPrivateKeyPath, files.ServerPrivateKeyPath), WithTargetTLSRoots(targetRoots))
 	if err != nil {
 		t.Fatal(err)
 	}
 	proxy := httptest.NewServer(gateway)
-	defer proxy.Close()
-	connection, err := net.Dial("tcp", strings.TrimPrefix(proxy.URL, "http://"))
-	if err != nil {
-		t.Fatal(err)
+	proxyURL, _ := url.Parse(proxy.URL)
+	workerRoots := x509.NewCertPool()
+	caPEM, err := os.ReadFile(files.CACertificatePath)
+	if err != nil || !workerRoots.AppendCertsFromPEM(caPEM) {
+		t.Fatal("load worker boundary CA")
 	}
-	_ = connection.SetDeadline(time.Now().Add(5 * time.Second))
-	if _, err := io.WriteString(connection, "CONNECT "+listener.Addr().String()+" HTTP/1.1\r\nHost: "+listener.Addr().String()+"\r\nProxy-Authorization: BotRange cell\r\n\r\n"); err != nil {
-		t.Fatal(err)
-	}
-	reader := bufio.NewReader(connection)
-	response, err := http.ReadResponse(reader, &http.Request{Method: http.MethodConnect})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if response.StatusCode != http.StatusOK {
-		t.Fatalf("CONNECT status=%d", response.StatusCode)
-	}
-	if _, err := connection.Write([]byte("excess")); err != nil {
-		t.Fatal(err)
-	}
-	_ = connection.Close()
-	if count := <-received; count != 0 {
-		t.Fatalf("over-budget tunnel forwarded %d bytes", count)
-	}
-	_, bytesUsed, _, _, _ := gateway.tracker.Snapshot("cell")
-	if bytesUsed != 0 {
-		t.Fatalf("rejected over-budget chunk charged %d bytes", bytesUsed)
-	}
+	transport := &http.Transport{Proxy: http.ProxyURL(proxyURL), ForceAttemptHTTP2: true, TLSClientConfig: &tls.Config{RootCAs: workerRoots, MinVersion: tls.VersionTLS12}, ProxyConnectHeader: http.Header{"Proxy-Authorization": {"BotRange " + cell.ID}}}
+	client := &http.Client{Transport: transport, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
+	t.Cleanup(transport.CloseIdleConnections)
+	return gateway, proxy, client
 }
 
 func TestGatewayRejectsIndeterminateRequestBodyBeforeUpstream(t *testing.T) {

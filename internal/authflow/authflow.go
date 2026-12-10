@@ -18,6 +18,7 @@ import (
 
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
+	"github.com/webdecoy/botrange/internal/tlsboundary"
 )
 
 const Schema = "auth-replay.v1"
@@ -53,13 +54,14 @@ type Validation struct {
 }
 
 type Input struct {
-	PublicOrigin    string `json:"public_origin"`
-	InternalOrigin  string `json:"internal_origin"`
-	ProxyURL        string `json:"proxy_url"`
-	CellID          string `json:"cell_id"`
-	SuccessSelector string `json:"success_selector"`
-	Timeout         int    `json:"timeout_seconds"`
-	InteractiveMFA  bool   `json:"interactive_mfa"`
+	PublicOrigin             string `json:"public_origin"`
+	InternalOrigin           string `json:"internal_origin"`
+	ProxyURL                 string `json:"proxy_url"`
+	EgressCertificateSPKIPin string `json:"egress_certificate_spki_pin,omitempty"`
+	CellID                   string `json:"cell_id"`
+	SuccessSelector          string `json:"success_selector"`
+	Timeout                  int    `json:"timeout_seconds"`
+	InteractiveMFA           bool   `json:"interactive_mfa"`
 }
 
 type Result struct {
@@ -170,8 +172,13 @@ func Replay(parent context.Context, recording Recording, input Input) (Result, e
 		return Result{}, errors.New("interactive MFA completion was not explicitly enabled")
 	}
 	internalOrigin, err := url.Parse(input.InternalOrigin)
-	if err != nil || internalOrigin.Scheme != "http" || internalOrigin.Host == "" {
-		return Result{}, errors.New("isolated internal origin must be an absolute HTTP origin")
+	if err != nil || (internalOrigin.Scheme != "http" && internalOrigin.Scheme != "https") || internalOrigin.Host == "" {
+		return Result{}, errors.New("isolated internal origin must be an absolute HTTP or HTTPS origin")
+	}
+	if internalOrigin.Scheme == "https" {
+		if err := tlsboundary.ValidateSPKIPin(input.EgressCertificateSPKIPin); err != nil {
+			return Result{}, err
+		}
 	}
 	ctx, cancelTimeout := context.WithTimeout(parent, time.Duration(input.Timeout)*time.Second)
 	defer cancelTimeout()
@@ -187,6 +194,9 @@ func Replay(parent context.Context, recording Recording, input Input) (Result, e
 		return Result{}, errors.New("Chromium executable not installed")
 	}
 	options := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.ExecPath(chrome), chromedp.Flag("headless", false), chromedp.Flag("disable-gpu", true), chromedp.Flag("disable-quic", true), chromedp.Flag("disable-background-networking", true), chromedp.Flag("disable-component-update", true), chromedp.Flag("disable-sync", true), chromedp.Flag("no-first-run", true), chromedp.Flag("no-default-browser-check", true), chromedp.Flag("no-sandbox", true), chromedp.Flag("disable-dev-shm-usage", true), chromedp.ProxyServer(input.ProxyURL))
+	if internalOrigin.Scheme == "https" {
+		options = append(options, chromedp.Flag("ignore-certificate-errors-spki-list", input.EgressCertificateSPKIPin))
+	}
 	allocator, cancelAllocator := chromedp.NewExecAllocator(ctx, options...)
 	defer cancelAllocator()
 	browser, cancelBrowser := chromedp.NewContext(allocator)
