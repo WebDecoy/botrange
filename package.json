@@ -1,0 +1,22 @@
+{
+  "name": "botrange",
+  "version": "0.0.1",
+  "description": "Check whether an IP address belongs to a bot or crawler's published ranges.",
+  "license": "MIT",
+  "author": "WebDecoy",
+  "homepage": "https://github.com/WebDecoy/botrange#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/WebDecoy/botrange.git"
+  },
+  "bugs": {
+    "url": "https://github.com/WebDecoy/botrange/issues"
+  },
+  "keywords": ["bot", "crawler", "ip", "verification", "googlebot", "gptbot"],
+  "main": "index.js",
+  "files": ["index.js"],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}
