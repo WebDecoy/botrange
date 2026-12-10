@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://botrange.dev/schemas/egress-performance.v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "fixture", "samples", "warmup_samples", "direct_median_millis", "gateway_median_millis", "median_overhead_millis", "p95_overhead_millis", "required_maximum_millis", "pass", "capture_enabled", "detector_adapter_enabled", "target_requests", "identity_leakage_observed", "limitation"],
+  "properties": {
+    "schema": {"const": "egress-performance.v1"},
+    "fixture": {"const": "in-process-loopback-http-pass-through"},
+    "samples": {"type": "integer", "minimum": 20, "maximum": 500},
+    "warmup_samples": {"type": "integer", "minimum": 1, "maximum": 100},
+    "direct_median_millis": {"type": "number", "minimum": 0},
+    "gateway_median_millis": {"type": "number", "minimum": 0},
+    "median_overhead_millis": {"type": "number"},
+    "p95_overhead_millis": {"type": "number"},
+    "required_maximum_millis": {"const": 5},
+    "pass": {"type": "boolean"},
+    "capture_enabled": {"const": false},
+    "detector_adapter_enabled": {"const": false},
+    "target_requests": {"type": "integer", "minimum": 1},
+    "identity_leakage_observed": {"const": false},
+    "limitation": {"type": "string", "minLength": 1, "maxLength": 512}
+  }
+}

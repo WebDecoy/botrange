@@ -58,9 +58,23 @@ Status meanings: `implemented` has working code plus focused or end-to-end evide
 | FR-33 statistical validity | implemented | Minimum 3 samples, Wilson 95 percent intervals, explicit strata, separate baseline, component-specific denominators, and unavailable semantics are versioned. | Human statistical review remains outstanding and may change the scoring version. |
 | FR-34 provenance contract | implemented | Every verdict and evidence summary records observer and connection alteration. Transport evidence is explicitly unavailable when absent. | Add target-side transport evidence as a separate capability, not an inferred claim. |
 | FR-35 privacy and retention | partial | Header, query, form, and recursive JSON redaction occurs before durable writes. Target-bound rules can add headers, query keys, body fields, and selectors only for an exact configured origin. Unsupported content types are omitted. Screenshots are masked before capture, private evidence uses per-cell authenticated encryption keys, and strict run-ID directories can be pruned. Shareable, HAR, and decrypted-private scans found no synthetic raw passwords in the opt-in capture run. Injected filesystem failure returns an error and removes partial evidence files. | Organizational backup deletion remains outside this local harness and must not be claimed. Human evidence review remains outstanding. |
-| FR-36 failure taxonomy | implemented | Observed, unavailable, not applicable, skipped, adapter error, target error, invalid run, and missing remain distinct. Seven verdict goldens and one all-failure report golden validate the published schemas. None is converted to a detector miss or pass. `compatibility.v1` enumerates 23 schema profiles, two gRPC protocols, and the scoring method, and rejects unsupported versions. | Update the matrix and fixtures whenever a schema, protocol, or scoring version changes. |
+| FR-36 failure taxonomy | implemented | Observed, unavailable, not applicable, skipped, adapter error, target error, invalid run, and missing remain distinct. Seven verdict goldens and one all-failure report golden validate the published schemas. None is converted to a detector miss or pass. `compatibility.v1` enumerates 24 schema profiles, two gRPC protocols, and the scoring method, and rejects unsupported versions. | Update the matrix and fixtures whenever a schema, protocol, or scoring version changes. |
 | FR-37 environment manifest | implemented | Manifest records host OS and architecture, Go, locale, timezone, start and finish, OCI command and version, image digest, worker OS, Chromium version, concurrency, gateway IPs on worker and target networks, corpus and scenario hashes, target build and state, structured Caddy, Hono, Node.js, SQLite, Coraza, CRS, and BotD topology, detector evidence planes and applicability, config digest, and evidence hashes. Run `20261210T144712Z-363d8a043920` passed the strict manifest schema with these fields. | Maintain structured compatibility when topology or detector declarations change. |
 | FR-38 setup, cleanup, reset | implemented | Setup and cleanup traverse the gateway. State is captured after reset setup and compared after cleanup. The final full matrix had identical initial and final target digests with no dirty cell. Operator interruption cleanup was also exercised. An injected cleanup test proves a missing resource is ignored, multiple real errors are returned together, and later resources are still attempted. Live OCI conformance forces a real attached-endpoint network-removal failure, proves later cleanup continues, and completes scoped fallback cleanup. | Add more cross-cell contamination fixtures as new stateful scenarios are introduced. Independent cleanup review remains outstanding. |
+
+## Non-functional requirement mapping
+
+| Requirement group | Status | Implementation and validation evidence | Remaining work |
+| --- | --- | --- | --- |
+| Safety | partial | Compiled scope and budget ceilings, isolated workers, synthetic-only account abuse, acceptable-use policy, disclosure policy and local containment conformance are implemented. | Independent containment review, Podman validation and counsel review remain outstanding. |
+| Measurement validity | partial | Versioned component metrics, fixed denominators, Wilson intervals, repeated-trial rules, explicit failure states and separate automated and consented-human report contracts are implemented. | Independent statistical review and a real consented-human corpus remain outstanding. |
+| Evidence privacy | partial | Capture-time redaction, body limits, masked screenshots, encrypted private bundles, restrictive modes, retention and shareable exports are implemented and locally exercised. | Human evidence review and organizational backup deletion controls remain outside this harness. |
+| Reproducibility | implemented | Signed complete manifests, exact plan reconstruction, replay environment checks, deterministic seeds and pinned scenario, corpus, image and configuration digests are implemented. | External outcomes are deliberately not claimed to be identical. Independent reproduction remains outstanding. |
+| Performance | partial | The detached local quickstart completed in 1 minute 36 seconds, below the 5 minute laptop requirement. `egress-performance.v1` separately measured 101 paired direct and pass-through requests with capture and adapters disabled: direct median 0.054 ms, gateway median 0.121 ms and median overhead 0.068 ms, below the 5 ms requirement. | Repeat on supported second-host hardware. The local fixture is not a capacity or external-network benchmark. |
+| Supply chain | partial | Pinned container bases and direct dependencies, local SPDX and CycloneDX inventories and immutable adapter image requirements are implemented. | Signed public releases, SLSA release provenance, OpenSSF badge review and the complete human license audit remain outstanding. No release was triggered. |
+| Licensing | partial | Apache-2.0 project files, retained MIT scaffold attribution, DCO terms, trademark policy and third-party inventory exist. | Relicensing authority and dependency conclusions require counsel and copyright-holder confirmation. |
+| Telemetry | implemented | The binary has no telemetry or automatic reporting path. Local artifacts are not uploaded. | Any future opt-in survey or reporting command requires separate review and exact payload preview. |
+| Governance and legal | outstanding gate | Acceptable use, security, support, contribution and trademark documents state explicit limitations. | Named maintainers, security-inbox service level, counsel review, publication policy and factual-correction operations require real humans. |
 
 ## Human, counsel, and independent gates
 
@@ -1060,6 +1074,30 @@ PASS
 ```
 
 The submission contains aggregate OAT classification and mitigation metrics, Wilson intervals, automated-baseline false-positive metrics, coverage and a bounded environment summary. It contains no finding, route, target URL, request, response, secret, screenshot or reproduction field. Preparation verifies the exact manifest JWS and every evidence file named by the signed manifest. Verification reconstructs the entire submission from those source artifacts and rejects any difference. Focused tests reject changed evidence, a forged human approval, trailing or unknown data through strict decoding, and output overwrite. The commands perform no network activity and nothing was uploaded or published. Technical validity is not legal approval, publication approval or independent reproduction.
+
+Local egress performance conformance:
+
+```text
+command=bin/botrange conformance performance --samples 101
+schema=egress-performance.v1
+fixture=in-process-loopback-http-pass-through
+warmup samples=10
+paired samples=101
+direct median=0.054167 ms
+gateway median=0.121417 ms
+median overhead=0.067916 ms
+p95 overhead=0.136000 ms
+required maximum median overhead=5.000000 ms
+capture enabled=false
+detector adapter enabled=false
+target requests=222
+identity leakage observed=false
+pass=true
+strict local schema passed
+compatibility contracts=27
+```
+
+The measurement alternates request order, reuses separate direct and proxy transports, verifies gateway provenance and rejects target-visible cell identity. It measures the complete in-process HTTP pass-through boundary, including scope validation, budget reservation, proxy handling and response forwarding, while excluding evidence capture and detector-adapter time. It does not measure container networking, target processing, Internet latency, throughput or maximum capacity.
 
 ## Licensing and history checkpoint
 

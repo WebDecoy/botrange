@@ -42,6 +42,7 @@ func Current() Document {
 			schema("config", "config.v1", "unknown fields and versions fail closed"),
 			schema("detector", "detector.v1", "capabilities and evidence planes must be declared explicitly"),
 			schema("discovery", "discovery.v1", "discovery remains non-scoring and retains route provenance"),
+			schema("egress-performance", "egress-performance.v1", "results identify the bounded local fixture and keep capture and adapter costs separate"),
 			schema("encrypted-evidence", "encrypted-evidence.v1", "authentication and key-derivation metadata are required"),
 			schema("finding", "finding.v1", "replay verifies the stored manifest and evidence hash"),
 			schema("human-baseline-report", "human-baseline-report.v1", "human and automated baselines remain statistically separate"),

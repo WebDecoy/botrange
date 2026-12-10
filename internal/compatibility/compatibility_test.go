@@ -4,7 +4,7 @@ import "testing"
 
 func TestCurrentWindowIsExplicitAndFailClosed(t *testing.T) {
 	doc := Current()
-	if doc.Schema != Schema || len(doc.Contracts) != 26 || len(doc.Limitations) == 0 {
+	if doc.Schema != Schema || len(doc.Contracts) != 27 || len(doc.Limitations) == 0 {
 		t.Fatalf("incomplete compatibility document: %+v", doc)
 	}
 	if err := Check("manifest", "manifest.v1", "read"); err != nil {
@@ -12,6 +12,7 @@ func TestCurrentWindowIsExplicitAndFailClosed(t *testing.T) {
 	}
 	for _, supported := range []struct{ name, version string }{
 		{"detector", "detector.v1"},
+		{"egress-performance", "egress-performance.v1"},
 		{"cleanup-conformance", "cleanup-conformance.v1"},
 		{"human-corpus", "human-corpus.v1"},
 		{"leaderboard-submission", "leaderboard-submission.v1"},

@@ -3,19 +3,49 @@ package cli
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"time"
 
 	"github.com/spf13/cobra"
 	"github.com/webdecoy/botrange/internal/config"
+	"github.com/webdecoy/botrange/internal/egress"
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/ocirun"
 )
 
 func newConformance() *cobra.Command {
 	root := &cobra.Command{Use: "conformance", Short: "Run local safety and contract conformance checks"}
-	root.AddCommand(newConformanceContainment(), newConformanceCleanup())
+	root.AddCommand(newConformanceContainment(), newConformanceCleanup(), newConformancePerformance())
 	return root
+}
+
+func newConformancePerformance() *cobra.Command {
+	var samples int
+	cmd := &cobra.Command{
+		Use:   "performance",
+		Short: "Measure local HTTP egress pass-through overhead without capture or an adapter",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			result, err := egress.MeasureLocalPerformance(samples)
+			if err != nil {
+				return err
+			}
+			encoded, err := json.MarshalIndent(result, "", "  ")
+			if err != nil {
+				return err
+			}
+			if _, err := cmd.OutOrStdout().Write(append(encoded, '\n')); err != nil {
+				return err
+			}
+			if !result.Pass {
+				return fmt.Errorf("median egress overhead %.3f ms did not satisfy the %.3f ms requirement", result.MedianOverheadMillis, result.RequiredMaximumMillis)
+			}
+			return nil
+		},
+	}
+	cmd.Flags().IntVar(&samples, "samples", 101, "paired direct and gateway samples, from 20 through 500")
+	return cmd
 }
 
 func newConformanceCleanup() *cobra.Command {

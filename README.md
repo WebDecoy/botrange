@@ -99,11 +99,14 @@ Run the local-only containment suite while the reference target is running:
 ```sh
 bin/botrange conformance containment
 bin/botrange conformance cleanup
+bin/botrange conformance performance
 ```
 
 It uses only purpose-built local TCP, UDP, QUIC, and oversized gzip fixtures. It proves a TLS 1.3 QUIC control handshake, captures its UDP packets with a separate scoped tcpdump container, denies the same handshake from the worker network, and checks TCP and UDP denial, PID limits, memory limits, and the decoded-response cap in a real headed Chromium container. It cleans up its exact temporary containers and network. The packet capture container alone receives the narrow capabilities required by tcpdump; normal targets, gateways, and workers remain capability-dropped.
 
 The cleanup conformance probe creates two uniquely named internal networks and one resource-bounded sleeping container. Its attached endpoint forces a real OCI error when the first network is removed. The probe passes only if the ordinary cleanup routine still removes the later network and a scoped fallback removes every probe resource. It never joins the reference target network and sends no traffic.
+
+The performance conformance command uses only an in-process loopback HTTP fixture. It compares paired direct and gateway requests after warmup, with capture and detector adapters disabled, and fails unless median pass-through overhead is below the PRD's 5 ms requirement. Its result is a bounded `egress-performance.v1` document. This is a single-host latency check, not a capacity or external-network benchmark.
 
 Generate the local image SBOM and dependency inventories with Syft 1.57.2 or a reviewed compatible version:
 
