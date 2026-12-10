@@ -45,6 +45,18 @@ bin/botrange prune
 
 The command reports that copies outside BotRange's run directory, including backups, are unknown rather than claiming they were deleted.
 
+Target-specific rules can add redaction without weakening the global rules. A rule is accepted only when its origin exactly matches the configured target origin:
+
+```yaml
+evidence:
+  target_rules:
+    - origin: http://127.0.0.1:8787
+      redact_headers: [x-private-fixture]
+      redact_query: [fixture_token]
+      redact_body_fields: [fixture_secret]
+      redact_selectors: ['[data-private-fixture]']
+```
+
 Private bundles can be authenticated and decrypted to standard output with the retained workspace key. The command does not write plaintext to disk:
 
 ```sh
@@ -62,7 +74,7 @@ bin/botrange run --adapter botd-response --oat OAT-011 --runtime R2
 bin/botrange run --adapter coraza-crs-response --oat OAT-018 --runtime R2
 ```
 
-BotD 2.0.0 runs in the browser with monitoring disabled and emits classification only. BotRange therefore reports mitigation as unavailable for BotD. The reference stack runs Caddy 2.11.9 with Coraza-Caddy 2.6.2, Coraza 3.8.1, and OWASP CRS 4.25.0 in front of the loopback-only application backend. Caddy interruption evidence is reported without inventing a rule ID that the response integration did not expose.
+BotD 2.0.0 runs in the browser with monitoring disabled and emits classification only. BotRange therefore reports mitigation as unavailable for BotD. The reference stack runs Caddy 2.11.9 with Coraza-Caddy 2.6.2, Coraza 3.8.1, and OWASP CRS 4.25.0 in front of a TypeScript Hono 5 application backed by in-memory SQLite through sql.js. Caddy interruption evidence is reported without inventing a rule ID that the response integration did not expose.
 
 Run the local-only containment suite while the reference target is running:
 
@@ -70,7 +82,15 @@ Run the local-only containment suite while the reference target is running:
 bin/botrange conformance containment
 ```
 
-It uses only purpose-built local TCP and UDP fixtures and checks target-network controls, worker-network denial, PID limits, and memory limits. It cleans up its exact temporary containers and network.
+It uses only purpose-built local TCP, UDP, and oversized gzip fixtures. It checks target-network controls, worker-network denial, PID limits, memory limits, and the decoded-response cap in a real headed Chromium container. It cleans up its exact temporary containers and network.
+
+Generate the local image SBOM and dependency inventories with Syft 1.57.2 or a reviewed compatible version:
+
+```sh
+make sbom
+```
+
+Generated inventories live in `docs/sbom/`. They support engineering review but do not replace the outstanding counsel license audit or release provenance.
 
 ## Planning without traffic
 

@@ -4,3 +4,5 @@ bin
 runs
 docs/product
 *.log
+node_modules
+reference-app/dist

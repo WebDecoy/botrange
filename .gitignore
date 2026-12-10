@@ -3,4 +3,6 @@
 /bin/
 /runs/
 *.test
+node_modules/
+reference-app/dist/
 coverage.out

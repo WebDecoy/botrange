@@ -86,15 +86,24 @@ type HealthGuard struct {
 }
 
 type EvidenceConfig struct {
-	PrivateKeyEnv       string   `yaml:"private_key_env" json:"private_key_env"`
-	PrivateKeyFile      string   `yaml:"private_key_file" json:"private_key_file"`
-	RetentionHours      int      `yaml:"retention_hours" json:"retention_hours"`
-	CaptureBodies       bool     `yaml:"capture_bodies" json:"capture_bodies"`
-	RedactHeaders       []string `yaml:"redact_headers" json:"redact_headers"`
-	RedactQuery         []string `yaml:"redact_query" json:"redact_query"`
-	RedactBodyFields    []string `yaml:"redact_body_fields" json:"redact_body_fields"`
-	RedactSelectors     []string `yaml:"redact_selectors" json:"redact_selectors"`
-	MaxCapturedBodyByte int64    `yaml:"max_captured_body_bytes" json:"max_captured_body_bytes"`
+	PrivateKeyEnv       string                `yaml:"private_key_env" json:"private_key_env"`
+	PrivateKeyFile      string                `yaml:"private_key_file" json:"private_key_file"`
+	RetentionHours      int                   `yaml:"retention_hours" json:"retention_hours"`
+	CaptureBodies       bool                  `yaml:"capture_bodies" json:"capture_bodies"`
+	RedactHeaders       []string              `yaml:"redact_headers" json:"redact_headers"`
+	RedactQuery         []string              `yaml:"redact_query" json:"redact_query"`
+	RedactBodyFields    []string              `yaml:"redact_body_fields" json:"redact_body_fields"`
+	RedactSelectors     []string              `yaml:"redact_selectors" json:"redact_selectors"`
+	TargetRules         []TargetRedactionRule `yaml:"target_rules,omitempty" json:"target_rules,omitempty"`
+	MaxCapturedBodyByte int64                 `yaml:"max_captured_body_bytes" json:"max_captured_body_bytes"`
+}
+
+type TargetRedactionRule struct {
+	Origin           string   `yaml:"origin" json:"origin"`
+	RedactHeaders    []string `yaml:"redact_headers,omitempty" json:"redact_headers,omitempty"`
+	RedactQuery      []string `yaml:"redact_query,omitempty" json:"redact_query,omitempty"`
+	RedactBodyFields []string `yaml:"redact_body_fields,omitempty" json:"redact_body_fields,omitempty"`
+	RedactSelectors  []string `yaml:"redact_selectors,omitempty" json:"redact_selectors,omitempty"`
 }
 
 type Isolation struct {
@@ -185,21 +194,40 @@ type Environment struct {
 }
 
 type TargetState struct {
-	Mode             TargetMode `json:"mode"`
-	BaseURL          string     `json:"base_url"`
-	Build            string     `json:"build"`
-	StateDigest      string     `json:"state_digest"`
-	FinalStateDigest string     `json:"final_state_digest,omitempty"`
-	VerifiedAt       *time.Time `json:"verified_at,omitempty"`
-	VerificationKind string     `json:"verification_kind,omitempty"`
+	Mode             TargetMode      `json:"mode"`
+	BaseURL          string          `json:"base_url"`
+	Build            string          `json:"build"`
+	StateDigest      string          `json:"state_digest"`
+	FinalStateDigest string          `json:"final_state_digest,omitempty"`
+	VerifiedAt       *time.Time      `json:"verified_at,omitempty"`
+	VerificationKind string          `json:"verification_kind,omitempty"`
+	Topology         *TargetTopology `json:"topology,omitempty"`
+}
+
+type TargetTopology struct {
+	Name            string            `json:"name"`
+	FrontProxy      ComponentIdentity `json:"front_proxy"`
+	Application     ComponentIdentity `json:"application"`
+	Database        ComponentIdentity `json:"database"`
+	WAF             ComponentIdentity `json:"waf"`
+	Ruleset         ComponentIdentity `json:"ruleset"`
+	BrowserDetector ComponentIdentity `json:"browser_detector"`
+}
+
+type ComponentIdentity struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
 }
 
 type DetectorEnv struct {
-	Adapter      string            `json:"adapter"`
-	Version      string            `json:"version"`
-	ConfigDigest string            `json:"config_digest"`
-	Capabilities []string          `json:"capabilities"`
-	Options      map[string]string `json:"options,omitempty"`
+	Adapter            string            `json:"adapter"`
+	Version            string            `json:"version"`
+	ConfigDigest       string            `json:"config_digest"`
+	Capabilities       []string          `json:"capabilities"`
+	EvidencePlanes     []string          `json:"evidence_planes,omitempty"`
+	ApplicableRuntimes []string          `json:"applicable_runtimes,omitempty"`
+	ApplicableOAT      []string          `json:"applicable_oat,omitempty"`
+	Options            map[string]string `json:"options,omitempty"`
 }
 
 type Cell struct {

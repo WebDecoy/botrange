@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/url"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -23,8 +24,26 @@ import (
 
 func newInternal() *cobra.Command {
 	root := &cobra.Command{Use: "internal", Hidden: true}
-	root.AddCommand(newInternalGateway(), newInternalWorker(), newInternalContainmentProbe(), newInternalUDPFixture(), newInternalResourceProbe(), newInternalValidateArtifact())
+	root.AddCommand(newInternalGateway(), newInternalWorker(), newInternalContainmentProbe(), newInternalUDPFixture(), newInternalResourceProbe(), newInternalBrowserDecompressionProbe(), newInternalValidateArtifact())
 	return root
+}
+
+func newInternalBrowserDecompressionProbe() *cobra.Command {
+	var targetURL string
+	cmd := &cobra.Command{Use: "browser-decompression-probe", Hidden: true, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		parsed, err := url.Parse(targetURL)
+		if err != nil || parsed.Scheme != "http" || parsed.Host != "reference:8080" || parsed.Path != "/_botrange/conformance/oversized-gzip" || parsed.RawQuery != "" {
+			return errors.New("browser decompression probe is restricted to the exact local reference fixture URL")
+		}
+		bytes, err := worker.ProbeBrowserDecompression(cmd.Context(), targetURL)
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Fprintf(cmd.OutOrStdout(), "browser_decompression_denied=true decoded_bytes_before_cancel=%d\n", bytes)
+		return err
+	}}
+	cmd.Flags().StringVar(&targetURL, "url", "http://reference:8080/_botrange/conformance/oversized-gzip", "exact local reference fixture URL")
+	return cmd
 }
 
 func newInternalResourceProbe() *cobra.Command {

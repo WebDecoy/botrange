@@ -42,6 +42,7 @@ func Load(path string) (model.Config, error) {
 	if err := Validate(cfg); err != nil {
 		return model.Config{}, err
 	}
+	applyTargetRedaction(&cfg)
 	return cfg, nil
 }
 
@@ -97,7 +98,22 @@ func Validate(cfg model.Config) error {
 	if cfg.Evidence.MaxCapturedBodyByte <= 0 || cfg.Evidence.MaxCapturedBodyByte > 1<<20 {
 		problems = append(problems, errors.New("evidence.max_captured_body_bytes must be 1..1048576"))
 	}
-	if cfg.Evidence.CaptureBodies && len(cfg.Evidence.RedactBodyFields) == 0 {
+	effectiveBodyFields := append([]string(nil), cfg.Evidence.RedactBodyFields...)
+	if len(cfg.Evidence.TargetRules) > 1 {
+		problems = append(problems, errors.New("evidence.target_rules accepts at most one rule for the configured target"))
+	}
+	for _, rule := range cfg.Evidence.TargetRules {
+		if !originOnly(rule.Origin) || canonicalOrigin(rule.Origin) != canonicalOrigin(cfg.Target.BaseURL) {
+			problems = append(problems, errors.New("evidence.target_rules origin must exactly match target.base_url origin"))
+		}
+		effectiveBodyFields = append(effectiveBodyFields, rule.RedactBodyFields...)
+		for _, value := range append(append(append([]string{}, rule.RedactHeaders...), rule.RedactQuery...), append(rule.RedactBodyFields, rule.RedactSelectors...)...) {
+			if strings.TrimSpace(value) == "" {
+				problems = append(problems, errors.New("evidence.target_rules redaction values must not be empty"))
+			}
+		}
+	}
+	if cfg.Evidence.CaptureBodies && len(effectiveBodyFields) == 0 {
 		problems = append(problems, errors.New("evidence.capture_bodies=true requires evidence.redact_body_fields"))
 	}
 	if cfg.Evidence.RetentionHours <= 0 {
@@ -117,6 +133,45 @@ func Validate(cfg model.Config) error {
 		problems = append(problems, errors.New("health thresholds must be positive"))
 	}
 	return errors.Join(problems...)
+}
+
+func canonicalOrigin(value string) string {
+	u, err := url.Parse(value)
+	if err != nil || u.Scheme == "" || u.Host == "" || u.User != nil {
+		return ""
+	}
+	return strings.ToLower(u.Scheme) + "://" + strings.ToLower(u.Host)
+}
+
+func originOnly(value string) bool {
+	u, err := url.Parse(value)
+	return err == nil && canonicalOrigin(value) != "" && (u.Path == "" || u.Path == "/") && u.RawQuery == "" && u.Fragment == ""
+}
+
+func applyTargetRedaction(cfg *model.Config) {
+	if len(cfg.Evidence.TargetRules) != 1 || canonicalOrigin(cfg.Evidence.TargetRules[0].Origin) != canonicalOrigin(cfg.Target.BaseURL) {
+		return
+	}
+	rule := cfg.Evidence.TargetRules[0]
+	cfg.Evidence.RedactHeaders = appendUnique(cfg.Evidence.RedactHeaders, rule.RedactHeaders)
+	cfg.Evidence.RedactQuery = appendUnique(cfg.Evidence.RedactQuery, rule.RedactQuery)
+	cfg.Evidence.RedactBodyFields = appendUnique(cfg.Evidence.RedactBodyFields, rule.RedactBodyFields)
+	cfg.Evidence.RedactSelectors = appendUnique(cfg.Evidence.RedactSelectors, rule.RedactSelectors)
+}
+
+func appendUnique(base, additions []string) []string {
+	seen := make(map[string]bool, len(base)+len(additions))
+	for _, value := range base {
+		seen[value] = true
+	}
+	out := append([]string(nil), base...)
+	for _, value := range additions {
+		if !seen[value] {
+			out = append(out, value)
+			seen[value] = true
+		}
+	}
+	return out
 }
 
 func validateBudget(prefix string, b model.Budget) []error {

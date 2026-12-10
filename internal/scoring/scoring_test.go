@@ -37,6 +37,15 @@ func TestClassificationOnlyAdapterDoesNotFabricateMitigationMetric(t *testing.T)
 		t.Fatalf("classification-only adapter created mitigation findings: %+v", report.Findings)
 	}
 }
+
+func TestFindingDoesNotFabricateUnknownClassification(t *testing.T) {
+	cell := model.Cell{ID: "a", Kind: "attack", ScenarioID: "fixture", OAT: []string{"OAT-018"}}
+	result := model.CellResult{Cell: cell, Verdict: model.Verdict{State: "observed", Classification: "unknown", Action: "allow"}}
+	report := Score(model.Manifest{RunID: "r", PlanID: "p", Cells: []model.Cell{cell}}, []model.CellResult{result})
+	if len(report.Findings) != 1 || report.Findings[0].Summary != "detector did not mitigate the attack cell; automation classification was unavailable" {
+		t.Fatalf("finding must preserve unknown classification: %+v", report.Findings)
+	}
+}
 func TestWilsonRateAtMinimum(t *testing.T) {
 	metric := rate(2, 3)
 	if metric.State != "observed" || metric.Value == nil || metric.Interval == nil {

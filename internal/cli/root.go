@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -32,6 +31,13 @@ import (
 )
 
 const Version = "0.1.0-alpha.1"
+
+func processExitError(name string, err error) error {
+	if err == nil {
+		return fmt.Errorf("%s exited unexpectedly", name)
+	}
+	return fmt.Errorf("%s exited: %w", name, err)
+}
 
 func Execute() error {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -245,23 +251,11 @@ func newReference() *cobra.Command {
 		return server.ListenAndServe()
 	}}
 	serve.Flags().StringVar(&listen, "listen", "127.0.0.1:8787", "listen address")
-	var stackListen, backendListen, caddyBinary string
+	var stackListen, backendListen, caddyBinary, backendBinary, backendApp string
 	stack := &cobra.Command{Use: "stack", Short: "Run the Caddy, Coraza, and local application reference stack", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
-		target, err := reference.NewBackend(log)
-		if err != nil {
-			return err
-		}
-		listener, err := net.Listen("tcp", backendListen)
-		if err != nil {
-			return fmt.Errorf("listen on reference backend: %w", err)
-		}
-		backend := &http.Server{Handler: target.Handler(), ReadHeaderTimeout: 5 * time.Second}
-		backendErrors := make(chan error, 1)
-		go func() { backendErrors <- backend.Serve(listener) }()
 		configFile, err := os.CreateTemp("/tmp", "botrange-caddy-*.Caddyfile")
 		if err != nil {
-			_ = backend.Close()
 			return err
 		}
 		configPath := configFile.Name()
@@ -271,18 +265,25 @@ func newReference() *cobra.Command {
 		}
 		closeErr := configFile.Close()
 		if err != nil {
-			_ = backend.Close()
 			return err
 		}
 		if closeErr != nil {
-			_ = backend.Close()
 			return closeErr
 		}
+		backend := exec.CommandContext(cmd.Context(), backendBinary, backendApp)
+		backend.Env = append(os.Environ(), "BOTRANGE_REFERENCE_LISTEN="+backendListen)
+		backend.Stdout, backend.Stderr = os.Stdout, os.Stderr
+		if err := backend.Start(); err != nil {
+			return fmt.Errorf("start Hono SQLite reference backend: %w", err)
+		}
+		backendDone := make(chan error, 1)
+		go func() { backendDone <- backend.Wait() }()
 		proxy := exec.CommandContext(cmd.Context(), caddyBinary, "run", "--config", configPath, "--adapter", "caddyfile")
 		proxy.Stdout, proxy.Stderr = os.Stdout, os.Stderr
-		log.Info("reference stack starting", "listen", stackListen, "backend", backendListen, "build", reference.BuildVersion, "caddy", reference.CaddyVersion, "coraza_caddy", reference.CorazaCaddyVersion)
+		log.Info("reference stack starting", "listen", stackListen, "backend", backendListen, "backend_runtime", "node-hono-sqlite", "build", reference.BuildVersion, "caddy", reference.CaddyVersion, "coraza_caddy", reference.CorazaCaddyVersion)
 		if err := proxy.Start(); err != nil {
-			_ = backend.Close()
+			_ = backend.Process.Kill()
+			<-backendDone
 			return fmt.Errorf("start Caddy reference proxy: %w", err)
 		}
 		proxyDone := make(chan error, 1)
@@ -291,27 +292,30 @@ func newReference() *cobra.Command {
 		select {
 		case result = <-proxyDone:
 			if cmd.Context().Err() == nil {
-				result = fmt.Errorf("Caddy reference proxy exited: %w", result)
+				result = processExitError("Caddy reference proxy", result)
 			}
-		case result = <-backendErrors:
-			if !errors.Is(result, http.ErrServerClosed) {
-				result = fmt.Errorf("reference backend exited: %w", result)
+			_ = backend.Process.Kill()
+			<-backendDone
+		case result = <-backendDone:
+			if cmd.Context().Err() == nil {
+				result = processExitError("Hono SQLite reference backend", result)
 			}
 			_ = proxy.Process.Kill()
 			<-proxyDone
 		case <-cmd.Context().Done():
 			result = nil
+			_ = backend.Process.Kill()
 			_ = proxy.Process.Kill()
+			<-backendDone
 			<-proxyDone
 		}
-		shutdownContext, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-		defer cancel()
-		_ = backend.Shutdown(shutdownContext)
 		return result
 	}}
 	stack.Flags().StringVar(&stackListen, "listen", ":8080", "Caddy listen address")
 	stack.Flags().StringVar(&backendListen, "backend-listen", "127.0.0.1:8083", "loopback-only application backend address")
 	stack.Flags().StringVar(&caddyBinary, "caddy-binary", "/usr/local/bin/caddy", "pinned Caddy binary path")
+	stack.Flags().StringVar(&backendBinary, "backend-binary", "/usr/local/bin/node", "Node.js binary path")
+	stack.Flags().StringVar(&backendApp, "backend-app", "/usr/share/botrange/reference-app.mjs", "bundled Hono SQLite application path")
 	var workspace string
 	start := &cobra.Command{Use: "start", Short: "Start the configured local reference target", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		absolute, err := filepath.Abs(workspace)

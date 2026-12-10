@@ -124,9 +124,14 @@ func Score(manifest model.Manifest, results []model.CellResult) Report {
 		classificationMiss := classificationKnown && result.Verdict.Classification != "automation"
 		mitigationMiss := actionKnown && !slices.Contains([]string{"challenge", "throttle", "block"}, result.Verdict.Action)
 		if classificationMiss || mitigationMiss {
-			summary := "detector did not classify the attack cell as automation"
-			severity := "high"
-			if !classificationMiss {
+			summary, severity := "detector did not classify the attack cell as automation", "high"
+			switch {
+			case classificationMiss && mitigationMiss:
+				summary = "detector neither classified nor mitigated the attack cell"
+			case !classificationKnown && mitigationMiss:
+				summary = "detector did not mitigate the attack cell; automation classification was unavailable"
+				severity = "medium"
+			case !classificationMiss && mitigationMiss:
 				summary = "detector classified automation but did not mitigate it"
 				severity = "medium"
 			}

@@ -1,0 +1,147 @@
+{
+  "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:5d4d1389-cd85-4f6e-8080-51d666ee2585",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-10T14:47:03.503Z",
+    "lifecycles": [
+      {
+        "phase": "pre-build"
+      }
+    ],
+    "tools": [
+      {
+        "vendor": "npm",
+        "name": "cli",
+        "version": "11.9.0"
+      }
+    ],
+    "component": {
+      "bom-ref": "@botrange/reference-app@0.1.0-alpha.1",
+      "type": "application",
+      "name": "reference-app",
+      "version": "0.1.0-alpha.1",
+      "scope": "required",
+      "purl": "pkg:npm/%40botrange/reference-app@0.1.0-alpha.1",
+      "properties": [
+        {
+          "name": "cdx:npm:package:private",
+          "value": "true"
+        }
+      ],
+      "externalReferences": []
+    }
+  },
+  "components": [
+    {
+      "bom-ref": "@hono/node-server@2.1.11",
+      "type": "library",
+      "name": "@hono/node-server",
+      "version": "2.1.11",
+      "scope": "required",
+      "purl": "pkg:npm/%40hono/node-server@2.1.11",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@hono/node-server/-/node-server-2.1.11.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "2b32b3f6f978befaf5be02c76a68fe839ba89dbae3e4dc0074edf2cce4ba71dd878c02d578e81381e64ec80ccdc5e8db91f38e3c872fb9ffd383c975a4414ba2"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "hono@5.0.0",
+      "type": "library",
+      "name": "hono",
+      "version": "5.0.0",
+      "scope": "required",
+      "purl": "pkg:npm/hono@5.0.0",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/hono/-/hono-5.0.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "f843f8f8f162abbf2989f87e89028140591abe83f7ee2f9900f695d5c55d53e7e90517b6e52a75336a7065bd35231b7977718be479ddb6ff55f69187830ee1c7"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "sql.js@1.17.0",
+      "type": "library",
+      "name": "sql.js",
+      "version": "1.17.0",
+      "scope": "required",
+      "purl": "pkg:npm/sql.js@1.17.0",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/sql.js/-/sql.js-1.17.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "1cd768e7ed9e493126ee22dc7d751dda68d95f739efb9989d2e0e02298ab4bb8122c7859230f645835b135c0d5785184201c49964828e76e60d02649a07f0680"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "@botrange/reference-app@0.1.0-alpha.1",
+      "dependsOn": [
+        "@hono/node-server@2.1.11",
+        "hono@5.0.0",
+        "sql.js@1.17.0"
+      ]
+    },
+    {
+      "ref": "@hono/node-server@2.1.11",
+      "dependsOn": [
+        "hono@5.0.0"
+      ]
+    },
+    {
+      "ref": "hono@5.0.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "sql.js@1.17.0",
+      "dependsOn": []
+    }
+  ]
+}

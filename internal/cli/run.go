@@ -100,14 +100,18 @@ func newRun() *cobra.Command {
 			m.Target.VerificationKind = record.Method
 		}
 		if cfg.Target.Mode == model.TargetLocal {
-			build, state := observeReference(cfg.Target.BaseURL)
+			build, state, topology := observeReference(cfg.Target.BaseURL)
 			m.Target.Build = build
 			m.Target.StateDigest = state
+			m.Target.Topology = topology
 		}
 		if detector, adapterErr := adapter.New(cfg.Detector.Adapter, cfg.Detector.Options); adapterErr == nil {
 			declaration := detector.Declaration()
 			m.Detector.Version = declaration.Version
 			m.Detector.Capabilities = declaration.Capabilities
+			m.Detector.EvidencePlanes = declaration.EvidencePlanes
+			m.Detector.ApplicableRuntimes = declaration.ApplicableRuntimes
+			m.Detector.ApplicableOAT = declaration.ApplicableOAT
 		}
 		if digest, digestErr := ocirun.InspectImage(cfg.Isolation.OCICommand, cfg.Isolation.Image); digestErr == nil {
 			m.Environment.WorkerDigest = digest
@@ -130,7 +134,7 @@ func newRun() *cobra.Command {
 			}
 		}
 		if cfg.Target.Mode == model.TargetLocal {
-			_, m.Target.FinalStateDigest = observeReference(cfg.Target.BaseURL)
+			_, m.Target.FinalStateDigest, _ = observeReference(cfg.Target.BaseURL)
 		}
 		for _, result := range runOutput.Results {
 			for _, item := range result.Evidence {
@@ -167,16 +171,37 @@ func newRun() *cobra.Command {
 	return cmd
 }
 
-func observeReference(base string) (build, state string) {
+func observeReference(base string) (build, state string, topology *model.TargetTopology) {
 	build, state = "unavailable", "unavailable"
 	client := http.Client{Timeout: time.Second}
 	if response, err := client.Get(base + "/healthz"); err == nil {
 		defer response.Body.Close()
 		var value struct {
-			Build string `json:"build"`
+			Build              string `json:"build"`
+			Topology           string `json:"topology"`
+			Backend            string `json:"backend"`
+			NodeVersion        string `json:"node_version"`
+			HonoVersion        string `json:"hono_version"`
+			SQLiteVersion      string `json:"sqlite_version"`
+			CaddyVersion       string `json:"caddy_version"`
+			CorazaCaddyVersion string `json:"coraza_caddy_version"`
+			CorazaVersion      string `json:"coraza_version"`
+			CRSVersion         string `json:"crs_version"`
+			BotDVersion        string `json:"botd_version"`
 		}
 		if json.NewDecoder(response.Body).Decode(&value) == nil && value.Build != "" {
 			build = value.Build
+			if value.Topology != "" {
+				topology = &model.TargetTopology{
+					Name:            value.Topology,
+					FrontProxy:      model.ComponentIdentity{Name: "Caddy with Coraza-Caddy " + value.CorazaCaddyVersion, Version: value.CaddyVersion},
+					Application:     model.ComponentIdentity{Name: value.Backend + " on Node.js " + value.NodeVersion, Version: value.HonoVersion},
+					Database:        model.ComponentIdentity{Name: "SQLite via sql.js", Version: value.SQLiteVersion},
+					WAF:             model.ComponentIdentity{Name: "Coraza", Version: value.CorazaVersion},
+					Ruleset:         model.ComponentIdentity{Name: "OWASP Core Rule Set", Version: value.CRSVersion},
+					BrowserDetector: model.ComponentIdentity{Name: "FingerprintJS BotD", Version: value.BotDVersion},
+				}
+			}
 		}
 	}
 	if response, err := client.Get(base + "/_botrange/state"); err == nil {

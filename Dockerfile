@@ -13,6 +13,13 @@ RUN go mod download
 COPY tools/caddy/main.go ./
 RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/caddy .
 
+FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS reference-app-build
+WORKDIR /src
+COPY reference-app/package.json reference-app/package-lock.json ./
+RUN npm ci
+COPY reference-app/src ./src
+RUN npm run build
+
 FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS botd
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl \
@@ -24,12 +31,15 @@ RUN curl --fail --silent --show-error --location \
     && mkdir -p /tmp/botd \
     && tar -xzf /tmp/botd.tgz -C /tmp/botd --strip-components=1
 
-FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+    && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates chromium fonts-liberation xvfb \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /out/botrange /usr/local/bin/botrange
 COPY --from=caddy-build /out/caddy /usr/local/bin/caddy
+COPY --from=reference-app-build /src/dist/index.mjs /usr/share/botrange/reference-app.mjs
 COPY --from=botd /tmp/botd/dist/botd.esm.js /usr/share/botrange/botd.esm.js
 COPY --from=botd /tmp/botd/LICENSE /usr/share/licenses/botd/LICENSE
 ENTRYPOINT ["/usr/local/bin/botrange"]

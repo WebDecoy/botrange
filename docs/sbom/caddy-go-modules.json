@@ -1,0 +1,4927 @@
+{
+	"Path": "github.com/webdecoy/botrange/tools/caddy",
+	"Main": true,
+	"Dir": "/Users/home/Dev/webdecoy/botrange/tools/caddy",
+	"GoMod": "/Users/home/Dev/webdecoy/botrange/tools/caddy/go.mod",
+	"GoVersion": "1.27.0"
+}
+{
+	"Path": "4d63.com/gocheckcompilerdirectives",
+	"Version": "v1.4.0",
+	"Time": "2026-05-13T03:09:45Z",
+	"Indirect": true
+}
+{
+	"Path": "4d63.com/gochecknoglobals",
+	"Version": "v0.2.2",
+	"Time": "2025-02-08T03:13:44Z",
+	"Indirect": true
+}
+{
+	"Path": "bitbucket.org/creachadair/shell",
+	"Version": "v0.0.8",
+	"Time": "2023-12-20T01:32:19Z",
+	"Indirect": true
+}
+{
+	"Path": "cel.dev/cel-go",
+	"Version": "v0.32.0",
+	"Time": "2026-08-19T17:33:13Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/cel.dev/cel-go@v0.32.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/cel.dev/cel-go/@v/v0.32.0.mod",
+	"GoVersion": "1.23.0",
+	"Sum": "h1:irvpFKr5EuGPyxeME03ERh0rii1TX+BDAnB9eL3IvNk=",
+	"GoModSum": "h1:DnVip7tpJSsgZymwfT+m1tnEVy3ivAjSMXPx12YrMkU="
+}
+{
+	"Path": "cel.dev/expr",
+	"Version": "v0.25.3",
+	"Time": "2026-07-29T19:55:59Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/cel.dev/expr@v0.25.3",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/cel.dev/expr/@v/v0.25.3.mod",
+	"GoVersion": "1.23.0",
+	"Sum": "h1:A2jO8jwOugrrovveCWfj0KEZOfqiLgAcwjpHPhzIGw0=",
+	"GoModSum": "h1:hrXvqGP6G6gyx8UAHSHJ5RGk//1Oj5nXQ2NI02Nrsg4="
+}
+{
+	"Path": "charm.land/lipgloss/v2",
+	"Version": "v2.0.6",
+	"Time": "2026-08-11T17:16:07Z",
+	"Indirect": true
+}
+{
+	"Path": "cloud.google.com/go",
+	"Version": "v0.123.0",
+	"Time": "2025-09-22T16:26:20Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/cloud.google.com/go@v0.123.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/cloud.google.com/go/@v/v0.123.0.mod",
+	"GoVersion": "1.24.0",
+	"Sum": "h1:2NAUJwPR47q+E35uaJeYoNhuNEM9kM8SjgRgdeOJUSE=",
+	"GoModSum": "h1:xBoMV08QcqUGuPW65Qfm1o9Y4zKZBpGS+7bImXLTAZU="
+}
+{
+	"Path": "cloud.google.com/go/auth",
+	"Version": "v0.23.3",
+	"Time": "2026-09-17T18:22:24Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/cloud.google.com/go/auth@v0.23.3",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/cloud.google.com/go/auth/@v/v0.23.3.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:UMK+oBtuNGMCR/6i6mmySUItqjOazpJrbmZyhGbGBWo=",
+	"GoModSum": "h1:fClbry28fo7XkxhSeT6AQtAVAp6Jy0fW9N99PoPNPFM="
+}
+{
+	"Path": "cloud.google.com/go/auth/oauth2adapt",
+	"Version": "v0.2.8",
+	"Time": "2025-03-20T15:18:21Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/cloud.google.com/go/auth/oauth2adapt@v0.2.8",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/cloud.google.com/go/auth/oauth2adapt/@v/v0.2.8.mod",
+	"GoVersion": "1.23.0",
+	"Sum": "h1:keo8NaayQZ6wimpNSmW5OPc283g65QNIiLpZnkHRbnc=",
+	"GoModSum": "h1:XQ9y31RkqZCcwJWNSx2Xvric3RrU88hAYYbjDWYDL+c="
+}
+{
+	"Path": "cloud.google.com/go/compute/metadata",
+	"Version": "v0.9.1",
+	"Time": "2026-09-17T18:22:24Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/cloud.google.com/go/compute/metadata@v0.9.1",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/cloud.google.com/go/compute/metadata/@v/v0.9.1.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:CTE1OWBQ0vnF5uHwdFAQJvMQ0Fi/KRcqqKTo9V0F8Ik=",
+	"GoModSum": "h1:NtnlvB6X3t4R6xSWyVX/ZWk493PCxGQlhI/iqxh4M8I="
+}
+{
+	"Path": "cloud.google.com/go/iam",
+	"Version": "v1.12.0",
+	"Time": "2026-07-13T21:14:48Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/cloud.google.com/go/iam@v1.12.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/cloud.google.com/go/iam/@v/v1.12.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:Aki3bX9aHUDKPHfnRJfDcTdVedvy6quGBQcTqx3DRXk=",
+	"GoModSum": "h1:FEZ4lXpADAC2AIpQY7LANNjjwyQ2jK439CI2VaD+sLY="
+}
+{
+	"Path": "cloud.google.com/go/kms",
+	"Version": "v1.33.0",
+	"Time": "2026-07-23T22:46:28Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/cloud.google.com/go/kms@v1.33.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/cloud.google.com/go/kms/@v/v1.33.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:pG0X78m212b2pv9N4fdMoUO69LuZGQ9kSvn8sHBOFAo=",
+	"GoModSum": "h1:CSGvW6GnMQbY+1nOHcIzhMtHSbExXlOmCKjWtYVjcpA="
+}
+{
+	"Path": "cloud.google.com/go/longrunning",
+	"Version": "v1.2.0",
+	"Time": "2026-07-08T18:05:14Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/cloud.google.com/go/longrunning@v1.2.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/cloud.google.com/go/longrunning/@v/v1.2.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:WjYH3YHBGCxGJP9M4dWGHBfXr/cFIjMkNgWcJj7/iMM=",
+	"GoModSum": "h1:5KMQALFGOCtFoi2xSOA1u3H7WKlhmckgiyFw7+LGQp0="
+}
+{
+	"Path": "cloud.google.com/go/monitoring",
+	"Version": "v1.24.0",
+	"Time": "2025-02-05T21:01:03Z",
+	"Indirect": true
+}
+{
+	"Path": "cloud.google.com/go/security",
+	"Version": "v1.19.2",
+	"Time": "2025-09-22T19:12:45Z",
+	"Indirect": true
+}
+{
+	"Path": "cloud.google.com/go/trace",
+	"Version": "v1.11.3",
+	"Time": "2025-01-02T19:03:39Z",
+	"Indirect": true
+}
+{
+	"Path": "cloud.google.com/go/translate",
+	"Version": "v1.10.3",
+	"Time": "2024-05-01T18:24:19Z",
+	"Indirect": true
+}
+{
+	"Path": "code.pfad.fr/check",
+	"Version": "v1.1.0",
+	"Time": "2025-07-06T19:35:22Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/code.pfad.fr/check@v1.1.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/code.pfad.fr/check/@v/v1.1.0.mod",
+	"GoVersion": "1.21",
+	"Sum": "h1:GWvjdzhSEgHvEHe2uJujDcpmZoySKuHQNrZMfzfO0bE=",
+	"GoModSum": "h1:NiUH13DtYsb7xp5wll0U4SXx7KhXQVCtRgdC96IPfoM="
+}
+{
+	"Path": "codeberg.org/chavacava/garif",
+	"Version": "v0.2.0",
+	"Time": "2025-04-05T20:28:37Z",
+	"Indirect": true
+}
+{
+	"Path": "codeberg.org/polyfloyd/go-errorlint",
+	"Version": "v1.9.0",
+	"Time": "2025-12-28T23:55:03Z",
+	"Indirect": true
+}
+{
+	"Path": "contrib.go.opencensus.io/exporter/stackdriver",
+	"Version": "v0.13.14",
+	"Time": "2022-09-14T19:28:37Z",
+	"Indirect": true
+}
+{
+	"Path": "dario.cat/mergo",
+	"Version": "v1.0.2",
+	"Time": "2025-05-07T20:15:06Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/dario.cat/mergo@v1.0.2",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/dario.cat/mergo/@v/v1.0.2.mod",
+	"GoVersion": "1.13",
+	"Sum": "h1:85+piFYR1tMbRrLcDwR18y4UKJ3aH1Tbzi24VRW1TK8=",
+	"GoModSum": "h1:E/hbnu0NxMFBjpMIE34DRGLWqDy0g5FuKDhCb31ngxA="
+}
+{
+	"Path": "dev.gaijin.team/go/exhaustruct/v4",
+	"Version": "v4.0.0",
+	"Time": "2025-08-07T20:41:20Z",
+	"Indirect": true
+}
+{
+	"Path": "dev.gaijin.team/go/exhaustruct/v5",
+	"Version": "v5.0.3",
+	"Time": "2026-08-05T16:18:29Z",
+	"Indirect": true
+}
+{
+	"Path": "dev.gaijin.team/go/golib",
+	"Version": "v0.8.1",
+	"Time": "2026-01-13T15:23:17Z",
+	"Indirect": true
+}
+{
+	"Path": "filippo.io/bigmod",
+	"Version": "v0.1.0",
+	"Time": "2025-05-08T09:36:14Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/filippo.io/bigmod@v0.1.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/filippo.io/bigmod/@v/v0.1.0.mod",
+	"GoVersion": "1.23",
+	"Sum": "h1:UNzDk7y9ADKST+axd9skUpBQeW7fG2KrTZyOE4uGQy8=",
+	"GoModSum": "h1:OjOXDNlClLblvXdwgFFOQFJEocLhhtai8vGLy0JCZlI="
+}
+{
+	"Path": "filippo.io/edwards25519",
+	"Version": "v1.2.0",
+	"Time": "2026-02-17T17:23:26Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/filippo.io/edwards25519@v1.2.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/filippo.io/edwards25519/@v/v1.2.0.mod",
+	"GoVersion": "1.24.0",
+	"Sum": "h1:crnVqOiS4jqYleHd9vaKZ+HKtHfllngJIiOpNpoJsjo=",
+	"GoModSum": "h1:xzAOLCNug/yB62zG1bQ8uziwrIqIuxhctzJT18Q77mc="
+}
+{
+	"Path": "github.com/4meepo/tagalign",
+	"Version": "v1.4.3",
+	"Time": "2025-07-28T15:10:38Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/Abirdcfly/dupword",
+	"Version": "v0.1.8",
+	"Time": "2026-05-07T01:56:39Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/AdminBenni/iota-mixing",
+	"Version": "v1.0.0",
+	"Time": "2025-08-02T15:57:41Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/AlwxSin/noinlineerr",
+	"Version": "v1.0.6",
+	"Time": "2026-08-18T10:39:12Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/AndreasBriese/bbloom",
+	"Version": "v0.0.0-20190825152654-46b345b51c96",
+	"Time": "2019-08-25T15:26:54Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/!andreas!briese/bbloom@v0.0.0-20190825152654-46b345b51c96",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/!andreas!briese/bbloom/@v/v0.0.0-20190825152654-46b345b51c96.mod",
+	"Sum": "h1:cTp8I5+VIoKjsnZuH8vjyaysT/ses3EvZeaV/1UkF2M=",
+	"GoModSum": "h1:bOvUY6CB00SOBii9/FifXqc0awNKxLFCL/+pkDPuyl8="
+}
+{
+	"Path": "github.com/Antonboom/errname",
+	"Version": "v1.1.2",
+	"Time": "2026-05-21T12:33:49Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/Antonboom/nilnil",
+	"Version": "v1.1.2",
+	"Time": "2026-05-21T12:44:18Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/Antonboom/testifylint",
+	"Version": "v1.6.4",
+	"Time": "2025-09-12T10:51:31Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/Azure/azure-sdk-for-go/sdk/azcore",
+	"Version": "v1.23.1",
+	"Time": "2026-08-27T17:04:46Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/Azure/azure-sdk-for-go/sdk/azidentity",
+	"Version": "v1.14.1",
+	"Time": "2026-08-27T21:05:55Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/Azure/azure-sdk-for-go/sdk/internal",
+	"Version": "v1.12.0",
+	"Time": "2026-04-01T16:23:48Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/Azure/azure-sdk-for-go/sdk/security/keyvault/azkeys",
+	"Version": "v1.5.0",
+	"Time": "2026-05-25T15:24:34Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/Azure/azure-sdk-for-go/sdk/security/keyvault/internal",
+	"Version": "v1.2.0",
+	"Time": "2025-06-12T20:47:26Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/AzureAD/microsoft-authentication-library-for-go",
+	"Version": "v1.8.0",
+	"Time": "2026-07-27T20:06:52Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/BurntSushi/toml",
+	"Version": "v1.6.0",
+	"Time": "2025-12-18T12:15:22Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/!burnt!sushi/toml@v1.6.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/!burnt!sushi/toml/@v/v1.6.0.mod",
+	"GoVersion": "1.18",
+	"Sum": "h1:dRaEfpa2VI55EwlIW72hMRHdWouJeRF7TPYhI+AUQjk=",
+	"GoModSum": "h1:ukJfTF/6rtPPRCnwkur4qwRxa8vTRFBF0uk2lLoLwho="
+}
+{
+	"Path": "github.com/ClickHouse/clickhouse-go-linter",
+	"Version": "v1.2.1",
+	"Time": "2026-05-22T09:31:54Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/DATA-DOG/go-sqlmock",
+	"Version": "v1.5.2",
+	"Time": "2024-01-06T21:33:25Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/DeRuina/timberjack",
+	"Version": "v1.4.8",
+	"Time": "2026-09-24T07:52:55Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/!de!ruina/timberjack@v1.4.8",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/!de!ruina/timberjack/@v/v1.4.8.mod",
+	"GoVersion": "1.24.0",
+	"Sum": "h1:V7SIoCzkyWD93WmyKECSX+tMu/hLqQQvptlhEsbBIhI=",
+	"GoModSum": "h1:DCXjOescYyzTrOryf57SEbSeCOqkBQ3QjH7Pn03i5Cs="
+}
+{
+	"Path": "github.com/DefinedNet/netlink",
+	"Version": "v1.3.2-dn.1",
+	"Time": "2026-09-21T18:00:59Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/Djarvur/go-err113",
+	"Version": "v0.1.1",
+	"Time": "2025-09-16T11:04:34Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/GoogleCloudPlatform/opentelemetry-operations-go/detectors/gcp",
+	"Version": "v1.33.0",
+	"Time": "2026-06-04T20:21:43Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/KimMachineGun/automemlimit",
+	"Version": "v1.0.0",
+	"Time": "2026-08-21T17:09:36Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/!kim!machine!gun/automemlimit@v1.0.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/!kim!machine!gun/automemlimit/@v/v1.0.0.mod",
+	"GoVersion": "1.21.0",
+	"Sum": "h1:+MqlvDE/pkJNjk1rU+O14QsH8k10nJAD0frB0lsxyvw=",
+	"GoModSum": "h1:n+BSXxQWDFS1DKh67Rqo0lgTsowsg6x65ak5uyngML0="
+}
+{
+	"Path": "github.com/Masterminds/goutils",
+	"Version": "v1.1.1",
+	"Time": "2021-02-04T20:06:53Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/!masterminds/goutils@v1.1.1",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/!masterminds/goutils/@v/v1.1.1.mod",
+	"Sum": "h1:5nUrii3FMTL5diU80unEVvNevw1nH4+ZV4DSLVJLSYI=",
+	"GoModSum": "h1:8cTjp+g8YejhMuvIA5y2vz3BpJxksy863GQaJW2MFNU="
+}
+{
+	"Path": "github.com/Masterminds/semver",
+	"Version": "v1.5.0",
+	"Time": "2019-09-11T18:23:18Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/Masterminds/semver/v3",
+	"Version": "v3.5.0",
+	"Time": "2026-04-30T15:39:17Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/!masterminds/semver/v3@v3.5.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/!masterminds/semver/v3/@v/v3.5.0.mod",
+	"GoVersion": "1.21",
+	"Sum": "h1:kQceYJfbupGfZOKZQg0kou0DgAKhzDg2NZPAwZ/2OOE=",
+	"GoModSum": "h1:4V+yj/TJE1HU9XfppCwVMZq3I84lprf4nC11bSS5beM="
+}
+{
+	"Path": "github.com/Masterminds/sprig",
+	"Version": "v2.22.0+incompatible",
+	"Time": "2019-10-02T15:00:24Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/Masterminds/sprig/v3",
+	"Version": "v3.3.0",
+	"Time": "2024-08-29T20:12:44Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/!masterminds/sprig/v3@v3.3.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/!masterminds/sprig/v3/@v/v3.3.0.mod",
+	"GoVersion": "1.21",
+	"Sum": "h1:mQh0Yrg1XPo6vjYXgtf5OtijNAKJRNcTdOOGZe3tPhs=",
+	"GoModSum": "h1:Zy1iXRYNqNLUolqCpL4uhk6SHUMAOSCzdgBfDb35Lz0="
+}
+{
+	"Path": "github.com/MirrexOne/unqueryvet",
+	"Version": "v1.5.4",
+	"Time": "2026-02-22T16:22:52Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/OneOfOne/xxhash",
+	"Version": "v1.2.2",
+	"Time": "2018-05-30T13:49:54Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/!one!of!one/xxhash@v1.2.2",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/!one!of!one/xxhash/@v/v1.2.2.mod",
+	"Sum": "h1:KMrpdQIwFcEqXDklaen+P1axHaj9BSKzvpUUfnHldSE=",
+	"GoModSum": "h1:HSdplMjZKSmBqAxg5vPj2TmRDmfkzw+cTzAElWljhcU="
+}
+{
+	"Path": "github.com/OpenPeeDeeP/depguard/v2",
+	"Version": "v2.2.1",
+	"Time": "2025-03-06T05:20:52Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/ThalesGroup/crypto11",
+	"Version": "v1.6.2",
+	"Time": "2026-07-01T13:32:45Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/ThalesIgnite/crypto11",
+	"Version": "v1.2.5",
+	"Time": "2021-09-09T22:50:15Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/VividCortex/ewma",
+	"Version": "v1.2.0",
+	"Time": "2021-04-26T20:50:39Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/aclements/go-moremath",
+	"Version": "v0.0.0-20210112150236-f10218a38794",
+	"Time": "2021-01-12T15:02:36Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/alecthomas/assert/v2",
+	"Version": "v2.11.0",
+	"Time": "2024-09-17T06:12:02Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/alecthomas/assert/v2@v2.11.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/alecthomas/assert/v2/@v/v2.11.0.mod",
+	"GoVersion": "1.18",
+	"Sum": "h1:2Q9r3ki8+JYXvGsDyBXwH3LcJ+WK5D0gc5E8vS6K3D0=",
+	"GoModSum": "h1:Bze95FyfUr7x34QZrjL+XP+0qgp/zg8yS+TtBj1WA3k="
+}
+{
+	"Path": "github.com/alecthomas/chroma/v2",
+	"Version": "v2.27.0",
+	"Time": "2026-06-17T02:07:01Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/alecthomas/chroma/v2@v2.27.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/alecthomas/chroma/v2/@v/v2.27.0.mod",
+	"GoVersion": "1.25",
+	"Sum": "h1:FodwmyOBgJULFYmDqibcp9pvfDLWdtPRh9v/r5BXYZs=",
+	"GoModSum": "h1:NjJ3ciIgrqBNeIkWZ4e46nseoLDslxU1LmfCoL+wcY8="
+}
+{
+	"Path": "github.com/alecthomas/go-check-sumtype",
+	"Version": "v0.3.1",
+	"Time": "2024-12-15T21:00:14Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/alecthomas/kingpin/v2",
+	"Version": "v2.4.0",
+	"Time": "2023-09-30T22:59:49Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/alecthomas/repr",
+	"Version": "v0.5.2",
+	"Time": "2025-09-08T21:24:09Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/alecthomas/repr@v0.5.2",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/alecthomas/repr/@v/v0.5.2.mod",
+	"GoVersion": "1.18",
+	"Sum": "h1:SU73FTI9D1P5UNtvseffFSGmdNci/O6RsqzeXJtP0Qs=",
+	"GoModSum": "h1:Fr0507jx4eOXV7AlPV6AVZLYrLIuIeSOWtW57eE/O/4="
+}
+{
+	"Path": "github.com/alecthomas/units",
+	"Version": "v0.0.0-20240927000941-0f3dac36c52b",
+	"Time": "2024-09-27T00:09:41Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/alexkohler/nakedret/v2",
+	"Version": "v2.0.6",
+	"Time": "2025-04-02T13:24:35Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/alexkohler/prealloc",
+	"Version": "v1.1.0",
+	"Time": "2026-02-24T17:09:20Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/alfatraining/structtag",
+	"Version": "v1.0.0",
+	"Time": "2025-04-10T10:38:02Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/alingse/asasalint",
+	"Version": "v0.0.11",
+	"Time": "2022-07-22T01:14:38Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/alingse/nilnesserr",
+	"Version": "v0.2.0",
+	"Time": "2025-04-04T05:27:58Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/anmitsu/go-shlex",
+	"Version": "v0.0.0-20200514113438-38f4b401e2be",
+	"Time": "2020-05-14T11:34:38Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/antlr4-go/antlr/v4",
+	"Version": "v4.13.1",
+	"Time": "2024-05-15T15:52:48Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/antlr4-go/antlr/v4@v4.13.1",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/antlr4-go/antlr/v4/@v/v4.13.1.mod",
+	"GoVersion": "1.22",
+	"Sum": "h1:SqQKkuVZ+zWkMMNkjy5FZe5mr5WURWnlpmOuzYWrPrQ=",
+	"GoModSum": "h1:GKmUxMtwp6ZgGwZSva4eWPC5mS6vUAmOABFgjdkM7Nw="
+}
+{
+	"Path": "github.com/apapsch/go-jsonmerge/v2",
+	"Version": "v2.0.0",
+	"Time": "2021-11-19T17:29:21Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/armon/consul-api",
+	"Version": "v0.0.0-20180202201655-eb2c6b5be1b6",
+	"Time": "2018-02-02T20:16:55Z",
+	"Indirect": true,
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/armon/consul-api/@v/v0.0.0-20180202201655-eb2c6b5be1b6.mod",
+	"GoModSum": "h1:grANhF5doyWs3UAsr3K4I6qtAmlQcZDesFNEHPZAzj8="
+}
+{
+	"Path": "github.com/armon/go-radix",
+	"Version": "v1.0.0",
+	"Time": "2018-08-24T02:57:28Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/aryann/difflib",
+	"Version": "v0.0.0-20210328193216-ff5ff6dc229b",
+	"Time": "2021-03-28T19:32:16Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/aryann/difflib@v0.0.0-20210328193216-ff5ff6dc229b",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/aryann/difflib/@v/v0.0.0-20210328193216-ff5ff6dc229b.mod",
+	"Sum": "h1:uUXgbcPDK3KpW29o4iy7GtuappbWT0l5NaMo9H9pJDw=",
+	"GoModSum": "h1:DAHtR1m6lCRdSC2Tm3DSWRPvIPr6xNKyeHdqDQSQT+A="
+}
+{
+	"Path": "github.com/ashanbrown/forbidigo/v2",
+	"Version": "v2.3.1",
+	"Time": "2026-04-12T20:37:50Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/ashanbrown/makezero/v2",
+	"Version": "v2.2.1",
+	"Time": "2026-04-12T15:43:02Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/aws/aws-sdk-go",
+	"Version": "v1.55.7",
+	"Time": "2025-04-23T02:27:13Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/aws/aws-sdk-go-v2",
+	"Version": "v1.47.0",
+	"Time": "2026-09-09T18:16:59Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/aws/aws-sdk-go-v2@v1.47.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/aws/aws-sdk-go-v2/@v/v1.47.0.mod",
+	"GoVersion": "1.24",
+	"Sum": "h1:0jsHallhJCeaU0Ko48c/3FK1ctOQ7NpzggxriJOQ8MQ=",
+	"GoModSum": "h1:bttEH6JqnUL8LepvDVfdrds/fZ5bCIxzpe3abyUrhDU="
+}
+{
+	"Path": "github.com/aws/aws-sdk-go-v2/config",
+	"Version": "v1.33.4",
+	"Time": "2026-09-09T18:16:59Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/aws/aws-sdk-go-v2/config@v1.33.4",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/aws/aws-sdk-go-v2/config/@v/v1.33.4.mod",
+	"GoVersion": "1.24",
+	"Sum": "h1:FzvkXKSzwqHni4U7nDigHg4jjtqMpVUuHgmZfSoJVQ0=",
+	"GoModSum": "h1:VZqGZnZsCWVfK/iGPptJIyNIX3XEX6iQU2Rel4sLrr8="
+}
+{
+	"Path": "github.com/aws/aws-sdk-go-v2/credentials",
+	"Version": "v1.20.4",
+	"Time": "2026-09-09T18:16:59Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/aws/aws-sdk-go-v2/credentials@v1.20.4",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/aws/aws-sdk-go-v2/credentials/@v/v1.20.4.mod",
+	"GoVersion": "1.24",
+	"Sum": "h1:hTvrJJseKbvw32kmiE0G+u/9ZqpqscjDrTigHIXP2qs=",
+	"GoModSum": "h1:gWp9O1ZBWwpcIrgV+mVHk4gZUurAEDkgypu/OXOlIaw="
+}
+{
+	"Path": "github.com/aws/aws-sdk-go-v2/feature/ec2/imds",
+	"Version": "v1.20.0",
+	"Time": "2026-09-09T18:16:59Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/aws/aws-sdk-go-v2/feature/ec2/imds@v1.20.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/aws/aws-sdk-go-v2/feature/ec2/imds/@v/v1.20.0.mod",
+	"GoVersion": "1.24",
+	"Sum": "h1:AM4hHjww+PSFtt6E+UrBrPlZkWsePCLEt9AjkfQX+yM=",
+	"GoModSum": "h1:3x/yXezeQjpOvBb4jEMxrS8SXvpdvJ5abv6l5c1gWM8="
+}
+{
+	"Path": "github.com/aws/aws-sdk-go-v2/internal/configsources",
+	"Version": "v1.5.3",
+	"Time": "2026-09-09T18:16:59Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/aws/aws-sdk-go-v2/internal/configsources@v1.5.3",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/aws/aws-sdk-go-v2/internal/configsources/@v/v1.5.3.mod",
+	"GoVersion": "1.24",
+	"Sum": "h1:Hp/VgjP0BysR3OgLlR057Vz2LcbbVnoWeJ+3qWiS/fY=",
+	"GoModSum": "h1:nwGV5qw7F1IZPgxCvA/ph8N2TAuz+BkRG/bXn808qMA="
+}
+{
+	"Path": "github.com/aws/aws-sdk-go-v2/internal/endpoints/v2",
+	"Version": "v2.8.3",
+	"Time": "2026-09-09T18:16:59Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/aws/aws-sdk-go-v2/internal/endpoints/v2@v2.8.3",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/aws/aws-sdk-go-v2/internal/endpoints/v2/@v/v2.8.3.mod",
+	"GoVersion": "1.24",
+	"Sum": "h1:MUaM4f+kj1ZIBPZfUS8cxP1GKXXZtHJjAthy93AN7SM=",
+	"GoModSum": "h1:6YmVmEVRI5ZZzRjCSsb9SryKH0hAlMRdgA7kG9aDvBU="
+}
+{
+	"Path": "github.com/aws/aws-sdk-go-v2/internal/ini",
+	"Version": "v1.8.6",
+	"Time": "2026-03-13T19:23:05Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/aws/aws-sdk-go-v2/internal/v4a",
+	"Version": "v1.5.3",
+	"Time": "2026-09-09T18:16:59Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/aws/aws-sdk-go-v2/internal/v4a@v1.5.3",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/aws/aws-sdk-go-v2/internal/v4a/@v/v1.5.3.mod",
+	"GoVersion": "1.24",
+	"Sum": "h1:fuSCw4Z2qfRCztMPO3GXJNSiEp6Wee+WOLwrHHUMy9c=",
+	"GoModSum": "h1:6SxcHheD1pPR5+kWm1wGvjlL/YqUsh267sAfEmN4K7A="
+}
+{
+	"Path": "github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding",
+	"Version": "v1.13.19",
+	"Time": "2026-08-26T18:43:21Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding@v1.13.19",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding/@v/v1.13.19.mod",
+	"GoVersion": "1.24",
+	"Sum": "h1:bAdDl/HkGCcGPoe25ToSHEw23VIxt6CT5fLcg111BKg=",
+	"GoModSum": "h1:KaUzbLxv4CeSxh6ZCl9B4m7CuFenS8kUEaDs+f/DQr4="
+}
+{
+	"Path": "github.com/aws/aws-sdk-go-v2/service/internal/presigned-url",
+	"Version": "v1.14.3",
+	"Time": "2026-09-09T18:16:59Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/aws/aws-sdk-go-v2/service/internal/presigned-url@v1.14.3",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/aws/aws-sdk-go-v2/service/internal/presigned-url/@v/v1.14.3.mod",
+	"GoVersion": "1.24",
+	"Sum": "h1:bON1rJf67TSTDCKg816AAIE4xSTtoo9tl0XRkO72R+I=",
+	"GoModSum": "h1:c5BBpjJcQXpfeq9iASyVKA3T6vX6B6LEXY4mL/gklDY="
+}
+{
+	"Path": "github.com/aws/aws-sdk-go-v2/service/kms",
+	"Version": "v1.60.0",
+	"Time": "2026-09-09T18:16:59Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/aws/aws-sdk-go-v2/service/kms@v1.60.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/aws/aws-sdk-go-v2/service/kms/@v/v1.60.0.mod",
+	"GoVersion": "1.24",
+	"Sum": "h1:O/xKUsrz7J69Q0yca9XeYxwgi+NbBVbxczcZWudJdU0=",
+	"GoModSum": "h1:/eZ9xj8IZyb7fj+/t3HO7x89X+7Vn+gCDDbQ2NHCVtM="
+}
+{
+	"Path": "github.com/aws/aws-sdk-go-v2/service/signin",
+	"Version": "v1.10.0",
+	"Time": "2026-09-09T18:16:59Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/aws/aws-sdk-go-v2/service/signin@v1.10.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/aws/aws-sdk-go-v2/service/signin/@v/v1.10.0.mod",
+	"GoVersion": "1.24",
+	"Sum": "h1:ZD5qFpWcaOKdTuhBi431pIDkCgrMkMlMT6jlpSPoIRI=",
+	"GoModSum": "h1:8Nuuf+tR346PjJ3MvZPh9pekbLiLQFWJhzMXfwy7alA="
+}
+{
+	"Path": "github.com/aws/aws-sdk-go-v2/service/sso",
+	"Version": "v1.38.0",
+	"Time": "2026-09-09T18:16:59Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/aws/aws-sdk-go-v2/service/sso@v1.38.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/aws/aws-sdk-go-v2/service/sso/@v/v1.38.0.mod",
+	"GoVersion": "1.24",
+	"Sum": "h1:JGeeBcMlhg1xtOXYpeCaTQBZObtXMPQCUqBcmr65NRA=",
+	"GoModSum": "h1:XwteswG9EOMRFm73UT0t+MbTwyLxMrEXkU6e+v92Lzo="
+}
+{
+	"Path": "github.com/aws/aws-sdk-go-v2/service/ssooidc",
+	"Version": "v1.43.0",
+	"Time": "2026-09-09T18:16:59Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/aws/aws-sdk-go-v2/service/ssooidc@v1.43.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/aws/aws-sdk-go-v2/service/ssooidc/@v/v1.43.0.mod",
+	"GoVersion": "1.24",
+	"Sum": "h1:obhahQXDEdVEv8y5bTKXR30LVaxYe1kyYM0L7l2Iq+k=",
+	"GoModSum": "h1:6twZZ/aXHNy1vXUO8koUbp++MYzMASkOgEBdkbJYmO0="
+}
+{
+	"Path": "github.com/aws/aws-sdk-go-v2/service/sts",
+	"Version": "v1.50.0",
+	"Time": "2026-09-09T18:16:59Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/aws/aws-sdk-go-v2/service/sts@v1.50.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/aws/aws-sdk-go-v2/service/sts/@v/v1.50.0.mod",
+	"GoVersion": "1.24",
+	"Sum": "h1:khXV3+K5D3f4e8xtplaRdSFn1bEg3gj5EBHQvbCOZbQ=",
+	"GoModSum": "h1:/8JRcdTt//hG0Q4BTmGbuOplT7ABe+5rdtqUHqXvYIM="
+}
+{
+	"Path": "github.com/aws/smithy-go",
+	"Version": "v1.28.1",
+	"Time": "2026-08-26T15:15:51Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/aws/smithy-go@v1.28.1",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/aws/smithy-go/@v/v1.28.1.mod",
+	"GoVersion": "1.24",
+	"Sum": "h1:R/nXH00c8qcfCzQVELtRw+eLQWtzv+VAIEFJ1/xxXlQ=",
+	"GoModSum": "h1:YE2RhdIuDbA5E5bTdciG9KrW3+TiEONeUWCqxX9i1Fc="
+}
+{
+	"Path": "github.com/aymanbagabas/go-osc52/v2",
+	"Version": "v2.0.1",
+	"Time": "2023-03-06T14:54:10Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/beorn7/perks",
+	"Version": "v1.0.1",
+	"Time": "2019-07-31T12:00:54Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/beorn7/perks@v1.0.1",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/beorn7/perks/@v/v1.0.1.mod",
+	"GoVersion": "1.11",
+	"Sum": "h1:VlbKKnNfV8bJzeqoa4cOKqO6bYr3WgKZxO8Z16+hsOM=",
+	"GoModSum": "h1:G2ZrVWU2WbWT9wwq4/hrbKbnv/1ERSJQ0ibhJ6rlkpw="
+}
+{
+	"Path": "github.com/bgentry/speakeasy",
+	"Version": "v0.2.0",
+	"Time": "2022-09-10T01:20:23Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/bitfield/gotestdox",
+	"Version": "v0.2.2",
+	"Time": "2023-08-13T15:46:21Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/bits-and-blooms/bitset",
+	"Version": "v1.25.0",
+	"Time": "2026-08-13T17:12:24Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/bits-and-blooms/bitset@v1.25.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/bits-and-blooms/bitset/@v/v1.25.0.mod",
+	"GoVersion": "1.16",
+	"Sum": "h1:0Ro0qF4abCkM6SqWPVj29sFhAbMPAZpaDD7xhJ10beM=",
+	"GoModSum": "h1:7hO7Gc7Pp1vODcmWvKMRA9BNmbv6a/7QIWpPxHddWR8="
+}
+{
+	"Path": "github.com/bkielbasa/cyclop",
+	"Version": "v1.2.3",
+	"Time": "2024-10-16T16:59:16Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/blizzy78/varnamelen",
+	"Version": "v0.8.0",
+	"Time": "2022-03-29T19:07:45Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/bombsimon/wsl/v4",
+	"Version": "v4.7.0",
+	"Time": "2025-04-03T20:17:54Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/bombsimon/wsl/v5",
+	"Version": "v5.9.0",
+	"Time": "2026-08-20T05:58:29Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/breml/bidichk",
+	"Version": "v0.3.3",
+	"Time": "2025-03-12T19:21:33Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/breml/errchkjson",
+	"Version": "v0.4.1",
+	"Time": "2025-03-12T19:31:28Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/bufbuild/protocompile",
+	"Version": "v0.14.1",
+	"Time": "2024-08-21T16:41:13Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/butuzov/ireturn",
+	"Version": "v0.4.1",
+	"Time": "2026-03-27T11:43:13Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/butuzov/mirror",
+	"Version": "v1.3.3",
+	"Time": "2026-05-31T13:13:51Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/bwesterb/go-ristretto",
+	"Version": "v1.2.4",
+	"Time": "2026-07-15T10:30:38Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/caddyserver/caddy/v2",
+	"Version": "v2.11.9",
+	"Time": "2026-11-04T23:05:11Z",
+	"Dir": "/Users/home/go/pkg/mod/github.com/caddyserver/caddy/v2@v2.11.9",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/caddyserver/caddy/v2/@v/v2.11.9.mod",
+	"GoVersion": "1.26.0",
+	"Sum": "h1:bhZtcRKQOq0fuLvEgCdPYvUxXyGn9kzjG4lh2332DTE=",
+	"GoModSum": "h1:jctG0eTy0tC4ST/Q7GIPKIfxox7mhSCtcwlwF82HLVM="
+}
+{
+	"Path": "github.com/caddyserver/certmagic",
+	"Version": "v0.25.6",
+	"Time": "2026-09-30T19:45:14Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/caddyserver/certmagic@v0.25.6",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/caddyserver/certmagic/@v/v0.25.6.mod",
+	"GoVersion": "1.26.0",
+	"Sum": "h1:vHMtFSLKTa6kuZz6w0SnRMpQ388tSkww8ye355BgAM4=",
+	"GoModSum": "h1:xq6cRNimqW+Tv91XNc5lNHs2XYTsLhQhYiH01H4AySs="
+}
+{
+	"Path": "github.com/caddyserver/zerossl",
+	"Version": "v0.1.6",
+	"Time": "2026-09-30T19:42:55Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/caddyserver/zerossl@v0.1.6",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/caddyserver/zerossl/@v/v0.1.6.mod",
+	"GoVersion": "1.21.0",
+	"Sum": "h1:1yrhTx5DWi43wOJPQ+Y4mVl++EPmSqqT/4REW//lsas=",
+	"GoModSum": "h1:CxA0acn7oEGO6//4rtrRjYgEoa4MFw/XofZnrYwGqG4="
+}
+{
+	"Path": "github.com/catenacyber/perfsprint",
+	"Version": "v0.10.1",
+	"Time": "2025-11-07T10:07:15Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/ccojocar/zxcvbn-go",
+	"Version": "v1.0.4",
+	"Time": "2025-04-08T12:30:57Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/ccoveille/go-safecast/v2",
+	"Version": "v2.0.1",
+	"Time": "2026-05-26T17:47:28Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/ccoveille/go-safecast/v2@v2.0.1",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/ccoveille/go-safecast/v2/@v/v2.0.1.mod",
+	"GoVersion": "1.21",
+	"Sum": "h1:2+mIu3gXtwmWelBia2kkxfB8eP4orTHDH7ClSlWkd6I=",
+	"GoModSum": "h1:JIYA4CAR33blIDuE6fSwCp2sz1oOBahXnvmdBhOAABs="
+}
+{
+	"Path": "github.com/cenkalti/backoff/v4",
+	"Version": "v4.3.0",
+	"Time": "2024-01-02T22:56:19Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/cenkalti/backoff/v5",
+	"Version": "v5.0.3",
+	"Time": "2025-07-23T16:23:35Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/cenkalti/backoff/v5@v5.0.3",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/cenkalti/backoff/v5/@v/v5.0.3.mod",
+	"GoVersion": "1.23",
+	"Sum": "h1:ZN+IMa753KfX5hd8vVaMixjnqRZ3y8CuJKRKj1xcsSM=",
+	"GoModSum": "h1:rkhZdG3JZukswDf7f0cwqPNk4K0sa+F97BxZthm/crw="
+}
+{
+	"Path": "github.com/census-instrumentation/opencensus-proto",
+	"Version": "v0.4.1",
+	"Time": "2022-09-23T17:40:20Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/cespare/xxhash",
+	"Version": "v1.1.0",
+	"Time": "2018-09-10T06:45:31Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/cespare/xxhash@v1.1.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/cespare/xxhash/@v/v1.1.0.mod",
+	"Sum": "h1:a6HrQnmkObjyL+Gs60czilIUGqrzKutQD6XZog3p+ko=",
+	"GoModSum": "h1:XrSqR1VqqWfGrhpAt58auRo0WTKS1nRRg3ghfAqPWnc="
+}
+{
+	"Path": "github.com/cespare/xxhash/v2",
+	"Version": "v2.3.0",
+	"Time": "2024-04-04T20:00:10Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/cespare/xxhash/v2@v2.3.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/cespare/xxhash/v2/@v/v2.3.0.mod",
+	"GoVersion": "1.11",
+	"Sum": "h1:UL815xU9SqsFlibzuggzjXhog7bL6oX9BbNZnL2UFvs=",
+	"GoModSum": "h1:VGX0DQ3Q6kWi7AoAeZDth3/j3BFtOZR5XLFGgcrjCOs="
+}
+{
+	"Path": "github.com/charithe/durationcheck",
+	"Version": "v0.0.11",
+	"Time": "2025-10-24T07:28:25Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/charmbracelet/colorprofile",
+	"Version": "v0.4.3",
+	"Time": "2026-03-09T23:24:42Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/charmbracelet/lipgloss",
+	"Version": "v1.1.0",
+	"Time": "2025-03-12T18:56:50Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/charmbracelet/ultraviolet",
+	"Version": "v0.0.0-20260811164956-006e29f97886",
+	"Time": "2026-08-11T16:49:56Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/charmbracelet/x/ansi",
+	"Version": "v0.11.8",
+	"Time": "2026-08-11T15:17:04Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/charmbracelet/x/cellbuf",
+	"Version": "v0.0.13-0.20250311204145-2c3ea96c31dd",
+	"Time": "2025-03-11T20:41:45Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/charmbracelet/x/term",
+	"Version": "v0.2.2",
+	"Time": "2025-10-31T17:24:06Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/charmbracelet/x/termios",
+	"Version": "v0.1.1",
+	"Time": "2025-01-31T17:21:47Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/charmbracelet/x/windows",
+	"Version": "v0.2.2",
+	"Time": "2025-08-06T22:24:09Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/cheggaaa/pb/v3",
+	"Version": "v3.1.6",
+	"Time": "2025-01-21T09:10:56Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/chzyer/logex",
+	"Version": "v1.2.1",
+	"Time": "2022-04-24T13:13:51Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/chzyer/logex@v1.2.1",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/chzyer/logex/@v/v1.2.1.mod",
+	"GoVersion": "1.15",
+	"Sum": "h1:XHDu3E6q+gdHgsdTPH6ImJMIp436vR6MPtH8gP05QzM=",
+	"GoModSum": "h1:JLbx6lG2kDbNRFnfkgvh4eRJRPX1QCoOIWomwysCBrQ="
+}
+{
+	"Path": "github.com/chzyer/readline",
+	"Version": "v1.5.1",
+	"Time": "2022-07-15T12:48:48Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/chzyer/readline@v1.5.1",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/chzyer/readline/@v/v1.5.1.mod",
+	"GoVersion": "1.15",
+	"Sum": "h1:upd/6fQk4src78LMRzh5vItIt361/o4uq553V8B5sGI=",
+	"GoModSum": "h1:Eh+b79XXUwfKfcPLepksvw2tcLE/Ct21YObkaSkeBlk="
+}
+{
+	"Path": "github.com/chzyer/test",
+	"Version": "v1.0.0",
+	"Time": "2022-04-24T13:19:37Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/chzyer/test@v1.0.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/chzyer/test/@v/v1.0.0.mod",
+	"GoVersion": "1.15",
+	"Sum": "h1:p3BQDXSxOhOG0P9z6/hGnII4LGiEPOYBhs8asl/fC04=",
+	"GoModSum": "h1:2JlltgoNkt4TW/z9V/IzDdFaMTM2JPIi26O1pF38GC8="
+}
+{
+	"Path": "github.com/ckaznocha/intrange",
+	"Version": "v0.3.1",
+	"Time": "2025-03-20T22:41:13Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/clipperhouse/displaywidth",
+	"Version": "v0.11.0",
+	"Time": "2026-02-17T03:29:37Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/clipperhouse/uax29/v2",
+	"Version": "v2.7.0",
+	"Time": "2026-02-16T15:57:44Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/cloudflare/circl",
+	"Version": "v1.6.5",
+	"Time": "2026-08-05T16:32:19Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/cloudflare/circl@v1.6.5",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/cloudflare/circl/@v/v1.6.5.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:O64F26HEqNhznd/hrC5KZXVKYuKM2rx4deZDTc4ihQA=",
+	"GoModSum": "h1:h5LNyxAc5nTue9DS5jT+48en2PSDYt3zdGnz5OstK6c="
+}
+{
+	"Path": "github.com/cncf/xds/go",
+	"Version": "v0.0.0-20260202195803-dba9d589def2",
+	"Time": "2026-02-02T19:58:03Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/corazawaf/coraza-caddy/v2",
+	"Version": "v2.6.2",
+	"Time": "2026-10-08T11:22:13Z",
+	"Dir": "/Users/home/go/pkg/mod/github.com/corazawaf/coraza-caddy/v2@v2.6.2",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/corazawaf/coraza-caddy/v2/@v/v2.6.2.mod",
+	"GoVersion": "1.26.0",
+	"Sum": "h1:dh7KlLARAkZn3xOr/E0PxnerB9wxpfexhUv/Epo3VOc=",
+	"GoModSum": "h1:H91VfsJD/oxu3mIJnxZXwEn679Kaq0lq+HcqXYT+h/U="
+}
+{
+	"Path": "github.com/corazawaf/coraza-coreruleset",
+	"Version": "v0.0.0-20240226094324-415b1017abdc",
+	"Time": "2024-02-26T09:43:24Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/corazawaf/coraza-coreruleset@v0.0.0-20240226094324-415b1017abdc",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/corazawaf/coraza-coreruleset/@v/v0.0.0-20240226094324-415b1017abdc.mod",
+	"GoVersion": "1.18",
+	"Sum": "h1:OlJhrgI3I+FLUCTI3JJW8MoqyM78WbqJjecqMnqG+wc=",
+	"GoModSum": "h1:7rsocqNDkTCira5T0M7buoKR2ehh7YZiPkzxRuAgvVU="
+}
+{
+	"Path": "github.com/corazawaf/coraza-coreruleset/v4",
+	"Version": "v4.25.0",
+	"Time": "2026-03-30T19:50:07Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/corazawaf/coraza-coreruleset/v4@v4.25.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/corazawaf/coraza-coreruleset/v4/@v/v4.25.0.mod",
+	"GoVersion": "1.23",
+	"Sum": "h1:tqFO1lfVpTiyWtlN618OXpZMfw+nnN0Q4///W5W+/HM=",
+	"GoModSum": "h1:nRuGXITxOPvsLF2VxaTB7pYok8QB8BitX3ZenXcUryY="
+}
+{
+	"Path": "github.com/corazawaf/coraza/v3",
+	"Version": "v3.8.1",
+	"Time": "2026-10-02T13:33:47Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/corazawaf/coraza/v3@v3.8.1",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/corazawaf/coraza/v3/@v/v3.8.1.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:dMV55FbMR2vOks/acrT43RShR+VkzU6jwp+XPdxay8o=",
+	"GoModSum": "h1:nPVk2JqADYBcKLYvo9cRsr+z4JhanU0WniGhZZBZD6c="
+}
+{
+	"Path": "github.com/corazawaf/libinjection-go",
+	"Version": "v0.3.3",
+	"Time": "2026-09-01T20:16:59Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/corazawaf/libinjection-go@v0.3.3",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/corazawaf/libinjection-go/@v/v0.3.3.mod",
+	"GoVersion": "1.24.6",
+	"Sum": "h1:NhbXKRfRpqKzBMzv8zpCcnjyEw7BCVhBOv9IPuBl7Fc=",
+	"GoModSum": "h1:Ik/+w3UmTWH9yn366RgS9D95K3y7Atb5m/H/gXzzPCk="
+}
+{
+	"Path": "github.com/coreos/etcd",
+	"Version": "v3.3.10+incompatible",
+	"Time": "2018-10-10T17:17:54Z",
+	"Indirect": true,
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/coreos/etcd/@v/v3.3.10+incompatible.mod",
+	"GoModSum": "h1:uF7uidLiAD3TWHmW31ZFd/JWoc32PjwdhPthX9715RE="
+}
+{
+	"Path": "github.com/coreos/go-etcd",
+	"Version": "v2.0.0+incompatible",
+	"Time": "2015-04-16T20:56:40Z",
+	"Indirect": true,
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/coreos/go-etcd/@v/v2.0.0+incompatible.mod",
+	"GoModSum": "h1:Jez6KQU2B/sWsbdaef3ED8NzMklzPG4d5KIOhIy30Tk="
+}
+{
+	"Path": "github.com/coreos/go-oidc/v3",
+	"Version": "v3.21.0",
+	"Time": "2026-09-01T23:03:42Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/coreos/go-oidc/v3@v3.21.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/coreos/go-oidc/v3/@v/v3.21.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:wZo4Q9Pum8dYEj0eMUPrqR+kvuGkeUplbLpNCkBqoWM=",
+	"GoModSum": "h1:DYCf24+ncYi+XkIH97GY1+dqoRlbaSI26KVTCI9SrY4="
+}
+{
+	"Path": "github.com/coreos/go-semver",
+	"Version": "v0.3.1",
+	"Time": "2023-01-16T22:04:39Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/coreos/go-systemd/v22",
+	"Version": "v22.7.0",
+	"Time": "2026-01-27T23:34:05Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/cpuguy83/go-md2man",
+	"Version": "v1.0.10",
+	"Time": "2019-03-14T22:45:56Z",
+	"Indirect": true,
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/cpuguy83/go-md2man/@v/v1.0.10.mod",
+	"GoVersion": "1.12",
+	"GoModSum": "h1:SmD6nW6nTyfqj6ABTjUi3V3JVMnlJmwcJI5acqYI6dE="
+}
+{
+	"Path": "github.com/cpuguy83/go-md2man/v2",
+	"Version": "v2.0.7",
+	"Time": "2025-04-24T23:51:24Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/cpuguy83/go-md2man/v2@v2.0.7",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/cpuguy83/go-md2man/v2/@v/v2.0.7.mod",
+	"GoVersion": "1.12",
+	"Sum": "h1:zbFlGlXEAKlwXpmvle3d8Oe3YnkKIK4xSRTd3sHPnBo=",
+	"GoModSum": "h1:oOW0eioCTA6cOiMLiUPZOpcVxMig6NIQQ7OS05n1F4g="
+}
+{
+	"Path": "github.com/curioswitch/go-reassign",
+	"Version": "v0.3.0",
+	"Time": "2024-11-29T05:17:54Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/daixiang0/gci",
+	"Version": "v0.13.7",
+	"Time": "2025-07-25T08:36:25Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/dave/dst",
+	"Version": "v0.27.3",
+	"Time": "2022-12-09T22:19:01Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/davecgh/go-spew",
+	"Version": "v1.1.2-0.20180830191138-d8f796af33cc",
+	"Time": "2018-08-30T19:11:38Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/denis-tingaikin/go-header",
+	"Version": "v0.5.0",
+	"Time": "2024-02-25T16:14:31Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/dgraph-io/badger",
+	"Version": "v1.6.2",
+	"Time": "2020-09-10T12:55:59Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/dgraph-io/badger@v1.6.2",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/dgraph-io/badger/@v/v1.6.2.mod",
+	"GoVersion": "1.12",
+	"Sum": "h1:mNw0qs90GVgGGWylh0umH5iag1j6n/PeJtNvL6KY/x8=",
+	"GoModSum": "h1:JW2yswe3V058sS0kZ2h/AXeDSqFjxnZcRrVH//y2UQE="
+}
+{
+	"Path": "github.com/dgraph-io/badger/v2",
+	"Version": "v2.2007.4",
+	"Time": "2021-08-25T09:01:19Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/dgraph-io/badger/v2@v2.2007.4",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/dgraph-io/badger/v2/@v/v2.2007.4.mod",
+	"GoVersion": "1.12",
+	"Sum": "h1:TRWBQg8UrlUhaFdco01nO2uXwzKS7zd+HVdwV/GHc4o=",
+	"GoModSum": "h1:vSw/ax2qojzbN6eXHIx6KPKtCSHJN/Uz0X0VPruTIhk="
+}
+{
+	"Path": "github.com/dgraph-io/ristretto",
+	"Version": "v0.2.0",
+	"Time": "2023-09-04T15:30:08Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/dgraph-io/ristretto@v0.2.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/dgraph-io/ristretto/@v/v0.2.0.mod",
+	"GoVersion": "1.19",
+	"Sum": "h1:XAfl+7cmoUDWW/2Lx8TGZQjjxIQ2Ley9DSf52dru4WE=",
+	"GoModSum": "h1:8uBHCU/PBV4Ag0CJrP47b9Ofby5dqWNh4FicAdoqFNU="
+}
+{
+	"Path": "github.com/dgryski/go-farm",
+	"Version": "v0.0.0-20240924180020-3414d57e47da",
+	"Time": "2024-09-24T18:00:20Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/dgryski/go-farm@v0.0.0-20240924180020-3414d57e47da",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/dgryski/go-farm/@v/v0.0.0-20240924180020-3414d57e47da.mod",
+	"Sum": "h1:aIftn67I1fkbMa512G+w+Pxci9hJPB8oMnkcP3iZF38=",
+	"GoModSum": "h1:SqUrOPUnsFjfmXRMNPybcSiG0BgUW2AuFH8PAnS2iTw="
+}
+{
+	"Path": "github.com/dlclark/regexp2",
+	"Version": "v1.12.0",
+	"Time": "2026-04-18T22:12:01Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/dlclark/regexp2/v2",
+	"Version": "v2.8.0",
+	"Time": "2026-09-08T02:28:01Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/dlclark/regexp2/v2@v2.8.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/dlclark/regexp2/v2/@v/v2.8.0.mod",
+	"GoVersion": "1.25",
+	"Sum": "h1:CekDhPLGfm+GAJmPVFIG+5dqMIQPkyHJll7BbdneDfw=",
+	"GoModSum": "h1:avUrQvPaLz2DrFNHJF0taWAFFX2C1GMSSoeiqFjcBmU="
+}
+{
+	"Path": "github.com/dnephin/pflag",
+	"Version": "v1.0.7",
+	"Time": "2021-02-20T20:31:32Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/dunglas/go-urlpattern",
+	"Version": "v1.0.0",
+	"Time": "2026-08-14T22:47:33Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/dunglas/go-urlpattern@v1.0.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/dunglas/go-urlpattern/@v/v1.0.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:AmMwIDXWJFezeE1v38rxvQRGvvzTlityFuifLLVfoQQ=",
+	"GoModSum": "h1:9qyjDljBPOWyWCGz7vo3Ek7cdnoG/DVk0Ucle7gWVS8="
+}
+{
+	"Path": "github.com/dunglas/httpsfv",
+	"Version": "v1.1.1",
+	"Time": "2026-08-14T22:07:21Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/dunglas/httpsfv@v1.1.1",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/dunglas/httpsfv/@v/v1.1.1.mod",
+	"GoVersion": "1.14",
+	"Sum": "h1:HoSs101zIE9I23DlqlmljJ/OIi7ILwrH347pXhRZdxI=",
+	"GoModSum": "h1:zID2mqw9mFsnt7YC3vYQ9/cjq30q41W+1AnDwH8TiMg="
+}
+{
+	"Path": "github.com/dustin/go-humanize",
+	"Version": "v1.1.0",
+	"Time": "2026-09-17T21:53:03Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/dustin/go-humanize@v1.1.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/dustin/go-humanize/@v/v1.1.0.mod",
+	"GoVersion": "1.21",
+	"Sum": "h1:dbKTrvD0klcbBV/h4AWJdMuZogJACoMlvWIWZ5b2xWg=",
+	"GoModSum": "h1:hc1CvRkJMsgxqjmjMQF3QNRAZBwY8AXBAzKYoSX9sFI="
+}
+{
+	"Path": "github.com/envoyproxy/go-control-plane",
+	"Version": "v0.14.0",
+	"Time": "2025-11-04T22:01:44Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/envoyproxy/go-control-plane/envoy",
+	"Version": "v1.37.0",
+	"Time": "2026-01-13T06:26:49Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/envoyproxy/go-control-plane/ratelimit",
+	"Version": "v0.1.0",
+	"Time": "2024-12-23T15:25:59Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/envoyproxy/protoc-gen-validate",
+	"Version": "v1.3.3",
+	"Time": "2026-02-18T16:13:16Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/ettle/strcase",
+	"Version": "v0.2.0",
+	"Time": "2023-01-14T18:22:22Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/fatih/color",
+	"Version": "v1.19.0",
+	"Time": "2026-03-20T08:53:23Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/fatih/structtag",
+	"Version": "v1.2.0",
+	"Time": "2019-12-06T02:28:10Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/felixge/httpsnoop",
+	"Version": "v1.1.0",
+	"Time": "2026-06-11T18:42:32Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/felixge/httpsnoop@v1.1.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/felixge/httpsnoop/@v/v1.1.0.mod",
+	"GoVersion": "1.25",
+	"Sum": "h1:3YtUj32ZZkqZtt3sZZsClsymw/QDuVfpNhoA31zeORc=",
+	"GoModSum": "h1:Zqxgdd+1Rkcz8euOqdr7lqgCRJztwr5hp9vDSi5UZCE="
+}
+{
+	"Path": "github.com/firefart/nonamedreturns",
+	"Version": "v1.0.8",
+	"Time": "2026-07-02T20:21:50Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/flynn/noise",
+	"Version": "v1.1.0",
+	"Time": "2024-02-02T00:38:30Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/fortytw2/leaktest",
+	"Version": "v1.3.0",
+	"Time": "2018-11-09T15:15:30Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/fortytw2/leaktest@v1.3.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/fortytw2/leaktest/@v/v1.3.0.mod",
+	"Sum": "h1:u8491cBMTQ8ft8aeV+adlcytMZylmA5nnwwkRZjI8vw=",
+	"GoModSum": "h1:jDsjWgpAGjm2CA7WthBh/CdZYEPF31XHquHwclZch5g="
+}
+{
+	"Path": "github.com/foxcpp/go-mockdns",
+	"Version": "v1.2.0",
+	"Time": "2026-01-03T10:57:10Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/foxcpp/go-mockdns@v1.2.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/foxcpp/go-mockdns/@v/v1.2.0.mod",
+	"GoVersion": "1.13",
+	"Sum": "h1:omK3OrHRD1IWJz1FuFBCFquhXslXoF17OvBS6JPzZF0=",
+	"GoModSum": "h1:IhLeSFGed3mJIAXPH2aiRQB+kqz7oqu8ld2qVbOu7Wk="
+}
+{
+	"Path": "github.com/frankban/quicktest",
+	"Version": "v1.14.6",
+	"Time": "2023-08-01T06:27:26Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/frankban/quicktest@v1.14.6",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/frankban/quicktest/@v/v1.14.6.mod",
+	"GoVersion": "1.13",
+	"Sum": "h1:7Xjx+VpznH+oBnejlPUj8oUpdxnVs4f8XU8WnHkI4W8=",
+	"GoModSum": "h1:4ptaffx2x8+WTWXmUCuVU6aPUX1/Mz7zb5vbUoiM6w0="
+}
+{
+	"Path": "github.com/fsnotify/fsnotify",
+	"Version": "v1.9.0",
+	"Time": "2025-04-04T15:13:49Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/fullstorydev/grpcurl",
+	"Version": "v1.9.3",
+	"Time": "2025-02-19T16:36:35Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/fxamacker/cbor/v2",
+	"Version": "v2.9.4",
+	"Time": "2026-09-14T17:12:54Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/fxamacker/cbor/v2@v2.9.4",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/fxamacker/cbor/v2/@v/v2.9.4.mod",
+	"GoVersion": "1.20",
+	"Sum": "h1:xwjVlxEMR3S605oUlgBjKLTTeGFciYPGYCtF/35LKGo=",
+	"GoModSum": "h1:vM4b+DJCtHn+zz7h3FFp/hDAI9WNWCsZj23V5ytsSxQ="
+}
+{
+	"Path": "github.com/fzipp/gocyclo",
+	"Version": "v0.6.0",
+	"Time": "2022-06-15T18:03:54Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/gaissmai/bart",
+	"Version": "v0.28.0",
+	"Time": "2026-05-20T05:01:51Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/ghostiam/protogetter",
+	"Version": "v0.3.21",
+	"Time": "2026-05-06T15:49:05Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-chi/chi/v5",
+	"Version": "v5.4.0",
+	"Time": "2026-10-12T11:22:20Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/go-chi/chi/v5@v5.4.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/go-chi/chi/v5/@v/v5.4.0.mod",
+	"GoVersion": "1.24",
+	"Sum": "h1:+ufzvFTGKyin26Or5DLrlIDq4ygIDBVcj7oVNeeaYFE=",
+	"GoModSum": "h1:d1IG7GtKPSjPyBP365PH8sAGVHk3qfB/IhjFNRH1wWM="
+}
+{
+	"Path": "github.com/go-critic/go-critic",
+	"Version": "v0.14.4",
+	"Time": "2026-06-24T20:40:33Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-jose/go-jose/v3",
+	"Version": "v3.0.5",
+	"Time": "2026-03-31T23:52:59Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/go-jose/go-jose/v3@v3.0.5",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/go-jose/go-jose/v3/@v/v3.0.5.mod",
+	"GoVersion": "1.12",
+	"Sum": "h1:BLLJWbC4nMZOfuPVxoZIxeYsn6Nl2r1fITaJ78UQlVQ=",
+	"GoModSum": "h1:5b+7YgP7ZICgJDBdfjZaIt+H/9L9T/YQrVfLAMboGkQ="
+}
+{
+	"Path": "github.com/go-jose/go-jose/v4",
+	"Version": "v4.1.6",
+	"Time": "2026-10-14T22:46:21Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/go-jose/go-jose/v4@v4.1.6",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/go-jose/go-jose/v4/@v/v4.1.6.mod",
+	"GoVersion": "1.24.0",
+	"Sum": "h1:sNRkftxFJxwsILiQukqp5z83QBSmntVwmgRY7AqBDO4=",
+	"GoModSum": "h1:x4oUasVrzR7071A4TnHLGSPpNOm2a21K9Kf04k1rs08="
+}
+{
+	"Path": "github.com/go-logr/logr",
+	"Version": "v1.4.4",
+	"Time": "2026-07-20T18:51:02Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/go-logr/logr@v1.4.4",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/go-logr/logr/@v/v1.4.4.mod",
+	"GoVersion": "1.18",
+	"Sum": "h1:tG4xh9yMsRCAiodLVTxyrkzSZ9+o0L1Kg/+cPVcbP/8=",
+	"GoModSum": "h1:9T104GzyrTigFIr8wt5mBrctHMim0Nb2HLGrmQ40KvY="
+}
+{
+	"Path": "github.com/go-logr/stdr",
+	"Version": "v1.2.2",
+	"Time": "2021-12-14T08:00:35Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/go-logr/stdr@v1.2.2",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/go-logr/stdr/@v/v1.2.2.mod",
+	"GoVersion": "1.16",
+	"Sum": "h1:hSWxHoqTgW2S2qGc0LTAI563KZ5YKYRhT3MFKZMbjag=",
+	"GoModSum": "h1:mMo/vtBO5dYbehREoey6XUKy/eSumjCCveDpRre4VKE="
+}
+{
+	"Path": "github.com/go-openapi/analysis",
+	"Version": "v0.25.5",
+	"Time": "2026-07-20T21:57:11Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-openapi/errors",
+	"Version": "v0.22.8",
+	"Time": "2026-05-31T08:09:15Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-openapi/jsonpointer",
+	"Version": "v1.0.0",
+	"Time": "2026-07-07T18:49:54Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-openapi/jsonreference",
+	"Version": "v1.0.0",
+	"Time": "2026-07-07T18:58:49Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-openapi/loads",
+	"Version": "v0.25.0",
+	"Time": "2026-07-20T22:45:23Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-openapi/runtime",
+	"Version": "v0.33.0",
+	"Time": "2026-07-27T08:02:31Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-openapi/runtime/server-middleware",
+	"Version": "v0.30.0",
+	"Time": "2026-05-13T20:17:54Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-openapi/spec",
+	"Version": "v0.22.9",
+	"Time": "2026-07-20T19:48:20Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-openapi/strfmt",
+	"Version": "v0.27.0",
+	"Time": "2026-07-16T11:49:37Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-openapi/swag",
+	"Version": "v0.28.0",
+	"Time": "2026-07-27T19:54:38Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-openapi/swag/cmdutils",
+	"Version": "v0.28.0",
+	"Time": "2026-07-27T19:54:38Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-openapi/swag/conv",
+	"Version": "v0.28.0",
+	"Time": "2026-07-27T19:54:38Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-openapi/swag/fileutils",
+	"Version": "v0.28.0",
+	"Time": "2026-07-27T19:54:38Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-openapi/swag/jsonutils",
+	"Version": "v0.28.0",
+	"Time": "2026-07-27T19:54:38Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-openapi/swag/loading",
+	"Version": "v0.28.0",
+	"Time": "2026-07-27T19:54:38Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-openapi/swag/mangling",
+	"Version": "v0.28.0",
+	"Time": "2026-07-27T19:54:38Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-openapi/swag/netutils",
+	"Version": "v0.28.0",
+	"Time": "2026-07-27T19:54:38Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-openapi/swag/pools",
+	"Version": "v0.28.0",
+	"Time": "2026-07-27T19:54:38Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-openapi/swag/stringutils",
+	"Version": "v0.28.0",
+	"Time": "2026-07-27T19:54:38Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-openapi/swag/typeutils",
+	"Version": "v0.28.0",
+	"Time": "2026-07-27T19:54:38Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-openapi/swag/yamlutils",
+	"Version": "v0.28.0",
+	"Time": "2026-07-27T19:54:38Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-openapi/validate",
+	"Version": "v0.26.1",
+	"Time": "2026-07-21T05:45:24Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-piv/piv-go/v2",
+	"Version": "v2.6.0",
+	"Time": "2026-04-15T17:07:12Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-sql-driver/mysql",
+	"Version": "v1.10.1",
+	"Time": "2026-09-02T09:21:57Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/go-sql-driver/mysql@v1.10.1",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/go-sql-driver/mysql/@v/v1.10.1.mod",
+	"GoVersion": "1.24.0",
+	"Sum": "h1:arlSnNLq6a5yxGxV7qg9lF4j0C+KwD6NbQyKr9QL6ME=",
+	"GoModSum": "h1:M+cqaI7+xxXGG9swrdeUIoPG3Y3KCkF0pZej+SK+nWk="
+}
+{
+	"Path": "github.com/go-toolsmith/astcast",
+	"Version": "v1.1.0",
+	"Time": "2023-02-05T08:31:55Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-toolsmith/astcopy",
+	"Version": "v1.1.0",
+	"Time": "2023-02-05T08:44:40Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-toolsmith/astequal",
+	"Version": "v1.2.0",
+	"Time": "2024-01-02T16:00:19Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-toolsmith/astfmt",
+	"Version": "v1.1.0",
+	"Time": "2023-02-05T08:34:07Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-toolsmith/astp",
+	"Version": "v1.1.0",
+	"Time": "2023-02-05T08:35:22Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-toolsmith/strparse",
+	"Version": "v1.1.0",
+	"Time": "2023-02-04T21:58:50Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-toolsmith/typep",
+	"Version": "v1.1.0",
+	"Time": "2023-02-04T18:38:47Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-viper/mapstructure/v2",
+	"Version": "v2.5.0",
+	"Time": "2026-01-12T17:24:26Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/go-xmlfmt/xmlfmt",
+	"Version": "v1.1.3",
+	"Time": "2024-11-28T06:06:13Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/gobwas/glob",
+	"Version": "v0.2.3",
+	"Time": "2018-02-08T21:06:56Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/goccy/go-json",
+	"Version": "v0.10.5",
+	"Time": "2025-01-25T05:38:06Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/goccy/go-json@v0.10.5",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/goccy/go-json/@v/v0.10.5.mod",
+	"GoVersion": "1.19",
+	"Sum": "h1:Fq85nIqj+gXn/S5ahsiTlK3TmC85qgirsdTP/+DeaC4=",
+	"GoModSum": "h1:oq7eo15ShAhp70Anwd5lgX2pLfOS3QCiwU/PULtXL6M="
+}
+{
+	"Path": "github.com/goccy/go-yaml",
+	"Version": "v1.19.2",
+	"Time": "2026-01-08T01:12:13Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/goccy/go-yaml@v1.19.2",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/goccy/go-yaml/@v/v1.19.2.mod",
+	"GoVersion": "1.21.0",
+	"Sum": "h1:PmFC1S6h8ljIz6gMRBopkjP1TVT7xuwrButHID66PoM=",
+	"GoModSum": "h1:XBurs7gK8ATbW4ZPGKgcbrY1Br56PdM69F7LkFRi1kA="
+}
+{
+	"Path": "github.com/godoc-lint/godoc-lint",
+	"Version": "v0.11.2",
+	"Time": "2026-02-16T22:29:11Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/gofrs/flock",
+	"Version": "v0.13.0",
+	"Time": "2025-10-09T22:24:42Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/gogo/protobuf",
+	"Version": "v1.3.2",
+	"Time": "2021-01-10T08:01:47Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/golang-jwt/jwt/v5",
+	"Version": "v5.3.1",
+	"Time": "2026-01-28T19:58:13Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/golang/glog",
+	"Version": "v1.2.5",
+	"Time": "2025-04-29T08:43:26Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/golang/groupcache",
+	"Version": "v0.0.0-20241129210726-2c02b8208cf8",
+	"Time": "2024-11-29T21:07:26Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/golang/mock",
+	"Version": "v1.7.0-rc.1",
+	"Time": "2022-05-12T03:06:13Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/golang/protobuf",
+	"Version": "v1.5.4",
+	"Time": "2024-03-06T06:45:40Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/golang/protobuf@v1.5.4",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/golang/protobuf/@v/v1.5.4.mod",
+	"GoVersion": "1.17",
+	"Sum": "h1:i7eJL8qZTpSEXOPTxNKhASYpMn+8e5Q6AdndVa1dWek=",
+	"GoModSum": "h1:lnTiLA8Wa4RWRcIUkrtSVa5nRhsEGBg48fD6rSs7xps="
+}
+{
+	"Path": "github.com/golang/snappy",
+	"Version": "v1.0.0",
+	"Time": "2023-12-25T22:57:46Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/golang/snappy@v1.0.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/golang/snappy/@v/v1.0.0.mod",
+	"Sum": "h1:Oy607GVXHs7RtbggtPBnr2RmDArIsAefDwvrdWvRhGs=",
+	"GoModSum": "h1:/XxbfmMg8lxefKM7IXC3fBNl/7bRcc72aCRzEWrmP2Q="
+}
+{
+	"Path": "github.com/golangci/asciicheck",
+	"Version": "v0.5.0",
+	"Time": "2025-08-18T15:57:29Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/golangci/canonicalheader",
+	"Version": "v0.0.0-20260827115959-a25c71c521f6",
+	"Time": "2026-08-27T11:59:59Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/golangci/dupl",
+	"Version": "v0.0.0-20260401084720-c99c5cf5c202",
+	"Time": "2026-04-01T08:47:20Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/golangci/go-printf-func-name",
+	"Version": "v0.1.1",
+	"Time": "2025-09-02T15:07:48Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/golangci/gofmt",
+	"Version": "v0.0.0-20260820135601-e84e05053792",
+	"Time": "2026-08-20T13:56:01Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/golangci/golangci-lint/v2",
+	"Version": "v2.13.2",
+	"Time": "2026-08-27T22:52:01Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/golangci/golines",
+	"Version": "v0.15.0",
+	"Time": "2026-01-18T13:22:25Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/golangci/misspell",
+	"Version": "v0.8.0",
+	"Time": "2026-02-10T21:37:42Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/golangci/nilerr",
+	"Version": "v0.0.0-20250918000102-015671e622fe",
+	"Time": "2025-09-18T00:01:02Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/golangci/plugin-module-register",
+	"Version": "v0.1.2",
+	"Time": "2025-05-19T12:20:30Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/golangci/revgrep",
+	"Version": "v0.8.0",
+	"Time": "2025-01-31T04:56:41Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/golangci/rowserrcheck",
+	"Version": "v0.0.0-20260419091836-c5f79b8a11ba",
+	"Time": "2026-04-19T09:18:36Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/golangci/swaggoswag",
+	"Version": "v0.0.0-20250504205917-77f2aca3143e",
+	"Time": "2025-05-04T20:59:17Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/golangci/unconvert",
+	"Version": "v0.0.0-20250410112200-a129a6e6413e",
+	"Time": "2025-04-10T11:22:00Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/google/btree",
+	"Version": "v1.1.3",
+	"Time": "2024-08-21T16:26:17Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/google/btree@v1.1.3",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/google/btree/@v/v1.1.3.mod",
+	"GoVersion": "1.18",
+	"Sum": "h1:CVpQJjYgC4VbzxeGVHfvZrv1ctoYCAI8vbl07Fcxlyg=",
+	"GoModSum": "h1:qOPhT0dTNdNzV6Z/lhRX0YXUafgPLFUh+gZMl761Gm4="
+}
+{
+	"Path": "github.com/google/cel-go",
+	"Version": "v0.28.1",
+	"Time": "2026-04-30T03:19:55Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/google/certificate-transparency-go",
+	"Version": "v1.3.3",
+	"Time": "2026-02-26T11:25:10Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/google/certificate-transparency-go@v1.3.3",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/google/certificate-transparency-go/@v/v1.3.3.mod",
+	"GoVersion": "1.24.0",
+	"Sum": "h1:hq/rSxztSkXN2tx/3jQqF6Xc0O565UQPdHrOWvZwybo=",
+	"GoModSum": "h1:iR17ZgSaXRzSa5qvjFl8TnVD5h8ky2JMVio+dzoKMgA="
+}
+{
+	"Path": "github.com/google/go-cmp",
+	"Version": "v0.7.0",
+	"Time": "2025-01-14T18:15:44Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/google/go-cmp@v0.7.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/google/go-cmp/@v/v0.7.0.mod",
+	"GoVersion": "1.21",
+	"Sum": "h1:wk8382ETsv4JYUZwIsn6YpYiWiBsYLSJiTsyBybVuN8=",
+	"GoModSum": "h1:pXiqmnSA92OHEEa9HXL2W4E7lf9JzCmGVUdgjX3N/iU="
+}
+{
+	"Path": "github.com/google/go-pkcs11",
+	"Version": "v0.3.0",
+	"Time": "2023-09-07T21:50:43Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/google/go-tpm",
+	"Version": "v0.9.8",
+	"Time": "2025-12-29T18:04:51Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/google/go-tpm@v0.9.8",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/google/go-tpm/@v/v0.9.8.mod",
+	"GoVersion": "1.22",
+	"Sum": "h1:slArAR9Ft+1ybZu0lBwpSmpwhRXaa85hWtMinMyRAWo=",
+	"GoModSum": "h1:h9jEsEECg7gtLis0upRBQU+GhYVH6jMjrFxI8u6bVUY="
+}
+{
+	"Path": "github.com/google/go-tpm-tools",
+	"Version": "v0.4.9",
+	"Time": "2026-06-04T23:10:49Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/google/go-tpm-tools@v0.4.9",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/google/go-tpm-tools/@v/v0.4.9.mod",
+	"GoVersion": "1.24.0",
+	"Sum": "h1:jZEhnE4WRFbomSssBH2gWaIViIHU1gjH1jz76+xC9bI=",
+	"GoModSum": "h1:Omb8zosA8qY9URn1gsrO2i4b6DFqGp29BqNx18V66c4="
+}
+{
+	"Path": "github.com/google/go-tspi",
+	"Version": "v0.3.0",
+	"Time": "2021-07-02T17:29:09Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/google/go-tspi@v0.3.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/google/go-tspi/@v/v0.3.0.mod",
+	"GoVersion": "1.12",
+	"Sum": "h1:ADtq8RKfP+jrTyIWIZDIYcKOMecRqNJFOew2IT0Inus=",
+	"GoModSum": "h1:xfMGI3G0PhxCdNVcYr1C4C+EizojDg/TXuX5by8CiHI="
+}
+{
+	"Path": "github.com/google/gopacket",
+	"Version": "v1.1.19",
+	"Time": "2020-10-19T16:12:32Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/google/s2a-go",
+	"Version": "v0.1.10",
+	"Time": "2025-09-29T17:20:13Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/google/s2a-go@v0.1.10",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/google/s2a-go/@v/v0.1.10.mod",
+	"GoVersion": "1.20",
+	"Sum": "h1:EMp+aOuXN6l8cE/gjF5Bt+vyZxsUuyCWe9chDWR/+uU=",
+	"GoModSum": "h1:pz4tyvwXvJLLbyrkh6FW1eS2zPUXMaTmyNhYtyP2tNw="
+}
+{
+	"Path": "github.com/google/shlex",
+	"Version": "v0.0.0-20191202100458-e7afc7fbc510",
+	"Time": "2019-12-02T10:04:58Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/google/trillian",
+	"Version": "v1.7.2",
+	"Time": "2025-04-25T16:18:12Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/google/uuid",
+	"Version": "v1.6.0",
+	"Time": "2024-01-23T18:54:04Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/google/uuid@v1.6.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/google/uuid/@v/v1.6.0.mod",
+	"Sum": "h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=",
+	"GoModSum": "h1:TIyPZe4MgqvfeYDBFedMoGGpEw/LqOeaOT+nhxU+yHo="
+}
+{
+	"Path": "github.com/googleapis/enterprise-certificate-proxy",
+	"Version": "v0.3.22",
+	"Time": "2026-09-09T18:17:35Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/googleapis/enterprise-certificate-proxy@v0.3.22",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/googleapis/enterprise-certificate-proxy/@v/v0.3.22.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:NU4XpII6jD+Dxcot94fqjE+AfJoE/lQP9q3faYGzC/c=",
+	"GoModSum": "h1:L3D/IQExI6LqEjBdXcZQ1WluSgigQmSwBboFstVPM4w="
+}
+{
+	"Path": "github.com/googleapis/gax-go/v2",
+	"Version": "v2.25.0",
+	"Time": "2026-09-21T16:36:24Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/googleapis/gax-go/v2@v2.25.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/googleapis/gax-go/v2/@v/v2.25.0.mod",
+	"GoVersion": "1.26.0",
+	"Sum": "h1:77gyzCOrTyzPKfzGZJG/V5DO4/Kuamek8W+cYJQ4U8k=",
+	"GoModSum": "h1:sMKqnMesnKH+3wiRJROcttA+cJoZoGbZl1vDQ8XYtGk="
+}
+{
+	"Path": "github.com/gordonklaus/ineffassign",
+	"Version": "v0.2.0",
+	"Time": "2025-08-24T07:36:11Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/gorilla/websocket",
+	"Version": "v1.5.1",
+	"Time": "2023-10-18T12:27:41Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/gostaticanalysis/analysisutil",
+	"Version": "v0.7.1",
+	"Time": "2021-03-18T08:14:47Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/gostaticanalysis/comment",
+	"Version": "v1.5.0",
+	"Time": "2024-11-15T09:25:23Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/gostaticanalysis/forcetypeassert",
+	"Version": "v0.2.0",
+	"Time": "2025-02-13T05:57:56Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/gostaticanalysis/nilerr",
+	"Version": "v0.1.2",
+	"Time": "2025-09-28T16:13:44Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/gotnospirit/makeplural",
+	"Version": "v0.0.0-20180622080156-a5f48d94d976",
+	"Time": "2018-06-22T08:01:56Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/gotnospirit/makeplural@v0.0.0-20180622080156-a5f48d94d976",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/gotnospirit/makeplural/@v/v0.0.0-20180622080156-a5f48d94d976.mod",
+	"Sum": "h1:b70jEaX2iaJSPZULSUxKtm73LBfsCrMsIlYCUgNGSIs=",
+	"GoModSum": "h1:ZGQeOwybjD8lkCjIyJfqR5LD2wMVHJ31d6GdPxoTsWY="
+}
+{
+	"Path": "github.com/gotnospirit/messageformat",
+	"Version": "v0.0.0-20221001023931-dfe49f1eb092",
+	"Time": "2022-10-01T02:39:31Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/gotnospirit/messageformat@v0.0.0-20221001023931-dfe49f1eb092",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/gotnospirit/messageformat/@v/v0.0.0-20221001023931-dfe49f1eb092.mod",
+	"GoVersion": "1.18",
+	"Sum": "h1:c7gcNWTSr1gtLp6PyYi3wzvFCEcHJ4YRobDgqmIgf7Q=",
+	"GoModSum": "h1:ZZAN4fkkful3l1lpJwF8JbW41ZiG9TwJ2ZlqzQovBNU="
+}
+{
+	"Path": "github.com/grpc-ecosystem/go-grpc-middleware",
+	"Version": "v1.4.0",
+	"Time": "2023-03-15T10:41:00Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus",
+	"Version": "v1.0.1",
+	"Time": "2024-04-25T04:50:13Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/grpc-ecosystem/go-grpc-middleware/v2",
+	"Version": "v2.1.0",
+	"Time": "2024-02-22T15:43:25Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/grpc-ecosystem/grpc-gateway/v2",
+	"Version": "v2.30.0",
+	"Time": "2026-08-05T04:58:29Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/grpc-ecosystem/grpc-gateway/v2@v2.30.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/grpc-ecosystem/grpc-gateway/v2/@v/v2.30.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:/Tnpcb2E0Pz/tN9s3bfEY2Q8ePCEX9iuS+cneUwncnw=",
+	"GoModSum": "h1:zOBXOsUaBSjKgmH4OGzV1esUpR3oUSCPYVd2cUBjKYY="
+}
+{
+	"Path": "github.com/hashicorp/errwrap",
+	"Version": "v1.1.0",
+	"Time": "2020-07-14T15:51:01Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/hashicorp/go-cleanhttp",
+	"Version": "v0.5.2",
+	"Time": "2021-02-03T18:51:13Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/hashicorp/go-hclog",
+	"Version": "v1.6.3",
+	"Time": "2024-04-01T20:03:54Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/hashicorp/go-immutable-radix/v2",
+	"Version": "v2.1.0",
+	"Time": "2023-11-21T15:50:58Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/hashicorp/go-multierror",
+	"Version": "v1.1.1",
+	"Time": "2021-03-11T20:17:12Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/hashicorp/go-retryablehttp",
+	"Version": "v0.7.8",
+	"Time": "2025-06-18T14:25:10Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/hashicorp/go-rootcerts",
+	"Version": "v1.0.2",
+	"Time": "2019-12-10T09:55:28Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/hashicorp/go-secure-stdlib/awsutil",
+	"Version": "v0.3.0",
+	"Time": "2024-01-24T01:03:39Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/hashicorp/go-secure-stdlib/parseutil",
+	"Version": "v0.2.0",
+	"Time": "2025-03-06T22:34:24Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/hashicorp/go-secure-stdlib/strutil",
+	"Version": "v0.1.2",
+	"Time": "2021-11-22T19:44:14Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/hashicorp/go-sockaddr",
+	"Version": "v1.0.7",
+	"Time": "2024-09-19T09:47:04Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/hashicorp/go-uuid",
+	"Version": "v1.0.2",
+	"Time": "2020-01-10T15:42:20Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/hashicorp/go-version",
+	"Version": "v1.9.0",
+	"Time": "2026-03-30T11:17:49Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/hashicorp/golang-lru/v2",
+	"Version": "v2.0.7",
+	"Time": "2023-09-21T18:26:40Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/hashicorp/hcl",
+	"Version": "v1.0.1-vault-7",
+	"Time": "2024-11-07T22:23:56Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/hashicorp/vault/api",
+	"Version": "v1.22.0",
+	"Time": "2025-10-02T22:02:29Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/hashicorp/vault/api/auth/approle",
+	"Version": "v0.11.0",
+	"Time": "2025-10-03T08:02:28Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/hashicorp/vault/api/auth/aws",
+	"Version": "v0.11.0",
+	"Time": "2025-10-03T08:02:28Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/hashicorp/vault/api/auth/kubernetes",
+	"Version": "v0.10.0",
+	"Time": "2025-06-05T18:04:45Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/hexops/gotextdiff",
+	"Version": "v1.0.3",
+	"Time": "2020-12-13T06:12:29Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/hexops/gotextdiff@v1.0.3",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/hexops/gotextdiff/@v/v1.0.3.mod",
+	"GoVersion": "1.16",
+	"Sum": "h1:gitA9+qJrrTCsiCl7+kh75nPqQt1cx4ZkudSTLoUqJM=",
+	"GoModSum": "h1:pSWU5MAI3yDq+fZBTazCSJysOMbxWL1BSow5/V2vxeg="
+}
+{
+	"Path": "github.com/huandu/xstrings",
+	"Version": "v1.6.1",
+	"Time": "2026-09-20T17:16:38Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/huandu/xstrings@v1.6.1",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/huandu/xstrings/@v/v1.6.1.mod",
+	"GoVersion": "1.12",
+	"Sum": "h1:yYdKSd6Sjv3fNZt9BDjl1FDsPNfQEaYi19L5LzK2JKs=",
+	"GoModSum": "h1:y5/lhBue+AyNmUVz9RLU9xbLR0o4KIIExikq4ovT0aE="
+}
+{
+	"Path": "github.com/imdario/mergo",
+	"Version": "v0.3.16",
+	"Time": "2023-04-02T14:27:58Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/inconshreveable/mousetrap",
+	"Version": "v1.1.0",
+	"Time": "2022-11-27T22:01:53Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/inconshreveable/mousetrap@v1.1.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/inconshreveable/mousetrap/@v/v1.1.0.mod",
+	"GoVersion": "1.18",
+	"Sum": "h1:wN+x4NVGpMsO7ErUn/mUI3vEoE6Jt13X2s0bqwp9tc8=",
+	"GoModSum": "h1:vpF70FUmC8bwa3OWnCshd2FqLfsEA9PFc4w1p2J65bw="
+}
+{
+	"Path": "github.com/jackc/pgpassfile",
+	"Version": "v1.0.0",
+	"Time": "2019-03-30T16:09:02Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/jackc/pgpassfile@v1.0.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/jackc/pgpassfile/@v/v1.0.0.mod",
+	"GoVersion": "1.12",
+	"Sum": "h1:/6Hmqy13Ss2zCq62VdNG8tM1wchn8zjSGOBJ6icpsIM=",
+	"GoModSum": "h1:CEx0iS5ambNFdcRtxPj5JhEz+xB6uRky5eyVu/W2HEg="
+}
+{
+	"Path": "github.com/jackc/pgservicefile",
+	"Version": "v0.0.0-20240606120523-5a60cdf6a761",
+	"Time": "2024-06-06T12:05:23Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/jackc/pgservicefile@v0.0.0-20240606120523-5a60cdf6a761",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/jackc/pgservicefile/@v/v0.0.0-20240606120523-5a60cdf6a761.mod",
+	"GoVersion": "1.14",
+	"Sum": "h1:iCEnooe7UlwOQYpKFhBabPMi4aNAfoODPEFNiAnClxo=",
+	"GoModSum": "h1:5TJZWKEWniPve33vlWYSoGYefn3gLQRzjfDlhSJ9ZKM="
+}
+{
+	"Path": "github.com/jackc/pgx/v5",
+	"Version": "v5.11.0",
+	"Time": "2026-09-07T23:39:32Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/jackc/pgx/v5@v5.11.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/jackc/pgx/v5/@v/v5.11.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:IzBBtyK9AHqf98cctWFifYSci2hgQR/cd56wB4p+ogg=",
+	"GoModSum": "h1:mal1tBGAFfLHvZzaYh77YS/eC6IX9OWbRV1QIIM0Jn4="
+}
+{
+	"Path": "github.com/jackc/puddle/v2",
+	"Version": "v2.2.2",
+	"Time": "2024-09-10T11:12:31Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/jackc/puddle/v2@v2.2.2",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/jackc/puddle/v2/@v/v2.2.2.mod",
+	"GoVersion": "1.19",
+	"Sum": "h1:PR8nw+E/1w0GLuRFSmiioY6UooMp6KJv0/61nB7icHo=",
+	"GoModSum": "h1:vriiEXHvEE654aYKXXjOvZM39qJ0q+azkZFrfEOc3H4="
+}
+{
+	"Path": "github.com/jcchavezs/mergefs",
+	"Version": "v0.1.1",
+	"Time": "2025-09-26T19:22:04Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/jcchavezs/mergefs@v0.1.1",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/jcchavezs/mergefs/@v/v0.1.1.mod",
+	"GoVersion": "1.22",
+	"Sum": "h1:D45R17m6dHnSVZefnhynoeZvcK2Uw0oTrRfoUOQ0S5Y=",
+	"GoModSum": "h1:eRLTrsA+vFwQZ48hj8p8gki/5v9C2bFtHH5Mnn4bcGk="
+}
+{
+	"Path": "github.com/jessevdk/go-flags",
+	"Version": "v1.4.0",
+	"Time": "2018-03-31T11:19:16Z",
+	"Indirect": true,
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/jessevdk/go-flags/@v/v1.4.0.mod",
+	"GoModSum": "h1:4FA24M0QyGHXBuZZK/XkWh8h0e1EYbRYJSGM75WSRxI="
+}
+{
+	"Path": "github.com/jgautheron/goconst",
+	"Version": "v1.11.0",
+	"Time": "2026-07-25T10:46:00Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/jhump/protoreflect",
+	"Version": "v1.17.0",
+	"Time": "2024-09-04T19:26:01Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/jingyugao/rowserrcheck",
+	"Version": "v1.1.1",
+	"Time": "2021-10-18T07:55:40Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/jjti/go-spancheck",
+	"Version": "v0.6.5",
+	"Time": "2025-05-07T01:38:24Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/jmespath/go-jmespath",
+	"Version": "v0.4.1-0.20220621161143-b0104c826a24",
+	"Time": "2022-06-21T16:11:43Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/jonboulle/clockwork",
+	"Version": "v0.5.0",
+	"Time": "2024-11-29T18:02:53Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/jordanlewis/gcassert",
+	"Version": "v0.0.0-20250430164644-389ef753e22e",
+	"Time": "2025-04-30T16:46:44Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/jpillora/backoff",
+	"Version": "v1.0.0",
+	"Time": "2019-10-03T12:57:08Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/json-iterator/go",
+	"Version": "v1.1.12",
+	"Time": "2021-09-11T02:17:26Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/julienschmidt/httprouter",
+	"Version": "v1.3.0",
+	"Time": "2019-09-29T23:21:22Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/julz/importas",
+	"Version": "v0.2.0",
+	"Time": "2024-10-16T09:29:14Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/kaptinlin/go-i18n",
+	"Version": "v0.1.4",
+	"Time": "2025-05-24T11:25:16Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/kaptinlin/go-i18n@v0.1.4",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/kaptinlin/go-i18n/@v/v0.1.4.mod",
+	"GoVersion": "1.23.0",
+	"Sum": "h1:wCiwAn1LOcvymvWIVAM4m5dUAMiHunTdEubLDk4hTGs=",
+	"GoModSum": "h1:g1fn1GvTgT4CiLE8/fFE1hboHWJ6erivrDpiDtCcFKg="
+}
+{
+	"Path": "github.com/kaptinlin/jsonschema",
+	"Version": "v0.4.6",
+	"Time": "2025-07-01T08:17:32Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/kaptinlin/jsonschema@v0.4.6",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/kaptinlin/jsonschema/@v/v0.4.6.mod",
+	"GoVersion": "1.23.0",
+	"Sum": "h1:vOSFg5tjmfkOdKg+D6Oo4fVOM/pActWu/ntkPsI1T64=",
+	"GoModSum": "h1:1DUd7r5SdyB2ZnMtyB7uLv64dE3zTFTiYytDCd+AEL0="
+}
+{
+	"Path": "github.com/karamaru-alpha/copyloopvar",
+	"Version": "v1.2.2",
+	"Time": "2025-10-28T01:05:56Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/kardianos/service",
+	"Version": "v1.3.0",
+	"Time": "2026-07-06T16:54:22Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/kisielk/errcheck",
+	"Version": "v1.20.0",
+	"Time": "2026-05-12T20:14:23Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/kkHAIKE/contextcheck",
+	"Version": "v1.1.6",
+	"Time": "2025-02-28T01:13:02Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/klauspost/compress",
+	"Version": "v1.20.1",
+	"Time": "2026-09-25T08:00:35Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/klauspost/compress@v1.20.1",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/klauspost/compress/@v/v1.20.1.mod",
+	"GoVersion": "1.25",
+	"Sum": "h1:T7kKElXUMXrUJ2E9QhQhxFtcK5rPyLdsGZvdbLMPdiQ=",
+	"GoModSum": "h1:LUdAzn7YLVvxLpc7y3V1m40wESHTgc1422pwwBSKYuI="
+}
+{
+	"Path": "github.com/klauspost/cpuid/v2",
+	"Version": "v2.4.0",
+	"Time": "2026-06-17T09:04:27Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/klauspost/cpuid/v2@v2.4.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/klauspost/cpuid/v2/@v/v2.4.0.mod",
+	"GoVersion": "1.24.0",
+	"Sum": "h1:S6Hrbc7+ywsr0r+RLapfGBHfyefhCTwEh3A0tV913Dw=",
+	"GoModSum": "h1:19jmZ9mjzoF//ddRSUsv0zfBTJWh3QJh9FNxZTMrGxU="
+}
+{
+	"Path": "github.com/kr/pretty",
+	"Version": "v0.3.1",
+	"Time": "2022-08-29T23:03:05Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/kr/pretty@v0.3.1",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/kr/pretty/@v/v0.3.1.mod",
+	"GoVersion": "1.12",
+	"Sum": "h1:flRD4NNwYAUpkphVc1HcthR4KEIFJ65n8Mw5qdRn3LE=",
+	"GoModSum": "h1:hoEshYVHaxMs3cyo3Yncou5ZscifuDolrwPKZanG3xk="
+}
+{
+	"Path": "github.com/kr/pty",
+	"Version": "v1.1.1",
+	"Time": "2018-01-13T18:08:13Z",
+	"Indirect": true,
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/kr/pty/@v/v1.1.1.mod",
+	"GoModSum": "h1:pFQYn66WHrOpPYNljwOMqo10TkYh1fy3cYio2l3bCsQ="
+}
+{
+	"Path": "github.com/kr/text",
+	"Version": "v0.2.0",
+	"Time": "2020-02-14T20:31:06Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/kr/text@v0.2.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/kr/text/@v/v0.2.0.mod",
+	"Sum": "h1:5Nx0Ya0ZqY2ygV366QzturHI13Jq95ApcVaJBhpS+AY=",
+	"GoModSum": "h1:eLer722TekiGuMkidMxC/pM04lWEeraHUUmBw8l2grE="
+}
+{
+	"Path": "github.com/kulti/thelper",
+	"Version": "v0.7.1",
+	"Time": "2025-09-17T20:26:51Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/kunwardeep/paralleltest",
+	"Version": "v1.0.15",
+	"Time": "2025-10-14T01:39:17Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/kylelemons/godebug",
+	"Version": "v1.1.0",
+	"Time": "2019-05-05T01:16:37Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/kylelemons/godebug@v1.1.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/kylelemons/godebug/@v/v1.1.0.mod",
+	"GoVersion": "1.11",
+	"Sum": "h1:RPNrshWIDI6G2gRW9EHilWtl7Z6Sb1BR0xunSBf0SNc=",
+	"GoModSum": "h1:9/0rRGxNHcop5bhtWyNeEfOS8JIWk580+fNqagV/RAw="
+}
+{
+	"Path": "github.com/lasiar/canonicalheader",
+	"Version": "v1.1.2",
+	"Time": "2024-11-09T21:08:43Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/ldez/exptostd",
+	"Version": "v0.4.5",
+	"Time": "2025-10-08T22:33:25Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/ldez/gomoddirectives",
+	"Version": "v0.9.0",
+	"Time": "2026-06-03T13:09:55Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/ldez/grignotin",
+	"Version": "v0.10.1",
+	"Time": "2025-09-17T05:00:33Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/ldez/structtags",
+	"Version": "v0.6.1",
+	"Time": "2025-09-29T10:23:48Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/ldez/tagliatelle",
+	"Version": "v0.7.2",
+	"Time": "2025-08-26T12:21:35Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/ldez/usetesting",
+	"Version": "v0.5.0",
+	"Time": "2025-06-11T14:26:33Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/leonklingele/grouper",
+	"Version": "v1.1.2",
+	"Time": "2024-04-01T14:30:21Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/letsencrypt/challtestsrv",
+	"Version": "v1.4.2",
+	"Time": "2026-02-11T15:46:51Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/letsencrypt/challtestsrv@v1.4.2",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/letsencrypt/challtestsrv/@v/v1.4.2.mod",
+	"GoVersion": "1.24",
+	"Sum": "h1:0ON3ldMhZyWlfVNYYpFuWRTmZNnyfiL9Hh5YzC3JVwU=",
+	"GoModSum": "h1:GhqMqcSoeGpYd5zX5TgwA6er/1MbWzx/o7yuuVya+Wk="
+}
+{
+	"Path": "github.com/letsencrypt/pebble/v2",
+	"Version": "v2.10.1",
+	"Time": "2026-04-20T19:22:20Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/letsencrypt/pebble/v2@v2.10.1",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/letsencrypt/pebble/v2/@v/v2.10.1.mod",
+	"GoVersion": "1.24.0",
+	"Sum": "h1:oKHx3lgN4e5Nno2LKTMrVx+b+NkDptkO9aDireiBDGE=",
+	"GoModSum": "h1:KtYhQ4YTjT5MtoCZ6RTCXlbrrz6cKyXROCuTpIUDJFY="
+}
+{
+	"Path": "github.com/letsencrypt/pkcs11key/v4",
+	"Version": "v4.0.0",
+	"Time": "2019-11-12T03:04:07Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/lib/pq",
+	"Version": "v1.10.9",
+	"Time": "2023-04-26T04:34:24Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/libdns/libdns",
+	"Version": "v1.1.1",
+	"Time": "2025-08-13T15:29:26Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/libdns/libdns@v1.1.1",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/libdns/libdns/@v/v1.1.1.mod",
+	"GoVersion": "1.18",
+	"Sum": "h1:wPrHrXILoSHKWJKGd0EiAVmiJbFShguILTg9leS/P/U=",
+	"GoModSum": "h1:4Bj9+5CQiNMVGf87wjX4CY3HQJypUHRuLvlsfsZqLWQ="
+}
+{
+	"Path": "github.com/lucasb-eyer/go-colorful",
+	"Version": "v1.4.1",
+	"Time": "2026-08-02T08:53:53Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/macabu/inamedparam",
+	"Version": "v0.2.0",
+	"Time": "2025-03-15T19:26:08Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/magefile/mage",
+	"Version": "v1.17.2",
+	"Time": "2026-04-22T22:57:48Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/magefile/mage@v1.17.2",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/magefile/mage/@v/v1.17.2.mod",
+	"GoVersion": "1.18",
+	"Sum": "h1:fyXVu1eadI8Ap1HCCNgEhJ5McIWiYhLR8uol64ZZc40=",
+	"GoModSum": "h1:Yj51kqllmsgFpvvSzgrZPK9WtluG3kUhFaBUVLo4feA="
+}
+{
+	"Path": "github.com/magiconair/properties",
+	"Version": "v1.8.6",
+	"Time": "2022-02-23T08:50:35Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/manifoldco/promptui",
+	"Version": "v0.9.0",
+	"Time": "2021-10-30T11:01:18Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/manifoldco/promptui@v0.9.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/manifoldco/promptui/@v/v0.9.0.mod",
+	"GoVersion": "1.12",
+	"Sum": "h1:3V4HzJk1TtXW1MTZMP7mdlwbBpIinw3HztaIlYthEiA=",
+	"GoModSum": "h1:ka04sppxSGFAtxX0qhlYQjISsg9mR4GWtQEhdbn6Pgg="
+}
+{
+	"Path": "github.com/manuelarte/embeddedstructfieldcheck",
+	"Version": "v0.4.0",
+	"Time": "2025-08-15T05:45:31Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/manuelarte/funcorder",
+	"Version": "v0.6.0",
+	"Time": "2026-04-01T09:03:17Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/maratori/testableexamples",
+	"Version": "v1.0.1",
+	"Time": "2025-11-07T02:26:29Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/maratori/testpackage",
+	"Version": "v1.1.2",
+	"Time": "2025-11-07T02:47:46Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/matoous/godox",
+	"Version": "v1.1.0",
+	"Time": "2024-12-27T12:06:47Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/mattn/go-colorable",
+	"Version": "v0.1.15",
+	"Time": "2026-05-29T14:40:24Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/mattn/go-colorable@v0.1.15",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/mattn/go-colorable/@v/v0.1.15.mod",
+	"GoVersion": "1.18",
+	"Sum": "h1:+u9SLTRGnXv73cEsnsmoZBom+dMU88B2M0aDcWy0/jY=",
+	"GoModSum": "h1:6LmQG8QLFO4G5z1gPvYEzlUgJ2wF+stgPZH1UqBm1s8="
+}
+{
+	"Path": "github.com/mattn/go-isatty",
+	"Version": "v0.0.24",
+	"Time": "2026-07-23T16:45:22Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/mattn/go-isatty@v0.0.24",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/mattn/go-isatty/@v/v0.0.24.mod",
+	"GoVersion": "1.20",
+	"Sum": "h1:tGZZoVgT/KiqK1c8ocVLeDS8BSWMRd47J3Lbz7vsReI=",
+	"GoModSum": "h1:nMCL3Zebbrt45jsMDgnfIwz6ydEQApk5oEI3HqDio6A="
+}
+{
+	"Path": "github.com/mattn/go-runewidth",
+	"Version": "v0.0.24",
+	"Time": "2026-05-29T14:00:49Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/matttproud/golang_protobuf_extensions",
+	"Version": "v1.0.1",
+	"Time": "2016-04-24T11:30:07Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/mccutchen/go-httpbin/v2",
+	"Version": "v2.25.0",
+	"Time": "2026-07-26T19:49:34Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/mgechev/revive",
+	"Version": "v1.15.0",
+	"Time": "2026-03-06T09:57:31Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/mgutz/ansi",
+	"Version": "v0.0.0-20200706080929-d51e80ef957d",
+	"Time": "2020-07-06T08:09:29Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/mgutz/ansi@v0.0.0-20200706080929-d51e80ef957d",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/mgutz/ansi/@v/v0.0.0-20200706080929-d51e80ef957d.mod",
+	"Sum": "h1:5PJl274Y63IEHC+7izoQE9x6ikvDFZS2mDVS3drnohI=",
+	"GoModSum": "h1:01TrycV0kFyexm33Z7vhZRXopbI8J3TDReVlkTgMUxE="
+}
+{
+	"Path": "github.com/mholt/acmez/v3",
+	"Version": "v3.1.7",
+	"Time": "2026-09-25T16:14:01Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/mholt/acmez/v3@v3.1.7",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/mholt/acmez/v3/@v/v3.1.7.mod",
+	"GoVersion": "1.26.0",
+	"Sum": "h1:XTqpuUcRdRoIBuDoI+M4mCnRnPTPN4rqH3Mb723Rg4U=",
+	"GoModSum": "h1:Lwv6P/czh/AOq+c99tAzP68/VP92s+8y+hDs4FCgxvo="
+}
+{
+	"Path": "github.com/miekg/dns",
+	"Version": "v1.1.73",
+	"Time": "2026-08-19T05:07:32Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/miekg/dns@v1.1.73",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/miekg/dns/@v/v1.1.73.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:uhT8nJxmTrPJYClxVxTCX+CVn6qnzSiybRk72Z6DgrE=",
+	"GoModSum": "h1:RW2Obtfd5NZHvOFe3zYG0W8koWOQtAzyHaLo8vASBuQ="
+}
+{
+	"Path": "github.com/miekg/pkcs11",
+	"Version": "v1.1.2",
+	"Time": "2026-01-22T08:41:43Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/mitchellh/copystructure",
+	"Version": "v1.2.0",
+	"Time": "2021-05-05T17:08:07Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/mitchellh/copystructure@v1.2.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/mitchellh/copystructure/@v/v1.2.0.mod",
+	"GoVersion": "1.15",
+	"Sum": "h1:vpKXTN4ewci03Vljg/q9QvCGUDttBOGBIa15WveJJGw=",
+	"GoModSum": "h1:qLl+cE2AmVv+CoeAwDPye/v+N2HKCj9FbZEVFJRxO9s="
+}
+{
+	"Path": "github.com/mitchellh/go-homedir",
+	"Version": "v1.1.0",
+	"Time": "2019-01-27T04:21:35Z",
+	"Indirect": true,
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/mitchellh/go-homedir/@v/v1.1.0.mod",
+	"GoModSum": "h1:SfyaCUpYCn1Vlf4IUYiD9fPX4A5wJrkLzIz1N1q0pr0="
+}
+{
+	"Path": "github.com/mitchellh/go-ps",
+	"Version": "v1.0.0",
+	"Time": "2020-02-03T20:02:15Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/mitchellh/go-ps@v1.0.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/mitchellh/go-ps/@v/v1.0.0.mod",
+	"GoVersion": "1.13",
+	"Sum": "h1:i6ampVEEF4wQFF+bkYfwYgY+F/uYJDktmvLPf7qIgjc=",
+	"GoModSum": "h1:J4lOc8z8yJs6vUwklHw2XEIiT4z4C40KtWVN3nvg8Pg="
+}
+{
+	"Path": "github.com/mitchellh/mapstructure",
+	"Version": "v1.5.0",
+	"Time": "2022-04-20T22:31:31Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/mitchellh/reflectwalk",
+	"Version": "v1.0.2",
+	"Time": "2021-05-03T23:34:11Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/mitchellh/reflectwalk@v1.0.2",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/mitchellh/reflectwalk/@v/v1.0.2.mod",
+	"Sum": "h1:G2LzWKi524PWgd3mLHV8Y5k7s6XUvT0Gef6zxSIeXaQ=",
+	"GoModSum": "h1:mSTlrgnPZtwu0c4WaC2kGObEpuNDbx0jmZXqmk4esnw="
+}
+{
+	"Path": "github.com/modern-go/concurrent",
+	"Version": "v0.0.0-20180306012644-bacd9c7ef1dd",
+	"Time": "2018-03-06T01:26:44Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/modern-go/reflect2",
+	"Version": "v1.0.2",
+	"Time": "2021-09-11T02:10:30Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/moricho/tparallel",
+	"Version": "v0.3.2",
+	"Time": "2024-06-26T05:57:49Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/muesli/cancelreader",
+	"Version": "v0.2.2",
+	"Time": "2022-06-22T06:35:03Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/muesli/termenv",
+	"Version": "v0.16.0",
+	"Time": "2025-02-21T13:58:54Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/munnerz/goautoneg",
+	"Version": "v0.0.0-20191010083416-a7dc8b61c822",
+	"Time": "2019-10-10T08:34:16Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/munnerz/goautoneg@v0.0.0-20191010083416-a7dc8b61c822",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/munnerz/goautoneg/@v/v0.0.0-20191010083416-a7dc8b61c822.mod",
+	"Sum": "h1:C3w9PqII01/Oq1c1nUAm88MOHcQC9l5mIlSMApZMrHA=",
+	"GoModSum": "h1:+n7T8mK8HuQTcFwEeznm/DIxMOiR9yIdICNftLE1DvQ="
+}
+{
+	"Path": "github.com/mwitkow/go-conntrack",
+	"Version": "v0.0.0-20190716064945-2f068394615f",
+	"Time": "2019-07-16T06:49:45Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/mwitkow/go-proto-validators",
+	"Version": "v0.2.0",
+	"Time": "2019-09-17T15:22:38Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/nakabonne/nestif",
+	"Version": "v0.3.1",
+	"Time": "2021-10-31T07:19:03Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/nbrownus/go-metrics-prometheus",
+	"Version": "v0.0.0-20210712211119-974a6260965f",
+	"Time": "2021-07-12T21:11:19Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/ncruces/go-strftime",
+	"Version": "v1.0.0",
+	"Time": "2025-10-08T11:45:18Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/newrelic/go-agent/v3",
+	"Version": "v3.42.0",
+	"Time": "2025-11-19T20:27:57Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/nishanths/exhaustive",
+	"Version": "v0.12.0",
+	"Time": "2023-11-11T00:28:55Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/nishanths/predeclared",
+	"Version": "v0.2.2",
+	"Time": "2022-04-04T18:53:14Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/nlnwa/whatwg-url",
+	"Version": "v0.6.2",
+	"Time": "2025-03-28T15:35:39Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/nlnwa/whatwg-url@v0.6.2",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/nlnwa/whatwg-url/@v/v0.6.2.mod",
+	"GoVersion": "1.16",
+	"Sum": "h1:jU61lU2ig4LANydbEJmA2nPrtCGiKdtgT0rmMd2VZ/Q=",
+	"GoModSum": "h1:x0FPXJzzOEieQtsBT/AKvbiBbQ46YlL6Xa7m02M1ECk="
+}
+{
+	"Path": "github.com/nunnatsa/ginkgolinter",
+	"Version": "v0.24.0",
+	"Time": "2026-08-17T04:17:38Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/oapi-codegen/runtime",
+	"Version": "v1.6.0",
+	"Time": "2026-07-16T14:23:50Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/oklog/ulid/v2",
+	"Version": "v2.1.1",
+	"Time": "2024-04-13T18:09:41Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/olekukonko/tablewriter",
+	"Version": "v0.0.5",
+	"Time": "2021-02-10T15:55:18Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/pbnjay/memory",
+	"Version": "v0.0.0-20210728143218-7b4eea64cf58",
+	"Time": "2021-07-28T14:32:18Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/pbnjay/memory@v0.0.0-20210728143218-7b4eea64cf58",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/pbnjay/memory/@v/v0.0.0-20210728143218-7b4eea64cf58.mod",
+	"GoVersion": "1.16",
+	"Sum": "h1:onHthvaw9LFnH4t2DcNVpwGmV9E1BkGknEliJkfwQj0=",
+	"GoModSum": "h1:DXv8WO4yhMYhSNPKjeNKa5WY9YCIEBRbNzFFPJbWO6Y="
+}
+{
+	"Path": "github.com/pelletier/go-toml",
+	"Version": "v1.9.5",
+	"Time": "2022-01-05T14:17:32Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/pelletier/go-toml@v1.9.5",
+	"Sum": "h1:4yBQzkHv+7BHq2PQUZF3Mx0IYxG7LsP222s7Agd3ve8="
+}
+{
+	"Path": "github.com/pelletier/go-toml/v2",
+	"Version": "v2.4.3",
+	"Time": "2026-07-05T02:25:11Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/pelletier/go-toml/v2@v2.4.3",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/pelletier/go-toml/v2/@v/v2.4.3.mod",
+	"GoVersion": "1.21.0",
+	"Sum": "h1:GTRvJQutkOSftxIFD5xw9aepkYNuPWmVJpffdDPYVpY=",
+	"GoModSum": "h1:2gIqNv+qfxSVS7cM2xJQKtLSTLUE9V8t9Stt+h56mCY="
+}
+{
+	"Path": "github.com/petar-dambovaliev/aho-corasick",
+	"Version": "v0.0.0-20250424160509-463d218d4745",
+	"Time": "2025-04-24T16:05:09Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/petar-dambovaliev/aho-corasick@v0.0.0-20250424160509-463d218d4745",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/petar-dambovaliev/aho-corasick/@v/v0.0.0-20250424160509-463d218d4745.mod",
+	"GoVersion": "1.15",
+	"Sum": "h1:Vpr4VgAizEgEZsaMohpw6JYDP+i9Of9dmdY4ufNP6HI=",
+	"GoModSum": "h1:EHPiTAKtiFmrMldLUNswFwfZ2eJIYBHktdaUTZxYWRw="
+}
+{
+	"Path": "github.com/peterbourgon/diskv/v3",
+	"Version": "v3.0.1",
+	"Time": "2021-11-10T01:10:07Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/peterbourgon/diskv/v3@v3.0.1",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/peterbourgon/diskv/v3/@v/v3.0.1.mod",
+	"GoVersion": "1.12",
+	"Sum": "h1:x06SQA46+PKIUftmEujdwSEpIx8kR+M9eLYsUxeYveU=",
+	"GoModSum": "h1:kJ5Ny7vLdARGU3WUuy6uzO6T0nb/2gWcT1JiBvRmb5o="
+}
+{
+	"Path": "github.com/pires/go-proxyproto",
+	"Version": "v0.15.0",
+	"Time": "2026-07-09T10:32:47Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/pires/go-proxyproto@v0.15.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/pires/go-proxyproto/@v/v0.15.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:dTshmNbFm/D+0+sbrxUuddPOZ5Y0B7c5NhtsBkm6LqI=",
+	"GoModSum": "h1:OXsCrKwrK2tXS9YrI5tkHx5xaQlO8FH3lFW76orFh24="
+}
+{
+	"Path": "github.com/pkg/browser",
+	"Version": "v0.0.0-20240102092130-5ac0b6a4141c",
+	"Time": "2024-01-02T09:21:30Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/pkg/errors",
+	"Version": "v0.9.1",
+	"Time": "2020-01-14T19:47:44Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/pkg/errors@v0.9.1",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/pkg/errors/@v/v0.9.1.mod",
+	"Sum": "h1:FEBLx1zS214owpjy7qsBeixbURkuhQAwrK5UwLGTwt4=",
+	"GoModSum": "h1:bwawxfHBFNV+L2hUp1rHADufV3IMtnDRdf1r5NINEl0="
+}
+{
+	"Path": "github.com/planetscale/vtprotobuf",
+	"Version": "v0.6.1-0.20240319094008-0393e58bdf10",
+	"Time": "2024-03-19T09:40:08Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/pmezard/go-difflib",
+	"Version": "v1.0.1-0.20181226105442-5d4384ee4fb2",
+	"Time": "2018-12-26T10:54:42Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/polyfloyd/go-errorlint",
+	"Version": "v1.8.0",
+	"Time": "2025-04-02T16:03:36Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/prashantv/gostub",
+	"Version": "v1.1.0",
+	"Time": "2021-12-11T19:29:36Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/prashantv/gostub@v1.1.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/prashantv/gostub/@v/v1.1.0.mod",
+	"GoVersion": "1.17",
+	"Sum": "h1:BTyx3RfQjRHnUWaGF9oQos79AlQ5k8WNktv7VGvVH4g=",
+	"GoModSum": "h1:A5zLQHz7ieHGG7is6LLXLz7I8+3LZzsrV0P1IAHhP5U="
+}
+{
+	"Path": "github.com/prometheus/client_golang",
+	"Version": "v1.24.1",
+	"Time": "2026-07-24T06:32:04Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/prometheus/client_golang@v1.24.1",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/prometheus/client_golang/@v/v1.24.1.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:JnJkREXzWxUdCuPFpIWZiPispT9xVV59uiuyR2bPlnU=",
+	"GoModSum": "h1:F+oSRECHg4sse5ucfYpYDeIv/hu68Zo0uoHKetWnzcE="
+}
+{
+	"Path": "github.com/prometheus/client_model",
+	"Version": "v0.6.3",
+	"Time": "2026-08-31T09:02:46Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/prometheus/client_model@v0.6.3",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/prometheus/client_model/@v/v0.6.3.mod",
+	"GoVersion": "1.23",
+	"Sum": "h1:O0jaTVAYNxTHYInEPFJt5I3+sN8zqBtVMPTB1qyxiEo=",
+	"GoModSum": "h1:gpN5P9S7Rr6Yr92PiQ+Ixvhf6JZEkF1dnxsYL2aPBEM="
+}
+{
+	"Path": "github.com/prometheus/common",
+	"Version": "v0.71.0",
+	"Time": "2026-08-31T08:47:38Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/prometheus/common@v0.71.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/prometheus/common/@v/v0.71.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:9KDAKb7Mj3HEVKyFCK6Dc/HIwlBzZIN2l7/lrHl3KK8=",
+	"GoModSum": "h1:CLJ5H8TEsGX8bl31BdMkfhIZ+QmZ9tBPPotUxUbfcmk="
+}
+{
+	"Path": "github.com/prometheus/otlptranslator",
+	"Version": "v1.0.0",
+	"Time": "2025-09-09T19:39:14Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/prometheus/otlptranslator@v1.0.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/prometheus/otlptranslator/@v/v1.0.0.mod",
+	"GoVersion": "1.23.0",
+	"Sum": "h1:s0LJW/iN9dkIH+EnhiD3BlkkP5QVIUVEoIwkU+A6qos=",
+	"GoModSum": "h1:vRYWnXvI6aWGpsdY/mOT/cbeVRBlPWtBNDb7kGR3uKM="
+}
+{
+	"Path": "github.com/prometheus/procfs",
+	"Version": "v0.22.0",
+	"Time": "2026-08-28T13:53:50Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/prometheus/procfs@v0.22.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/prometheus/procfs/@v/v0.22.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:6q9+/JL9IKAPbCmBrv9n5O5Ty3NKnciV5X7YGw0oics=",
+	"GoModSum": "h1:CvmFr/GVhIjIvWJZW3tgkODBQMRIf0EyWMQLHCHab58="
+}
+{
+	"Path": "github.com/prometheus/prometheus",
+	"Version": "v0.51.0",
+	"Time": "2024-03-19T10:49:40Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/pseudomuto/protoc-gen-doc",
+	"Version": "v1.5.1",
+	"Time": "2022-02-18T17:47:37Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/pseudomuto/protokit",
+	"Version": "v0.2.0",
+	"Time": "2019-04-15T15:43:08Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/quasilyte/go-ruleguard",
+	"Version": "v0.4.5",
+	"Time": "2025-09-25T13:59:01Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/quasilyte/go-ruleguard/dsl",
+	"Version": "v0.3.23",
+	"Time": "2025-09-25T13:59:01Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/quasilyte/gogrep",
+	"Version": "v0.5.0",
+	"Time": "2022-10-02T17:08:52Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/quasilyte/regex/syntax",
+	"Version": "v0.0.0-20210819130434-b3f0c404a727",
+	"Time": "2021-08-19T13:04:34Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/quasilyte/stdinfo",
+	"Version": "v0.0.0-20220114132959-f7386bf02567",
+	"Time": "2022-01-14T13:29:59Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/quic-go/go-ossfuzz-seeds",
+	"Version": "v0.1.0",
+	"Time": "2026-05-03T10:42:53Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/quic-go/go-ossfuzz-seeds@v0.1.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/quic-go/go-ossfuzz-seeds/@v/v0.1.0.mod",
+	"GoVersion": "1.25",
+	"Sum": "h1:APacT+iIaNF6fd8AGEiN3bT/Jtkd2jz4v4TzM7MFjy0=",
+	"GoModSum": "h1:3IOHRbJIc+L6YKMwfDtJAM9Vj9k0YY4muhuyUYk5tbk="
+}
+{
+	"Path": "github.com/quic-go/qpack",
+	"Version": "v0.6.0",
+	"Time": "2025-11-17T02:04:08Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/quic-go/qpack@v0.6.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/quic-go/qpack/@v/v0.6.0.mod",
+	"GoVersion": "1.24",
+	"Sum": "h1:g7W+BMYynC1LbYLSqRt8PBg5Tgwxn214ZZR34VIOjz8=",
+	"GoModSum": "h1:lUpLKChi8njB4ty2bFLX2x4gzDqXwUpaO1DP9qMDZII="
+}
+{
+	"Path": "github.com/quic-go/quic-go",
+	"Version": "v0.63.0",
+	"Time": "2026-09-22T05:27:26Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/quic-go/quic-go@v0.63.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/quic-go/quic-go/@v/v0.63.0.mod",
+	"GoVersion": "1.26.0",
+	"Sum": "h1:LIFGHI4PFUhhw2dDD1ARHdCff143ffMHwZtbnbuJ78A=",
+	"GoModSum": "h1:RAro2j2yN9a9EiPACLHT9IB2NXCvGQmmo/alT0yYI0w="
+}
+{
+	"Path": "github.com/raeperd/recvcheck",
+	"Version": "v0.3.0",
+	"Time": "2026-04-13T01:30:42Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/rcrowley/go-metrics",
+	"Version": "v0.0.0-20201227073835-cf1acfcdf475",
+	"Time": "2020-12-27T07:38:35Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/remyoudompheng/bigfft",
+	"Version": "v0.0.0-20230129092748-24d4a6f8daec",
+	"Time": "2023-01-29T09:27:48Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/rivo/uniseg",
+	"Version": "v0.4.7",
+	"Time": "2024-02-08T13:16:15Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/rogpeppe/fastuuid",
+	"Version": "v1.2.0",
+	"Time": "2019-07-08T15:05:45Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/rogpeppe/go-internal",
+	"Version": "v1.16.0",
+	"Time": "2026-07-01T15:11:24Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/rogpeppe/go-internal@v1.16.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/rogpeppe/go-internal/@v/v1.16.0.mod",
+	"GoVersion": "1.25",
+	"Sum": "h1:O9DK+vNMDVGLr2BeZqmpLeMjiMNkuXfcqntWbZV6S5g=",
+	"GoModSum": "h1:DrUVZyrJU+txYW5/1kwtXQSMFio52ZOxX7yM1VHvnxs="
+}
+{
+	"Path": "github.com/rs/cors",
+	"Version": "v1.11.1",
+	"Time": "2024-08-29T11:33:59Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/rs/xid",
+	"Version": "v1.6.0",
+	"Time": "2024-08-23T12:21:22Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/rs/xid@v1.6.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/rs/xid/@v/v1.6.0.mod",
+	"GoVersion": "1.16",
+	"Sum": "h1:fV591PaemRlL6JfRxGDEPl69wICngIQ3shQtzfy2gxU=",
+	"GoModSum": "h1:7XoLgs4eV+QndskICGsho+ADou8ySMSjJKDIan90Nz0="
+}
+{
+	"Path": "github.com/russross/blackfriday",
+	"Version": "v1.5.2",
+	"Time": "2018-09-17T18:59:06Z",
+	"Indirect": true,
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/russross/blackfriday/@v/v1.5.2.mod",
+	"GoModSum": "h1:JO/DiYxRf+HjHt06OyowR9PTA263kcR/rfWxYHBV53g="
+}
+{
+	"Path": "github.com/russross/blackfriday/v2",
+	"Version": "v2.1.0",
+	"Time": "2020-10-27T03:47:54Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/russross/blackfriday/v2@v2.1.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/russross/blackfriday/v2/@v/v2.1.0.mod",
+	"Sum": "h1:JIOH55/0cWyOuilr9/qlrm0BSXldqnqwMsf35Ld67mk=",
+	"GoModSum": "h1:+Rmxgy9KzJVeS9/2gXHxylqXiyQDYRxCVz55jmeOWTM="
+}
+{
+	"Path": "github.com/ryancurrah/gomodguard",
+	"Version": "v1.4.1",
+	"Time": "2025-03-04T16:56:21Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/ryancurrah/gomodguard/v2",
+	"Version": "v2.1.3",
+	"Time": "2026-05-02T03:26:16Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/ryanrolds/sqlclosecheck",
+	"Version": "v0.6.0",
+	"Time": "2026-03-18T05:14:21Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/ryanuber/go-glob",
+	"Version": "v1.0.0",
+	"Time": "2019-01-24T19:22:32Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/sanposhiho/wastedassign/v2",
+	"Version": "v2.1.0",
+	"Time": "2024-12-02T02:39:32Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/santhosh-tekuri/jsonschema/v5",
+	"Version": "v5.3.1",
+	"Time": "2023-07-22T18:48:50Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/santhosh-tekuri/jsonschema/v6",
+	"Version": "v6.0.3",
+	"Time": "2026-06-28T17:38:00Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/sashamelentyev/interfacebloat",
+	"Version": "v1.1.0",
+	"Time": "2022-08-20T07:00:32Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/sashamelentyev/usestdlibvars",
+	"Version": "v1.29.0",
+	"Time": "2025-05-24T10:24:46Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/schollz/jsonstore",
+	"Version": "v1.1.0",
+	"Time": "2018-05-07T00:09:06Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/schollz/jsonstore@v1.1.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/schollz/jsonstore/@v/v1.1.0.mod",
+	"Sum": "h1:WZBDjgezFS34CHI+myb4s8GGpir3UMpy7vWoCeO0n6E=",
+	"GoModSum": "h1:15c6+9guw8vDRyozGjN3FoILt0wpruJk9Pi66vjaZfg="
+}
+{
+	"Path": "github.com/securego/gosec/v2",
+	"Version": "v2.28.0",
+	"Time": "2026-07-13T08:40:30Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/sergi/go-diff",
+	"Version": "v1.4.0",
+	"Time": "2025-06-05T16:18:22Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/shopspring/decimal",
+	"Version": "v1.4.0",
+	"Time": "2024-04-12T14:15:38Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/shopspring/decimal@v1.4.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/shopspring/decimal/@v/v1.4.0.mod",
+	"GoVersion": "1.10",
+	"Sum": "h1:bxl37RwXBklmTi0C79JfXCEBD1cqqHt0bbgBAGFp81k=",
+	"GoModSum": "h1:gawqmDU56v4yIKSwfBSFip1HdCCXN8/+DMd9qYNcwME="
+}
+{
+	"Path": "github.com/shurcooL/sanitized_anchor_name",
+	"Version": "v1.0.0",
+	"Time": "2018-12-26T21:49:07Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/shurcoo!l/sanitized_anchor_name@v1.0.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/shurcoo!l/sanitized_anchor_name/@v/v1.0.0.mod",
+	"Sum": "h1:PdmoCO6wvbs+7yrJyMORt4/BmY5IYyJwS/kOiWx8mHo=",
+	"GoModSum": "h1:1NzhyTcUVG4SuEtjjoZeVRXNmyL/1OwPU0+IJeTBvfc="
+}
+{
+	"Path": "github.com/sirupsen/logrus",
+	"Version": "v1.10.2",
+	"Time": "2026-08-25T18:05:09Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/sirupsen/logrus@v1.10.2",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/sirupsen/logrus/@v/v1.10.2.mod",
+	"GoVersion": "1.23",
+	"Sum": "h1:G2SED73/qrAu6YwbdxOD6peLkCBI3z7L+ykJFTXJBBo=",
+	"GoModSum": "h1:SLEg8TqYulVKKfIGHldVp2K2aYz2DKSVBq4g/H5bR7Q="
+}
+{
+	"Path": "github.com/sivchari/containedctx",
+	"Version": "v1.0.3",
+	"Time": "2023-03-24T15:42:49Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/skip2/go-qrcode",
+	"Version": "v0.0.0-20200617195104-da1b6568686e",
+	"Time": "2020-06-17T19:51:04Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/slackhq/nebula",
+	"Version": "v1.11.2",
+	"Time": "2026-09-21T23:19:35Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/slackhq/nebula@v1.11.2",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/slackhq/nebula/@v/v1.11.2.mod",
+	"GoVersion": "1.26.0",
+	"Sum": "h1:eP61cSfUuoEVGViD50gZBsAbBLPUAhoNOYewPmEwPG4=",
+	"GoModSum": "h1:xz3SEyYeEhXY8MDlVu8S3Qt+SjncsSJ8bl4RXUgxtXQ="
+}
+{
+	"Path": "github.com/smallstep/assert",
+	"Version": "v0.0.0-20200723003110-82e2b9b3b262",
+	"Time": "2020-07-23T00:31:10Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/smallstep/assert@v0.0.0-20200723003110-82e2b9b3b262",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/smallstep/assert/@v/v0.0.0-20200723003110-82e2b9b3b262.mod",
+	"GoVersion": "1.13",
+	"Sum": "h1:unQFBIznI+VYD1/1fApl1A+9VcBk+9dcqGfnePY87LY=",
+	"GoModSum": "h1:MyOHs9Po2fbM1LHej6sBUT8ozbxmMOFG+E+rx/GSGuc="
+}
+{
+	"Path": "github.com/smallstep/certificates",
+	"Version": "v0.30.2",
+	"Time": "2026-03-19T11:55:22Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/smallstep/certificates@v0.30.2",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/smallstep/certificates/@v/v0.30.2.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:1G3xBi8sJ740iA1mMPW2Svv7EIZKJ4Zf/iQtA5QlN0Y=",
+	"GoModSum": "h1:oyaE/aEYUGDr+YiCZLAxxP22bOQqcSHTeDgp8Vv2rlY="
+}
+{
+	"Path": "github.com/smallstep/cli-utils",
+	"Version": "v0.12.2",
+	"Time": "2025-10-17T19:29:21Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/smallstep/cli-utils@v0.12.2",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/smallstep/cli-utils/@v/v0.12.2.mod",
+	"GoVersion": "1.24.0",
+	"Sum": "h1:lGzM9PJrH/qawbzMC/s2SvgLdJPKDWKwKzx9doCVO+k=",
+	"GoModSum": "h1:uCPqefO29goHLGqFnwk0i8W7XJu18X3WHQFRtOm/00Y="
+}
+{
+	"Path": "github.com/smallstep/go-attestation",
+	"Version": "v0.4.4-0.20260814222900-a849f4e2cd68",
+	"Time": "2026-08-14T22:29:00Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/smallstep/go-attestation@v0.4.4-0.20260814222900-a849f4e2cd68",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/smallstep/go-attestation/@v/v0.4.4-0.20260814222900-a849f4e2cd68.mod",
+	"GoVersion": "1.20",
+	"Sum": "h1:KcK2guFXrE5sX/nvF1b+atHP6DjRB1gCv3ppyTXB2Zk=",
+	"GoModSum": "h1:vNAduivU014fubg6ewygkAvQC0IQVXqdc8vaGl/0er4="
+}
+{
+	"Path": "github.com/smallstep/linkedca",
+	"Version": "v0.26.0",
+	"Time": "2026-07-21T14:46:52Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/smallstep/linkedca@v0.26.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/smallstep/linkedca/@v/v0.26.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:NsxTVo3zI3KwOFFiVodeHtuGgKq0b5kOUXVLjjNTvXY=",
+	"GoModSum": "h1:Z8c7EgVrSHNhshIhRnUGfKfE796+TwF2eyErhqANmJQ="
+}
+{
+	"Path": "github.com/smallstep/nosql",
+	"Version": "v0.8.0",
+	"Time": "2026-03-17T18:46:02Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/smallstep/nosql@v0.8.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/smallstep/nosql/@v/v0.8.0.mod",
+	"GoVersion": "1.24.0",
+	"Sum": "h1:FBTCUfKPmWYbrozW+RBKu+fnvbn+zr5rVli/XB4Jp4A=",
+	"GoModSum": "h1:5dUpNotHLHhOUapP0PLBVVfp3tG1DFC31VRccg+Cqwo="
+}
+{
+	"Path": "github.com/smallstep/pkcs7",
+	"Version": "v0.2.3",
+	"Time": "2026-07-29T13:00:13Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/smallstep/pkcs7@v0.2.3",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/smallstep/pkcs7/@v/v0.2.3.mod",
+	"GoVersion": "1.14",
+	"Sum": "h1:bhoQ3TeZmdoXTatcwxCbk+FMcdsyr0gYrrW2Xq2qr+s=",
+	"GoModSum": "h1:7STkdKhZaZe4xNEXTtY4j1NGeST1gYM4GA40kC5iqr8="
+}
+{
+	"Path": "github.com/smallstep/scep",
+	"Version": "v0.0.0-20260331191114-261f960a40d1",
+	"Time": "2026-03-31T19:11:14Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/smallstep/scep@v0.0.0-20260331191114-261f960a40d1",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/smallstep/scep/@v/v0.0.0-20260331191114-261f960a40d1.mod",
+	"GoVersion": "1.16",
+	"Sum": "h1:lpXBkQKj1rT1oGX/2idvt8xbrOrnoQxH/+CjoeMxs9E=",
+	"GoModSum": "h1:QQhwLqCS13nhv8L5ov7NgusowENUtXdEzdytjmJHdZQ="
+}
+{
+	"Path": "github.com/smallstep/truststore",
+	"Version": "v0.13.0",
+	"Time": "2023-10-24T19:37:46Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/smallstep/truststore@v0.13.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/smallstep/truststore/@v/v0.13.0.mod",
+	"GoVersion": "1.18",
+	"Sum": "h1:90if9htAOblavbMeWlqNLnO9bsjjgVv2hQeQJCi/py4=",
+	"GoModSum": "h1:3tmMp2aLKZ/OA/jnFUB0cYPcho402UG2knuJoPh4j7A="
+}
+{
+	"Path": "github.com/soheilhy/cmux",
+	"Version": "v0.1.5",
+	"Time": "2021-02-05T19:11:34Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/sonatard/noctx",
+	"Version": "v0.5.1",
+	"Time": "2026-03-11T06:49:07Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/sourcegraph/go-diff",
+	"Version": "v0.8.0",
+	"Time": "2026-04-02T21:54:05Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/spaolacci/murmur3",
+	"Version": "v1.1.0",
+	"Time": "2018-01-18T20:28:30Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/spaolacci/murmur3@v1.1.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/spaolacci/murmur3/@v/v1.1.0.mod",
+	"Sum": "h1:7c1g84S4BPRrfL5Xrdp6fOJ206sU9y293DDHaoy0bLI=",
+	"GoModSum": "h1:JwIasOWyU6f++ZhiEuf87xNszmSA2myDM2Kzu9HwQUA="
+}
+{
+	"Path": "github.com/spf13/afero",
+	"Version": "v1.15.0",
+	"Time": "2025-09-08T16:25:29Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/spf13/cast",
+	"Version": "v1.10.0",
+	"Time": "2025-09-08T16:45:31Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/spf13/cast@v1.10.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/spf13/cast/@v/v1.10.0.mod",
+	"GoVersion": "1.21.0",
+	"Sum": "h1:h2x0u2shc1QuLHfxi+cTJvs30+ZAHOGRic8uyGTDWxY=",
+	"GoModSum": "h1:jNfB8QC9IA6ZuY2ZjDp0KtFO2LZZlg4S/7bzP6qqeHo="
+}
+{
+	"Path": "github.com/spf13/cobra",
+	"Version": "v1.10.2",
+	"Time": "2025-12-03T23:51:15Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/spf13/cobra@v1.10.2",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/spf13/cobra/@v/v1.10.2.mod",
+	"GoVersion": "1.15",
+	"Sum": "h1:DMTTonx5m65Ic0GOoRY2c16WCbHxOOw6xxezuLaBpcU=",
+	"GoModSum": "h1:7C1pvHqHw5A4vrJfjNwvOdzYu0Gml16OCs2GRiTUUS4="
+}
+{
+	"Path": "github.com/spf13/jwalterweatherman",
+	"Version": "v1.1.0",
+	"Time": "2018-10-28T14:53:47Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/spf13/pflag",
+	"Version": "v1.0.10",
+	"Time": "2025-09-02T06:08:29Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/spf13/pflag@v1.0.10",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/spf13/pflag/@v/v1.0.10.mod",
+	"GoVersion": "1.12",
+	"Sum": "h1:4EBh2KAYBwaONj6b2Ye1GiHfwjqyROoF4RwYO+vPwFk=",
+	"GoModSum": "h1:McXfInJRrz4CZXVZOBLb0bTZqETkiAhM9Iw0y3An2Bg="
+}
+{
+	"Path": "github.com/spf13/viper",
+	"Version": "v1.12.0",
+	"Time": "2022-05-26T15:48:00Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/spiffe/go-spiffe/v2",
+	"Version": "v2.7.0",
+	"Time": "2026-06-03T20:07:47Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/ssgreg/nlreturn/v2",
+	"Version": "v2.2.1",
+	"Time": "2021-09-17T11:48:10Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/stbenjam/no-sprintf-host-port",
+	"Version": "v0.3.1",
+	"Time": "2025-10-29T13:13:16Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/stefanberger/go-pkcs11uri",
+	"Version": "v0.0.0-20230803200340-78284954bff6",
+	"Time": "2023-08-03T20:03:40Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/stretchr/objx",
+	"Version": "v0.5.3",
+	"Time": "2025-10-03T06:41:42Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/stretchr/testify",
+	"Version": "v1.12.1",
+	"Time": "2026-08-17T08:24:05Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/stretchr/testify@v1.12.1",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/stretchr/testify/@v/v1.12.1.mod",
+	"GoVersion": "1.17",
+	"Sum": "h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=",
+	"GoModSum": "h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg="
+}
+{
+	"Path": "github.com/subosito/gotenv",
+	"Version": "v1.4.1",
+	"Time": "2022-08-23T08:47:41Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/tailscale/go-winio",
+	"Version": "v0.0.0-20231025203758-c4f33415bf55",
+	"Time": "2023-10-25T20:37:58Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/tailscale/go-winio@v0.0.0-20231025203758-c4f33415bf55",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/tailscale/go-winio/@v/v0.0.0-20231025203758-c4f33415bf55.mod",
+	"GoVersion": "1.17",
+	"Sum": "h1:Gzfnfk2TWrk8Jj4P4c1a3CtQyMaTVCznlkLZI++hok4=",
+	"GoModSum": "h1:4k4QO+dQ3R5FofL+SanAUZe+/QfeK0+OIuwDIRu2vSg="
+}
+{
+	"Path": "github.com/tailscale/tscert",
+	"Version": "v0.0.0-20251216020129-aea342f6d747",
+	"Time": "2025-12-16T02:01:29Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/tailscale/tscert@v0.0.0-20251216020129-aea342f6d747",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/tailscale/tscert/@v/v0.0.0-20251216020129-aea342f6d747.mod",
+	"GoVersion": "1.25",
+	"Sum": "h1:RnBbFMmodYzhC6adOjTbtUQXyzV8dcvKYbolzs6Qch0=",
+	"GoModSum": "h1:ejPAJui3kVK4u5TgMtqtXlWf5HnKh9fLy5kvpaeuas0="
+}
+{
+	"Path": "github.com/tetafro/godot",
+	"Version": "v1.5.6",
+	"Time": "2026-03-27T07:56:41Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/thales-e-security/pool",
+	"Version": "v0.0.2",
+	"Time": "2020-09-10T15:49:03Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/tidwall/gjson",
+	"Version": "v1.18.0",
+	"Time": "2024-10-02T03:45:20Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/tidwall/gjson@v1.18.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/tidwall/gjson/@v/v1.18.0.mod",
+	"GoVersion": "1.12",
+	"Sum": "h1:FIDeeyB800efLX89e5a8Y0BNH+LOngJyGrIWxG2FKQY=",
+	"GoModSum": "h1:/wbyibRr2FHMks5tjHJ5F8dMZh3AcwJEMf5vlfC0lxk="
+}
+{
+	"Path": "github.com/tidwall/match",
+	"Version": "v1.1.1",
+	"Time": "2021-10-08T14:36:13Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/tidwall/match@v1.1.1",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/tidwall/match/@v/v1.1.1.mod",
+	"GoVersion": "1.15",
+	"Sum": "h1:+Ho715JplO36QYgwN9PGYNhgZvoUSc9X2c80KVTi+GA=",
+	"GoModSum": "h1:eRSPERbgtNPcGhD8UCthc6PmLEQXEWd3PRB5JTxsfmM="
+}
+{
+	"Path": "github.com/tidwall/pretty",
+	"Version": "v1.2.1",
+	"Time": "2022-10-01T20:21:24Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/tidwall/pretty@v1.2.1",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/tidwall/pretty/@v/v1.2.1.mod",
+	"GoVersion": "1.16",
+	"Sum": "h1:qjsOFOWWQl+N3RsoF5/ssm1pHmJJwhjlSbZ51I6wMl4=",
+	"GoModSum": "h1:ITEVvHYasfjBbM0u2Pg8T2nJnzm8xPwvNhhsoaGGjNU="
+}
+{
+	"Path": "github.com/timakin/bodyclose",
+	"Version": "v0.0.0-20260129054331-73d1f95b84b4",
+	"Time": "2026-01-29T05:43:31Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/timonwong/loggercheck",
+	"Version": "v0.11.0",
+	"Time": "2025-04-10T12:40:55Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/tmc/grpc-websocket-proxy",
+	"Version": "v0.0.0-20220101234140-673ab2c3ae75",
+	"Time": "2022-01-01T23:41:40Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/tomarrell/wrapcheck/v2",
+	"Version": "v2.12.0",
+	"Time": "2025-11-24T11:49:19Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/tomasen/realip",
+	"Version": "v0.0.0-20180522021738-f0c99a92ddce",
+	"Time": "2018-05-22T02:17:38Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/tommy-muehle/go-mnd/v2",
+	"Version": "v2.5.1",
+	"Time": "2022-10-07T09:10:23Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/transparency-dev/merkle",
+	"Version": "v0.0.2",
+	"Time": "2023-05-05T09:59:12Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/ugorji/go/codec",
+	"Version": "v0.0.0-20181204163529-d75b2dcb6bc8",
+	"Time": "2018-12-04T16:35:29Z",
+	"Indirect": true,
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/ugorji/go/codec/@v/v0.0.0-20181204163529-d75b2dcb6bc8.mod",
+	"GoModSum": "h1:VFNgLljTbGfSG7qAOspJ7OScBnGdDN/yBr0sguwnwf0="
+}
+{
+	"Path": "github.com/ultraware/funlen",
+	"Version": "v0.2.0",
+	"Time": "2024-12-16T11:00:59Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/ultraware/whitespace",
+	"Version": "v0.2.0",
+	"Time": "2024-12-17T14:27:55Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/urfave/cli",
+	"Version": "v1.22.17",
+	"Time": "2025-06-14T02:43:22Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/urfave/cli@v1.22.17",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/urfave/cli/@v/v1.22.17.mod",
+	"GoVersion": "1.11",
+	"Sum": "h1:SYzXoiPfQjHBbkYxbew5prZHS1TOLT3ierW8SYLqtVQ=",
+	"GoModSum": "h1:b0ht0aqgH/6pBYzzxURyrM4xXNgsoT/n2ZzwQiEhNVo="
+}
+{
+	"Path": "github.com/uudashr/gocognit",
+	"Version": "v1.2.1",
+	"Time": "2026-02-24T07:06:03Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/uudashr/iface",
+	"Version": "v1.5.1",
+	"Time": "2026-08-22T16:05:13Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/valllabh/ocsf-schema-golang",
+	"Version": "v1.0.3",
+	"Time": "2024-05-29T10:08:34Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/valllabh/ocsf-schema-golang@v1.0.3",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/valllabh/ocsf-schema-golang/@v/v1.0.3.mod",
+	"GoVersion": "1.22",
+	"Sum": "h1:eR8k/3jP/OOqB8LRCtdJ4U+vlgd/gk5y3KMXoodrsrw=",
+	"GoModSum": "h1:sZ3as9xqm1SSK5feFWIR2CuGeGRhsM7TR1MbpBctzPk="
+}
+{
+	"Path": "github.com/vishvananda/netns",
+	"Version": "v0.0.5",
+	"Time": "2024-08-13T19:31:45Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/x448/float16",
+	"Version": "v0.8.4",
+	"Time": "2020-01-17T18:31:28Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/x448/float16@v0.8.4",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/x448/float16/@v/v0.8.4.mod",
+	"GoVersion": "1.11",
+	"Sum": "h1:qLwI1I70+NjRFUR3zs1JPUCgaCXSh3SW62uAKT1mSBM=",
+	"GoModSum": "h1:14CWIYCyZA/cWjXOioeEpHeN/83MdbZDRQHoFcYsOfg="
+}
+{
+	"Path": "github.com/xen0n/gosmopolitan",
+	"Version": "v1.3.0",
+	"Time": "2025-03-10T05:29:13Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/xhit/go-str2duration/v2",
+	"Version": "v2.1.0",
+	"Time": "2022-12-07T00:32:32Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/xiang90/probing",
+	"Version": "v0.0.0-20221125231312-a49e3df8f510",
+	"Time": "2022-11-25T23:13:12Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/xo/terminfo",
+	"Version": "v0.0.0-20220910002029-abceb7e1c41e",
+	"Time": "2022-09-10T00:20:29Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/xordataexchange/crypt",
+	"Version": "v0.0.3-0.20170626215501-b2862e3d0a77",
+	"Time": "2017-06-26T21:55:01Z",
+	"Indirect": true,
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/xordataexchange/crypt/@v/v0.0.3-0.20170626215501-b2862e3d0a77.mod",
+	"GoModSum": "h1:aYKd//L2LvnjZzWKhF00oedf4jCCReLcmhLdhm1A27Q="
+}
+{
+	"Path": "github.com/yagipy/maintidx",
+	"Version": "v1.0.0",
+	"Time": "2021-12-25T10:29:52Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/yeya24/promlinter",
+	"Version": "v0.3.0",
+	"Time": "2024-04-22T18:06:08Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/ykadowak/zerologlint",
+	"Version": "v0.1.5",
+	"Time": "2023-12-03T10:39:16Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/yuin/goldmark",
+	"Version": "v1.8.6",
+	"Time": "2026-09-03T06:08:38Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/yuin/goldmark@v1.8.6",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/yuin/goldmark/@v/v1.8.6.mod",
+	"GoVersion": "1.22",
+	"Sum": "h1:d0VcaP1sx9GkFVkoW+KtggpGi2KZ965i14b0+bDQST4=",
+	"GoModSum": "h1:ip/1k0VRfGynBgxOz0yCqHrbZXhcjxyuS66Brc7iBKg="
+}
+{
+	"Path": "github.com/yuin/goldmark-highlighting/v2",
+	"Version": "v2.0.0-20230729083705-37449abec8cc",
+	"Time": "2023-07-29T08:37:05Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/yuin/goldmark-highlighting/v2@v2.0.0-20230729083705-37449abec8cc",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/yuin/goldmark-highlighting/v2/@v/v2.0.0-20230729083705-37449abec8cc.mod",
+	"GoVersion": "1.13",
+	"Sum": "h1:+IAOyRda+RLrxa1WC7umKOZRsGq4QrFFMYApOeHzQwQ=",
+	"GoModSum": "h1:ovIvrum6DQJA4QsJSovrkC4saKHQVs7TvcaeO8AIl5I="
+}
+{
+	"Path": "github.com/zeebo/assert",
+	"Version": "v1.1.0",
+	"Time": "2019-11-15T02:13:36Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/zeebo/assert@v1.1.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/zeebo/assert/@v/v1.1.0.mod",
+	"GoVersion": "1.13",
+	"Sum": "h1:hU1L1vLTHsnO8x8c9KAR5GmM5QscxHg5RNU5z5qbUWY=",
+	"GoModSum": "h1:Pq9JiuJQpG8JLJdtkwrJESF0Foym2/D9XMU5ciN/wJ0="
+}
+{
+	"Path": "github.com/zeebo/blake3",
+	"Version": "v0.2.4",
+	"Time": "2024-08-14T14:47:02Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/zeebo/blake3@v0.2.4",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/zeebo/blake3/@v/v0.2.4.mod",
+	"GoVersion": "1.18",
+	"Sum": "h1:KYQPkhpRtcqh0ssGYcKLG1JYvddkEA8QwCM/yBqhaZI=",
+	"GoModSum": "h1:7eeQ6d2iXWRGF6npfaxl2CU+xy2Fjo2gxeyZGCRUjcE="
+}
+{
+	"Path": "github.com/zeebo/pcg",
+	"Version": "v1.0.1",
+	"Time": "2021-09-09T16:41:37Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/zeebo/pcg@v1.0.1",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/zeebo/pcg/@v/v1.0.1.mod",
+	"GoVersion": "1.13",
+	"Sum": "h1:lyqfGeWiv4ahac6ttHs+I5hwtH/+1mrhlCtVNQM2kHo=",
+	"GoModSum": "h1:09F0S9iiKrwn9rlI5yjLkmrug154/YRW6KnnXVDM/l4="
+}
+{
+	"Path": "gitlab.com/bosi/decorder",
+	"Version": "v0.4.2",
+	"Time": "2024-04-21T12:22:37Z",
+	"Indirect": true
+}
+{
+	"Path": "go-simpler.org/musttag",
+	"Version": "v0.14.0",
+	"Time": "2025-08-12T06:48:28Z",
+	"Indirect": true
+}
+{
+	"Path": "go-simpler.org/sloglint",
+	"Version": "v0.12.0",
+	"Time": "2026-04-19T14:44:43Z",
+	"Indirect": true
+}
+{
+	"Path": "go.augendre.info/arangolint",
+	"Version": "v0.4.0",
+	"Time": "2026-01-08T18:10:38Z",
+	"Indirect": true
+}
+{
+	"Path": "go.augendre.info/fatcontext",
+	"Version": "v0.10.0",
+	"Time": "2026-06-26T10:43:58Z",
+	"Indirect": true
+}
+{
+	"Path": "go.etcd.io/bbolt",
+	"Version": "v1.5.0",
+	"Time": "2026-06-03T16:37:36Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.etcd.io/bbolt@v1.5.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.etcd.io/bbolt/@v/v1.5.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:S7GAl7Fxv12yohbwFfIbQCGDWbQbtDGPET4P/bD4lxU=",
+	"GoModSum": "h1:mkltfYE5aUHQxUct9N9V+Kp7aSjFqjgrhcXIS70Lrdk="
+}
+{
+	"Path": "go.etcd.io/etcd/api/v3",
+	"Version": "v3.6.8",
+	"Time": "2026-02-13T18:39:11Z",
+	"Indirect": true
+}
+{
+	"Path": "go.etcd.io/etcd/client/pkg/v3",
+	"Version": "v3.6.8",
+	"Time": "2026-02-13T18:39:11Z",
+	"Indirect": true
+}
+{
+	"Path": "go.etcd.io/etcd/client/v3",
+	"Version": "v3.6.8",
+	"Time": "2026-02-13T18:39:11Z",
+	"Indirect": true
+}
+{
+	"Path": "go.etcd.io/etcd/etcdctl/v3",
+	"Version": "v3.6.8",
+	"Time": "2026-02-13T18:39:11Z",
+	"Indirect": true
+}
+{
+	"Path": "go.etcd.io/etcd/etcdutl/v3",
+	"Version": "v3.6.8",
+	"Time": "2026-02-13T18:39:11Z",
+	"Indirect": true
+}
+{
+	"Path": "go.etcd.io/etcd/pkg/v3",
+	"Version": "v3.6.8",
+	"Time": "2026-02-13T18:39:11Z",
+	"Indirect": true
+}
+{
+	"Path": "go.etcd.io/etcd/server/v3",
+	"Version": "v3.6.8",
+	"Time": "2026-02-13T18:39:11Z",
+	"Indirect": true
+}
+{
+	"Path": "go.etcd.io/etcd/tests/v3",
+	"Version": "v3.6.8",
+	"Time": "2026-02-13T18:39:11Z",
+	"Indirect": true
+}
+{
+	"Path": "go.etcd.io/etcd/v3",
+	"Version": "v3.6.8",
+	"Time": "2026-02-13T18:39:11Z",
+	"Indirect": true
+}
+{
+	"Path": "go.etcd.io/gofail",
+	"Version": "v0.2.0",
+	"Time": "2024-06-19T04:45:01Z",
+	"Indirect": true
+}
+{
+	"Path": "go.etcd.io/raft/v3",
+	"Version": "v3.6.0",
+	"Time": "2025-02-05T08:13:35Z",
+	"Indirect": true
+}
+{
+	"Path": "go.opencensus.io",
+	"Version": "v0.24.0",
+	"Time": "2022-11-03T20:13:50Z",
+	"Indirect": true
+}
+{
+	"Path": "go.opentelemetry.io/auto/sdk",
+	"Version": "v1.2.1",
+	"Time": "2025-09-15T16:53:44Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.opentelemetry.io/auto/sdk@v1.2.1",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.opentelemetry.io/auto/sdk/@v/v1.2.1.mod",
+	"GoVersion": "1.24.0",
+	"Sum": "h1:jXsnJ4Lmnqd11kwkBV2LgLoFMZKizbCi5fNZ/ipaZ64=",
+	"GoModSum": "h1:KRTj+aOaElaLi+wW1kO/DZRXwkF4C5xPbEe3ZiIhN7Y="
+}
+{
+	"Path": "go.opentelemetry.io/contrib/bridges/prometheus",
+	"Version": "v0.71.0",
+	"Time": "2026-08-26T09:59:02Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.opentelemetry.io/contrib/bridges/prometheus@v0.71.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.opentelemetry.io/contrib/bridges/prometheus/@v/v0.71.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:9qgxsFLskbDMXl8WMqThoF6w8yGJgCumn9qRc67OmnI=",
+	"GoModSum": "h1:2rCjF4F2siiTeLCzJsaGZ3CK0XIoimCSKXEBPdv+Je0="
+}
+{
+	"Path": "go.opentelemetry.io/contrib/detectors/gcp",
+	"Version": "v1.44.0",
+	"Time": "2026-05-28T05:28:14Z",
+	"Indirect": true
+}
+{
+	"Path": "go.opentelemetry.io/contrib/exporters/autoexport",
+	"Version": "v0.71.0",
+	"Time": "2026-08-26T09:59:02Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.opentelemetry.io/contrib/exporters/autoexport@v0.71.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.opentelemetry.io/contrib/exporters/autoexport/@v/v0.71.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:VCsJbp0YLyPtx2tu5Vgv2a2/qLoaMCj8hT2uZ34+Mx0=",
+	"GoModSum": "h1:qxZqn7e10f6ajmMCkg/47rMS7qQYfaOl2nj/4aytHUQ="
+}
+{
+	"Path": "go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc",
+	"Version": "v0.70.0",
+	"Time": "2026-08-04T17:02:11Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc@v0.70.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/@v/v0.70.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:oECp5f+hN7nkwjU/8BxQ/q23bGPb8FIrD839owX222E=",
+	"GoModSum": "h1:DqEFwLumhzMBDQv9PcWbyoDxHI/4lAk6CM4nJBH39sc="
+}
+{
+	"Path": "go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp",
+	"Version": "v0.71.0",
+	"Time": "2026-08-26T09:59:02Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp@v0.71.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/@v/v0.71.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:3g7B90UzBltIDKq1/5mrTGxTnOFDV0ICOhLoxiZ8jlg=",
+	"GoModSum": "h1:Ef8SuTh59BT7+ofpDxN9z+yOlc4t2GjLmKDgYNJL/NU="
+}
+{
+	"Path": "go.opentelemetry.io/contrib/propagators/autoprop",
+	"Version": "v0.71.0",
+	"Time": "2026-08-26T09:59:02Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.opentelemetry.io/contrib/propagators/autoprop@v0.71.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.opentelemetry.io/contrib/propagators/autoprop/@v/v0.71.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:uy7dcw6v3XK3LMGj2sB9CXtJtTHX8QA9pjSrLhvf86c=",
+	"GoModSum": "h1:IknVHC4K/KkF0Kx+GpTlhlbW96XOq4m0O/FHauFVZtA="
+}
+{
+	"Path": "go.opentelemetry.io/contrib/propagators/aws",
+	"Version": "v1.46.0",
+	"Time": "2026-08-26T09:59:02Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.opentelemetry.io/contrib/propagators/aws@v1.46.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.opentelemetry.io/contrib/propagators/aws/@v/v1.46.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:JslT1wq/5vb6lQsbdOqShvIEs7sDlf0IvKxNZdadfjY=",
+	"GoModSum": "h1:JE4srRJf2cRJcJjRaNhViFjyFJqiCZJiDVlqe6GWXsA="
+}
+{
+	"Path": "go.opentelemetry.io/contrib/propagators/b3",
+	"Version": "v1.46.0",
+	"Time": "2026-08-26T09:59:02Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.opentelemetry.io/contrib/propagators/b3@v1.46.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.opentelemetry.io/contrib/propagators/b3/@v/v1.46.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:OFVqWObn7xLIbOjE/koO0LS9fZJNgAyBD0msA+UQAoc=",
+	"GoModSum": "h1:t/d64xy7xuuEDJN/4ThqohLgRhIuQxL9y7P1v02bYuM="
+}
+{
+	"Path": "go.opentelemetry.io/contrib/propagators/jaeger",
+	"Version": "v1.46.0",
+	"Time": "2026-08-26T09:59:02Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.opentelemetry.io/contrib/propagators/jaeger@v1.46.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.opentelemetry.io/contrib/propagators/jaeger/@v/v1.46.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:uxl0SGcmuBkHj/Adl9oftEAyiawQBPL5RzMAmt/Yvq4=",
+	"GoModSum": "h1:LiOkxCIvoLofmRps7f8l0NkBtmObnAyQ5trteFs6wj8="
+}
+{
+	"Path": "go.opentelemetry.io/contrib/propagators/ot",
+	"Version": "v1.46.0",
+	"Time": "2026-08-26T09:59:02Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.opentelemetry.io/contrib/propagators/ot@v1.46.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.opentelemetry.io/contrib/propagators/ot/@v/v1.46.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:SxC/1xmJJJdGQTNmavqW8ju85TRXiZHeFaQdnEMCWLE=",
+	"GoModSum": "h1:ZrntlVZOzRMetoU2y7eIHUbJ7riKEOqIyLXkuu91sxU="
+}
+{
+	"Path": "go.opentelemetry.io/otel",
+	"Version": "v1.46.0",
+	"Time": "2026-08-25T16:52:31Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.opentelemetry.io/otel@v1.46.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.opentelemetry.io/otel/@v/v1.46.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:FHt5/CDyVxi/8IM1CH7VE/rRgq3kLHa2mSTVMO8AWyc=",
+	"GoModSum": "h1:Gj3SEScelsNC45tp4nSxRYlS+f5iez7W8XPMCt905kE="
+}
+{
+	"Path": "go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc",
+	"Version": "v0.22.0",
+	"Time": "2026-08-25T16:52:31Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc@v0.22.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc/@v/v0.22.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:Bu39F5tzJct+f2IZbB8989fwyTps3c8e7EsUQsz+vs8=",
+	"GoModSum": "h1:dJUwod88EsFgYCqrDHaSPzhiY9pBUpt0d85/qSfua7k="
+}
+{
+	"Path": "go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp",
+	"Version": "v0.22.0",
+	"Time": "2026-08-25T16:52:31Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp@v0.22.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp/@v/v0.22.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:lYk7RmxdLK865qLwibroNGldHa1U7SWKYYvNjlK7PIo=",
+	"GoModSum": "h1:6GvlND0H0xdUJanOtIAn0xfwLkauh1tmsYEEVSMDdqY="
+}
+{
+	"Path": "go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc",
+	"Version": "v1.46.0",
+	"Time": "2026-08-25T16:52:31Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc@v1.46.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc/@v/v1.46.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:qkDYCAFiZXLcs1L4aY+tP2wguQ4kURANqHOQMA2et2s=",
+	"GoModSum": "h1:tkipS4DRzmpAmvg+Gw4++O1IdDq6TVDnvnYU6cmbQVs="
+}
+{
+	"Path": "go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp",
+	"Version": "v1.46.0",
+	"Time": "2026-08-25T16:52:31Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp@v1.46.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp/@v/v1.46.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:AP23h/mFgb/lc7tdck1Kfn9qxsM8TAeNPCU5C3pzaps=",
+	"GoModSum": "h1:K4EqCe1b4kGk5WR690ntg9LaBfsPoV32FwthbyoptuA="
+}
+{
+	"Path": "go.opentelemetry.io/otel/exporters/otlp/otlptrace",
+	"Version": "v1.46.0",
+	"Time": "2026-08-25T16:52:31Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.opentelemetry.io/otel/exporters/otlp/otlptrace@v1.46.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.opentelemetry.io/otel/exporters/otlp/otlptrace/@v/v1.46.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:OFnwLJr+pF3iHrlGSzbxyuo6/6HyBlnlN1CWEJmBVcw=",
+	"GoModSum": "h1:716wFneO0ov19A2beH5hjfh9AK5z/VWNAtDijp1Y0/g="
+}
+{
+	"Path": "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc",
+	"Version": "v1.46.0",
+	"Time": "2026-08-25T16:52:31Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc@v1.46.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/@v/v1.46.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:w53CDeOA/Kurp7yRsegSr6pbbr759dOvJ+yNmWM6Hxs=",
+	"GoModSum": "h1:BOmGMCbAtvcJiSJ+hLuhgPLdDbimnraSl8irz3iY8sY="
+}
+{
+	"Path": "go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp",
+	"Version": "v1.46.0",
+	"Time": "2026-08-25T16:52:31Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp@v1.46.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp/@v/v1.46.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:KrC1YrQeSt46ITMWAbgQx1M1eV1/1TKzttrBzymPmss=",
+	"GoModSum": "h1:zDSEzoEqsOrgBeGvH66KRgxh90VonFyJqBHA0Pk3+rM="
+}
+{
+	"Path": "go.opentelemetry.io/otel/exporters/prometheus",
+	"Version": "v0.68.0",
+	"Time": "2026-08-25T16:52:31Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.opentelemetry.io/otel/exporters/prometheus@v0.68.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.opentelemetry.io/otel/exporters/prometheus/@v/v0.68.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:QOf2IftqQwITVRJpnn0M7M9ZCbgWfxz4P7i9C9yc2N4=",
+	"GoModSum": "h1:bgSvqu2TWGXiz7yr5UTMfObH8oqxJWHTnubQ3ef9BO4="
+}
+{
+	"Path": "go.opentelemetry.io/otel/exporters/stdout/stdoutlog",
+	"Version": "v0.22.0",
+	"Time": "2026-08-25T16:52:31Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.opentelemetry.io/otel/exporters/stdout/stdoutlog@v0.22.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.opentelemetry.io/otel/exporters/stdout/stdoutlog/@v/v0.22.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:kvMAiLEudKmk+CSG+iYbU8vTUGNNDaf/V09OO5lrTwI=",
+	"GoModSum": "h1:L9Dlksri+MdT1cb2gIiA1cJJYW3Y92ipvDjNxYEyaDI="
+}
+{
+	"Path": "go.opentelemetry.io/otel/exporters/stdout/stdoutmetric",
+	"Version": "v1.46.0",
+	"Time": "2026-08-25T16:52:31Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.opentelemetry.io/otel/exporters/stdout/stdoutmetric@v1.46.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.opentelemetry.io/otel/exporters/stdout/stdoutmetric/@v/v1.46.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:PR9eAf7o0dQs3hshZNZpE9aW2dXWX/KdDf6pJilVD3U=",
+	"GoModSum": "h1:2Z4KyNdH1uuzivdinyfGsxzNNT/Rl45pwtVwfYVI0xk="
+}
+{
+	"Path": "go.opentelemetry.io/otel/exporters/stdout/stdouttrace",
+	"Version": "v1.46.0",
+	"Time": "2026-08-25T16:52:31Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.opentelemetry.io/otel/exporters/stdout/stdouttrace@v1.46.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.opentelemetry.io/otel/exporters/stdout/stdouttrace/@v/v1.46.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:KdRxPiAoMptR3vfWzvjjvutTsSiwbC2uG0496rzZNfo=",
+	"GoModSum": "h1:K/qSA+3G7Eovxi4K09wzrAgkWRnosS0DAOZeEpve7sM="
+}
+{
+	"Path": "go.opentelemetry.io/otel/log",
+	"Version": "v0.22.0",
+	"Time": "2026-08-25T16:52:31Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.opentelemetry.io/otel/log@v0.22.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.opentelemetry.io/otel/log/@v/v0.22.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:5DBNnfvaJ6CVdkJ+Jle8Tzs50aSSv49TXGj9XRsEYw0=",
+	"GoModSum": "h1:gzOt/R67vF2GniAqWu8Qv0SXy89f71muHcrkz76PCdc="
+}
+{
+	"Path": "go.opentelemetry.io/otel/metric",
+	"Version": "v1.46.0",
+	"Time": "2026-08-25T16:52:31Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.opentelemetry.io/otel/metric@v1.46.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.opentelemetry.io/otel/metric/@v/v1.46.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:yBnkXvgV7AXFILZc5K6IZe/CBFF3OS7BJ8ov6/lj0K8=",
+	"GoModSum": "h1:iPmdWqifKUdzziPkvvzIJXITl56fQx2mGM/DHLB3/2o="
+}
+{
+	"Path": "go.opentelemetry.io/otel/metric/x",
+	"Version": "v0.68.0",
+	"Time": "2026-08-25T16:52:31Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.opentelemetry.io/otel/metric/x@v0.68.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.opentelemetry.io/otel/metric/x/@v/v0.68.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:TA/cBT23D3MnxYPwHL7YFOdYGdx0A0v+s7Mzotpd1dU=",
+	"GoModSum": "h1:agudOmvWhwUTjgibWDzxD2PoWYnpw5Ht5jISYOD2Hd4="
+}
+{
+	"Path": "go.opentelemetry.io/otel/sdk",
+	"Version": "v1.46.0",
+	"Time": "2026-08-25T16:52:31Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.opentelemetry.io/otel/sdk@v1.46.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.opentelemetry.io/otel/sdk/@v/v1.46.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:h5CNQQjEbuQXY/JfZtgt3i7HVFV3aHPO2OAwO2eTYPI=",
+	"GoModSum": "h1:GAERFXFt5SYCEB+YiKUbMBeza6UaDH7GmGOZEfh2gSM="
+}
+{
+	"Path": "go.opentelemetry.io/otel/sdk/log",
+	"Version": "v0.22.0",
+	"Time": "2026-08-25T16:52:31Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.opentelemetry.io/otel/sdk/log@v0.22.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.opentelemetry.io/otel/sdk/log/@v/v0.22.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:PRL+s6P63XT4E/bheEflopPUpVxuvANqZwtt89yhoGk=",
+	"GoModSum": "h1:JNp0sBELrjCTcu5W3GzABVypeU6vDJjBS+X0JISuz+g="
+}
+{
+	"Path": "go.opentelemetry.io/otel/sdk/log/logtest",
+	"Version": "v0.22.0",
+	"Time": "2026-08-25T16:52:31Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.opentelemetry.io/otel/sdk/log/logtest@v0.22.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.opentelemetry.io/otel/sdk/log/logtest/@v/v0.22.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:infPnfNrhCNgOUZRs3gWUg8vhoBUHihq02gwK05gzlg=",
+	"GoModSum": "h1:gkQZA3z15Bv3KU9vigBTi8dFechSozRP7v94X4VZv+s="
+}
+{
+	"Path": "go.opentelemetry.io/otel/sdk/metric",
+	"Version": "v1.46.0",
+	"Time": "2026-08-25T16:52:31Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.opentelemetry.io/otel/sdk/metric@v1.46.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.opentelemetry.io/otel/sdk/metric/@v/v1.46.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:0piZ26EG4RBfebb2jhDH6ERCYHoVWduc3kLgPCwSnSE=",
+	"GoModSum": "h1:I1PbKrdVc8Qu8HYVDNtqVIwLwjNrhsV/uFuxfwg8mO4="
+}
+{
+	"Path": "go.opentelemetry.io/otel/trace",
+	"Version": "v1.46.0",
+	"Time": "2026-08-25T16:52:31Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.opentelemetry.io/otel/trace@v1.46.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.opentelemetry.io/otel/trace/@v/v1.46.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:OULy7ccdJnZtJ0UDYFOIGaCmiWzJ8Vi2G/Rsu60qs1c=",
+	"GoModSum": "h1:J7GAXweO77XSFkB/rmAqk9D6ihszhFjLU+d9WuUxDLI="
+}
+{
+	"Path": "go.opentelemetry.io/proto/otlp",
+	"Version": "v1.11.0",
+	"Time": "2026-07-22T21:40:59Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.opentelemetry.io/proto/otlp@v1.11.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.opentelemetry.io/proto/otlp/@v/v1.11.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:5rrYs0Ykyj50sdU/JU0x8etU+LubXWb+gED6TbEdMIk=",
+	"GoModSum": "h1:SmVizdCOAm3XBtG1g1NnOdhW6jtddT72hLMhv8VwA8E="
+}
+{
+	"Path": "go.step.sm/crypto",
+	"Version": "v0.91.0",
+	"Time": "2026-09-15T20:31:19Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.step.sm/crypto@v0.91.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.step.sm/crypto/@v/v0.91.0.mod",
+	"GoVersion": "1.26.0",
+	"Sum": "h1:0mN0DwVOvUuh7VbyTnxABZuAkxwak/Grp8Y/b4YaZDU=",
+	"GoModSum": "h1:NxxObRBymdbyXLoTCW5Ea6sLxuy5yI/xr9+hSBlbU/Q="
+}
+{
+	"Path": "go.uber.org/automaxprocs",
+	"Version": "v1.6.0",
+	"Time": "2024-09-23T17:47:22Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.uber.org/automaxprocs@v1.6.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.uber.org/automaxprocs/@v/v1.6.0.mod",
+	"GoVersion": "1.20",
+	"Sum": "h1:O3y2/QNTOdbF+e/dpXNNW7Rx2hZ4sTIPyybbxyNqTUs=",
+	"GoModSum": "h1:ifeIMSnPZuznNm6jmdzmU3/bfk01Fe2fotchwEFJ8r8="
+}
+{
+	"Path": "go.uber.org/goleak",
+	"Version": "v1.3.0",
+	"Time": "2023-10-24T16:28:03Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.uber.org/goleak@v1.3.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.uber.org/goleak/@v/v1.3.0.mod",
+	"GoVersion": "1.20",
+	"Sum": "h1:2K3zAYmnTNqV73imy9J1T3WC+gmCePx2hEGkimedGto=",
+	"GoModSum": "h1:CoHD4mav9JJNrW/WLlf7HGZPjdw8EucARQHekz1X6bE="
+}
+{
+	"Path": "go.uber.org/mock",
+	"Version": "v0.6.0",
+	"Time": "2025-08-18T14:58:04Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.uber.org/mock@v0.6.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.uber.org/mock/@v/v0.6.0.mod",
+	"GoVersion": "1.23.0",
+	"Sum": "h1:hyF9dfmbgIX5EfOdasqLsWD6xqpNZlXblLB/Dbnwv3Y=",
+	"GoModSum": "h1:KiVJ4BqZJaMj4svdfmHM0AUx4NJYO8ZNpPnZn1Z+BBU="
+}
+{
+	"Path": "go.uber.org/multierr",
+	"Version": "v1.11.0",
+	"Time": "2023-03-29T23:00:37Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.uber.org/multierr@v1.11.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.uber.org/multierr/@v/v1.11.0.mod",
+	"GoVersion": "1.19",
+	"Sum": "h1:blXXJkSxSSfBVBlC76pxqeO+LN3aDfLQo+309xJstO0=",
+	"GoModSum": "h1:20+QtiLqy0Nd6FdQB9TLXag12DsQkrbs3htMFfDN80Y="
+}
+{
+	"Path": "go.uber.org/zap",
+	"Version": "v1.28.0",
+	"Time": "2026-04-28T02:13:09Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.uber.org/zap@v1.28.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.uber.org/zap/@v/v1.28.0.mod",
+	"GoVersion": "1.19",
+	"Sum": "h1:IZzaP1Fv73/T/pBMLk4VutPl36uNC+OSUh3JLG3FIjo=",
+	"GoModSum": "h1:rDLpOi171uODNm/mxFcuYWxDsqWSAVkFdX4XojSKg/Q="
+}
+{
+	"Path": "go.uber.org/zap/exp",
+	"Version": "v0.3.0",
+	"Time": "2024-10-22T15:46:07Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.uber.org/zap/exp@v0.3.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.uber.org/zap/exp/@v/v0.3.0.mod",
+	"GoVersion": "1.19",
+	"Sum": "h1:6JYzdifzYkGmTdRR59oYH+Ng7k49H9qVpWwNSsGJj3U=",
+	"GoModSum": "h1:5I384qq7XGxYyByIhHm6jg5CHkGY0nsTfbDLgDDlgJQ="
+}
+{
+	"Path": "go.yaml.in/yaml/v2",
+	"Version": "v2.4.4",
+	"Time": "2026-03-06T22:01:45Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.yaml.in/yaml/v2@v2.4.4",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.yaml.in/yaml/v2/@v/v2.4.4.mod",
+	"GoVersion": "1.15",
+	"Sum": "h1:tuyd0P+2Ont/d6e2rl3be67goVK4R6deVxCUX5vyPaQ=",
+	"GoModSum": "h1:gMZqIpDtDqOfM0uNfy0SkpRhvUryYH0Z6wdMYcacYXQ="
+}
+{
+	"Path": "go.yaml.in/yaml/v3",
+	"Version": "v3.0.5",
+	"Time": "2026-07-26T14:51:55Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.yaml.in/yaml/v3@v3.0.5",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.yaml.in/yaml/v3/@v/v3.0.5.mod",
+	"GoVersion": "1.16",
+	"Sum": "h1:N6y/pJk8buWs9NY5ERU2HSMfm+IuD/OtfdAnq6kESPw=",
+	"GoModSum": "h1:HVTZu1O7/Vkt2N+BFy8Zza+lnLsABggaTM2ZpNIGuKg="
+}
+{
+	"Path": "golang.org/x/crypto",
+	"Version": "v0.57.0",
+	"Time": "2026-09-08T18:05:01Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/golang.org/x/crypto@v0.57.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/golang.org/x/crypto/@v/v0.57.0.mod",
+	"GoVersion": "1.26.0",
+	"Sum": "h1:3ZVCjf8Ggz7zneR/EHRVx68Ctf+2pmIMP2UFhh9cC6M=",
+	"GoModSum": "h1:Fdz0i5U6CoizGwLda9DttjSk6qlZo25zYNtR+ycvuZA="
+}
+{
+	"Path": "golang.org/x/crypto/x509roots/fallback",
+	"Version": "v0.0.0-20261030153154-30a33513ff6d",
+	"Time": "2026-10-30T15:31:54Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/golang.org/x/crypto/x509roots/fallback@v0.0.0-20261030153154-30a33513ff6d",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/golang.org/x/crypto/x509roots/fallback/@v/v0.0.0-20261030153154-30a33513ff6d.mod",
+	"GoVersion": "1.26.0",
+	"Sum": "h1:5NBkmd8MXirajj6AAEpi4HFVJnVkBNPTL1ggYAKqaws=",
+	"GoModSum": "h1:HPze8vhfG6fO06AM+VSvxRm4E3+5Yk375mgrJ5M2z1E="
+}
+{
+	"Path": "golang.org/x/exp",
+	"Version": "v0.0.0-20260908205506-85c1c2202aba",
+	"Time": "2026-09-08T20:55:06Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/golang.org/x/exp@v0.0.0-20260908205506-85c1c2202aba",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/golang.org/x/exp/@v/v0.0.0-20260908205506-85c1c2202aba.mod",
+	"GoVersion": "1.26.0",
+	"Sum": "h1:Ck8QetSgk912qxWLMCKxd0in+aiyBQyDSMae6e/xmpU=",
+	"GoModSum": "h1:50RgIsmK7OwqzTTeqcSXQW8SswW0o8fRcDxmqGluJ8E="
+}
+{
+	"Path": "golang.org/x/exp/typeparams",
+	"Version": "v0.0.0-20260811152304-ee035b5b010f",
+	"Time": "2026-08-11T15:23:04Z",
+	"Indirect": true
+}
+{
+	"Path": "golang.org/x/mod",
+	"Version": "v0.41.0",
+	"Time": "2026-08-24T20:56:42Z",
+	"Indirect": true
+}
+{
+	"Path": "golang.org/x/net",
+	"Version": "v0.60.0",
+	"Time": "2026-10-08T17:22:58Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/golang.org/x/net@v0.60.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/golang.org/x/net/@v/v0.60.0.mod",
+	"GoVersion": "1.26.0",
+	"Sum": "h1:79p50tfZlm0J9YfoDsSi639qSXNGVwEzOPLCxM2FsYU=",
+	"GoModSum": "h1:2DA/G1UfVbCpQPeWTmMPGY7Cs2PkBkwu743bVX5PIVg="
+}
+{
+	"Path": "golang.org/x/oauth2",
+	"Version": "v0.37.0",
+	"Time": "2026-08-25T21:41:43Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/golang.org/x/oauth2@v0.37.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/golang.org/x/oauth2/@v/v0.37.0.mod",
+	"GoVersion": "1.26.0",
+	"Sum": "h1:JUlcxA8oAtauLfiH8FX2/FkAWHAdi0QtGCGc+hofE98=",
+	"GoModSum": "h1:IxwZNxUULJmpBFf9K/9NTMSIfZZuvuTy1gGxhigP/58="
+}
+{
+	"Path": "golang.org/x/perf",
+	"Version": "v0.0.0-20250813145418-2f7363a06fe1",
+	"Time": "2025-08-13T14:54:18Z",
+	"Indirect": true
+}
+{
+	"Path": "golang.org/x/sync",
+	"Version": "v0.23.0",
+	"Time": "2026-08-31T03:04:41Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/golang.org/x/sync@v0.23.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/golang.org/x/sync/@v/v0.23.0.mod",
+	"GoVersion": "1.26.0",
+	"Sum": "h1:KameEIfc1IkluZyXWLn39Wd4tURc6GbCiISGiZm2bQk=",
+	"GoModSum": "h1:sUUOizhqBxiL6pEWpqNLUiaJn1ShEbZ6BBqskPbjZm0="
+}
+{
+	"Path": "golang.org/x/sys",
+	"Version": "v0.48.0",
+	"Time": "2026-08-31T19:43:43Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/golang.org/x/sys@v0.48.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/golang.org/x/sys/@v/v0.48.0.mod",
+	"GoVersion": "1.26.0",
+	"Sum": "h1:bbX/i/6MgT9BVLM9RT1thmxL04yeTAhbEz4SyadbXoo=",
+	"GoModSum": "h1:hNLxWAXmnKAxqDtdwIYC4bM9oQPEecfsnNMuSxOs3og="
+}
+{
+	"Path": "golang.org/x/telemetry",
+	"Version": "v0.0.0-20260908163034-4bcc4b2ee518",
+	"Time": "2026-09-08T16:30:34Z",
+	"Indirect": true
+}
+{
+	"Path": "golang.org/x/term",
+	"Version": "v0.46.0",
+	"Time": "2026-09-08T16:27:41Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/golang.org/x/term@v0.46.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/golang.org/x/term/@v/v0.46.0.mod",
+	"GoVersion": "1.26.0",
+	"Sum": "h1:3+OXuTbaKDgwk8jTi3aSLHRlmWqHEUDUtxnbFigO4YE=",
+	"GoModSum": "h1:+K02xbkittuwc0Am4abfA3Fc+XRGXkvBXNO88NCXPoc="
+}
+{
+	"Path": "golang.org/x/text",
+	"Version": "v0.42.0",
+	"Time": "2026-09-08T16:29:55Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/golang.org/x/text@v0.42.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/golang.org/x/text/@v/v0.42.0.mod",
+	"GoVersion": "1.26.0",
+	"Sum": "h1:JbOZXgfeCPU9gacVtYliJqOhD+zhrEqK4LfdpmlUZqI=",
+	"GoModSum": "h1:ojzP1Z+2QtioaF8DTtO8K5q7JWVVYwZKenzujK0Zd0E="
+}
+{
+	"Path": "golang.org/x/time",
+	"Version": "v0.16.0",
+	"Time": "2026-08-19T17:16:18Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/golang.org/x/time@v0.16.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/golang.org/x/time/@v/v0.16.0.mod",
+	"GoVersion": "1.26.0",
+	"Sum": "h1:vMb6ptszcQMkcwiRTAuNNU50gom6++Q/6gY2hDM6VDE=",
+	"GoModSum": "h1:rVKOqvZeKvrDKTQiAHJ7wmwP0RzleSphoEA9RcdLA0s="
+}
+{
+	"Path": "golang.org/x/tools",
+	"Version": "v0.50.0",
+	"Time": "2026-09-08T19:59:56Z",
+	"Indirect": true
+}
+{
+	"Path": "golang.org/x/tools/go/expect",
+	"Version": "v0.1.1-deprecated",
+	"Time": "2025-06-13T18:44:18Z",
+	"Indirect": true
+}
+{
+	"Path": "golang.org/x/tools/go/packages/packagestest",
+	"Version": "v0.1.1-deprecated",
+	"Time": "2025-06-13T18:44:18Z",
+	"Indirect": true
+}
+{
+	"Path": "golang.org/x/vuln",
+	"Version": "v1.8.0",
+	"Time": "2026-09-08T20:52:42Z",
+	"Indirect": true
+}
+{
+	"Path": "golang.org/x/xerrors",
+	"Version": "v0.0.0-20200804184101-5ec99f83aff1",
+	"Time": "2020-08-04T18:41:01Z",
+	"Indirect": true
+}
+{
+	"Path": "golang.zx2c4.com/wintun",
+	"Version": "v0.0.0-20230126152724-0fa3db229ce2",
+	"Time": "2023-01-26T15:27:24Z",
+	"Indirect": true
+}
+{
+	"Path": "golang.zx2c4.com/wireguard",
+	"Version": "v0.0.0-20230325221338-052af4a8072b",
+	"Time": "2023-03-25T22:13:38Z",
+	"Indirect": true
+}
+{
+	"Path": "golang.zx2c4.com/wireguard/windows",
+	"Version": "v1.0.1",
+	"Time": "2026-04-20T11:14:21Z",
+	"Indirect": true
+}
+{
+	"Path": "gonum.org/v1/gonum",
+	"Version": "v0.17.0",
+	"Time": "2025-12-29T19:16:44Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/gonum.org/v1/gonum@v0.17.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/gonum.org/v1/gonum/@v/v0.17.0.mod",
+	"GoVersion": "1.24.0",
+	"Sum": "h1:VbpOemQlsSMrYmn7T2OUvQ4dqxQXU+ouZFQsZOx50z4=",
+	"GoModSum": "h1:El3tOrEuMpv2UdMrbNlKEh9vd86bmQ6vqIcDwxEOc1E="
+}
+{
+	"Path": "google.golang.org/api",
+	"Version": "v0.298.0",
+	"Time": "2026-09-14T15:29:43Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/google.golang.org/api@v0.298.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/google.golang.org/api/@v/v0.298.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:YW18RkHBMZBA1ergX0m4biagzgbiPTb2uTsRsDPWNRY=",
+	"GoModSum": "h1:02qB8+Ox1ZFzcaKFMguy1nQLJmSIyvV6Ff4txJEXtl4="
+}
+{
+	"Path": "google.golang.org/appengine",
+	"Version": "v1.6.8",
+	"Time": "2023-08-30T01:12:52Z",
+	"Indirect": true
+}
+{
+	"Path": "google.golang.org/genproto",
+	"Version": "v0.0.0-20260715232425-e75dac1f907d",
+	"Time": "2026-07-15T23:24:25Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/google.golang.org/genproto@v0.0.0-20260715232425-e75dac1f907d",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/google.golang.org/genproto/@v/v0.0.0-20260715232425-e75dac1f907d.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:C9v1o0/4quuhOAfmRXA2j+we0PqZIp8traLdeogF3Ms=",
+	"GoModSum": "h1:Wz2wFJntZFmLGo7pLDXZ3wYk5hyc0Mb+SkHhDDXT+lU="
+}
+{
+	"Path": "google.golang.org/genproto/googleapis/api",
+	"Version": "v0.0.0-20260921155816-b14227669459",
+	"Time": "2026-09-21T15:58:16Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/google.golang.org/genproto/googleapis/api@v0.0.0-20260921155816-b14227669459",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/google.golang.org/genproto/googleapis/api/@v/v0.0.0-20260921155816-b14227669459.mod",
+	"GoVersion": "1.26.0",
+	"Sum": "h1:GS9OIt/j7c8bvBjYNgnKQysVfmV7e4jM0H8ZK95G4t8=",
+	"GoModSum": "h1:PX5/4vemwVoXtwEcRDWwcR1/r0qrosfx3qoVADMwnVE="
+}
+{
+	"Path": "google.golang.org/genproto/googleapis/bytestream",
+	"Version": "v0.0.0-20260819154853-08b0e4226688",
+	"Time": "2026-08-19T15:48:53Z",
+	"Indirect": true
+}
+{
+	"Path": "google.golang.org/genproto/googleapis/rpc",
+	"Version": "v0.0.0-20260921155816-b14227669459",
+	"Time": "2026-09-21T15:58:16Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/google.golang.org/genproto/googleapis/rpc@v0.0.0-20260921155816-b14227669459",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/google.golang.org/genproto/googleapis/rpc/@v/v0.0.0-20260921155816-b14227669459.mod",
+	"GoVersion": "1.26.0",
+	"Sum": "h1:b0xCahf3FK2m2Cv0p4vTozGPWncCvLfwV86UNg8xWU8=",
+	"GoModSum": "h1:OaIUM3+LpYcK2GXM4FTmhWoIq371Owdr+Cc7/BsYHHc="
+}
+{
+	"Path": "google.golang.org/grpc",
+	"Version": "v1.83.2",
+	"Time": "2026-08-25T15:47:16Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/google.golang.org/grpc@v1.83.2",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/google.golang.org/grpc/@v/v1.83.2.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:EManeRomTObA0BU7I8vXgg/78uE5MJ9M8B39EX2WscU=",
+	"GoModSum": "h1:YPI1hK3kDked6iHvgX3tR0y+nX/qpMFKhPgFsokw1S8="
+}
+{
+	"Path": "google.golang.org/grpc/cmd/protoc-gen-go-grpc",
+	"Version": "v1.6.2",
+	"Time": "2026-05-07T05:07:53Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.2",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/google.golang.org/grpc/cmd/protoc-gen-go-grpc/@v/v1.6.2.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:rgSNvqscFZ1JgV/4wH5GOsZFSFkR2Eua9As3KIr2LlM=",
+	"GoModSum": "h1:iMEtFwDlAhjDU9L5mY6U1XLwlIId/G3h+QcBHDIvrJ8="
+}
+{
+	"Path": "google.golang.org/protobuf",
+	"Version": "v1.36.12",
+	"Time": "2026-08-10T13:29:45Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/google.golang.org/protobuf@v1.36.12",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/google.golang.org/protobuf/@v/v1.36.12.mod",
+	"GoVersion": "1.23",
+	"Sum": "h1:pJOKDDOyeXErUroCihFAd5LQuwXBSpVnKGrj5o/fwxc=",
+	"GoModSum": "h1:HTf+CrKn2C3g5S8VImy6tdcUvCska2kB7j23XfzDpco="
+}
+{
+	"Path": "gopkg.in/check.v1",
+	"Version": "v1.0.0-20201130134442-10cb98267c6c",
+	"Time": "2020-11-30T13:44:42Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/gopkg.in/check.v1@v1.0.0-20201130134442-10cb98267c6c",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/gopkg.in/check.v1/@v/v1.0.0-20201130134442-10cb98267c6c.mod",
+	"GoVersion": "1.11",
+	"Sum": "h1:Hei/4ADfdWqJk1ZMxUNpqntNwaWcugrBjAiHlqqRiVk=",
+	"GoModSum": "h1:JHkPIbrfpd72SG/EVd6muEfDQjcINNoR0C8j2r3qZ4Q="
+}
+{
+	"Path": "gopkg.in/ini.v1",
+	"Version": "v1.67.0",
+	"Time": "2022-08-08T11:35:30Z",
+	"Indirect": true
+}
+{
+	"Path": "gopkg.in/natefinch/lumberjack.v2",
+	"Version": "v2.2.1",
+	"Time": "2023-02-06T19:38:14Z",
+	"Indirect": true
+}
+{
+	"Path": "gopkg.in/yaml.v1",
+	"Version": "v1.0.0-20140924161607-9f9df34309c0",
+	"Time": "2014-09-24T16:16:07Z",
+	"Indirect": true,
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/gopkg.in/yaml.v1/@v/v1.0.0-20140924161607-9f9df34309c0.mod",
+	"GoModSum": "h1:WDnlLJ4WF5VGsH/HVa3CI79GS0ol3YnhVnKP89i0kNg="
+}
+{
+	"Path": "gopkg.in/yaml.v2",
+	"Version": "v2.4.0",
+	"Time": "2020-11-17T15:46:20Z",
+	"Indirect": true,
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/gopkg.in/yaml.v2/@v/v2.4.0.mod",
+	"GoVersion": "1.15",
+	"GoModSum": "h1:RDklbk79AGWmwhnvt/jBztapEOGDOx6ZbXqjP6csGnQ="
+}
+{
+	"Path": "gopkg.in/yaml.v3",
+	"Version": "v3.0.1",
+	"Time": "2022-05-27T08:35:30Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/gopkg.in/yaml.v3@v3.0.1",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/gopkg.in/yaml.v3/@v/v3.0.1.mod",
+	"Sum": "h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=",
+	"GoModSum": "h1:K4uyk7z7BCEPqu6E+C64Yfv1cQ7kz7rIZviUmN+EgEM="
+}
+{
+	"Path": "gotest.tools/gotestsum",
+	"Version": "v1.13.0",
+	"Time": "2025-09-11T03:13:16Z",
+	"Indirect": true
+}
+{
+	"Path": "gvisor.dev/gvisor",
+	"Version": "v0.0.0-20240423190808-9d7a357edefe",
+	"Time": "2024-04-23T19:08:08Z",
+	"Indirect": true
+}
+{
+	"Path": "honnef.co/go/tools",
+	"Version": "v0.8.1",
+	"Time": "2026-08-21T20:30:56Z",
+	"Indirect": true
+}
+{
+	"Path": "howett.net/plist",
+	"Version": "v1.0.1",
+	"Time": "2023-10-24T16:34:31Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/howett.net/plist@v1.0.1",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/howett.net/plist/@v/v1.0.1.mod",
+	"GoVersion": "1.12",
+	"Sum": "h1:37GdZ8tP09Q35o9ych3ehygcsL+HqKSwzctveSlarvM=",
+	"GoModSum": "h1:lqaXoTrLY4hg8tnEzNru53gicrbv7rrk+2xJA/7hw9g="
+}
+{
+	"Path": "k8s.io/klog/v2",
+	"Version": "v2.130.1",
+	"Time": "2024-06-20T00:51:19Z",
+	"Indirect": true
+}
+{
+	"Path": "modernc.org/libc",
+	"Version": "v1.75.6",
+	"Time": "2026-08-26T11:31:25Z",
+	"Indirect": true
+}
+{
+	"Path": "modernc.org/mathutil",
+	"Version": "v1.7.1",
+	"Time": "2024-12-26T12:13:25Z",
+	"Indirect": true
+}
+{
+	"Path": "modernc.org/memory",
+	"Version": "v1.12.1",
+	"Time": "2026-08-19T16:36:49Z",
+	"Indirect": true
+}
+{
+	"Path": "modernc.org/sqlite",
+	"Version": "v1.58.0",
+	"Time": "2026-09-01T15:17:17Z",
+	"Indirect": true
+}
+{
+	"Path": "mvdan.cc/gofumpt",
+	"Version": "v0.11.0",
+	"Time": "2026-07-27T08:46:00Z",
+	"Indirect": true
+}
+{
+	"Path": "mvdan.cc/unparam",
+	"Version": "v0.0.0-20260823230713-2fa3d841b0c8",
+	"Time": "2026-08-23T23:07:13Z",
+	"Indirect": true
+}
+{
+	"Path": "rsc.io/binaryregexp",
+	"Version": "v0.2.0",
+	"Time": "2019-05-24T17:11:09Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/rsc.io/binaryregexp@v0.2.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/rsc.io/binaryregexp/@v/v0.2.0.mod",
+	"GoVersion": "1.12",
+	"Sum": "h1:HfqmD5MEmC0zvwBuF187nq9mdnXjXsSivRiXN7SmRkE=",
+	"GoModSum": "h1:qTv7/COck+e2FymRvadv62gMdZztPaShugOCi3I+8D8="
+}
+{
+	"Path": "sigs.k8s.io/json",
+	"Version": "v0.0.0-20241010143419-9aa6b5e7a4b3",
+	"Time": "2024-10-10T14:34:19Z",
+	"Indirect": true
+}
+{
+	"Path": "sigs.k8s.io/yaml",
+	"Version": "v1.4.0",
+	"Time": "2023-10-24T17:13:34Z",
+	"Indirect": true
+}

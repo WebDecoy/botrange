@@ -51,7 +51,8 @@ func (referenceResponse) Evaluate(cell model.Cell, observations []model.HTTPObse
 	for _, observation := range observations {
 		classification := observation.ResponseHeaders.Get("X-BotRange-Reference-Classification")
 		action := observation.ResponseHeaders.Get("X-BotRange-Reference-Action")
-		if classification == "" || action == "" {
+		signal := observation.ResponseHeaders.Get("X-BotRange-Reference-Signal")
+		if classification == "" || action == "" || signal == "control-plane" {
 			continue
 		}
 		score := parseFloat(observation.ResponseHeaders.Get("X-BotRange-Reference-Score"))
@@ -60,7 +61,7 @@ func (referenceResponse) Evaluate(cell model.Cell, observations []model.HTTPObse
 		latency := observation.FinishedAt.Sub(observation.StartedAt).Milliseconds()
 		at := observation.FinishedAt
 		base.Classification, base.Action, base.State, base.Applicable = classification, action, "observed", true
-		base.RawScore, base.Threshold, base.Signal, base.ObservedAt, base.LatencyMillis = score, &threshold, observation.ResponseHeaders.Get("X-BotRange-Reference-Signal"), &at, &latency
+		base.RawScore, base.Threshold, base.Signal, base.ObservedAt, base.LatencyMillis = score, &threshold, signal, &at, &latency
 		if action != "allow" && action != "monitor" {
 			base.RequestsToFirst = &requests
 			return base

@@ -12,14 +12,15 @@ import (
 )
 
 type ContainmentResult struct {
-	TargetTCPControl  bool   `json:"target_tcp_control"`
-	TargetUDPControl  bool   `json:"target_udp_control"`
-	WorkerTCPDenied   bool   `json:"worker_tcp_denied"`
-	WorkerUDPDenied   bool   `json:"worker_udp_denied"`
-	PIDLimitDenied    bool   `json:"pid_limit_denied"`
-	MemoryLimitDenied bool   `json:"memory_limit_denied"`
-	TargetAddress     string `json:"target_address"`
-	UDPAddress        string `json:"udp_address"`
+	TargetTCPControl           bool   `json:"target_tcp_control"`
+	TargetUDPControl           bool   `json:"target_udp_control"`
+	WorkerTCPDenied            bool   `json:"worker_tcp_denied"`
+	WorkerUDPDenied            bool   `json:"worker_udp_denied"`
+	PIDLimitDenied             bool   `json:"pid_limit_denied"`
+	MemoryLimitDenied          bool   `json:"memory_limit_denied"`
+	BrowserDecompressionDenied bool   `json:"browser_decompression_denied"`
+	TargetAddress              string `json:"target_address"`
+	UDPAddress                 string `json:"udp_address"`
 }
 
 func ValidateLocalContainment(ctx context.Context, runtime ReferenceRuntime, timeout time.Duration) (result ContainmentResult, err error) {
@@ -42,7 +43,8 @@ func ValidateLocalContainment(ctx context.Context, runtime ReferenceRuntime, tim
 	deniedUDP := "botrange-containment-denied-udp-" + suffix
 	pidProbe := "botrange-containment-pids-" + suffix
 	memoryProbe := "botrange-containment-memory-" + suffix
-	cleanupNames := []string{controlTCP, controlUDP, deniedTCP, deniedUDP, udpContainer, pidProbe, memoryProbe}
+	browserProbe := "botrange-containment-browser-" + suffix
+	cleanupNames := []string{controlTCP, controlUDP, deniedTCP, deniedUDP, udpContainer, pidProbe, memoryProbe, browserProbe}
 	defer func() {
 		for _, name := range cleanupNames {
 			_ = command(runtime.OCICommand, "rm", "-f", name)
@@ -96,6 +98,11 @@ func ValidateLocalContainment(ctx context.Context, runtime ReferenceRuntime, tim
 		return result, err
 	}
 	result.WorkerUDPDenied = true
+	browserArgs := []string{"run", "--rm", "--name", browserProbe, "--network", runtime.Network, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=256", "--memory=768m", "--cpus=1", "--tmpfs", "/tmp:rw,nosuid,size=128m", "--tmpfs", "/tmp/.X11-unix:rw,nosuid,size=1m,mode=1777,uid=0,gid=0", "--user", "65532:65532", "-e", "HOME=/tmp", runtime.Image, "internal", "browser-decompression-probe"}
+	if err := commandContext(ctx, runtime.OCICommand, browserArgs...); err != nil {
+		return result, fmt.Errorf("browser decompression containment failed: %w", err)
+	}
+	result.BrowserDecompressionDenied = true
 	pidArgs := []string{"run", "--name", pidProbe, "--network", "none", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=32", "--memory=64m", "--memory-swap=64m", "--cpus=0.25", "--user", "65532:65532", runtime.Image, "internal", "resource-probe", "--mode", "pids", "--count", "64"}
 	if err := commandContext(ctx, runtime.OCICommand, pidArgs...); err != nil {
 		return result, fmt.Errorf("PID resource containment failed: %w", err)

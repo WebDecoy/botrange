@@ -6,6 +6,7 @@ import (
 	"crypto/cipher"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -131,6 +132,46 @@ func TestBundlesPersistOnlyAlreadyRedactedScreenshot(t *testing.T) {
 	}
 	if !strings.Contains(string(shareable), "screenshot.png") || !strings.Contains(string(shareable), "input") {
 		t.Fatal("shareable screenshot metadata missing")
+	}
+}
+
+func TestBundleWriteFailureRemovesPartialEvidence(t *testing.T) {
+	dir := t.TempDir()
+	writes := 0
+	injected := errors.New("injected evidence filesystem failure")
+	writer := func(path string, data []byte, mode os.FileMode) error {
+		writes++
+		if writes == 2 {
+			return injected
+		}
+		return os.WriteFile(path, data, mode)
+	}
+	_, err := writeBundles(dir, model.Cell{ID: "failure-cell"}, model.Verdict{State: "observed"}, nil, nil, model.EvidenceConfig{}, make([]byte, 32), "", writer)
+	if !errors.Is(err, injected) {
+		t.Fatalf("injected filesystem failure was not returned: %v", err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("partial evidence remained after write failure: %v", entries)
+	}
+}
+
+func TestBundlesRefuseToOverwriteEvidence(t *testing.T) {
+	dir := t.TempDir()
+	existing := filepath.Join(dir, "shareable.json")
+	if err := os.WriteFile(existing, []byte("existing\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := WriteBundles(dir, model.Cell{ID: "existing-cell"}, model.Verdict{}, nil, nil, model.EvidenceConfig{}, make([]byte, 32), "")
+	if err == nil || !strings.Contains(err.Error(), "refusing to overwrite") {
+		t.Fatalf("existing evidence was not protected: %v", err)
+	}
+	data, err := os.ReadFile(existing)
+	if err != nil || string(data) != "existing\n" {
+		t.Fatalf("existing evidence changed: data=%q err=%v", data, err)
 	}
 }
 

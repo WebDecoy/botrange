@@ -192,11 +192,7 @@ func (b *browserExecutor) Do(ctx context.Context, spec requestSpec) model.HTTPOb
 		headers["Content-Type"] = "application/x-www-form-urlencoded"
 		body = spec.Form.Encode()
 	}
-	urlJSON, _ := json.Marshal(target.String())
-	methodJSON, _ := json.Marshal(spec.Method)
-	headersJSON, _ := json.Marshal(headers)
-	bodyJSON, _ := json.Marshal(body)
-	expression := fmt.Sprintf(`(async()=>{const started=performance.now();try{const response=await fetch(%s,{method:%s,headers:%s,body:%s===""?undefined:%s,redirect:"manual",cache:"no-store"});let bytes=0;if(response.body){const reader=response.body.getReader();for(;;){const part=await reader.read();if(part.done)break;bytes+=part.value.byteLength;if(bytes>%d){await reader.cancel();return {status:response.status,headers:Object.fromEntries(response.headers.entries()),bytes:bytes,duration:performance.now()-started,error:"decompressed response exceeded the 1048576-byte browser safety cap"};}}}else{const data=await response.arrayBuffer();bytes=data.byteLength;if(bytes>%d)return {status:response.status,headers:Object.fromEntries(response.headers.entries()),bytes:bytes,duration:performance.now()-started,error:"decompressed response exceeded the 1048576-byte browser safety cap"};}return {status:response.status,headers:Object.fromEntries(response.headers.entries()),bytes:bytes,duration:performance.now()-started,error:""};}catch(error){return {status:0,headers:{},bytes:0,duration:performance.now()-started,error:String(error)}}})()`, urlJSON, methodJSON, headersJSON, bodyJSON, bodyJSON, maxBrowserResponseBytes, maxBrowserResponseBytes)
+	expression := browserFetchExpression(target.String(), spec.Method, headers, body)
 	result, err := chromedp.Run(b.ctx, chromedp.Evaluate[browserFetchResult](expression, chromedp.EvalAwaitPromise))
 	finished := time.Now().UTC()
 	requestHeaders := make(http.Header)
@@ -222,6 +218,66 @@ func (b *browserExecutor) Do(ctx context.Context, spec requestSpec) model.HTTPOb
 	default:
 	}
 	return observation
+}
+
+func browserFetchExpression(targetURL, method string, headers map[string]string, body string) string {
+	urlJSON, _ := json.Marshal(targetURL)
+	methodJSON, _ := json.Marshal(method)
+	headersJSON, _ := json.Marshal(headers)
+	bodyJSON, _ := json.Marshal(body)
+	return fmt.Sprintf(`(async()=>{const started=performance.now();try{const response=await fetch(%s,{method:%s,headers:%s,body:%s===""?undefined:%s,redirect:"manual",cache:"no-store"});let bytes=0;if(response.body){const reader=response.body.getReader();for(;;){const part=await reader.read();if(part.done)break;bytes+=part.value.byteLength;if(bytes>%d){await reader.cancel();return {status:response.status,headers:Object.fromEntries(response.headers.entries()),bytes:bytes,duration:performance.now()-started,error:"decompressed response exceeded the 1048576-byte browser safety cap"};}}}else{const data=await response.arrayBuffer();bytes=data.byteLength;if(bytes>%d)return {status:response.status,headers:Object.fromEntries(response.headers.entries()),bytes:bytes,duration:performance.now()-started,error:"decompressed response exceeded the 1048576-byte browser safety cap"};}return {status:response.status,headers:Object.fromEntries(response.headers.entries()),bytes:bytes,duration:performance.now()-started,error:""};}catch(error){return {status:0,headers:{},bytes:0,duration:performance.now()-started,error:String(error)}}})()`, urlJSON, methodJSON, headersJSON, bodyJSON, bodyJSON, maxBrowserResponseBytes, maxBrowserResponseBytes)
+}
+
+// ProbeBrowserDecompression runs the production streaming fetch expression in
+// a real headed Chromium process and succeeds only when Chromium stops reading
+// a decoded response after crossing the browser safety cap.
+func ProbeBrowserDecompression(parent context.Context, targetURL string) (int64, error) {
+	chrome := findChrome()
+	if chrome == "" {
+		return 0, errors.New("Chromium executable not installed in worker image")
+	}
+	var xvfb *exec.Cmd
+	if os.Getenv("DISPLAY") == "" {
+		binary, err := exec.LookPath("Xvfb")
+		if err != nil {
+			return 0, errors.New("headed browser conformance requires DISPLAY or Xvfb")
+		}
+		xvfb = exec.Command(binary, ":99", "-screen", "0", "1280x720x24", "-nolisten", "tcp")
+		xvfb.Stdout, xvfb.Stderr = os.Stderr, os.Stderr
+		if err := xvfb.Start(); err != nil {
+			return 0, fmt.Errorf("start Xvfb: %w", err)
+		}
+		_ = os.Setenv("DISPLAY", ":99")
+		defer func() {
+			_ = xvfb.Process.Kill()
+			_, _ = xvfb.Process.Wait()
+		}()
+	}
+	options := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.ExecPath(chrome), chromedp.Flag("headless", false), chromedp.Flag("disable-gpu", true), chromedp.Flag("disable-quic", true), chromedp.Flag("disable-background-networking", true), chromedp.Flag("disable-component-update", true), chromedp.Flag("disable-sync", true), chromedp.Flag("metrics-recording-only", true), chromedp.Flag("no-first-run", true), chromedp.Flag("no-default-browser-check", true), chromedp.Flag("no-sandbox", true), chromedp.Flag("disable-dev-shm-usage", true))
+	allocator, cancelAllocator := chromedp.NewExecAllocator(parent, options...)
+	defer cancelAllocator()
+	ctx, cancelContext := chromedp.NewContext(allocator)
+	defer cancelContext()
+	parsed, err := url.Parse(targetURL)
+	if err != nil {
+		return 0, err
+	}
+	origin := *parsed
+	origin.Path, origin.RawQuery, origin.Fragment = "/", "", ""
+	if _, err := chromedp.Run(ctx, chromedp.Navigate(origin.String())); err != nil {
+		return 0, fmt.Errorf("start Chromium conformance page: %w", err)
+	}
+	result, err := chromedp.Run(ctx, chromedp.Evaluate[browserFetchResult](browserFetchExpression(targetURL, http.MethodGet, map[string]string{}, ""), chromedp.EvalAwaitPromise))
+	if err != nil {
+		return 0, fmt.Errorf("run Chromium decompression probe: %w", err)
+	}
+	if result.Error != "decompressed response exceeded the 1048576-byte browser safety cap" {
+		return result.Bytes, fmt.Errorf("browser decompression cap did not fail closed: status=%d bytes=%d error=%q", result.Status, result.Bytes, result.Error)
+	}
+	if result.Bytes <= maxBrowserResponseBytes {
+		return result.Bytes, fmt.Errorf("browser reported cap before crossing it: bytes=%d", result.Bytes)
+	}
+	return result.Bytes, nil
 }
 
 func findChrome() string {

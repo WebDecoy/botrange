@@ -1,6 +1,9 @@
 package config
 
 import (
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -23,6 +26,52 @@ func TestBodyCaptureRequiresRedactionFields(t *testing.T) {
 	err := Validate(cfg)
 	if err == nil || !strings.Contains(err.Error(), "requires evidence.redact_body_fields") {
 		t.Fatalf("expected body redaction field error, got %v", err)
+	}
+}
+
+func TestTargetRedactionRuleMustMatchAndIsApplied(t *testing.T) {
+	configText := `schema: config.v1
+target:
+  mode: local_reference
+  base_url: http://127.0.0.1:8787
+  internal_base_url: http://reference:8080
+detector: {adapter: reference-response}
+selection: {scenarios: [oat-011-catalog-scraping]}
+dimensions: {runtimes: [R0], controllers: [script], identities: [undeclared], conditions: [{id: local, concurrency: 1}]}
+posture: observe
+label_mode: blind
+budgets: {requests: 10, bytes: 1024, mutations: 1, concurrency: 1, rate_per_second: 1, timeout_seconds: 10}
+health: {max_server_errors: 1, max_rate_limits: 1, max_latency_ms: 1000}
+evidence:
+  private_key_file: key
+  retention_hours: 1
+  capture_bodies: true
+  redact_headers: [authorization]
+  redact_query: []
+  redact_body_fields: []
+  redact_selectors: []
+  target_rules:
+    - origin: http://127.0.0.1:8787
+      redact_body_fields: [fixture_secret]
+      redact_selectors: ['[data-private-fixture]']
+  max_captured_body_bytes: 1024
+isolation: {mode: oci, oci_command: docker, image: 'botrange:dev'}
+output_dir: runs
+`
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte(configText), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(cfg.Evidence.RedactBodyFields, "fixture_secret") || !slices.Contains(cfg.Evidence.RedactSelectors, "[data-private-fixture]") {
+		t.Fatalf("target redaction rule was not applied: %+v", cfg.Evidence)
+	}
+	cfg.Evidence.TargetRules[0].Origin = "https://example.invalid"
+	if err := Validate(cfg); err == nil || !strings.Contains(err.Error(), "origin must exactly match") {
+		t.Fatalf("mismatched target rule accepted: %v", err)
 	}
 }
 

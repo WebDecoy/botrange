@@ -34,6 +34,19 @@ func TestReferenceAdapterUsesTargetObservedEvidence(t *testing.T) {
 	}
 }
 
+func TestReferenceAdapterIgnoresControlPlaneHeaders(t *testing.T) {
+	value, _ := New("reference-response", nil)
+	headers := model.NewHeaders(map[string][]string{
+		"X-BotRange-Reference-Classification": {"unknown"},
+		"X-BotRange-Reference-Action":         {"allow"},
+		"X-BotRange-Reference-Signal":         {"control-plane"},
+	})
+	verdict := value.Evaluate(model.Cell{ID: "c"}, []model.HTTPObservation{{ResponseHeaders: headers}})
+	if verdict.State != "unavailable" || verdict.Reason == "" {
+		t.Fatalf("control-plane headers became detector evidence: %+v", verdict)
+	}
+}
+
 func TestBotDAdapterUsesDetectorSignalWithoutInventingMitigation(t *testing.T) {
 	value, _ := New("botd-response", nil)
 	now := time.Now()

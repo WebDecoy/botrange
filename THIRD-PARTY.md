@@ -19,9 +19,16 @@ This inventory covers Go packages linked into the current binary and major packa
 | golang.org/x/text | v0.41.0 | BSD-3-Clause | Transitive text support |
 | gopkg.in/yaml.v3 | v3.0.1 | MIT and Apache-2.0 notices in source | Strict YAML decoding |
 | FingerprintJS BotD | v2.0.0, tarball SHA-256 `0bd58c59ee27d9bd6e355a2803a76b81bcdb7683b031ac7b6200346ee4a84af7` | MIT | Browser bot classification with monitoring disabled |
+| Node.js | v24.24.0 in the pinned runtime image | MIT plus bundled third-party notices | TypeScript reference application runtime |
+| Hono | v5.0.0 | MIT | Reference application framework |
+| @hono/node-server | v2.1.11 | MIT | Node.js server adapter for Hono |
+| sql.js | v1.17.0 | MIT; its SQLite dependency is public domain | In-memory SQLite reference state |
+| esbuild | v0.28.2 | MIT | Build-only TypeScript bundler |
+| TypeScript | v7.0.2 | Apache-2.0 | Build-only type tooling |
 | golang:1.27-bookworm | digest `sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f` | Multiple | Build-stage base image for the core and isolated Caddy module |
-| Debian bookworm-slim | digest `sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e` | Multiple | Runtime base image |
+| node:24-bookworm-slim | digest `sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8` | Multiple | Runtime base image and isolated reference application build stage |
+| Debian bookworm-slim | digest `sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e` | Multiple | BotD retrieval stage |
 | Chromium from Debian | resolved at build time | Multiple, including BSD and LGPL components | R2 browser runtime |
 | Xvfb from Debian | resolved at build time | X11 family | Headed browser display |
 
-The core `go.sum` and the isolated `tools/caddy/go.sum` record module checksums. The Go builder and Debian runtime base images are pinned by digest. BotD is downloaded from its package registry URL and checked against the recorded SHA-256 before extraction. The build does not yet emit an SBOM. This table is not a complete transitive or Debian package inventory. Dependency-license counsel review, Debian package license extraction, SBOM generation, third-party terms review, and release provenance remain P0 release work.
+The core `go.sum`, isolated `tools/caddy/go.sum`, and `reference-app/package-lock.json` record dependency checksums. Build and runtime base images are pinned by digest. BotD is downloaded from its package registry URL and checked against the recorded SHA-256 before extraction. `docs/sbom/` contains a generated SPDX image SBOM, full Go module streams for the core and Caddy, and a CycloneDX runtime dependency SBOM for the reference application. The image inventory includes Debian packages and detected license expressions, including explicit `NOASSERTION` gaps. Dependency-license counsel review, unresolved license assertions, third-party terms review, signed release SBOMs, and release provenance remain outstanding.

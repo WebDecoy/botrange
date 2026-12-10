@@ -206,9 +206,37 @@ func redactHeaderMap(input model.Headers, keys map[string]bool) model.Headers {
 }
 
 func WriteBundles(dir string, cell model.Cell, verdict model.Verdict, observations []model.HTTPObservation, screenshot []byte, cfg model.EvidenceConfig, key []byte, keyDerivation string) ([]model.EvidenceSummary, error) {
+	return writeBundles(dir, cell, verdict, observations, screenshot, cfg, key, keyDerivation, os.WriteFile)
+}
+
+func writeBundles(dir string, cell model.Cell, verdict model.Verdict, observations []model.HTTPObservation, screenshot []byte, cfg model.EvidenceConfig, key []byte, keyDerivation string, writeFile func(string, []byte, os.FileMode) error) (summaries []model.EvidenceSummary, resultErr error) {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return nil, err
 	}
+	for _, name := range []string{"screenshot.png", "shareable.json", "private.enc.json", "session.har.json"} {
+		path := filepath.Join(dir, name)
+		if _, err := os.Stat(path); err == nil {
+			return nil, fmt.Errorf("refusing to overwrite existing evidence file %s", path)
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return nil, err
+		}
+	}
+	written := []string{}
+	write := func(path string, data []byte, mode os.FileMode) error {
+		if err := writeFile(path, data, mode); err != nil {
+			_ = os.Remove(path)
+			return err
+		}
+		written = append(written, path)
+		return nil
+	}
+	defer func() {
+		if resultErr != nil {
+			for _, path := range written {
+				_ = os.Remove(path)
+			}
+		}
+	}()
 	redacted := Redact(observations, cfg)
 	capturedAt := time.Now().UTC()
 	provenance := model.Provenance{Observer: model.PlaneWorker, Implementation: "botrange evidence writer", ImplementationVer: "1", CapturedAt: capturedAt, TransportAttribution: "none"}
@@ -226,7 +254,7 @@ func WriteBundles(dir string, cell model.Cell, verdict model.Verdict, observatio
 			return nil, errors.New("screenshot must be a PNG redacted before durable write")
 		}
 		screenshotPath := filepath.Join(dir, "screenshot.png")
-		if err := os.WriteFile(screenshotPath, screenshot, 0o640); err != nil {
+		if err := write(screenshotPath, screenshot, 0o640); err != nil {
 			return nil, err
 		}
 		screenshotRef = &screenshotReference{Path: "screenshot.png", SHA256: digest(screenshot), RedactionSelectors: append([]string(nil), cfg.RedactSelectors...), Provenance: provenance}
@@ -248,7 +276,7 @@ func WriteBundles(dir string, cell model.Cell, verdict model.Verdict, observatio
 	}
 	shareData = append(shareData, '\n')
 	sharePath := filepath.Join(dir, "shareable.json")
-	if err := os.WriteFile(sharePath, shareData, 0o640); err != nil {
+	if err := write(sharePath, shareData, 0o640); err != nil {
 		return nil, err
 	}
 	privateData, err := json.Marshal(struct {
@@ -271,7 +299,7 @@ func WriteBundles(dir string, cell model.Cell, verdict model.Verdict, observatio
 	}
 	encrypted = append(encrypted, '\n')
 	privatePath := filepath.Join(dir, "private.enc.json")
-	if err := os.WriteFile(privatePath, encrypted, 0o600); err != nil {
+	if err := write(privatePath, encrypted, 0o600); err != nil {
 		return nil, err
 	}
 	harData, err := buildHAR(redacted)
@@ -279,10 +307,10 @@ func WriteBundles(dir string, cell model.Cell, verdict model.Verdict, observatio
 		return nil, err
 	}
 	harPath := filepath.Join(dir, "session.har.json")
-	if err := os.WriteFile(harPath, harData, 0o640); err != nil {
+	if err := write(harPath, harData, 0o640); err != nil {
 		return nil, err
 	}
-	summaries := []model.EvidenceSummary{{Kind: "finding-shareable", Path: sharePath, SHA256: digest(shareData), Shareable: true, Encrypted: false, Provenance: provenance}, {Kind: "finding-private", Path: privatePath, SHA256: digest(encrypted), Shareable: false, Encrypted: true, Provenance: provenance}, {Kind: "session-har-shareable", Path: harPath, SHA256: digest(harData), Shareable: true, Encrypted: false, Provenance: provenance}}
+	summaries = []model.EvidenceSummary{{Kind: "finding-shareable", Path: sharePath, SHA256: digest(shareData), Shareable: true, Encrypted: false, Provenance: provenance}, {Kind: "finding-private", Path: privatePath, SHA256: digest(encrypted), Shareable: false, Encrypted: true, Provenance: provenance}, {Kind: "session-har-shareable", Path: harPath, SHA256: digest(harData), Shareable: true, Encrypted: false, Provenance: provenance}}
 	if screenshotRef != nil {
 		summaries = append(summaries, model.EvidenceSummary{Kind: "browser-screenshot-shareable", Path: filepath.Join(dir, screenshotRef.Path), SHA256: screenshotRef.SHA256, Shareable: true, Encrypted: false, Provenance: provenance})
 	}

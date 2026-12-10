@@ -1,4 +1,4 @@
-.PHONY: build test image quickstart clean-local
+.PHONY: build test image sbom quickstart clean-local
 
 build:
 	mkdir -p bin
@@ -9,6 +9,9 @@ test:
 
 image:
 	docker build --pull=false -t botrange:dev .
+
+sbom:
+	scripts/generate-sbom.sh botrange:dev
 
 quickstart: build image
 	bin/botrange init
