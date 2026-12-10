@@ -1,6 +1,6 @@
 # BotRange scoring method
 
-Version: `0.1.0-alpha.2`
+Version: `0.1.0-alpha.3`
 
 This file defines the scoring semantics used by the private alpha. Changes require a version change and review. Alpha results must name this version.
 
@@ -57,3 +57,9 @@ The accessibility stratum is an implementation fixture until independent accessi
 An observed attack cell produces a finding only for a known failing component: a known classification other than `automation`, or a known action other than `challenge`, `throttle`, or `block`. Unknown components remain unavailable and do not create a fabricated miss. Finding fingerprints use scenario ID and version, normalized route selector, OAT ID, runtime, controller, and identity. Detector signals, condition IDs, and raw hostnames are evidence, not finding identity.
 
 Composite scores are not emitted in v0.1. Component metrics, uncertainty, coverage, and the worst finding lead every report.
+
+## OWASP evidence mapping
+
+The separately versioned `owasp-mapping-registry.v1` maps all 21 OAT identifiers to ASVS 5.0.0, API Security Top 10 2023, and related references. Its exact content digest and source versions are part of deterministic plan identity and report provenance. Scenario files cannot carry ASVS or API Security mappings, which prevents stale embedded references from silently overriding the registry.
+
+Mapping state is evidence coverage only. `tested` means at least one bounded scenario cell for that OAT produced an observed verdict. It does not mean an ASVS requirement passed, that an API is vulnerable, or that an application is compliant. Untested and not-applicable states remain explicit. The registry's independent review state is `pending`, and release readiness must not be inferred from its presence.

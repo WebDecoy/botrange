@@ -4,7 +4,7 @@ id: oat-001-carding
 version: 1
 title: Repeated checkout authorizations using the local synthetic payment token
 oat: [OAT-001]
-owasp: [API6:2023, ASVS-4.0.3-V11.1.3]
+owasp: []
 safety_class: local-synthetic-payment-only
 min_posture: standard
 capture_bodies: false

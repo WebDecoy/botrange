@@ -12,7 +12,7 @@ const (
 	VerdictSchema  = "verdict.v1"
 	FindingSchema  = "finding.v1"
 	ReportSchema   = "report.v1"
-	ScoringVersion = "0.1.0-alpha.2"
+	ScoringVersion = "0.1.0-alpha.3"
 )
 
 type TargetMode string

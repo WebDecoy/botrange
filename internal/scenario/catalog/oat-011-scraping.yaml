@@ -4,7 +4,7 @@ id: oat-011-catalog-scraping
 version: 1
 title: Rate-capped catalog and API scraping
 oat: [OAT-011]
-owasp: [API6:2023, API4:2023]
+owasp: []
 safety_class: read-only-scraping
 min_posture: observe
 capture_bodies: false

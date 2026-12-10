@@ -25,7 +25,7 @@ Status meanings: `implemented` has working code plus focused or end-to-end evide
 | --- | --- | --- | --- |
 | FR-01 distribution and first run | partial | Go CLI, pinned multi-stage Dockerfile, Makefile, and local quickstart work. A complete standard run finished in 1 minute 36 seconds after build on this host. | Validate from a clean supported host, produce release artifacts only after approval, and complete the five unassisted design-partner runs. |
 | FR-02 local reference target | implemented | Restricted OCI reference target implements login, signup, checkout, search, catalog, API, a bounded synthetic challenge, reset, state digest, pinned BotD 2.0.0, TypeScript Hono 5, SQLite through sql.js, and Caddy with real Coraza CRS. Start, stop, restart, synthetic state transitions, rejection of non-synthetic accounts, challenge replay, health, and WAF blocking were exercised. | Add representative fixture content only in response to real design-partner feedback. |
-| FR-03 ownership verification | partial | DNS TXT and well-known JSON proofs bind nonce, exact scheme, host, port, subdomain authorization, posture, and expiry of at most 30 days. Scope is checked before proof fetch and again before every run. | Exercise only against a separately authorized staging fixture in a future session. Add resolver-backed integration coverage without using a real target. |
+| FR-03 ownership verification | implemented | DNS TXT and well-known JSON proofs bind a bounded nonce, exact scheme, host, port, subdomain authorization, posture, and expiry of at most 30 days. Unknown fields and trailing JSON fail closed under the published `ownership-proof.v1` schema. Scope is checked before proof fetch and again before every run. A resolver-backed integration test uses an actual loopback DNS server to answer address and TXT queries without contacting the represented target. | Exercise only against a separately authorized staging fixture in a future session. External target validation remains deliberately unexercised here. |
 | FR-04 fail-closed egress | partial | Exact scheme, host, port, repeated DNS answer, reserved range, NAT64, redirect, and gateway policy exist. Workers use an internal network and a dual-homed gateway. The local conformance command proves TCP, UDP, and TLS 1.3 QUIC fixture reachability on the target network and denial on the worker network. A separate scoped tcpdump container captures the QUIC control packets. Ambiguous request framing fails before upstream handling. An explicitly approved local HTTP proxy can be chained only after scope and budget enforcement. The gateway re-resolves and IP-pins the target before both HTTP and HTTPS CONNECT while preserving the target Host header and TLS server name inside the tunnel. | Independent human packet-capture and containment review remains outstanding. |
 | FR-05 caps | implemented | Aggregate and per-cell request, byte, mutation, concurrency, rate, and timeout ceilings are charged before forwarding. Redirects and retries are separately charged. CONNECT charges both directions and rejects an over-cap chunk before forwarding. Go and browser workers have 1 MiB decoded response safety caps. A real headed Chromium container stopped reading the local 2 MiB decoded gzip fixture after crossing the cap. | Independent resource-limit review remains outstanding. |
 | FR-06 scenario schema | implemented | Strict versioned YAML catalog, published JSON Schema, OAT validation, action allowlist, secret-like literal rejection, setup, cleanup, reset, budgets, and pass declarations are tested. The machine-readable compatibility matrix now covers every published schema contract. | Add contributor-facing scenario authoring examples. |
@@ -38,7 +38,7 @@ Status meanings: `implemented` has working code plus focused or end-to-end evide
 | FR-13 JSON and offline HTML | implemented | Strict JSON report and single-file offline HTML lead with the worst finding and full coverage. Manifest, report, finding, observation, transport, body, and detector signal schemas now reject unknown fields. Actual post-Caddy artifacts passed the schemas. | Human usability review remains outstanding. |
 | FR-14 replay | implemented | `botrange replay` authenticates private evidence or verifies shareable evidence, checks the stored evidence hash, actual source finding membership, scenario hash, target, detector, posture and worker digest, then executes exactly one isolated cell. Encrypted local replay `20261210T150436Z-f84f88eb919b` and signed replay `20261210T150914Z-3af2aada9766` each observed one clean cell. | External replay remains unexercised by policy. |
 | FR-15 signed manifests | implemented | Ed25519 key generation, compact full-payload JWS signing of exact final manifest bytes, verification, key IDs and restrictive private-key permissions are implemented. A live verifier caught and led to correction of an early pre-final replay signature. Run `20261210T155634Z-e19e9a9ce32b` verifies with its final JWS. | Release key custody and public provenance remain gated. |
-| FR-16 OWASP evidence view | partial | JSON and offline HTML show tested, untested and not-applicable states for 14 implemented OAT scenarios, with versioned ASVS 4.0.3, API Security 2023 and related references plus a non-compliance disclaimer. | Complete and independently review the ASVS 5.0 registry before v1.0. |
+| FR-16 OWASP evidence view | implemented | The separately versioned `owasp-mapping-registry.v1` covers OAT-001 through OAT-021 with ASVS 5.0.0, API Security Top 10 2023, related references, immutable official source pins, deterministic plan provenance, strict schemas, and explicit tested, untested, and not-applicable states. Scenario-local ASVS/API mappings are rejected. JSON and offline HTML carry the registry version, digest, non-compliance limitation, and `pending` review state. | Independent review of the mapping judgments remains an outstanding human gate. A successor registry is required before that state can change. |
 | FR-17 Web Bot Auth | partial | `agent-check keygen`, signing and verification use Ed25519, RFC 9421 fields, JWK thumbprints, bounded validity and verified, invalid or unresolved outcomes. The current IETF draft vector passes. `agent-check resolve` implements the pinned draft's direct HTTPS JWKS resolution with URL-key attribution, query-free identifier normalization, public-address validation before fetch and at dial time, no proxy or redirects, port 443 only, media-type checks, a 1 MiB cap and a strict artifact. The local reference target verifies fresh per-request signatures from public material while the private key is mounted only into signed workers. Scoring-version `0.1.0-alpha.2` run `20261210T172420Z-d874b413cd2c` exercised fresh signing in headed Chromium through exact-target CDP interception and produced target-observed verified identity for both benign and hostile cells while preserving separate policy outcomes. | No real external directory or target was contacted under this session's local-only constraint. Identity is never treated as authorization or benignness. Independent protocol review remains outstanding. |
 | FR-18 GitHub Action regression gate | partial | Root `action.yml` builds the exact checkout or requires a digest-pinned image, runs without a container network, and invokes a manifest-hash-pinned comparable regression gate. Wilson intervals and practical thresholds govern failures; unavailable metrics cannot fail. Identical and synthetic-regression local comparisons passed. | The action has not been pushed or exercised on GitHub because push and remote workflow execution are prohibited in this session. |
 | FR-19 MCP action server | implemented | Official Go MCP SDK v1.9.1 serves a fixed stdio action surface. Completed traces are bounded to 20 catalog, search, product and finish actions; no arbitrary URL or direct model network action exists. Run `20261210T152425Z-16b4c2bf5206` executed the exact seven-action local trace with 6/6 observed cells and clean state. | User-supplied model integration remains unexercised; the local deterministic trace is not claimed as a real model result. |
@@ -53,7 +53,7 @@ Status meanings: `implemented` has working code plus focused or end-to-end evide
 | FR-28 authenticated flows | implemented | Strict Chrome Recorder input rejects literal credential and MFA values, sensitive query keys, cross-origin navigation and unsupported actions. Only named environment secrets enter one isolated worker. A local terminal handshake pauses at the exact `botrangeMFA` step, accepts a bounded no-echo one-time value through standard input, resumes the same browser, zeroes in-process buffers and persists no code or cookie. CI records an explicit skip. Plans pin the recording digest, and `authenticated-session` scenarios replay it in the same R2 browser before attack steps. Run `20261210T191232Z-e8654f481c9c` observed the authenticated attack and all five baseline strata with equal clean target digests. | Authenticated discovery remains noninteractive. OS keychain and pluggable secret providers are later-phase work under the PRD. Human usability and independent credential-handling review remain outstanding. |
 | FR-29 SARIF and ZAP | implemented | `botrange export sarif` emits SARIF 2.1.0 and `export zap` emits ZAP alert JSON with stable fingerprints, severity, selector, evidence hashes, remediation and OWASP links. Live one-finding outputs passed strict local schemas. No request URL or CWE is fabricated. | Validate imports against current hosted code-scanning and ZAP user interfaces before release. |
 | FR-30 detector contract | implemented | Versioned declarations and verdicts include capability, evidence plane, applicable runtime and OAT, classification, identity, action, state, score, threshold, signal, latency, applicability, and provenance. | Publish SDK conformance in v0.5. |
-| FR-31 health and kill | implemented | Gateway 429, 5xx, and latency guards fail closed. A live integration test proves a first 429 kills the run and a second request receives a 403 health-kill denial. SIGINT cleanup removed workers, gateway, and worker network. Injected unit failures prove cleanup joins errors and continues through later resources. | Live OCI cleanup-failure injection and independent stress review remain outstanding. |
+| FR-31 health and kill | implemented | Gateway 429, 5xx, and latency guards fail closed. A live integration test proves a first 429 kills the run and a second request receives a 403 health-kill denial. SIGINT cleanup removed workers, gateway, and worker network. `cleanup-conformance.v1` now uses a real attached Docker endpoint to force the first network removal to fail, proves the ordinary cleanup routine removes the later network, and completes scoped fallback cleanup. | Independent stress and containment review remain outstanding. |
 | FR-32 containment conformance | partial | Tests cover exact scope, repeated DNS rebinding answers, NAT64 and special ranges, UDP, QUIC, and Unix denial, redirects, conflicting lengths, invalid transfer coding, folded framing, browser and HTTP decompression limits, CONNECT accounting, concurrency, aggregate caps, health kill, direct-network denial, PID exhaustion, and OOM enforcement. The live containment command passed TCP, UDP, and TLS 1.3 QUIC controls, separate UDP packet capture, worker TCP, UDP, and QUIC denial, PID and memory enforcement, and real headed-browser decompression denial. | Add a Podman run and independent human containment review. |
 | FR-33 statistical validity | implemented | Minimum 3 samples, Wilson 95 percent intervals, explicit strata, separate baseline, component-specific denominators, and unavailable semantics are versioned. | Human statistical review remains outstanding and may change the scoring version. |
 | FR-34 provenance contract | implemented | Every verdict and evidence summary records observer and connection alteration. Transport evidence is explicitly unavailable when absent. | Add target-side transport evidence as a separate capability, not an inferred claim. |
@@ -815,6 +815,86 @@ An earlier successful run used a database-seeded fixture account, so the overall
 
 Authenticated discovery still refuses MFA because it has no operator completion channel. This does not block the independently implemented local replay and authenticated attack-cell path. No real account, OTP service, external target, credential list, payment flow, keychain or secret-provider integration was exercised. Human usability and independent credential-handling review remain pending.
 
+## ASVS 5.0 mapping registry continuation
+
+```text
+registry schema=owasp-mapping-registry.v1
+registry version=2026.12.10.1
+registry entries=21, OAT-001 through OAT-021
+ASVS version=5.0.0
+API Security version=2023
+independent review=pending
+scoring version=0.1.0-alpha.3
+compatibility contracts=23
+
+official source SHA-256 verification:
+c396a9fc70a64ea6bccba608b482a99750f00f0ad6c283d6fbdd5c4d936040a3 API Security Top 10 2023
+6c906ac81c73b4fa3a065ac95fa776544bb6c237790bc76ebf23de430da88864 ASVS 4.0.3 to 5.0.0 mapping
+8201b20eec2908c3380ac600c91c8ba746346fbb808859366abb232027532311 ASVS 5.0.0 requirements
+a81b44cbfc9fb7de0284c16974c8995ea9e9e13575d02d2eb53929b0eec13568 OAT ontology
+
+go test ./...
+PASS
+go vet ./...
+PASS
+```
+
+The planner fails closed if the embedded registry cannot be validated and includes its digest in the deterministic plan ID. Reports always retain all 21 OAT evidence rows, including unselected rows as `untested`. Scenario catalog validation rejects ASVS and API Security identifiers so a stale scenario-local mapping cannot silently replace the registry. The official files were downloaded only to verify the pinned hashes; no traffic target was contacted. Mapping judgments remain first-party engineering work and are not an independent review or release-readiness claim.
+
+Source-matching local registry run:
+
+```text
+worker image=sha256:271fac162af0bab2390dc96afb99fe16eb347453370e6f3b135823bac4c4c02e
+run_id=20261210T192701Z-5e95f138fd5d
+plan_id=5e95f138fd5d9f62c1d42883114e66fe5187ebdba7c184d7c84ce553196b391b
+OAT-018 R0 attack plus six automated baseline strata
+7/7 observed, unavailable=0, invalid_run=0, errors=0
+OWASP evidence rows=21
+registry SHA-256=2ab99a65c552179484ab5628c0938d46ac3469d3f77106b68000c3251e41c654
+OAT-018 state=tested, ASVS-5.0.0-V2.4.1, API9:2023, OWASP-CRS-913
+independent review=pending
+initial and final target digest=d849db38041effd2d49e4d7300114a7f7214b65659738c733b69d54b94f6dbb1
+manifest.v1, report.v1, seven finding.v1 and seven encrypted-evidence.v1 documents passed
+final manifest JWS valid
+evidence hashes checked=25, failures=0
+manifest reconstruction preserved plan ID and registry digest
+offline HTML external resources=0
+remaining scoped containers and networks=0
+```
+
+All executed traffic in this validation used the purpose-built loopback reference fixture. The report states that a tested mapping is bounded scenario evidence, not application-wide compliance or exposure.
+
+Live OCI cleanup-failure injection:
+
+```text
+schema=cleanup-conformance.v1
+oci_command=docker
+first_failure_observed=true
+later_target_network_removed=true
+scoped_cleanup_complete=true
+failure=first internal network retained an attached purpose-built endpoint
+cleanup-conformance.v1 schema passed
+remaining cleanup probe containers=0
+remaining cleanup probe networks=0
+```
+
+The probe container was read-only, capability-dropped, no-new-privileges, limited to 16 PIDs, 32 MiB, and 0.1 CPU on its own internal network. The real Docker daemon rejected removal of that attached network. The ordinary cleanup routine continued to and removed the second scoped network, then the bounded fallback removed the blocker and first network. The probe sent no traffic and never joined the reference target network. This is local first-party engineering evidence, not independent containment or stress review.
+
+Resolver-backed ownership verification:
+
+```text
+go test -race ./internal/ownership ./internal/scope
+PASS
+local DNS transport=UDP loopback
+address query=owned.example
+TXT query=_botrange.owned.example
+proof method=dns_txt
+target connection attempts=0
+ownership-proof.v1 schema passed
+```
+
+The integration fixture supplies a public-looking address only to exercise the external-scope resolver path, then returns a complete valid TXT proof from the same loopback DNS server. A valid DNS proof ends verification before the well-known HTTP fallback, so the represented target receives no connection. Production code still uses the system resolver, revalidates resolved addresses, and uses the scope-pinned dialer for the well-known fallback. Decoder coverage rejects unknown proof fields and trailing JSON, and diagnostics now retain invalid-proof, HTTP-status, read-limit, and resolver causes. No real external target was exercised.
+
 ## Licensing and history checkpoint
 
 - Git history is preserved, including original scaffold commits and local engineering checkpoint `b02c667`. Work remains on local branch `build/botrange-harness` with no push.
@@ -830,4 +910,4 @@ Authenticated discovery still refuses MFA because it has no operator completion 
 3. Run the quickstart from a clean supported machine and conduct the five unassisted design-partner runs. Record failures honestly.
 4. Validate the completed interactive MFA and attack-cell handoff on a second supported host. Add OS keychain or pluggable secret-provider support only in its later PRD phase. Keep usability and independent credential-handling review pending.
 5. Obtain a real consented-human corpus and named consent review outside automation, then exercise `human-corpus.v1`. Do not create a sample that could be mistaken for real evidence.
-6. Continue v1 engineering and operational readiness without publishing: scoring freeze preparation, live OCI failure injection, clean-host quickstart and documentation consistency. The implemented pre-1.0 compatibility matrix and proposed stable window still require human operational approval. Public beta and v1 exits remain blocked on the explicit human gates above.
+6. Continue v1 engineering and operational readiness without publishing: clean-host quickstart and documentation consistency. Live Docker cleanup-failure injection is now implemented and validated locally. Scoring freeze preparation now includes the ASVS 5.0 mapping registry and `0.1.0-alpha.3`, but still requires independent statistical and mapping review. The implemented pre-1.0 compatibility matrix and proposed stable window still require human operational approval. Public beta and v1 exits remain blocked on the explicit human gates above.

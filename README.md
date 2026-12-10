@@ -96,9 +96,12 @@ Run the local-only containment suite while the reference target is running:
 
 ```sh
 bin/botrange conformance containment
+bin/botrange conformance cleanup
 ```
 
 It uses only purpose-built local TCP, UDP, QUIC, and oversized gzip fixtures. It proves a TLS 1.3 QUIC control handshake, captures its UDP packets with a separate scoped tcpdump container, denies the same handshake from the worker network, and checks TCP and UDP denial, PID limits, memory limits, and the decoded-response cap in a real headed Chromium container. It cleans up its exact temporary containers and network. The packet capture container alone receives the narrow capabilities required by tcpdump; normal targets, gateways, and workers remain capability-dropped.
+
+The cleanup conformance probe creates two uniquely named internal networks and one resource-bounded sleeping container. Its attached endpoint forces a real OCI error when the first network is removed. The probe passes only if the ordinary cleanup routine still removes the later network and a scoped fallback removes every probe resource. It never joins the reference target network and sends no traffic.
 
 Generate the local image SBOM and dependency inventories with Syft 1.57.2 or a reviewed compatible version:
 
@@ -238,6 +241,8 @@ bin/botrange compatibility check --contract traffic-adapter \
 
 The proposed stable compatibility window in [SUPPORT.md](SUPPORT.md) is not active until its human operational gates are approved.
 
+The OWASP evidence view is driven by the separately versioned [mapping registry](mappings/owasp-mapping-registry.v1.json), not by scenario-local ASVS or API Security strings. The registry covers OAT-001 through OAT-021, pins ASVS 5.0.0, API Security Top 10 2023, the OAT ontology, and their official source hashes, and participates in deterministic plan identity. JSON and offline HTML reports preserve its version, digest, and `pending` independent-review state. A tested mapping is scenario evidence only. It is not a compliance result or an application-wide vulnerability determination.
+
 Human-operated corpus metadata can be validated and summarized into a separate report with `botrange corpus`. BotRange requires an external consent-record hash and named human reviewer, accepts no raw credentials, cookies, addresses, or user agents, and never merges this report into automated baseline metrics. No consented-human corpus is included in this repository.
 
 ## Planning without traffic
@@ -256,7 +261,7 @@ External support is implemented but is not exercised by this repository's test s
 - a DNS TXT record at `_botrange.<host>` containing `botrange-verification=` followed by an `ownership-proof.v1` JSON object; or
 - the same JSON object at `/.well-known/botrange-verification.json`.
 
-The proof binds the nonce, exact scheme, host, port, subdomain choice, maximum posture, and an expiry no more than 30 days away. BotRange re-resolves and rechecks the proof before every run. Private, loopback, link-local, multicast, documentation, and metadata addresses are denied in external mode.
+The strict [ownership proof schema](schemas/ownership-proof.v1.schema.json) binds a 16 to 256 byte nonce, exact scheme, host, port, subdomain choice, maximum posture, and an expiry no more than 30 days away. Unknown fields and trailing JSON are rejected. BotRange re-resolves and rechecks the proof before every run. Private, loopback, link-local, multicast, documentation, and metadata addresses are denied in external mode.
 
 ## Honest alpha limitations
 

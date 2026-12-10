@@ -3,6 +3,7 @@ package scoring
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"math"
 	"slices"
 	"sort"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/webdecoy/botrange/internal/model"
+	owaspmap "github.com/webdecoy/botrange/mappings"
 )
 
 const MinimumSamples = 3
@@ -77,6 +79,16 @@ type OWASPEvidence struct {
 	RelatedReferences []string `json:"related_references"`
 	Limitation        string   `json:"limitation"`
 }
+
+type OWASPRegistryMetadata struct {
+	Schema             string `json:"schema"`
+	Version            string `json:"version"`
+	SHA256             string `json:"sha256"`
+	ASVSVersion        string `json:"asvs_version"`
+	APISecurityVersion string `json:"api_security_version"`
+	OATOntologyVersion string `json:"oat_ontology_version"`
+	IndependentReview  string `json:"independent_review"`
+}
 type Finding struct {
 	Schema        string                  `json:"schema"`
 	Fingerprint   string                  `json:"fingerprint"`
@@ -112,29 +124,35 @@ type ReleaseDiff struct {
 	Entries       []DiffEntry `json:"entries"`
 }
 type Report struct {
-	Schema             string               `json:"schema"`
-	RunID              string               `json:"run_id"`
-	PlanID             string               `json:"plan_id"`
-	GeneratedAt        time.Time            `json:"generated_at"`
-	ScoringVersion     string               `json:"scoring_version"`
-	Coverage           Coverage             `json:"coverage"`
-	OAT                []OATMetrics         `json:"oat_metrics"`
-	OWASPEvidence      []OWASPEvidence      `json:"owasp_evidence"`
-	LegitimateBaseline BaselineMetrics      `json:"legitimate_baseline"`
-	VerifiedAgents     VerifiedAgentMetrics `json:"verified_agents"`
-	Discovery          *model.DiscoveryPlan `json:"discovery,omitempty"`
-	WorstFinding       *Finding             `json:"worst_finding,omitempty"`
-	Findings           []Finding            `json:"findings"`
-	Diff               *ReleaseDiff         `json:"diff,omitempty"`
-	Limitations        []string             `json:"limitations"`
+	Schema             string                `json:"schema"`
+	RunID              string                `json:"run_id"`
+	PlanID             string                `json:"plan_id"`
+	GeneratedAt        time.Time             `json:"generated_at"`
+	ScoringVersion     string                `json:"scoring_version"`
+	Coverage           Coverage              `json:"coverage"`
+	OAT                []OATMetrics          `json:"oat_metrics"`
+	OWASPRegistry      OWASPRegistryMetadata `json:"owasp_registry"`
+	OWASPEvidence      []OWASPEvidence       `json:"owasp_evidence"`
+	LegitimateBaseline BaselineMetrics       `json:"legitimate_baseline"`
+	VerifiedAgents     VerifiedAgentMetrics  `json:"verified_agents"`
+	Discovery          *model.DiscoveryPlan  `json:"discovery,omitempty"`
+	WorstFinding       *Finding              `json:"worst_finding,omitempty"`
+	Findings           []Finding             `json:"findings"`
+	Diff               *ReleaseDiff          `json:"diff,omitempty"`
+	Limitations        []string              `json:"limitations"`
 }
 
-func Score(manifest model.Manifest, results []model.CellResult) Report {
+func Score(manifest model.Manifest, results []model.CellResult) (Report, error) {
+	registry, err := owaspmap.Current()
+	if err != nil {
+		return Report{}, fmt.Errorf("load OWASP mapping registry: %w", err)
+	}
 	byCell := map[string]model.CellResult{}
 	for _, result := range results {
 		byCell[result.Cell.ID] = result
 	}
 	report := Report{Schema: model.ReportSchema, RunID: manifest.RunID, PlanID: manifest.PlanID, GeneratedAt: time.Now().UTC(), ScoringVersion: model.ScoringVersion, Discovery: manifest.Discovery, Findings: []Finding{}, Limitations: []string{"The legitimate baseline is an automated fixture corpus, not a production-human false-positive estimate.", "Transport fingerprints are unavailable unless observed and supplied by the target or detector.", "This run does not include consented human traffic or external score publication. Manifest signature status is verified separately."}}
+	report.OWASPRegistry = OWASPRegistryMetadata{Schema: registry.Schema, Version: registry.Version, SHA256: registry.SHA256, ASVSVersion: registry.ASVSVersion, APISecurityVersion: registry.APISecurityVersion, OATOntologyVersion: registry.OATOntologyVersion, IndependentReview: registry.IndependentReview}
 	if manifest.Environment.AdditionalFacts["traffic_adapter_fixture_only"] == "true" {
 		report.Limitations = append(report.Limitations, "OAT-009 used a purpose-built synthetic challenge adapter. It does not evidence human CAPTCHA solving or third-party challenge-service compatibility.")
 	}
@@ -163,7 +181,7 @@ func Score(manifest model.Manifest, results []model.CellResult) Report {
 	}
 	report.LegitimateBaseline = scoreBaseline(manifest.Cells, byCell)
 	report.VerifiedAgents = scoreVerifiedAgents(manifest.Cells, byCell)
-	report.OWASPEvidence = buildOWASPEvidence(manifest.Cells, byCell)
+	report.OWASPEvidence = buildOWASPEvidence(manifest.Cells, byCell, registry)
 	for _, cell := range manifest.Cells {
 		if cell.Kind != "attack" {
 			continue
@@ -199,38 +217,15 @@ func Score(manifest model.Manifest, results []model.CellResult) Report {
 		worst := report.Findings[0]
 		report.WorstFinding = &worst
 	}
-	return report
+	return report, nil
 }
 
-func buildOWASPEvidence(cells []model.Cell, results map[string]model.CellResult) []OWASPEvidence {
-	type references struct {
-		asvs, api, related []string
-	}
-	available := []struct {
-		oat  string
-		refs references
-	}{
-		{"OAT-001", references{asvs: []string{"ASVS-4.0.3-V11.1.3"}, api: []string{"API6:2023"}}},
-		{"OAT-002", references{api: []string{"API6:2023"}, related: []string{"WSTG-BUSL-05"}}},
-		{"OAT-004", references{related: []string{"OWASP-CRS-913"}}},
-		{"OAT-005", references{api: []string{"API6:2023"}}},
-		{"OAT-006", references{asvs: []string{"ASVS-4.0.3-V11.1.1", "ASVS-4.0.3-V11.1.2"}}},
-		{"OAT-007", references{asvs: []string{"ASVS-4.0.3-V2.2.1"}, api: []string{"API2:2023"}, related: []string{"WSTG-ATHN-03"}}},
-		{"OAT-008", references{asvs: []string{"ASVS-4.0.3-V2.2.1"}, api: []string{"API2:2023"}}},
-		{"OAT-009", references{asvs: []string{"ASVS-4.0.3-V11.1.4"}}},
-		{"OAT-011", references{asvs: []string{"ASVS-4.0.3-V11.1.4"}, api: []string{"API4:2023", "API6:2023"}}},
-		{"OAT-014", references{related: []string{"OWASP-CRS-913", "WSTG"}}},
-		{"OAT-015", references{api: []string{"API4:2023"}, related: []string{"LLM10:2025"}}},
-		{"OAT-017", references{asvs: []string{"ASVS-4.0.3-V11.1.4"}}},
-		{"OAT-018", references{api: []string{"API9:2023"}, related: []string{"OWASP-CRS-913"}}},
-		{"OAT-019", references{asvs: []string{"ASVS-4.0.3-V11.1.3"}, api: []string{"API6:2023"}}},
-	}
-	const limitation = "This is scenario evidence for the listed references, not an application-wide compliance or exposure determination."
-	out := make([]OWASPEvidence, 0, len(available))
-	for _, item := range available {
-		view := OWASPEvidence{OAT: item.oat, State: "untested", ASVS: nonNil(item.refs.asvs), APISecurityTop10: nonNil(item.refs.api), RelatedReferences: nonNil(item.refs.related), Limitation: limitation}
+func buildOWASPEvidence(cells []model.Cell, results map[string]model.CellResult, registry owaspmap.Registry) []OWASPEvidence {
+	out := make([]OWASPEvidence, 0, len(registry.Mappings))
+	for _, item := range registry.Mappings {
+		view := OWASPEvidence{OAT: item.OAT, State: "untested", ASVS: nonNil(item.ASVS), APISecurityTop10: nonNil(item.APISecurityTop10), RelatedReferences: nonNil(item.RelatedReferences), Limitation: registry.Limitation}
 		for _, cell := range cells {
-			if cell.Kind != "attack" || !slices.Contains(cell.OAT, item.oat) {
+			if cell.Kind != "attack" || !slices.Contains(cell.OAT, item.OAT) {
 				continue
 			}
 			view.Planned++

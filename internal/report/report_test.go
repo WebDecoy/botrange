@@ -65,3 +65,29 @@ func TestOfflineHTMLShowsDiscoveryCoverage(t *testing.T) {
 		}
 	}
 }
+
+func TestOfflineHTMLShowsOWASPRegistryAndPendingReview(t *testing.T) {
+	path := t.TempDir() + "/report.html"
+	value := scoring.Report{
+		RunID: "r",
+		OWASPRegistry: scoring.OWASPRegistryMetadata{
+			Schema: "owasp-mapping-registry.v1", Version: "2026.12.10.1", SHA256: strings.Repeat("a", 64),
+			ASVSVersion: "5.0.0", APISecurityVersion: "2023", OATOntologyVersion: "fixture", IndependentReview: "pending",
+		},
+		OWASPEvidence: []scoring.OWASPEvidence{{OAT: "OAT-001", State: "untested"}},
+		Findings:      []scoring.Finding{},
+	}
+	if err := WriteHTML(path, value); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	for _, expected := range []string{"owasp-mapping-registry.v1", "ASVS", "5.0.0", "Independent review", "pending", strings.Repeat("a", 64), "does not establish application-wide compliance"} {
+		if !strings.Contains(text, expected) {
+			t.Fatalf("missing registry evidence %q", expected)
+		}
+	}
+}

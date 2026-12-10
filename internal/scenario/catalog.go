@@ -28,6 +28,7 @@ var compiledSchema struct {
 }
 
 var oatPattern = regexp.MustCompile(`^OAT-(00[1-9]|0[12][0-9])$`)
+var registryOwnedOWASPPattern = regexp.MustCompile(`^API[0-9]+:`)
 
 var supportedActions = map[string]bool{
 	"reset-reference":             true,
@@ -138,6 +139,11 @@ func Validate(s model.Scenario) error {
 	for _, id := range s.OAT {
 		if !oatPattern.MatchString(id) {
 			problems = append(problems, fmt.Errorf("invalid OAT ID %q", id))
+		}
+	}
+	for _, reference := range s.OWASP {
+		if strings.HasPrefix(reference, "ASVS-") || registryOwnedOWASPPattern.MatchString(reference) {
+			problems = append(problems, fmt.Errorf("OWASP reference %q belongs in the versioned mapping registry, not a scenario", reference))
 		}
 	}
 	if !slices.Contains([]string{"observe", "standard", "aggressive"}, s.MinimumPosture) {

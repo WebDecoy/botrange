@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://botrange.dev/schemas/cleanup-conformance.v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "oci_command", "first_failure_observed", "later_target_network_removed", "scoped_cleanup_complete", "failure"],
+  "properties": {
+    "schema": {"const": "cleanup-conformance.v1"},
+    "oci_command": {"type": "string", "minLength": 1},
+    "first_failure_observed": {"const": true},
+    "later_target_network_removed": {"const": true},
+    "scoped_cleanup_complete": {"const": true},
+    "failure": {"type": "string", "minLength": 1}
+  }
+}

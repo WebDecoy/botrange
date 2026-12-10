@@ -1,6 +1,24 @@
 package scenario
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
+
+func TestScenarioRejectsRegistryOwnedOWASPReferences(t *testing.T) {
+	values, err := LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixture := values[0]
+	for _, reference := range []string{"ASVS-5.0.0-V6.3.1", "API2:2023"} {
+		fixture.OWASP = []string{reference}
+		err := Validate(fixture)
+		if err == nil || !strings.Contains(err.Error(), "versioned mapping registry") {
+			t.Fatalf("registry-owned reference %q was accepted: %v", reference, err)
+		}
+	}
+}
 
 func TestCatalogIsValidAndRetainsAlphaScope(t *testing.T) {
 	values, err := LoadCatalog()

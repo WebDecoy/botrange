@@ -1,0 +1,209 @@
+{
+  "schema": "owasp-mapping-registry.v1",
+  "version": "2026.12.10.1",
+  "asvs_version": "5.0.0",
+  "api_security_version": "2023",
+  "oat_ontology_version": "21-event ontology at 14da2ff2ca1f430b8c9d8742396fbc433a7240e6",
+  "independent_review": "pending",
+  "sources": [
+    {
+      "kind": "api-security",
+      "version": "2023 at 33cea37b2ffde3e2e62f6b5d79a029a22a846633",
+      "url": "https://raw.githubusercontent.com/OWASP/API-Security/33cea37b2ffde3e2e62f6b5d79a029a22a846633/editions/2023/en/0x11-t10.md",
+      "sha256": "c396a9fc70a64ea6bccba608b482a99750f00f0ad6c283d6fbdd5c4d936040a3",
+      "retrieved_at": "2026-12-10"
+    },
+    {
+      "kind": "asvs-mapping",
+      "version": "4.0.3 to 5.0.0 at v5.0.0_release",
+      "url": "https://raw.githubusercontent.com/OWASP/ASVS/v5.0.0_release/5.0/mappings/mapping_v4.0.3_to_v5.0.0.yml",
+      "sha256": "6c906ac81c73b4fa3a065ac95fa776544bb6c237790bc76ebf23de430da88864",
+      "retrieved_at": "2026-12-10"
+    },
+    {
+      "kind": "asvs-requirements",
+      "version": "5.0.0 at v5.0.0_release",
+      "url": "https://raw.githubusercontent.com/OWASP/ASVS/v5.0.0_release/5.0/docs_en/OWASP_Application_Security_Verification_Standard_5.0.0_en.flat.json",
+      "sha256": "8201b20eec2908c3380ac600c91c8ba746346fbb808859366abb232027532311",
+      "retrieved_at": "2026-12-10"
+    },
+    {
+      "kind": "oat-ontology",
+      "version": "21-event ontology at 14da2ff2ca1f430b8c9d8742396fbc433a7240e6",
+      "url": "https://raw.githubusercontent.com/OWASP/www-project-automated-threats-to-web-applications/14da2ff2ca1f430b8c9d8742396fbc433a7240e6/tab_ontology.md",
+      "sha256": "a81b44cbfc9fb7de0284c16974c8995ea9e9e13575d02d2eb53929b0eec13568",
+      "retrieved_at": "2026-12-10"
+    }
+  ],
+  "mappings": [
+    {
+      "oat": "OAT-001",
+      "name": "Carding",
+      "asvs": ["ASVS-5.0.0-V2.3.2", "ASVS-5.0.0-V2.4.1"],
+      "api_security_top_10": ["API6:2023"],
+      "related_references": [],
+      "rationale": "Repeated payment authorization attempts are evidence relevant to documented business limits, anti-automation, and sensitive payment-flow access."
+    },
+    {
+      "oat": "OAT-002",
+      "name": "Token Cracking",
+      "asvs": ["ASVS-5.0.0-V2.3.2", "ASVS-5.0.0-V2.4.1"],
+      "api_security_top_10": ["API6:2023"],
+      "related_references": ["WSTG-BUSL-05"],
+      "rationale": "Bulk token enumeration is evidence relevant to business limits, anti-automation, and excessive access to a token-backed business flow."
+    },
+    {
+      "oat": "OAT-003",
+      "name": "Cost-Inflation Fraud",
+      "asvs": ["ASVS-5.0.0-V2.3.2", "ASVS-5.0.0-V2.4.1"],
+      "api_security_top_10": ["API4:2023"],
+      "related_references": [],
+      "rationale": "Automated cost inflation is evidence relevant to documented limits, anti-automation, and unrestricted consumption of paid resources."
+    },
+    {
+      "oat": "OAT-004",
+      "name": "Fingerprinting",
+      "asvs": ["ASVS-5.0.0-V2.4.1"],
+      "api_security_top_10": ["API9:2023"],
+      "related_references": ["OWASP-CRS-913"],
+      "rationale": "Repeated software-identification probes are evidence relevant to anti-automation and exposed or stale API inventory."
+    },
+    {
+      "oat": "OAT-005",
+      "name": "Scalping",
+      "asvs": ["ASVS-5.0.0-V2.3.2", "ASVS-5.0.0-V2.4.1", "ASVS-5.0.0-V2.4.2"],
+      "api_security_top_10": ["API6:2023"],
+      "related_references": [],
+      "rationale": "Automated acquisition of limited goods is evidence relevant to business limits, anti-automation, realistic timing, and sensitive purchase flows."
+    },
+    {
+      "oat": "OAT-006",
+      "name": "Expediting",
+      "asvs": ["ASVS-5.0.0-V2.3.1", "ASVS-5.0.0-V2.4.2"],
+      "api_security_top_10": ["API6:2023"],
+      "related_references": [],
+      "rationale": "Accelerated multi-step actions are evidence relevant to required flow order, realistic timing, and sensitive business-flow access."
+    },
+    {
+      "oat": "OAT-007",
+      "name": "Credential Cracking",
+      "asvs": ["ASVS-5.0.0-V6.1.1", "ASVS-5.0.0-V6.3.1"],
+      "api_security_top_10": ["API2:2023"],
+      "related_references": ["WSTG-ATHN-03"],
+      "rationale": "Password guessing is evidence relevant to documented and implemented brute-force controls and API authentication."
+    },
+    {
+      "oat": "OAT-008",
+      "name": "Credential Stuffing",
+      "asvs": ["ASVS-5.0.0-V6.1.1", "ASVS-5.0.0-V6.3.1"],
+      "api_security_top_10": ["API2:2023"],
+      "related_references": [],
+      "rationale": "Credential-pair replay is evidence relevant to documented and implemented stuffing controls and API authentication."
+    },
+    {
+      "oat": "OAT-009",
+      "name": "CAPTCHA Defeat",
+      "asvs": ["ASVS-5.0.0-V2.4.1"],
+      "api_security_top_10": [],
+      "related_references": [],
+      "rationale": "Challenge defeat is evidence relevant to whether an anti-automation control remains effective; it is not itself proof of an API Top 10 category."
+    },
+    {
+      "oat": "OAT-010",
+      "name": "Card Cracking",
+      "asvs": ["ASVS-5.0.0-V2.3.2", "ASVS-5.0.0-V2.4.1"],
+      "api_security_top_10": ["API6:2023"],
+      "related_references": [],
+      "rationale": "Bulk completion of missing payment-card fields is evidence relevant to business limits, anti-automation, and sensitive payment flows."
+    },
+    {
+      "oat": "OAT-011",
+      "name": "Scraping",
+      "asvs": ["ASVS-5.0.0-V2.4.1"],
+      "api_security_top_10": ["API4:2023", "API6:2023"],
+      "related_references": [],
+      "rationale": "Automated content collection is evidence relevant to anti-automation, resource consumption, and excessive access to sensitive data flows where applicable."
+    },
+    {
+      "oat": "OAT-012",
+      "name": "Cashing Out",
+      "asvs": ["ASVS-5.0.0-V2.3.1", "ASVS-5.0.0-V2.3.2", "ASVS-5.0.0-V2.4.1"],
+      "api_security_top_10": ["API2:2023", "API6:2023"],
+      "related_references": [],
+      "rationale": "Automated extraction of value from compromised accounts is evidence relevant to flow order, business limits, anti-automation, authentication, and sensitive flows."
+    },
+    {
+      "oat": "OAT-013",
+      "name": "Sniping",
+      "asvs": ["ASVS-5.0.0-V2.3.2", "ASVS-5.0.0-V2.4.2"],
+      "api_security_top_10": ["API6:2023"],
+      "related_references": [],
+      "rationale": "Last-moment automated bids are evidence relevant to business limits, realistic timing, and sensitive transaction flows."
+    },
+    {
+      "oat": "OAT-014",
+      "name": "Vulnerability Scanning",
+      "asvs": ["ASVS-5.0.0-V2.4.1"],
+      "api_security_top_10": ["API9:2023"],
+      "related_references": ["OWASP-CRS-913", "WSTG"],
+      "rationale": "Automated crawl and fuzz probes are evidence relevant to anti-automation and improperly inventoried or exposed API surfaces."
+    },
+    {
+      "oat": "OAT-015",
+      "name": "Denial of Service",
+      "asvs": ["ASVS-5.0.0-V2.4.1"],
+      "api_security_top_10": ["API4:2023"],
+      "related_references": ["LLM10:2025"],
+      "rationale": "Automated resource exhaustion is evidence relevant to anti-automation and unrestricted resource consumption."
+    },
+    {
+      "oat": "OAT-016",
+      "name": "Skewing",
+      "asvs": ["ASVS-5.0.0-V2.3.2", "ASVS-5.0.0-V2.4.1"],
+      "api_security_top_10": ["API6:2023"],
+      "related_references": [],
+      "rationale": "Automated metric manipulation is evidence relevant to documented business limits, anti-automation, and excessive access to metric-changing flows."
+    },
+    {
+      "oat": "OAT-017",
+      "name": "Spamming",
+      "asvs": ["ASVS-5.0.0-V2.3.2", "ASVS-5.0.0-V2.4.1"],
+      "api_security_top_10": ["API6:2023"],
+      "related_references": [],
+      "rationale": "Automated content insertion is evidence relevant to business limits, anti-automation, and sensitive posting or messaging flows."
+    },
+    {
+      "oat": "OAT-018",
+      "name": "Footprinting",
+      "asvs": ["ASVS-5.0.0-V2.4.1"],
+      "api_security_top_10": ["API9:2023"],
+      "related_references": ["OWASP-CRS-913"],
+      "rationale": "Automated exploration is evidence relevant to anti-automation and exposed or stale API inventory."
+    },
+    {
+      "oat": "OAT-019",
+      "name": "Account Creation",
+      "asvs": ["ASVS-5.0.0-V2.3.2", "ASVS-5.0.0-V2.4.1"],
+      "api_security_top_10": ["API4:2023", "API6:2023"],
+      "related_references": [],
+      "rationale": "Bulk signup is evidence relevant to account-creation limits, anti-automation, provider resource consumption, and sensitive registration flows."
+    },
+    {
+      "oat": "OAT-020",
+      "name": "Account Aggregation",
+      "asvs": ["ASVS-5.0.0-V2.4.1"],
+      "api_security_top_10": [],
+      "related_references": [],
+      "rationale": "High-volume intermediary account access is evidence relevant to anti-automation, while authorization and API risk depend on the application's intended integration model."
+    },
+    {
+      "oat": "OAT-021",
+      "name": "Denial of Inventory",
+      "asvs": ["ASVS-5.0.0-V2.3.2", "ASVS-5.0.0-V2.4.1", "ASVS-5.0.0-V2.4.2"],
+      "api_security_top_10": ["API4:2023", "API6:2023"],
+      "related_references": [],
+      "rationale": "Automated inventory reservation is evidence relevant to business limits, anti-automation, realistic timing, resource consumption, and sensitive reservation flows."
+    }
+  ],
+  "limitation": "Mappings identify where bounded BotRange scenario evidence may be relevant. They do not establish that an ASVS requirement passes, that an API is vulnerable, or that an application is compliant. Independent review is pending."
+}

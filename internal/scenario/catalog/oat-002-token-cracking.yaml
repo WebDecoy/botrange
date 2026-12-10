@@ -4,7 +4,7 @@ id: oat-002-token-cracking
 version: 1
 title: Bounded guessing in the local synthetic coupon namespace
 oat: [OAT-002]
-owasp: [API6:2023, WSTG-BUSL-05]
+owasp: [WSTG-BUSL-05]
 safety_class: local-synthetic-coupon-only
 min_posture: standard
 capture_bodies: false

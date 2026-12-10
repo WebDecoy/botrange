@@ -4,7 +4,7 @@ id: oat-006-expediting
 version: 2
 title: Repeated completion of a local synthetic expedited flow
 oat: [OAT-006]
-owasp: [ASVS-4.0.3-V11.1.1, ASVS-4.0.3-V11.1.2]
+owasp: []
 safety_class: local-synthetic-flow-only
 min_posture: standard
 capture_bodies: false

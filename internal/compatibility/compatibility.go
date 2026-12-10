@@ -37,6 +37,7 @@ func Current() Document {
 		Contracts: []Contract{
 			schema("agent-directory-resolution", "agent-directory-resolution.v1", "draft and key-resolution provenance remain explicit"),
 			schema("auth-replay", "auth-replay.v1", "authentication failures and skipped interactive steps are preserved"),
+			schema("cleanup-conformance", "cleanup-conformance.v1", "successful artifacts require a real scoped OCI failure and complete fallback cleanup"),
 			schema("compatibility", "compatibility.v1", "the matrix describes implemented support and proposed policy separately"),
 			schema("config", "config.v1", "unknown fields and versions fail closed"),
 			schema("detector", "detector.v1", "capabilities and evidence planes must be declared explicitly"),
@@ -46,6 +47,8 @@ func Current() Document {
 			schema("human-baseline-report", "human-baseline-report.v1", "human and automated baselines remain statistically separate"),
 			schema("human-corpus", "human-corpus.v1", "consent-review metadata is mandatory and is never synthesized"),
 			{Name: "manifest", Kind: "schema", Readable: []string{"manifest.v1"}, Writable: []string{"manifest.v1"}, ExactForComparison: true, Policy: "reconstruction and replay require exact scenario, detector, and image pins"},
+			schema("owasp-mapping-registry", "owasp-mapping-registry.v1", "source versions and hashes are pinned and independent review status remains explicit"),
+			schema("ownership-proof", "ownership-proof.v1", "proofs bind exact scope and expire within 30 days"),
 			schema("report", "report.v1", "derived reports retain the source scoring version"),
 			schema("sarif-export", "sarif-2.1.0", "the local export profile is a strict subset of SARIF 2.1.0"),
 			schema("scenario", "scenario.v1", "scenario content versions are pinned separately in manifests"),
@@ -54,7 +57,7 @@ func Current() Document {
 			schema("zap-export", "zap-alerts.v1", "the local ZAP alert export profile is versioned independently"),
 			{Name: "detector-adapter", Kind: "protocol", Readable: []string{"botrange.adapter.v1"}, Writable: []string{"botrange.adapter.v1"}, Policy: "OCI images and declarations are pinned exactly per run"},
 			{Name: "traffic-adapter", Kind: "protocol", Readable: []string{"botrange.trafficadapter.v1"}, Writable: []string{"botrange.trafficadapter.v1"}, Policy: "challenge tokens remain memory-only and OCI images and declarations are pinned exactly per run"},
-			{Name: "scoring", Kind: "method", Readable: []string{"0.1.0-alpha.2"}, Writable: []string{"0.1.0-alpha.2"}, ExactForComparison: true, Policy: "results from different scoring versions are incompatible, never converted"},
+			{Name: "scoring", Kind: "method", Readable: []string{"0.1.0-alpha.3"}, Writable: []string{"0.1.0-alpha.3"}, ExactForComparison: true, Policy: "results from different scoring versions are incompatible, never converted"},
 		},
 		Limitations: []string{
 			"This pre-1.0 matrix is an implemented compatibility boundary, not a stable-release promise.",

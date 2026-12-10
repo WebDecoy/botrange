@@ -4,7 +4,7 @@ id: oat-015-denial-of-service
 version: 1
 title: Strictly rate-capped local search workload
 oat: [OAT-015]
-owasp: [API4:2023, LLM10:2025]
+owasp: [LLM10:2025]
 safety_class: local-rate-capped-read-only
 min_posture: observe
 capture_bodies: false

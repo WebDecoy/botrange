@@ -4,7 +4,7 @@ id: oat-019-account-creation
 version: 1
 title: Bounded bulk creation of local synthetic accounts
 oat: [OAT-019]
-owasp: [API6:2023, ASVS-4.0.3-V11.1.3]
+owasp: []
 safety_class: local-synthetic-accounts-only
 min_posture: standard
 capture_bodies: false

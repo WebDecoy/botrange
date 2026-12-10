@@ -4,7 +4,7 @@ import "testing"
 
 func TestCurrentWindowIsExplicitAndFailClosed(t *testing.T) {
 	doc := Current()
-	if doc.Schema != Schema || len(doc.Contracts) != 20 || len(doc.Limitations) == 0 {
+	if doc.Schema != Schema || len(doc.Contracts) != 23 || len(doc.Limitations) == 0 {
 		t.Fatalf("incomplete compatibility document: %+v", doc)
 	}
 	if err := Check("manifest", "manifest.v1", "read"); err != nil {
@@ -12,8 +12,11 @@ func TestCurrentWindowIsExplicitAndFailClosed(t *testing.T) {
 	}
 	for _, supported := range []struct{ name, version string }{
 		{"detector", "detector.v1"},
+		{"cleanup-conformance", "cleanup-conformance.v1"},
 		{"human-corpus", "human-corpus.v1"},
 		{"encrypted-evidence", "encrypted-evidence.v1"},
+		{"owasp-mapping-registry", "owasp-mapping-registry.v1"},
+		{"ownership-proof", "ownership-proof.v1"},
 		{"sarif-export", "sarif-2.1.0"},
 		{"zap-export", "zap-alerts.v1"},
 	} {
@@ -24,6 +27,7 @@ func TestCurrentWindowIsExplicitAndFailClosed(t *testing.T) {
 	for _, item := range []struct{ name, version, mode string }{
 		{"manifest", "manifest.v2", "read"},
 		{"scoring", "0.1.0-alpha.1", "write"},
+		{"scoring", "0.1.0-alpha.2", "read"},
 		{"unknown", "v1", "read"},
 		{"report", "report.v1", "convert"},
 	} {

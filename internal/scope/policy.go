@@ -19,14 +19,21 @@ type Policy struct {
 	host            string
 	port            string
 	allowSubdomains bool
-	resolver        resolver
+	resolver        Resolver
 }
 
-type resolver interface {
+type Resolver interface {
 	LookupNetIP(context.Context, string, string) ([]netip.Addr, error)
 }
 
 func New(target model.TargetConfig) (*Policy, error) {
+	return NewWithResolver(target, net.DefaultResolver)
+}
+
+func NewWithResolver(target model.TargetConfig, resolver Resolver) (*Policy, error) {
+	if resolver == nil {
+		return nil, errors.New("resolver is required")
+	}
 	u, err := url.Parse(target.BaseURL)
 	if err != nil {
 		return nil, err
@@ -39,7 +46,7 @@ func New(target model.TargetConfig) (*Policy, error) {
 			port = "80"
 		}
 	}
-	return &Policy{mode: target.Mode, scheme: u.Scheme, host: strings.ToLower(strings.TrimSuffix(u.Hostname(), ".")), port: port, allowSubdomains: target.AllowSubdomains, resolver: net.DefaultResolver}, nil
+	return &Policy{mode: target.Mode, scheme: u.Scheme, host: strings.ToLower(strings.TrimSuffix(u.Hostname(), ".")), port: port, allowSubdomains: target.AllowSubdomains, resolver: resolver}, nil
 }
 
 func (p *Policy) ValidateURL(ctx context.Context, candidate *url.URL) ([]netip.Addr, error) {

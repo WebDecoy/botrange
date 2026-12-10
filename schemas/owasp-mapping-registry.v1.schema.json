@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://botrange.dev/schemas/owasp-mapping-registry.v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "version", "asvs_version", "api_security_version", "oat_ontology_version", "independent_review", "sources", "mappings", "limitation"],
+  "properties": {
+    "schema": {"const": "owasp-mapping-registry.v1"},
+    "version": {"type": "string", "pattern": "^[0-9]{4}\\.[0-9]{2}\\.[0-9]{2}\\.[0-9]+$"},
+    "asvs_version": {"const": "5.0.0"},
+    "api_security_version": {"const": "2023"},
+    "oat_ontology_version": {"type": "string", "minLength": 1},
+    "independent_review": {"const": "pending"},
+    "sources": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/$defs/source"}},
+    "mappings": {"type": "array", "minItems": 21, "maxItems": 21, "items": {"$ref": "#/$defs/mapping"}},
+    "limitation": {"type": "string", "minLength": 1}
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "version", "url", "sha256", "retrieved_at"],
+      "properties": {
+        "kind": {"enum": ["api-security", "asvs-mapping", "asvs-requirements", "oat-ontology"]},
+        "version": {"type": "string", "minLength": 1},
+        "url": {"type": "string", "format": "uri", "pattern": "^https://"},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "retrieved_at": {"type": "string", "format": "date"}
+      }
+    },
+    "mapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["oat", "name", "asvs", "api_security_top_10", "related_references", "rationale"],
+      "properties": {
+        "oat": {"type": "string", "pattern": "^OAT-(00[1-9]|0[12][0-9])$"},
+        "name": {"type": "string", "minLength": 1},
+        "asvs": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^ASVS-5\\.0\\.0-V[0-9]+\\.[0-9]+\\.[0-9]+$"}},
+        "api_security_top_10": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^API(10|[1-9]):2023$"}},
+        "related_references": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+        "rationale": {"type": "string", "minLength": 1}
+      }
+    }
+  }
+}

@@ -4,7 +4,7 @@ id: oat-009-challenge-token-replay
 version: 1
 title: Adapter-provided synthetic challenge token replay
 oat: [OAT-009]
-owasp: [ASVS-4.0.3-V11.1.4]
+owasp: []
 safety_class: adapter-only-synthetic-challenge
 min_posture: standard
 capture_bodies: false

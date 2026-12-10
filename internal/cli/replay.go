@@ -187,7 +187,10 @@ func newReplay() *cobra.Command {
 		if err != nil {
 			return fmt.Errorf("sign final replay manifest: %w", err)
 		}
-		scored := scoring.Score(manifest, output.Results)
+		scored, err := scoring.Score(manifest, output.Results)
+		if err != nil {
+			return err
+		}
 		if err := report.WriteJSON(filepath.Join(runDir, "report.json"), scored); err != nil {
 			return err
 		}

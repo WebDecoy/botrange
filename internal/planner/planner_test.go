@@ -58,6 +58,25 @@ func TestPlanPinsApprovedUpstreamProxyProvenance(t *testing.T) {
 	}
 }
 
+func TestPlanPinsOWASPRegistryProvenance(t *testing.T) {
+	all, err := scenario.LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	selected, err := scenario.Select(all, []string{"oat-011-catalog-scraping"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest, err := Build(testConfig(), selected, "test", time.Unix(100, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	facts := manifest.Environment.AdditionalFacts
+	if facts["owasp_mapping_registry_schema"] != "owasp-mapping-registry.v1" || facts["owasp_asvs_version"] != "5.0.0" || facts["owasp_mapping_registry_sha256"] == "" || facts["owasp_mapping_independent_review"] != "pending" {
+		t.Fatalf("OWASP mapping provenance was not pinned: %+v", facts)
+	}
+}
+
 func TestVerifiedAgentPlanPinsPublicKeyAndSeparatesBaseline(t *testing.T) {
 	dir := t.TempDir()
 	privatePath := filepath.Join(dir, "agent-private.pem")

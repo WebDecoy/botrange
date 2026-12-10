@@ -4,7 +4,7 @@ id: oat-017-spamming
 version: 1
 title: Repeated submissions to the local synthetic contact form
 oat: [OAT-017]
-owasp: [ASVS-4.0.3-V11.1.4]
+owasp: []
 safety_class: local-synthetic-contact-only
 min_posture: standard
 capture_bodies: false

@@ -175,7 +175,10 @@ func newRun() *cobra.Command {
 		if err != nil {
 			return fmt.Errorf("sign final manifest: %w", err)
 		}
-		scored := scoring.Score(m, runOutput.Results)
+		scored, err := scoring.Score(m, runOutput.Results)
+		if err != nil {
+			return err
+		}
 		jsonPath := filepath.Join(runDir, "report.json")
 		htmlPath := filepath.Join(runDir, "report.html")
 		if err := report.WriteJSON(jsonPath, scored); err != nil {

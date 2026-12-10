@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://botrange.dev/schemas/ownership-proof.v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "nonce", "scheme", "host", "port", "allow_subdomains", "max_posture", "expires_at"],
+  "properties": {
+    "schema": {"const": "ownership-proof.v1"},
+    "nonce": {"type": "string", "minLength": 16, "maxLength": 256},
+    "scheme": {"enum": ["http", "https"]},
+    "host": {"type": "string", "minLength": 1, "maxLength": 253},
+    "port": {"type": "integer", "minimum": 1, "maximum": 65535},
+    "allow_subdomains": {"type": "boolean"},
+    "max_posture": {"enum": ["observe", "standard", "aggressive"]},
+    "expires_at": {"type": "string", "format": "date-time"}
+  }
+}

@@ -4,7 +4,7 @@ id: oat-005-scalping
 version: 1
 title: Fast reservations against local synthetic inventory
 oat: [OAT-005]
-owasp: [API6:2023]
+owasp: []
 safety_class: local-synthetic-inventory-only
 min_posture: standard
 capture_bodies: false

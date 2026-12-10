@@ -19,11 +19,16 @@ import (
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/modelaction"
 	"github.com/webdecoy/botrange/internal/webbotauth"
+	owaspmap "github.com/webdecoy/botrange/mappings"
 )
 
 var postureRank = map[string]int{"observe": 0, "standard": 1, "aggressive": 2}
 
 func Build(cfg model.Config, scenarios []model.Scenario, version string, now time.Time, discoveryPlans ...*model.DiscoveryPlan) (model.Manifest, error) {
+	registry, err := owaspmap.Current()
+	if err != nil {
+		return model.Manifest{}, fmt.Errorf("load OWASP mapping registry: %w", err)
+	}
 	if len(discoveryPlans) > 1 {
 		return model.Manifest{}, fmt.Errorf("at most one discovery plan may be applied")
 	}
@@ -49,6 +54,12 @@ func Build(cfg model.Config, scenarios []model.Scenario, version string, now tim
 	normalized.Evidence.RedactQuery = sortedUnique(cfg.Evidence.RedactQuery)
 	normalized.Evidence.RedactSelectors = sortedUnique(cfg.Evidence.RedactSelectors)
 	agentFacts := config.UpstreamProxyFacts(cfg)
+	agentFacts["owasp_mapping_registry_schema"] = registry.Schema
+	agentFacts["owasp_mapping_registry_version"] = registry.Version
+	agentFacts["owasp_mapping_registry_sha256"] = registry.SHA256
+	agentFacts["owasp_asvs_version"] = registry.ASVSVersion
+	agentFacts["owasp_api_security_version"] = registry.APISecurityVersion
+	agentFacts["owasp_mapping_independent_review"] = registry.IndependentReview
 	if cfg.AuthenticatedFlow != nil {
 		authenticatedFlow := *cfg.AuthenticatedFlow
 		authenticatedFlow.RecordingFile = ""
@@ -138,11 +149,12 @@ func Build(cfg model.Config, scenarios []model.Scenario, version string, now tim
 		return model.Manifest{}, fmt.Errorf("selection produced no cells")
 	}
 	planBytes, err := json.Marshal(struct {
-		Config    string               `json:"config"`
-		Hashes    []model.NamedHash    `json:"scenarios"`
-		Discovery *model.DiscoveryPlan `json:"discovery,omitempty"`
-		Cells     []model.Cell         `json:"cells"`
-	}{configHash, hashes, discoveryPlan, cells})
+		Config              string               `json:"config"`
+		Hashes              []model.NamedHash    `json:"scenarios"`
+		OWASPRegistrySHA256 string               `json:"owasp_mapping_registry_sha256"`
+		Discovery           *model.DiscoveryPlan `json:"discovery,omitempty"`
+		Cells               []model.Cell         `json:"cells"`
+	}{configHash, hashes, registry.SHA256, discoveryPlan, cells})
 	if err != nil {
 		return model.Manifest{}, err
 	}
