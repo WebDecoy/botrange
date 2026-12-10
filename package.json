@@ -12,11 +12,19 @@
   "bugs": {
     "url": "https://github.com/WebDecoy/botrange/issues"
   },
-  "keywords": ["bot", "crawler", "ip", "verification", "googlebot", "gptbot"],
+  "keywords": [
+    "bot",
+    "crawler",
+    "ip",
+    "verification",
+    "googlebot",
+    "gptbot"
+  ],
   "main": "index.js",
-  "files": ["index.js"],
+  "files": [
+    "index.js"
+  ],
   "publishConfig": {
-    "access": "public",
-    "provenance": true
+    "access": "public"
   }
 }
