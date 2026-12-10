@@ -26,7 +26,7 @@ Status meanings: `implemented` has working code plus focused or end-to-end evide
 | FR-01 distribution and first run | partial | Go CLI, pinned multi-stage Dockerfile, Makefile, and local quickstart work. A complete standard run finished in 1 minute 36 seconds after build on this host. | Validate from a clean supported host, produce release artifacts only after approval, and complete the five unassisted design-partner runs. |
 | FR-02 local reference target | implemented | Restricted OCI reference target implements login, signup, checkout, search, catalog, API, reset, state digest, pinned BotD 2.0.0, TypeScript Hono 5, SQLite through sql.js, and Caddy with real Coraza CRS. Start, stop, restart, synthetic state transitions, rejection of non-synthetic accounts, health, and WAF blocking were exercised. | Add representative fixture content only in response to real design-partner feedback. |
 | FR-03 ownership verification | partial | DNS TXT and well-known JSON proofs bind nonce, exact scheme, host, port, subdomain authorization, posture, and expiry of at most 30 days. Scope is checked before proof fetch and again before every run. | Exercise only against a separately authorized staging fixture in a future session. Add resolver-backed integration coverage without using a real target. |
-| FR-04 fail-closed egress | partial | Exact scheme, host, port, repeated DNS answer, reserved range, NAT64, redirect, and gateway policy exist. Workers use an internal network and a dual-homed gateway. The local conformance command proves TCP and UDP fixture reachability on the target network and denial on the worker network. Ambiguous request framing fails before upstream handling. | Add an independent packet capture review and a real QUIC handshake fixture. UDP is denied, but no QUIC implementation claim is made. |
+| FR-04 fail-closed egress | partial | Exact scheme, host, port, repeated DNS answer, reserved range, NAT64, redirect, and gateway policy exist. Workers use an internal network and a dual-homed gateway. The local conformance command proves TCP, UDP, and TLS 1.3 QUIC fixture reachability on the target network and denial on the worker network. A separate scoped tcpdump container captures the QUIC control packets. Ambiguous request framing fails before upstream handling. | Independent human packet-capture and containment review remains outstanding. |
 | FR-05 caps | implemented | Aggregate and per-cell request, byte, mutation, concurrency, rate, and timeout ceilings are charged before forwarding. Redirects and retries are separately charged. CONNECT charges both directions and rejects an over-cap chunk before forwarding. Go and browser workers have 1 MiB decoded response safety caps. A real headed Chromium container stopped reading the local 2 MiB decoded gzip fixture after crossing the cap. | Independent resource-limit review remains outstanding. |
 | FR-06 scenario schema | implemented | Strict versioned YAML catalog, published JSON Schema, OAT validation, action allowlist, secret-like literal rejection, setup, cleanup, reset, budgets, and pass declarations are tested. | Add contributor-facing scenario authoring examples and release compatibility fixtures. |
 | FR-07 deterministic planner | implemented | Stable plan IDs, cell IDs, seeds, sorted dimensions, no-traffic planning, and manifest reconstruction are tested. The final 17-cell manifest reconstructed with identical plan ID, cells, seeds, and scenario hashes. | Add versioned golden manifests at release time. |
@@ -54,7 +54,7 @@ Status meanings: `implemented` has working code plus focused or end-to-end evide
 | FR-29 SARIF and ZAP | deferred | Not implemented. | v0.5 scope. |
 | FR-30 detector contract | implemented | Versioned declarations and verdicts include capability, evidence plane, applicable runtime and OAT, classification, identity, action, state, score, threshold, signal, latency, applicability, and provenance. | Publish SDK conformance in v0.5. |
 | FR-31 health and kill | implemented | Gateway 429, 5xx, and latency guards fail closed. A live integration test proves a first 429 kills the run and a second request receives a 403 health-kill denial. SIGINT cleanup removed workers, gateway, and worker network. | Independent stress and failure-injection review remains outstanding. |
-| FR-32 containment conformance | partial | Tests cover exact scope, repeated DNS rebinding answers, NAT64 and special ranges, UDP and Unix denial, redirects, conflicting lengths, invalid transfer coding, folded framing, browser and HTTP decompression limits, CONNECT accounting, concurrency, aggregate caps, health kill, direct-network denial, PID exhaustion, and OOM enforcement. The live containment command passed TCP and UDP controls, worker TCP and UDP denial, PID and memory enforcement, and real headed-browser decompression denial. | Add a real QUIC handshake, packet capture, Podman run, and independent containment review. |
+| FR-32 containment conformance | partial | Tests cover exact scope, repeated DNS rebinding answers, NAT64 and special ranges, UDP, QUIC, and Unix denial, redirects, conflicting lengths, invalid transfer coding, folded framing, browser and HTTP decompression limits, CONNECT accounting, concurrency, aggregate caps, health kill, direct-network denial, PID exhaustion, and OOM enforcement. The live containment command passed TCP, UDP, and TLS 1.3 QUIC controls, separate UDP packet capture, worker TCP, UDP, and QUIC denial, PID and memory enforcement, and real headed-browser decompression denial. | Add a Podman run and independent human containment review. |
 | FR-33 statistical validity | implemented | Minimum 3 samples, Wilson 95 percent intervals, explicit strata, separate baseline, component-specific denominators, and unavailable semantics are versioned. | Human statistical review remains outstanding and may change the scoring version. |
 | FR-34 provenance contract | implemented | Every verdict and evidence summary records observer and connection alteration. Transport evidence is explicitly unavailable when absent. | Add target-side transport evidence as a separate capability, not an inferred claim. |
 | FR-35 privacy and retention | partial | Header, query, form, and recursive JSON redaction occurs before durable writes. Target-bound rules can add headers, query keys, body fields, and selectors only for an exact configured origin. Unsupported content types are omitted. Screenshots are masked before capture, private evidence uses per-cell authenticated encryption keys, and strict run-ID directories can be pruned. Shareable, HAR, and decrypted-private scans found no synthetic raw passwords in the opt-in capture run. Injected filesystem failure returns an error and removes partial evidence files. | Organizational backup deletion remains outside this local harness and must not be claimed. Human evidence review remains outstanding. |
@@ -104,8 +104,8 @@ Current validated worker image:
 ```text
 docker image inspect botrange:dev
 superseded image ID sha256:605b86624342298560bddb252c1161025340443d0fc8d7a79ff56291515c2e96
-current image ID sha256:ef288702f5cba5d711984a467917078a4897bd66f934422a10017c3f132b900c
-size 1,474,250,792 bytes, linux/arm64
+current image ID sha256:41ef69b24e36d48c125efdf838e011e1921754e4ec4c72802848233a17ab2273
+size 1,485,350,501 bytes, linux/arm64
 
 docker run --rm --network none --entrypoint chromium botrange:dev --version
 Chromium 156.0.8078.129 built on Debian GNU/Linux 12 (bookworm)
@@ -135,6 +135,9 @@ target_tcp_control=true
 target_udp_control=true
 worker_tcp_denied=true
 worker_udp_denied=true
+quic_handshake_control=true
+worker_quic_denied=true
+quic_packet_capture=true
 pid_limit_denied=true
 memory_limit_denied=true
 browser_decompression_denied=true
@@ -145,6 +148,8 @@ remaining conformance networks=0
 The memory probe allocated and touched 128 MiB under a 64 MiB container limit and Docker reported `OOMKilled=true`. All fixture traffic stayed on the purpose-built local target and internal Docker networks.
 
 The browser decompression probe ran the production streaming fetch expression in headed Chromium 156 against the local gzip fixture, whose decoded size is 2 MiB. It reported `browser_decompression_denied=true` only after decoded bytes crossed the 1 MiB safety cap.
+
+The QUIC control completed a real TLS 1.3 handshake and application-stream echo using quic-go 0.66.0. A separate tcpdump 4.99.3 container joined only the fixture network namespace and captured UDP packets to port 8443. The packet-capture container alone received `NET_RAW`, `NET_ADMIN`, `SETUID`, and `SETGID`; normal reference, gateway, and worker containers did not. The same QUIC probe from the internal worker network timed out as denied. All exact probe containers and networks were removed.
 
 TypeScript Hono, structured manifest, and final-image continuation evidence:
 
@@ -163,7 +168,7 @@ target state clean for R0, R1, and R2
 
 run_id=20261210T144712Z-363d8a043920
 strict manifest and report schemas passed
-worker_digest=sha256:ef288702f5cba5d711984a467917078a4897bd66f934422a10017c3f132b900c
+worker_digest=sha256:ef288702f5cba5d711984a467917078a4897bd66f934422a10017c3f132b900c at that run
 structured target topology and detector applicability present
 initial and final target state digests equal
 ```
@@ -283,12 +288,11 @@ remaining run containers and worker networks=0
 - The obsolete npm automatic-publish workflow is deleted and `package.json` is private. No push, publish, deployment, or release workflow was triggered.
 - The new harness is offered under Apache-2.0. The original MIT scaffold license is retained in `LICENSES/MIT-scaffold.txt`.
 - `NOTICE` flags the real relicensing-authority uncertainty. Counsel and copyright-holder confirmation remain outstanding.
-- `THIRD-PARTY.md` records direct packages, pinned base digests, and the BotD tarball checksum. `docs/sbom/` contains an SPDX 2.3 image SBOM with 478 packages, complete Go module streams for the core and Caddy, and a CycloneDX reference application runtime inventory. Scanner `NOASSERTION` entries and counsel review remain outstanding, so this is not a completed license audit.
+- `THIRD-PARTY.md` records direct packages, pinned base digests, and the BotD tarball checksum. `docs/sbom/` contains an SPDX 2.3 image SBOM with 486 packages, complete Go module streams for the core, Caddy, and QUIC probe, and a CycloneDX reference application runtime inventory. Scanner `NOASSERTION` entries and counsel review remain outstanding, so this is not a completed license audit.
 
 ## Resume checklist
 
-1. Add local-only independent packet capture and a real QUIC handshake fixture. Do not use public or metadata destinations.
-2. Validate Podman on a supported host without weakening Docker isolation. Podman is not installed here.
-3. Resolve scanner `NOASSERTION` entries only with source-backed license evidence. Keep counsel review outstanding.
-4. Run the quickstart from a clean supported machine and conduct the five unassisted design-partner runs. Record failures honestly.
-5. Continue through v0.5 engineering in PRD order: finding replay, signed manifests, OWASP evidence view, Web Bot Auth, GitHub regression action, MCP action server, discovery, authenticated flows, release diff, exports, and adapter SDK conformance. Keep every human and counsel gate pending.
+1. Validate Podman on a supported host without weakening Docker isolation. Podman is not installed here.
+2. Resolve scanner `NOASSERTION` entries only with source-backed license evidence. Keep counsel review outstanding.
+3. Run the quickstart from a clean supported machine and conduct the five unassisted design-partner runs. Record failures honestly.
+4. Continue through v0.5 engineering in PRD order: finding replay, signed manifests, OWASP evidence view, Web Bot Auth, GitHub regression action, MCP action server, discovery, authenticated flows, release diff, exports, and adapter SDK conformance. Keep every human and counsel gate pending.

@@ -18,8 +18,12 @@ go list -m -json all > "$output_dir/core-go-modules.json"
   go list -m -json all > ../../docs/sbom/caddy-go-modules.json
 )
 (
+  cd tools/quicprobe
+  go list -m -json all > ../../docs/sbom/quic-probe-go-modules.json
+)
+(
   cd reference-app
   npm sbom --package-lock-only --omit dev --sbom-format cyclonedx --sbom-type application > ../docs/sbom/reference-app.cdx.json
 )
 
-echo "generated image, Go module, Caddy module, and reference application inventories in $output_dir"
+echo "generated image, core, Caddy, QUIC probe, and reference application inventories in $output_dir"

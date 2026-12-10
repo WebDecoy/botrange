@@ -1,0 +1,136 @@
+{
+	"Path": "github.com/webdecoy/botrange/tools/quicprobe",
+	"Main": true,
+	"Dir": "/Users/home/Dev/webdecoy/botrange/tools/quicprobe",
+	"GoMod": "/Users/home/Dev/webdecoy/botrange/tools/quicprobe/go.mod",
+	"GoVersion": "1.27.0"
+}
+{
+	"Path": "github.com/jordanlewis/gcassert",
+	"Version": "v0.0.0-20250430164644-389ef753e22e",
+	"Time": "2025-04-30T16:46:44Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/quic-go/go-ossfuzz-seeds",
+	"Version": "v0.1.0",
+	"Time": "2026-05-03T10:42:53Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/quic-go/go-ossfuzz-seeds@v0.1.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/quic-go/go-ossfuzz-seeds/@v/v0.1.0.mod",
+	"GoVersion": "1.25",
+	"Sum": "h1:APacT+iIaNF6fd8AGEiN3bT/Jtkd2jz4v4TzM7MFjy0=",
+	"GoModSum": "h1:3IOHRbJIc+L6YKMwfDtJAM9Vj9k0YY4muhuyUYk5tbk="
+}
+{
+	"Path": "github.com/quic-go/qpack",
+	"Version": "v0.6.0",
+	"Time": "2025-11-17T02:04:08Z",
+	"Indirect": true
+}
+{
+	"Path": "github.com/quic-go/quic-go",
+	"Version": "v0.66.0",
+	"Time": "2026-11-24T01:59:16Z",
+	"Dir": "/Users/home/go/pkg/mod/github.com/quic-go/quic-go@v0.66.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/quic-go/quic-go/@v/v0.66.0.mod",
+	"GoVersion": "1.26.0",
+	"Sum": "h1:NCsBBGZrI2HZC6aKt4I89T5i4Crt39EYNqkh0w2Wgmg=",
+	"GoModSum": "h1:RAro2j2yN9a9EiPACLHT9IB2NXCvGQmmo/alT0yYI0w="
+}
+{
+	"Path": "github.com/stretchr/testify",
+	"Version": "v1.12.1",
+	"Time": "2026-08-17T08:24:05Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/github.com/stretchr/testify@v1.12.1",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/github.com/stretchr/testify/@v/v1.12.1.mod",
+	"GoVersion": "1.17",
+	"Sum": "h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=",
+	"GoModSum": "h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg="
+}
+{
+	"Path": "go.uber.org/mock",
+	"Version": "v0.5.2",
+	"Time": "2025-04-28T16:20:04Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.uber.org/mock@v0.5.2",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.uber.org/mock/@v/v0.5.2.mod",
+	"GoVersion": "1.23",
+	"Sum": "h1:LbtPTcP8A5k9WPXj54PPPbjcI4Y6lhyOZXn+VS7wNko=",
+	"GoModSum": "h1:wLlUxC2vVTPTaE3UD51E0BGOAElKrILxhVSDYQLld5o="
+}
+{
+	"Path": "go.yaml.in/yaml/v3",
+	"Version": "v3.0.5",
+	"Time": "2026-07-26T14:51:55Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/go.yaml.in/yaml/v3@v3.0.5",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/go.yaml.in/yaml/v3/@v/v3.0.5.mod",
+	"GoVersion": "1.16",
+	"Sum": "h1:N6y/pJk8buWs9NY5ERU2HSMfm+IuD/OtfdAnq6kESPw=",
+	"GoModSum": "h1:HVTZu1O7/Vkt2N+BFy8Zza+lnLsABggaTM2ZpNIGuKg="
+}
+{
+	"Path": "golang.org/x/crypto",
+	"Version": "v0.54.0",
+	"Time": "2026-07-08T18:22:26Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/golang.org/x/crypto@v0.54.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/golang.org/x/crypto/@v/v0.54.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:YLIA59K4fiNzHzjnZt2tUJQjQtUWfWbeHBqKtk3eScw=",
+	"GoModSum": "h1:KWL8ny2AZdGR2cWmzeHrp2azQPGogOv+HeQaVEXC2dk="
+}
+{
+	"Path": "golang.org/x/mod",
+	"Version": "v0.37.0",
+	"Time": "2026-06-08T15:10:58Z",
+	"Indirect": true
+}
+{
+	"Path": "golang.org/x/net",
+	"Version": "v0.56.0",
+	"Time": "2026-06-09T16:58:42Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/golang.org/x/net@v0.56.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/golang.org/x/net/@v/v0.56.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:Rw8j/hFzGvJUZwNBXnAtf5sVDVt+65SK2C7IxCxZt5o=",
+	"GoModSum": "h1:D3Ku6r+V6JROoZK144D2XfMHFcMq/0zSfLelVTCFKec="
+}
+{
+	"Path": "golang.org/x/sync",
+	"Version": "v0.22.0",
+	"Time": "2026-07-01T17:29:34Z",
+	"Indirect": true
+}
+{
+	"Path": "golang.org/x/sys",
+	"Version": "v0.47.0",
+	"Time": "2026-06-30T17:07:31Z",
+	"Indirect": true,
+	"Dir": "/Users/home/go/pkg/mod/golang.org/x/sys@v0.47.0",
+	"GoMod": "/Users/home/go/pkg/mod/cache/download/golang.org/x/sys/@v/v0.47.0.mod",
+	"GoVersion": "1.25.0",
+	"Sum": "h1:o7XGOvZQCADBQQ4Y7VNq2dRWQR7JmOUW8Kxx4ZsNgWs=",
+	"GoModSum": "h1:4GL1E5IUh+htKOUEOaiffhrAeqysfVGipDYzABqnCmw="
+}
+{
+	"Path": "golang.org/x/term",
+	"Version": "v0.45.0",
+	"Time": "2026-07-08T15:40:56Z",
+	"Indirect": true
+}
+{
+	"Path": "golang.org/x/text",
+	"Version": "v0.40.0",
+	"Time": "2026-07-08T15:41:08Z",
+	"Indirect": true
+}
+{
+	"Path": "golang.org/x/tools",
+	"Version": "v0.47.0",
+	"Time": "2026-06-25T17:02:32Z",
+	"Indirect": true
+}

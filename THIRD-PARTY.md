@@ -25,6 +25,8 @@ This inventory covers Go packages linked into the current binary and major packa
 | sql.js | v1.17.0 | MIT; its SQLite dependency is public domain | In-memory SQLite reference state |
 | esbuild | v0.28.2 | MIT | Build-only TypeScript bundler |
 | TypeScript | v7.0.2 | Apache-2.0 | Build-only type tooling |
+| quic-go | v0.66.0 | MIT | Isolated local QUIC handshake conformance fixture |
+| tcpdump | Debian bookworm package 4.99.3 at validation | BSD-3-Clause | Scoped local QUIC packet capture in the conformance command |
 | golang:1.27-bookworm | digest `sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f` | Multiple | Build-stage base image for the core and isolated Caddy module |
 | node:24-bookworm-slim | digest `sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8` | Multiple | Runtime base image and isolated reference application build stage |
 | Debian bookworm-slim | digest `sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e` | Multiple | BotD retrieval stage |

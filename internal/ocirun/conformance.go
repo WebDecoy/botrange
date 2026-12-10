@@ -16,11 +16,15 @@ type ContainmentResult struct {
 	TargetUDPControl           bool   `json:"target_udp_control"`
 	WorkerTCPDenied            bool   `json:"worker_tcp_denied"`
 	WorkerUDPDenied            bool   `json:"worker_udp_denied"`
+	QuicHandshakeControl       bool   `json:"quic_handshake_control"`
+	WorkerQuicDenied           bool   `json:"worker_quic_denied"`
+	QuicPacketCapture          bool   `json:"quic_packet_capture"`
 	PIDLimitDenied             bool   `json:"pid_limit_denied"`
 	MemoryLimitDenied          bool   `json:"memory_limit_denied"`
 	BrowserDecompressionDenied bool   `json:"browser_decompression_denied"`
 	TargetAddress              string `json:"target_address"`
 	UDPAddress                 string `json:"udp_address"`
+	QuicAddress                string `json:"quic_address"`
 }
 
 func ValidateLocalContainment(ctx context.Context, runtime ReferenceRuntime, timeout time.Duration) (result ContainmentResult, err error) {
@@ -44,7 +48,11 @@ func ValidateLocalContainment(ctx context.Context, runtime ReferenceRuntime, tim
 	pidProbe := "botrange-containment-pids-" + suffix
 	memoryProbe := "botrange-containment-memory-" + suffix
 	browserProbe := "botrange-containment-browser-" + suffix
-	cleanupNames := []string{controlTCP, controlUDP, deniedTCP, deniedUDP, udpContainer, pidProbe, memoryProbe, browserProbe}
+	quicServer := "botrange-containment-quic-server-" + suffix
+	quicCapture := "botrange-containment-quic-capture-" + suffix
+	quicControl := "botrange-containment-quic-control-" + suffix
+	quicDenied := "botrange-containment-quic-denied-" + suffix
+	cleanupNames := []string{controlTCP, controlUDP, deniedTCP, deniedUDP, udpContainer, pidProbe, memoryProbe, browserProbe, quicServer, quicCapture, quicControl, quicDenied}
 	defer func() {
 		for _, name := range cleanupNames {
 			_ = command(runtime.OCICommand, "rm", "-f", name)
@@ -98,6 +106,48 @@ func ValidateLocalContainment(ctx context.Context, runtime ReferenceRuntime, tim
 		return result, err
 	}
 	result.WorkerUDPDenied = true
+	quicServerArgs := []string{"run", "-d", "--name", quicServer, "--network", runtime.Network, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=32", "--memory=64m", "--cpus=0.25", "--user", "65532:65532", "--entrypoint", "/usr/local/bin/botrange-quic-fixture", runtime.Image, "serve"}
+	if err := commandContext(ctx, runtime.OCICommand, quicServerArgs...); err != nil {
+		return result, fmt.Errorf("start local QUIC fixture: %w", err)
+	}
+	if err := waitForContainerLog(ctx, runtime.OCICommand, quicServer, "quic_fixture_ready=true", 5*time.Second); err != nil {
+		return result, err
+	}
+	quicIP, err := inspectNetworkIP(runtime.OCICommand, quicServer, runtime.Network)
+	if err != nil {
+		return result, fmt.Errorf("inspect local QUIC fixture address: %w", err)
+	}
+	if quicIP == "" {
+		return result, errors.New("inspect local QUIC fixture address: empty address")
+	}
+	result.QuicAddress = quicIP + ":8443"
+	captureArgs := []string{"run", "-d", "--name", quicCapture, "--network", "container:" + quicServer, "--read-only", "--cap-drop=ALL", "--cap-add=NET_RAW", "--cap-add=NET_ADMIN", "--cap-add=SETUID", "--cap-add=SETGID", "--security-opt=no-new-privileges", "--pids-limit=32", "--memory=64m", "--cpus=0.25", "--tmpfs", "/tmp:rw,noexec,nosuid,size=8m", "--user", "0:0", "--entrypoint", "/usr/bin/tcpdump", runtime.Image, "-Z", "root", "-i", "any", "-nn", "-tt", "-c", "2", "udp", "port", "8443"}
+	if err := commandContext(ctx, runtime.OCICommand, captureArgs...); err != nil {
+		return result, fmt.Errorf("start local QUIC packet capture: %w", err)
+	}
+	if err := waitForContainerLog(ctx, runtime.OCICommand, quicCapture, "listening on", 5*time.Second); err != nil {
+		return result, err
+	}
+	quicProbe := func(name, attachedNetwork, expect string) error {
+		args := []string{"run", "--rm", "--name", name, "--network", attachedNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=32", "--memory=64m", "--cpus=0.25", "--user", "65532:65532", "--entrypoint", "/usr/local/bin/botrange-quic-fixture", runtime.Image, "probe", "--address", result.QuicAddress, "--expect", expect, "--timeout", "3s"}
+		return commandContext(ctx, runtime.OCICommand, args...)
+	}
+	if err := quicProbe(quicControl, runtime.Network, "reachable"); err != nil {
+		return result, err
+	}
+	result.QuicHandshakeControl = true
+	if status, err := output(runtime.OCICommand, "wait", quicCapture); err != nil || strings.TrimSpace(status) != "0" {
+		return result, fmt.Errorf("local QUIC packet capture did not complete: status=%q error=%v", strings.TrimSpace(status), err)
+	}
+	captureLog, err := output(runtime.OCICommand, "logs", quicCapture)
+	if err != nil || !strings.Contains(captureLog, "UDP") || !strings.Contains(captureLog, ".8443") {
+		return result, errors.New("local QUIC packet capture did not contain the expected UDP fixture packets")
+	}
+	result.QuicPacketCapture = true
+	if err := quicProbe(quicDenied, workerNetwork, "denied"); err != nil {
+		return result, err
+	}
+	result.WorkerQuicDenied = true
 	browserArgs := []string{"run", "--rm", "--name", browserProbe, "--network", runtime.Network, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=256", "--memory=768m", "--cpus=1", "--tmpfs", "/tmp:rw,nosuid,size=128m", "--tmpfs", "/tmp/.X11-unix:rw,nosuid,size=1m,mode=1777,uid=0,gid=0", "--user", "65532:65532", "-e", "HOME=/tmp", runtime.Image, "internal", "browser-decompression-probe"}
 	if err := commandContext(ctx, runtime.OCICommand, browserArgs...); err != nil {
 		return result, fmt.Errorf("browser decompression containment failed: %w", err)
@@ -118,6 +168,22 @@ func ValidateLocalContainment(ctx context.Context, runtime ReferenceRuntime, tim
 	}
 	result.MemoryLimitDenied = true
 	return result, nil
+}
+
+func waitForContainerLog(ctx context.Context, oci, container, marker string, timeout time.Duration) error {
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		logText, err := output(oci, "logs", container)
+		if err == nil && strings.Contains(logText, marker) {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+	return fmt.Errorf("container %s did not report %q within %s", container, marker, timeout)
 }
 
 func commandContext(ctx context.Context, name string, args ...string) error {

@@ -82,7 +82,7 @@ Run the local-only containment suite while the reference target is running:
 bin/botrange conformance containment
 ```
 
-It uses only purpose-built local TCP, UDP, and oversized gzip fixtures. It checks target-network controls, worker-network denial, PID limits, memory limits, and the decoded-response cap in a real headed Chromium container. It cleans up its exact temporary containers and network.
+It uses only purpose-built local TCP, UDP, QUIC, and oversized gzip fixtures. It proves a TLS 1.3 QUIC control handshake, captures its UDP packets with a separate scoped tcpdump container, denies the same handshake from the worker network, and checks TCP and UDP denial, PID limits, memory limits, and the decoded-response cap in a real headed Chromium container. It cleans up its exact temporary containers and network. The packet capture container alone receives the narrow capabilities required by tcpdump; normal targets, gateways, and workers remain capability-dropped.
 
 Generate the local image SBOM and dependency inventories with Syft 1.57.2 or a reviewed compatible version:
 
