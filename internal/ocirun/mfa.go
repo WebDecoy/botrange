@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -22,10 +23,15 @@ type mfaLine struct {
 }
 
 func outputMFACommandContext(ctx context.Context, provider authflow.MFAProvider, name string, args ...string) (string, error) {
+	return outputMFACommandContextWithEnv(ctx, provider, nil, name, args...)
+}
+
+func outputMFACommandContextWithEnv(ctx context.Context, provider authflow.MFAProvider, secrets map[string][]byte, name string, args ...string) (string, error) {
 	if provider == nil {
 		return "", errors.New("interactive MFA worker requires a one-time input provider")
 	}
 	command := exec.CommandContext(ctx, name, args...)
+	command.Env = mergedSecretEnvironment(os.Environ(), secrets)
 	stdin, err := command.StdinPipe()
 	if err != nil {
 		return "", err

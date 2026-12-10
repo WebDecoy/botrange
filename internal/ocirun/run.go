@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -19,6 +20,7 @@ import (
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/modelaction"
 	"github.com/webdecoy/botrange/internal/scenario"
+	"github.com/webdecoy/botrange/internal/secretprovider"
 	"github.com/webdecoy/botrange/internal/trafficadapter"
 	"github.com/webdecoy/botrange/internal/worker"
 )
@@ -224,11 +226,6 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 			if cfg.AuthenticatedFlow == nil {
 				return output, fmt.Errorf("planned authenticated cell %s has no authenticated_flow", cell.ID)
 			}
-			for _, name := range cfg.AuthenticatedFlow.SecretNames {
-				if value, ok := os.LookupEnv(name); !ok || value == "" {
-					return output, fmt.Errorf("planned authenticated cell %s requires secret environment variable %s", cell.ID, name)
-				}
-			}
 			input.AuthenticatedSession = &worker.AuthenticatedSessionInput{RecordingPath: "/input/auth-recording.json", RecordingSHA256: cfg.AuthenticatedFlow.RecordingSHA256, SuccessSelector: cfg.AuthenticatedFlow.SuccessSelector, InteractiveMFA: cfg.AuthenticatedFlow.NeedsMFA}
 		}
 		if cfg.TrafficAdapter != nil && cfg.TrafficAdapter.Kind == "challenge-token-oci" {
@@ -269,11 +266,19 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		workerArgs = append(workerArgs, cfg.Isolation.Image, "internal", "worker", "--input", "/input/input.json", "--output", "/output/result.json")
 		var data string
 		var runErr error
-		if authenticatedCell && cfg.AuthenticatedFlow.NeedsMFA {
-			data, runErr = outputMFACommandContext(ctx, runOptions.MFAProvider, cfg.Isolation.OCICommand, workerArgs...)
-		} else {
-			data, runErr = outputCommandContext(ctx, cfg.Isolation.OCICommand, workerArgs...)
+		var secretValues map[string][]byte
+		if authenticatedCell {
+			secretValues, runErr = secretprovider.Resolve(ctx, cfg.AuthenticatedFlow.SecretNames, cfg.AuthenticatedFlow.SecretSources)
+			if runErr != nil {
+				return output, fmt.Errorf("resolve authenticated cell %s secrets: %w", cell.ID, runErr)
+			}
 		}
+		if authenticatedCell && cfg.AuthenticatedFlow.NeedsMFA {
+			data, runErr = outputMFACommandContextWithEnv(ctx, runOptions.MFAProvider, secretValues, cfg.Isolation.OCICommand, workerArgs...)
+		} else {
+			data, runErr = outputCommandContextWithEnv(ctx, secretValues, cfg.Isolation.OCICommand, workerArgs...)
+		}
+		secretprovider.Zero(secretValues)
 		if removeErr := os.Remove(cellKeyPath); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
 			output.Errors = append(output.Errors, fmt.Sprintf("cell %s secret cleanup failed: %v", cell.ID, removeErr))
 		}
@@ -359,9 +364,53 @@ func writeJSON(path string, value any, mode os.FileMode) error {
 	return os.WriteFile(path, data, mode)
 }
 func outputCommandContext(ctx context.Context, name string, args ...string) (string, error) {
+	return outputCommandContextWithEnv(ctx, nil, name, args...)
+}
+
+func outputCommandContextWithEnv(ctx context.Context, secrets map[string][]byte, name string, args ...string) (string, error) {
 	value := exec.CommandContext(ctx, name, args...)
+	value.Env = mergedSecretEnvironment(os.Environ(), secrets)
 	data, err := value.CombinedOutput()
 	return string(data), err
+}
+
+func mergedSecretEnvironment(base []string, secrets map[string][]byte) []string {
+	if len(secrets) == 0 {
+		return base
+	}
+	names := make([]string, 0, len(secrets))
+	for name := range secrets {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	out := make([]string, 0, len(base)+len(names))
+	for _, item := range base {
+		keep := true
+		for _, name := range names {
+			if strings.HasPrefix(item, name+"=") {
+				keep = false
+				break
+			}
+		}
+		if keep {
+			out = append(out, item)
+		}
+	}
+	for _, name := range names {
+		out = append(out, name+"="+string(secrets[name]))
+	}
+	return out
+}
+
+func configuredSecretSources(cfg model.Config, recordingPath string) map[string]model.SecretSourceConfig {
+	if cfg.AuthenticatedFlow == nil || recordingPath == "" {
+		return nil
+	}
+	absolute, err := filepath.Abs(recordingPath)
+	if err != nil || filepath.Clean(absolute) != filepath.Clean(cfg.AuthenticatedFlow.RecordingFile) {
+		return nil
+	}
+	return cfg.AuthenticatedFlow.SecretSources
 }
 
 func inspectNetworkIP(oci, container, network string) (string, error) {

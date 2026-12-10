@@ -15,6 +15,7 @@ import (
 	"github.com/webdecoy/botrange/internal/authflow"
 	"github.com/webdecoy/botrange/internal/discovery"
 	"github.com/webdecoy/botrange/internal/model"
+	"github.com/webdecoy/botrange/internal/secretprovider"
 )
 
 func Discover(ctx context.Context, cfg model.Config, configPath, outputDir string, options discovery.Options, suppliedRoutes []discovery.Route, suppliedOnly bool, authRecordingPath, authSuccessSelector string) (doc discovery.Document, resultErr error) {
@@ -38,11 +39,6 @@ func Discover(ctx context.Context, cfg model.Config, configPath, outputDir strin
 		sum := sha256.Sum256(data)
 		if fmt.Sprintf("%x", sum[:]) != options.AuthSHA256 {
 			return doc, errors.New("authenticated discovery recording digest changed before isolation")
-		}
-		for _, name := range validation.SecretNames {
-			if value, ok := os.LookupEnv(name); !ok || value == "" {
-				return doc, fmt.Errorf("required secret environment variable %s is unavailable", name)
-			}
 		}
 		authValidation = validation
 	} else if authRecordingPath != "" || authSuccessSelector != "" || options.AuthWrites {
@@ -97,7 +93,9 @@ func Discover(ctx context.Context, cfg model.Config, configPath, outputDir strin
 	cell := model.Cell{ID: "d15c0e3a0000000000000001", Kind: "attack", ScenarioID: "non-scoring-discovery", ScenarioVersion: 1, OAT: []string{"OAT-018"}, Runtime: "R2", Controller: "script", Identity: "undeclared", Condition: model.Condition{ID: "discovery", Concurrency: 1, NetworkClass: "configured", Fingerprint: "stable"}, Posture: cfg.Posture, LabelMode: "blind", ExpectedTrafficClass: "automation", Seed: 1, Budget: cfg.Budgets, PlanState: "planned"}
 	manifest := model.Manifest{Schema: model.ManifestSchema, RunID: "discovery-" + suffix, PlanID: strings.Repeat("0", 64), BotRangeVersion: "discovery", ScoringVersion: model.ScoringVersion, CreatedAt: time.Now().UTC(), ConfigHash: strings.Repeat("0", 64), Target: model.TargetState{Mode: cfg.Target.Mode, BaseURL: cfg.Target.BaseURL, Build: "non-scoring", StateDigest: "non-scoring"}, Detector: model.DetectorEnv{Adapter: cfg.Detector.Adapter, Version: "non-scoring", ConfigDigest: strings.Repeat("0", 64), Capabilities: []string{}}, Cells: []model.Cell{cell}, EvidenceHashes: []model.NamedHash{}}
 	gatewayPath := filepath.Join(outputDir, "gateway-input.json")
-	if err := writeJSON(gatewayPath, GatewayInput{Config: cfg, Manifest: manifest, Target: target}, 0o640); err != nil {
+	gatewayConfig := cfg
+	gatewayConfig.AuthenticatedFlow = nil
+	if err := writeJSON(gatewayPath, GatewayInput{Config: gatewayConfig, Manifest: manifest, Target: target}, 0o640); err != nil {
 		return doc, err
 	}
 	uidgid := strconv.Itoa(os.Getuid()) + ":" + strconv.Itoa(os.Getgid())
@@ -141,7 +139,12 @@ func Discover(ctx context.Context, cfg model.Config, configPath, outputDir strin
 		}
 	}
 	workerArgs = append(workerArgs, cfg.Isolation.Image, "internal", "discovery", "--input", "/input/discovery.json", "--output", "/output/discovery.json")
-	data, err := outputCommandContext(ctx, cfg.Isolation.OCICommand, workerArgs...)
+	secretValues, err := secretprovider.Resolve(ctx, authValidation.SecretNames, configuredSecretSources(cfg, authRecordingPath))
+	if err != nil {
+		return doc, err
+	}
+	data, err := outputCommandContextWithEnv(ctx, secretValues, cfg.Isolation.OCICommand, workerArgs...)
+	secretprovider.Zero(secretValues)
 	if err != nil {
 		return doc, fmt.Errorf("discovery worker failed: %w: %s", err, strings.TrimSpace(data))
 	}

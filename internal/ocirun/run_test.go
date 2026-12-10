@@ -55,6 +55,20 @@ func TestCleanupFailuresAreReturnedWithoutSkippingRemainingResources(t *testing.
 	}
 }
 
+func TestMergedSecretEnvironmentOverridesWithoutChangingBase(t *testing.T) {
+	base := []string{"KEEP=value", "BOTRANGE_PASSWORD=old", "BOTRANGE_USERNAME=old-user"}
+	merged := mergedSecretEnvironment(base, map[string][]byte{"BOTRANGE_PASSWORD": []byte("new-password"), "BOTRANGE_USERNAME": []byte("new-user")})
+	if !slices.Contains(merged, "KEEP=value") || !slices.Contains(merged, "BOTRANGE_PASSWORD=new-password") || !slices.Contains(merged, "BOTRANGE_USERNAME=new-user") {
+		t.Fatalf("merged environment is incomplete: %v", merged)
+	}
+	if slices.Contains(merged, "BOTRANGE_PASSWORD=old") || slices.Contains(merged, "BOTRANGE_USERNAME=old-user") {
+		t.Fatalf("old values survived environment override: %v", merged)
+	}
+	if !slices.Contains(base, "BOTRANGE_PASSWORD=old") {
+		t.Fatalf("base environment was mutated: %v", base)
+	}
+}
+
 func TestExternalAdapterContainerIsRestrictedAndInternal(t *testing.T) {
 	args := restrictedAdapterArgs("botrange-adapter-test", "botrange-workers-test", "sha256:"+string(bytes.Repeat([]byte{'a'}, 64)))
 	for _, required := range []string{"--network", "botrange-workers-test", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=64", "--memory=128m", "--cpus=0.5", "--user", "65532:65532"} {

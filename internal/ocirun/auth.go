@@ -13,6 +13,7 @@ import (
 
 	"github.com/webdecoy/botrange/internal/authflow"
 	"github.com/webdecoy/botrange/internal/model"
+	"github.com/webdecoy/botrange/internal/secretprovider"
 )
 
 func ReplayAuth(ctx context.Context, cfg model.Config, configPath, recordingPath, outputDir, successSelector string, timeout int, options ...RunOptions) (result authflow.Result, resultErr error) {
@@ -29,11 +30,6 @@ func ReplayAuth(ctx context.Context, cfg model.Config, configPath, recordingPath
 	}
 	if validation.NeedsMFA && runOptions.MFAProvider == nil {
 		return result, errors.New("interactive MFA completion requires an explicitly enabled one-time input provider")
-	}
-	for _, name := range validation.SecretNames {
-		if value, ok := os.LookupEnv(name); !ok || value == "" {
-			return result, fmt.Errorf("required secret environment variable %s is unavailable", name)
-		}
 	}
 	if cfg.Isolation.Mode != "oci" {
 		return result, errors.New("OCI isolation is required")
@@ -119,11 +115,16 @@ func ReplayAuth(ctx context.Context, cfg model.Config, configPath, recordingPath
 	}
 	workerArgs = append(workerArgs, cfg.Isolation.Image, "internal", "auth-replay", "--input", "/input/auth.json", "--recording", "/input/recording.json", "--output", "/output/auth-result.json")
 	var data string
-	if validation.NeedsMFA {
-		data, err = outputMFACommandContext(ctx, runOptions.MFAProvider, cfg.Isolation.OCICommand, workerArgs...)
-	} else {
-		data, err = outputCommandContext(ctx, cfg.Isolation.OCICommand, workerArgs...)
+	secretValues, err := secretprovider.Resolve(ctx, validation.SecretNames, configuredSecretSources(cfg, recordingPath))
+	if err != nil {
+		return result, err
 	}
+	if validation.NeedsMFA {
+		data, err = outputMFACommandContextWithEnv(ctx, runOptions.MFAProvider, secretValues, cfg.Isolation.OCICommand, workerArgs...)
+	} else {
+		data, err = outputCommandContextWithEnv(ctx, secretValues, cfg.Isolation.OCICommand, workerArgs...)
+	}
+	secretprovider.Zero(secretValues)
 	if err != nil {
 		return result, fmt.Errorf("authentication worker failed: %w: %s", err, strings.TrimSpace(data))
 	}

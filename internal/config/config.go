@@ -80,6 +80,16 @@ func Load(path string) (model.Config, error) {
 		cfg.AuthenticatedFlow.RecordingSHA256 = hex.EncodeToString(digest[:])
 		cfg.AuthenticatedFlow.NeedsMFA = validation.NeedsMFA
 		cfg.AuthenticatedFlow.SecretNames = validation.SecretNames
+		for name, source := range cfg.AuthenticatedFlow.SecretSources {
+			if source.Keychain != "" && !filepath.IsAbs(source.Keychain) {
+				resolved, resolveErr := filepath.Abs(filepath.Join(filepath.Dir(path), source.Keychain))
+				if resolveErr != nil {
+					return model.Config{}, fmt.Errorf("resolve keychain path for %s: %w", name, resolveErr)
+				}
+				source.Keychain = resolved
+				cfg.AuthenticatedFlow.SecretSources[name] = source
+			}
+		}
 	}
 	if err := Validate(cfg); err != nil {
 		return model.Config{}, err
@@ -100,8 +110,8 @@ func Validate(cfg model.Config) error {
 	if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") {
 		problems = append(problems, errors.New("target.base_url must be an absolute http or https URL"))
 	}
-	if cfg.Target.Mode == model.TargetExternal && cfg.Target.VerificationNonce == "" {
-		problems = append(problems, errors.New("verified_external target requires verification_nonce"))
+	if cfg.Target.Mode == model.TargetExternal && (len(cfg.Target.VerificationNonce) < 16 || len(cfg.Target.VerificationNonce) > 256) {
+		problems = append(problems, errors.New("verified_external target requires a 16..256 byte verification_nonce"))
 	}
 	if cfg.Target.Mode == model.TargetLocal {
 		internal, internalErr := url.Parse(cfg.Target.InternalBaseURL)
@@ -162,6 +172,30 @@ func Validate(cfg model.Config) error {
 		}
 		if !regexp.MustCompile(`^[a-f0-9]{64}$`).MatchString(cfg.AuthenticatedFlow.RecordingSHA256) {
 			problems = append(problems, errors.New("authenticated_flow recording digest is unavailable"))
+		}
+		referenced := map[string]bool{}
+		for _, name := range cfg.AuthenticatedFlow.SecretNames {
+			referenced[name] = true
+		}
+		for name, source := range cfg.AuthenticatedFlow.SecretSources {
+			if !referenced[name] {
+				problems = append(problems, fmt.Errorf("authenticated_flow.secret_sources key %q is not referenced by the recording", name))
+			}
+			switch source.Provider {
+			case "environment":
+				if source.Service != "" || source.Account != "" || source.Keychain != "" {
+					problems = append(problems, fmt.Errorf("environment secret source %q must not set keychain metadata", name))
+				}
+			case "macos-keychain":
+				if !safeSecretMetadata(source.Service) || !safeSecretMetadata(source.Account) {
+					problems = append(problems, fmt.Errorf("macos-keychain secret source %q requires bounded service and account metadata", name))
+				}
+				if source.Keychain != "" && (!filepath.IsAbs(source.Keychain) || !safeSecretPath(source.Keychain)) {
+					problems = append(problems, fmt.Errorf("macos-keychain secret source %q requires an absolute bounded keychain path", name))
+				}
+			default:
+				problems = append(problems, fmt.Errorf("authenticated_flow secret source %q has unsupported provider %q", name, source.Provider))
+			}
 		}
 	}
 	if len(cfg.Selection.Scenarios) == 0 {
@@ -259,6 +293,26 @@ func Validate(cfg model.Config) error {
 		problems = append(problems, errors.New("health thresholds must be positive"))
 	}
 	return errors.Join(problems...)
+}
+
+func safeSecretMetadata(value string) bool {
+	return safeBoundedText(value, 256)
+}
+
+func safeSecretPath(value string) bool {
+	return safeBoundedText(value, 1024)
+}
+
+func safeBoundedText(value string, limit int) bool {
+	if value == "" || len(value) > limit {
+		return false
+	}
+	for _, character := range value {
+		if character < 0x20 || character == 0x7f {
+			return false
+		}
+	}
+	return true
 }
 
 var pinnedImagePattern = regexp.MustCompile(`^(?:sha256:[a-f0-9]{64}|[^@[:space:]]+@sha256:[a-f0-9]{64})$`)

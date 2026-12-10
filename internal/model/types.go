@@ -45,12 +45,20 @@ type Config struct {
 }
 
 type AuthenticatedFlowConfig struct {
-	RecordingFile   string   `yaml:"recording_file" json:"recording_file"`
-	SuccessSelector string   `yaml:"success_selector" json:"success_selector"`
-	InteractiveMFA  bool     `yaml:"interactive_mfa" json:"interactive_mfa"`
-	RecordingSHA256 string   `yaml:"-" json:"recording_sha256"`
-	NeedsMFA        bool     `yaml:"-" json:"needs_mfa"`
-	SecretNames     []string `yaml:"-" json:"-"`
+	RecordingFile   string                        `yaml:"recording_file" json:"recording_file"`
+	SuccessSelector string                        `yaml:"success_selector" json:"success_selector"`
+	InteractiveMFA  bool                          `yaml:"interactive_mfa" json:"interactive_mfa"`
+	SecretSources   map[string]SecretSourceConfig `yaml:"secret_sources,omitempty" json:"secret_sources,omitempty"`
+	RecordingSHA256 string                        `yaml:"-" json:"recording_sha256"`
+	NeedsMFA        bool                          `yaml:"-" json:"needs_mfa"`
+	SecretNames     []string                      `yaml:"-" json:"-"`
+}
+
+type SecretSourceConfig struct {
+	Provider string `yaml:"provider" json:"provider"`
+	Service  string `yaml:"service,omitempty" json:"service,omitempty"`
+	Account  string `yaml:"account,omitempty" json:"account,omitempty"`
+	Keychain string `yaml:"keychain,omitempty" json:"keychain,omitempty"`
 }
 
 type SigningConfig struct {

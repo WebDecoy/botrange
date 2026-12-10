@@ -203,6 +203,22 @@ authenticated_flow:
 
 The plan pins the recording SHA-256 digest instead of its host path. Only referenced environment-variable names and the read-only recording enter the one applicable worker. The session never leaves that browser process. Authentication requests consume the same cell and aggregate egress budgets but are not scored as detector observations. `botrange plan --ci` and `botrange run --ci` retain MFA-dependent cells as skipped with the reason. The purpose-built local example is `testdata/authenticated-flow-config.yaml`; its relative runtime location is for planning tests, so copy the authenticated-flow block into `.botrange/config.yaml` for a live reference run.
 
+Recorder secrets default to the named host environment variables. On macOS, an individual reference can instead use a generic-password Keychain item without placing its value in config or command arguments:
+
+```yaml
+authenticated_flow:
+  recording_file: ../testdata/auth-local-mfa-recorder.json
+  success_selector: '#auth-success'
+  interactive_mfa: true
+  secret_sources:
+    BOTRANGE_AUTH_PASSWORD:
+      provider: macos-keychain
+      service: dev.botrange.local-reference
+      account: password
+```
+
+An optional `keychain` path selects a non-default keychain and is normalized away from deterministic plan identity. Run `bin/botrange auth secrets-check --config .botrange/config.yaml` to resolve every configured reference without traffic or value output. Values enter the Docker client only through its process environment, are exposed only to the applicable ephemeral worker by name, and are zeroed from mutable host buffers after the worker exits. The operating system and Docker may retain their own process-memory copies during execution. No claim of perfect memory erasure is made. The complete synthetic local example is [authenticated-flow-keychain-config.yaml](testdata/authenticated-flow-keychain-config.yaml).
+
 The release diff and regression gate both require an exact baseline-manifest SHA-256 pin. Incompatible runs produce unavailable diff entries and never new or fixed labels. Findings export without new traffic:
 
 ```sh
@@ -269,7 +285,7 @@ The strict [ownership proof schema](schemas/ownership-proof.v1.schema.json) bind
 - R0, R1, and headed Chromium R2 runners exist. The local Caddy target reports the HTTP protocol it observed for the egress-boundary connection. That value is explicitly not attributed to the worker. Worker TLS, HTTP/2/3 fingerprint, and JA4 evidence remain unavailable.
 - The default baseline is automated fixture traffic. It is not a production-human false-positive estimate. Human-corpus reporting support exists, but the actual consented corpus and its review remain outstanding.
 - Docker and the local Caddy topology are validated. Podman is not installed on the validation host and remains unvalidated.
-- Finding replay, signed manifests, bounded Web Bot Auth verification and directory resolution, signed HTTP-worker and headed-browser traffic, model traces, authenticated discovery without MFA, Recorder replay with local terminal MFA, authenticated R2 attack-cell session handoff, release diff, regression gates, SARIF, ZAP, three detector-adapter SDKs, and the synthetic OAT-009 traffic-adapter path are implemented and locally exercised. No real external Web Bot Auth directory or target was contacted. OS keychain integration, pluggable secret providers, production-human collection, human-operated challenge solving, third-party adapters, and public scorecards remain unavailable or gated.
+- Finding replay, signed manifests, bounded Web Bot Auth verification and directory resolution, signed HTTP-worker and headed-browser traffic, model traces, authenticated discovery without MFA, Recorder replay with local terminal MFA, authenticated R2 attack-cell session handoff, macOS Keychain secret lookup, release diff, regression gates, SARIF, ZAP, three detector-adapter SDKs, and the synthetic OAT-009 traffic-adapter path are implemented and locally exercised. No real external Web Bot Auth directory or target was contacted. Non-Keychain pluggable secret providers, production-human collection, human-operated challenge solving, third-party adapters, and public scorecards remain unavailable or gated.
 - Counsel review, design-partner completion, independent conformance, statistical review, and public benchmark gates remain outstanding.
 
 See [implementation status](docs/implementation-status.md), [scoring](SCORING.md), [security policy](SECURITY.md), [acceptable use](ACCEPTABLE_USE.md), and [contribution requirements](CONTRIBUTING.md).

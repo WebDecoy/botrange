@@ -11,12 +11,35 @@ import (
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/ocirun"
 	"github.com/webdecoy/botrange/internal/ownership"
+	"github.com/webdecoy/botrange/internal/secretprovider"
 )
 
 func newAuth() *cobra.Command {
 	root := &cobra.Command{Use: "auth", Short: "Validate and replay sanitized Chrome DevTools Recorder flows"}
-	root.AddCommand(newAuthValidate(), newAuthReplay())
+	root.AddCommand(newAuthValidate(), newAuthReplay(), newAuthSecretsCheck())
 	return root
+}
+
+func newAuthSecretsCheck() *cobra.Command {
+	var configPath string
+	cmd := &cobra.Command{Use: "secrets-check", Short: "Resolve configured authentication secrets without traffic or value output", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		cfg, err := config.Load(configPath)
+		if err != nil {
+			return err
+		}
+		if cfg.AuthenticatedFlow == nil {
+			return fmt.Errorf("authenticated_flow is not configured")
+		}
+		values, err := secretprovider.Resolve(cmd.Context(), cfg.AuthenticatedFlow.SecretNames, cfg.AuthenticatedFlow.SecretSources)
+		if err != nil {
+			return err
+		}
+		secretprovider.Zero(values)
+		_, err = fmt.Fprintf(cmd.OutOrStdout(), "secrets=available\ncount=%d\nproviders=%s\nvalues_printed=false\ntraffic_sent=false\n", len(cfg.AuthenticatedFlow.SecretNames), secretprovider.RedactedDescription(cfg.AuthenticatedFlow.SecretNames, cfg.AuthenticatedFlow.SecretSources))
+		return err
+	}}
+	cmd.Flags().StringVarP(&configPath, "config", "c", ".botrange/config.yaml", "run config")
+	return cmd
 }
 
 func newAuthValidate() *cobra.Command {

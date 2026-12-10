@@ -50,7 +50,7 @@ Status meanings: `implemented` has working code plus focused or end-to-end evide
 | FR-25 graduated posture | implemented | Observe is the default. Scenario minimum posture, explicit skipped states, compiled ceilings, and exact `--confirm-escalate` confirmation for standard and aggressive are enforced. | Add an optional interactive local confirmation and verified-external posture integration tests. |
 | FR-26 finding evidence | implemented | Each cell writes a redacted shareable finding, per-cell AES-256-GCM private bundle, HAR, and optional screenshot captured after DOM selector masking. HTTP bodies require global and scenario opt-in, are limited, and support form and recursive JSON redaction. Malformed, unsupported, truncated, and browser bodies fail closed. Run `20261210T142209Z-4294e5d5dc87` captured synthetic credential bodies without durable raw-password leakage. | Finding replay remains v0.5. Human evidence-usability review remains outstanding. |
 | FR-27 release diff | implemented | Stable fingerprints now include scenario version, normalized route selector, OAT, runtime, controller and identity. Exact baseline pins and full comparability checks produce new, fixed and unchanged only for compatible runs. The live self-diff had one unchanged finding; an incompatible live comparison produced two unavailable entries and zero new or fixed. JSON and offline HTML carry the diff. | A hosted CI invocation remains unexercised. |
-| FR-28 authenticated flows | implemented | Strict Chrome Recorder input rejects literal credential and MFA values, sensitive query keys, cross-origin navigation and unsupported actions. Only named environment secrets enter one isolated worker. A local terminal handshake pauses at the exact `botrangeMFA` step, accepts a bounded no-echo one-time value through standard input, resumes the same browser, zeroes in-process buffers and persists no code or cookie. CI records an explicit skip. Plans pin the recording digest, and `authenticated-session` scenarios replay it in the same R2 browser before attack steps. Run `20261210T191232Z-e8654f481c9c` observed the authenticated attack and all five baseline strata with equal clean target digests. | Authenticated discovery remains noninteractive. OS keychain and pluggable secret providers are later-phase work under the PRD. Human usability and independent credential-handling review remain outstanding. |
+| FR-28 authenticated flows | implemented | Strict Chrome Recorder input rejects literal credential and MFA values, sensitive query keys, cross-origin navigation and unsupported actions. Named environment variables or macOS Keychain generic-password items resolve only for the applicable worker. A local terminal handshake pauses at the exact `botrangeMFA` step, accepts a bounded no-echo one-time value through standard input, resumes the same browser, zeroes mutable in-process buffers and persists no code or cookie. CI records an explicit skip. Plans pin the recording digest and provider kinds while normalizing host paths, and `authenticated-session` scenarios replay in the same R2 browser before attack steps. Keychain-backed run `20261210T194333Z-1eff094dc894` observed all six cells with equal clean target digests and no durable secret or keychain metadata. | Authenticated discovery remains noninteractive. Non-Keychain pluggable secret providers are not implemented. Human usability and independent credential-handling review remain outstanding. Perfect erasure of operating-system and Docker process-memory copies is not claimed. |
 | FR-29 SARIF and ZAP | implemented | `botrange export sarif` emits SARIF 2.1.0 and `export zap` emits ZAP alert JSON with stable fingerprints, severity, selector, evidence hashes, remediation and OWASP links. Live one-finding outputs passed strict local schemas. No request URL or CWE is fabricated. | Validate imports against current hosted code-scanning and ZAP user interfaces before release. |
 | FR-30 detector contract | implemented | Versioned declarations and verdicts include capability, evidence plane, applicable runtime and OAT, classification, identity, action, state, score, threshold, signal, latency, applicability, and provenance. | Publish SDK conformance in v0.5. |
 | FR-31 health and kill | implemented | Gateway 429, 5xx, and latency guards fail closed. A live integration test proves a first 429 kills the run and a second request receives a 403 health-kill denial. SIGINT cleanup removed workers, gateway, and worker network. `cleanup-conformance.v1` now uses a real attached Docker endpoint to force the first network removal to fail, proves the ordinary cleanup routine removes the later network, and completes scoped fallback cleanup. | Independent stress and containment review remain outstanding. |
@@ -895,6 +895,30 @@ ownership-proof.v1 schema passed
 
 The integration fixture supplies a public-looking address only to exercise the external-scope resolver path, then returns a complete valid TXT proof from the same loopback DNS server. A valid DNS proof ends verification before the well-known HTTP fallback, so the represented target receives no connection. Production code still uses the system resolver, revalidates resolved addresses, and uses the scope-pinned dialer for the well-known fallback. Decoder coverage rejects unknown proof fields and trailing JSON, and diagnostics now retain invalid-proof, HTTP-status, read-limit, and resolver causes. No real external target was exercised.
 
+macOS Keychain authentication source:
+
+```text
+temporary keychain item lookup through /usr/bin/security=passed
+auth secrets-check: count=2, providers=macos-keychain
+values_printed=false, traffic_sent=false
+environment variables for both Recorder references=unset
+
+run_id=20261210T194333Z-1eff094dc894
+plan_id=1eff094dc894c18b06994fc658d60b1c94cfe6c876ebc9be8c7d17bdeb88babc
+OAT-006 R2 authenticated attack plus five automated baseline strata
+6/6 observed, unavailable=0, invalid_run=0, errors=0
+scoring version=0.1.0-alpha.3
+secret provider provenance=macos-keychain, secret count=2
+initial and final target digest=d849db38041effd2d49e4d7300114a7f7214b65659738c733b69d54b94f6dbb1
+manifest.v1, report.v1, six finding.v1 and six encrypted-evidence.v1 documents passed
+evidence hashes checked=23, failures=0
+durable credential, MFA code, keychain service, account and path matches=0
+temporary keychain remaining=false
+remaining scoped containers and networks=0
+```
+
+The integration created a separate temporary keychain containing only the fixed local reference username and password, did not add it to the user's default search list, used it for the full isolated MFA attack-cell path, and deleted it afterward. BotRange's lookup command passes only service, account and optional keychain path as arguments. Secret values enter the Docker client through its process environment and are zeroed from mutable Go byte buffers after execution. Immutable Go strings, the operating system, the Security framework and Docker can hold transient copies, so perfect memory erasure is not claimed. This is synthetic local engineering evidence, not an independent credential-handling or human usability review.
+
 ## Licensing and history checkpoint
 
 - Git history is preserved, including original scaffold commits and local engineering checkpoint `b02c667`. Work remains on local branch `build/botrange-harness` with no push.
@@ -908,6 +932,6 @@ The integration fixture supplies a public-looking address only to exercise the e
 1. Validate Podman on a supported host without weakening Docker isolation. Podman is not installed here.
 2. Resolve scanner `NOASSERTION` entries only with source-backed license evidence. Keep counsel review outstanding.
 3. Run the quickstart from a clean supported machine and conduct the five unassisted design-partner runs. Record failures honestly.
-4. Validate the completed interactive MFA and attack-cell handoff on a second supported host. Add OS keychain or pluggable secret-provider support only in its later PRD phase. Keep usability and independent credential-handling review pending.
+4. Validate the completed interactive MFA, macOS Keychain source and attack-cell handoff on a second supported host. Add a non-Keychain pluggable secret-provider contract only with an independently reviewed threat model. Keep usability and independent credential-handling review pending.
 5. Obtain a real consented-human corpus and named consent review outside automation, then exercise `human-corpus.v1`. Do not create a sample that could be mistaken for real evidence.
 6. Continue v1 engineering and operational readiness without publishing: clean-host quickstart and documentation consistency. Live Docker cleanup-failure injection is now implemented and validated locally. Scoring freeze preparation now includes the ASVS 5.0 mapping registry and `0.1.0-alpha.3`, but still requires independent statistical and mapping review. The implemented pre-1.0 compatibility matrix and proposed stable window still require human operational approval. Public beta and v1 exits remain blocked on the explicit human gates above.

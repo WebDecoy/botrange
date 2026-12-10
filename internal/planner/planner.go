@@ -18,6 +18,7 @@ import (
 	"github.com/webdecoy/botrange/internal/config"
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/modelaction"
+	"github.com/webdecoy/botrange/internal/secretprovider"
 	"github.com/webdecoy/botrange/internal/webbotauth"
 	owaspmap "github.com/webdecoy/botrange/mappings"
 )
@@ -63,12 +64,19 @@ func Build(cfg model.Config, scenarios []model.Scenario, version string, now tim
 	if cfg.AuthenticatedFlow != nil {
 		authenticatedFlow := *cfg.AuthenticatedFlow
 		authenticatedFlow.RecordingFile = ""
+		authenticatedFlow.SecretSources = make(map[string]model.SecretSourceConfig, len(cfg.AuthenticatedFlow.SecretSources))
+		for name, source := range cfg.AuthenticatedFlow.SecretSources {
+			source.Keychain = ""
+			authenticatedFlow.SecretSources[name] = source
+		}
 		normalized.AuthenticatedFlow = &authenticatedFlow
 		agentFacts["authenticated_flow_enabled"] = "true"
 		agentFacts["authenticated_flow_recording_sha256"] = cfg.AuthenticatedFlow.RecordingSHA256
 		agentFacts["authenticated_flow_interactive_mfa"] = fmt.Sprintf("%t", cfg.AuthenticatedFlow.NeedsMFA)
 		agentFacts["authenticated_flow_session_storage"] = "ephemeral-worker-browser-only"
 		agentFacts["authenticated_flow_scoring"] = "bootstrap-requests-budgeted-but-not-scored"
+		agentFacts["authenticated_flow_secret_providers"] = secretprovider.RedactedDescription(cfg.AuthenticatedFlow.SecretNames, cfg.AuthenticatedFlow.SecretSources)
+		agentFacts["authenticated_flow_secret_count"] = fmt.Sprintf("%d", len(cfg.AuthenticatedFlow.SecretNames))
 	}
 	if cfg.AgentIdentity.Enabled {
 		keyID, validateErr := webbotauth.ValidateKeyPair(cfg.AgentIdentity.PrivateKeyFile, cfg.AgentIdentity.JWKSFile)

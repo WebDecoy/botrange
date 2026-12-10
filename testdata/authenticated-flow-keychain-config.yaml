@@ -1,0 +1,63 @@
+schema: config.v1
+target:
+  mode: local_reference
+  base_url: http://127.0.0.1:8787
+  internal_base_url: http://reference:8080
+  allow_subdomains: false
+detector:
+  adapter: reference-response
+authenticated_flow:
+  recording_file: auth-local-mfa-recorder.json
+  success_selector: '#auth-success'
+  interactive_mfa: true
+  secret_sources:
+    BOTRANGE_AUTH_USERNAME:
+      provider: macos-keychain
+      service: dev.botrange.local-reference
+      account: username
+      keychain: ../.botrange/keychain-fixture.keychain-db
+    BOTRANGE_AUTH_PASSWORD:
+      provider: macos-keychain
+      service: dev.botrange.local-reference
+      account: password
+      keychain: ../.botrange/keychain-fixture.keychain-db
+selection:
+  scenarios: [oat-006-expediting]
+dimensions:
+  runtimes: [R2]
+  controllers: [script]
+  identities: [undeclared]
+  conditions:
+    - id: local-stable
+      pacing_millis: 50
+      concurrency: 1
+      network_class: local
+      fingerprint: stable
+posture: standard
+label_mode: blind
+budgets:
+  requests: 100
+  bytes: 4194304
+  mutations: 20
+  concurrency: 1
+  rate_per_second: 10
+  timeout_seconds: 90
+health:
+  max_server_errors: 3
+  max_rate_limits: 100
+  max_latency_ms: 5000
+evidence:
+  private_key_env: ''
+  private_key_file: ../.botrange/evidence.key
+  retention_hours: 24
+  capture_bodies: false
+  redact_headers: [authorization, cookie, set-cookie, proxy-authorization]
+  redact_query: [token, password, secret, code, otp]
+  redact_body_fields: [password, token, secret, code, otp]
+  redact_selectors: ['input[type=password]', 'input[autocomplete=one-time-code]']
+  max_captured_body_bytes: 65536
+isolation:
+  mode: oci
+  oci_command: docker
+  image: botrange:dev
+output_dir: ../.botrange/keychain-runs

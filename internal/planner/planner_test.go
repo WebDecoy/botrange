@@ -1,6 +1,7 @@
 package planner
 
 import (
+	"fmt"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -199,7 +200,11 @@ func TestAuthenticatedScenarioRequiresPinnedR2SessionAndSkipsMFAInCI(t *testing.
 	if len(manifest.Cells) != 1 || manifest.Cells[0].PlanState != "unavailable" {
 		t.Fatalf("missing authenticated flow did not retain an unavailable cell: %+v", manifest.Cells)
 	}
-	cfg.AuthenticatedFlow = &model.AuthenticatedFlowConfig{RecordingFile: "/one/recording.json", RecordingSHA256: strings.Repeat("a", 64), SuccessSelector: "#auth-success"}
+	cfg.AuthenticatedFlow = &model.AuthenticatedFlowConfig{
+		RecordingFile: "/one/recording.json", RecordingSHA256: strings.Repeat("a", 64), SuccessSelector: "#auth-success",
+		SecretNames:   []string{"BOTRANGE_PASSWORD", "BOTRANGE_USERNAME"},
+		SecretSources: map[string]model.SecretSourceConfig{"BOTRANGE_PASSWORD": {Provider: "macos-keychain", Service: "dev.botrange.fixture", Account: "password", Keychain: "/one/fixture.keychain-db"}},
+	}
 	first, err := Build(cfg, selected, "test", time.Unix(100, 0))
 	if err != nil {
 		t.Fatal(err)
@@ -207,7 +212,11 @@ func TestAuthenticatedScenarioRequiresPinnedR2SessionAndSkipsMFAInCI(t *testing.
 	if first.Cells[0].PlanState != "planned" || first.Environment.AdditionalFacts["authenticated_flow_recording_sha256"] != strings.Repeat("a", 64) {
 		t.Fatalf("authenticated flow was not planned and pinned: %+v %+v", first.Cells, first.Environment.AdditionalFacts)
 	}
+	if first.Environment.AdditionalFacts["authenticated_flow_secret_providers"] != "environment,macos-keychain" || first.Environment.AdditionalFacts["authenticated_flow_secret_count"] != "2" || strings.Contains(fmt.Sprint(first.Environment.AdditionalFacts), "dev.botrange.fixture") {
+		t.Fatalf("secret provider provenance was missing or exposed metadata: %+v", first.Environment.AdditionalFacts)
+	}
 	cfg.AuthenticatedFlow.RecordingFile = "/different/host/path.json"
+	cfg.AuthenticatedFlow.SecretSources["BOTRANGE_PASSWORD"] = model.SecretSourceConfig{Provider: "macos-keychain", Service: "dev.botrange.fixture", Account: "password", Keychain: "/different/fixture.keychain-db"}
 	second, err := Build(cfg, selected, "test", time.Unix(200, 0))
 	if err != nil {
 		t.Fatal(err)
@@ -215,6 +224,15 @@ func TestAuthenticatedScenarioRequiresPinnedR2SessionAndSkipsMFAInCI(t *testing.
 	if first.PlanID != second.PlanID {
 		t.Fatal("host recording path affected deterministic plan identity")
 	}
+	cfg.AuthenticatedFlow.SecretSources["BOTRANGE_PASSWORD"] = model.SecretSourceConfig{Provider: "macos-keychain", Service: "dev.botrange.fixture", Account: "different-account", Keychain: "/different/fixture.keychain-db"}
+	changedSource, err := Build(cfg, selected, "test", time.Unix(250, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if changedSource.PlanID == first.PlanID {
+		t.Fatal("keychain source metadata did not affect deterministic plan identity")
+	}
+	cfg.AuthenticatedFlow.SecretSources["BOTRANGE_PASSWORD"] = model.SecretSourceConfig{Provider: "macos-keychain", Service: "dev.botrange.fixture", Account: "password", Keychain: "/one/fixture.keychain-db"}
 	cfg.AuthenticatedFlow.NeedsMFA = true
 	cfg.AuthenticatedFlow.InteractiveMFA = true
 	cfg.CI = true

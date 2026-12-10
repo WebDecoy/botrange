@@ -204,7 +204,12 @@ func TestLoadAuthenticatedFlowPinsSanitizedRecording(t *testing.T) {
 	configText := `schema: config.v1
 target: {mode: local_reference, base_url: 'http://127.0.0.1:8787', internal_base_url: 'http://reference:8080', allow_subdomains: false}
 detector: {adapter: reference-response}
-authenticated_flow: {recording_file: recording.json, success_selector: '#auth-success', interactive_mfa: true}
+authenticated_flow:
+  recording_file: recording.json
+  success_selector: '#auth-success'
+  interactive_mfa: true
+  secret_sources:
+    BOTRANGE_AUTH_USERNAME: {provider: macos-keychain, service: dev.botrange.fixture, account: username, keychain: fixture.keychain-db}
 selection: {scenarios: [oat-006-expediting]}
 dimensions: {runtimes: [R2], controllers: [script], identities: [undeclared], conditions: [{id: local, pacing_millis: 0, concurrency: 1, network_class: local, fingerprint: stable}]}
 posture: standard
@@ -225,6 +230,18 @@ output_dir: runs
 	}
 	if cfg.AuthenticatedFlow == nil || !cfg.AuthenticatedFlow.NeedsMFA || len(cfg.AuthenticatedFlow.SecretNames) != 1 || cfg.AuthenticatedFlow.RecordingSHA256 == "" || !filepath.IsAbs(cfg.AuthenticatedFlow.RecordingFile) {
 		t.Fatalf("authenticated recording was not fully pinned: %+v", cfg.AuthenticatedFlow)
+	}
+	if source := cfg.AuthenticatedFlow.SecretSources["BOTRANGE_AUTH_USERNAME"]; source.Provider != "macos-keychain" || source.Service != "dev.botrange.fixture" || source.Account != "username" || !filepath.IsAbs(source.Keychain) {
+		t.Fatalf("keychain source was not validated: %+v", source)
+	}
+	invalidSource := cfg
+	invalidSource.AuthenticatedFlow = &model.AuthenticatedFlowConfig{
+		RecordingFile: cfg.AuthenticatedFlow.RecordingFile, SuccessSelector: cfg.AuthenticatedFlow.SuccessSelector,
+		RecordingSHA256: cfg.AuthenticatedFlow.RecordingSHA256, SecretNames: cfg.AuthenticatedFlow.SecretNames,
+		SecretSources: map[string]model.SecretSourceConfig{"NOT_REFERENCED": {Provider: "macos-keychain", Service: "bad\nservice", Account: "account"}},
+	}
+	if err := Validate(invalidSource); err == nil || !strings.Contains(err.Error(), "not referenced") || !strings.Contains(err.Error(), "bounded service") {
+		t.Fatalf("invalid keychain source was accepted: %v", err)
 	}
 	unsafe := strings.Replace(recording, "{{secret:BOTRANGE_AUTH_USERNAME}}", "literal-user", 1)
 	if err := os.WriteFile(filepath.Join(dir, "recording.json"), []byte(unsafe), 0o600); err != nil {
