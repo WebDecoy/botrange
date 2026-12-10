@@ -155,7 +155,7 @@ bin/botrange agent-check verify agent-check.json --jwks agent-jwks.json
 bin/botrange agent-check resolve agent-check.json --output agent-directory-resolution.json
 ```
 
-The local reference target verifies fresh signatures from its mounted public JWKS and reports identity independently from classification and policy action. The report keeps verified-agent recognition separate from legitimate-browser false positives. Signed browser cells remain unavailable because browser request signing is not implemented.
+The local reference target verifies fresh signatures from its mounted public JWKS and reports identity independently from classification and policy action. The report keeps verified-agent recognition separate from legitimate-browser false positives. Signed R2 cells intercept only exact-target Chromium requests, replace any stale signature fields with a fresh per-request signature, and fail the request closed if signing or continuation fails. The signing key remains scoped to signed workers. This path has been exercised only against the purpose-built local fixture, not an external directory or target.
 
 The model controller consumes only a bounded, completed MCP action trace and gives the model no direct target network access. `botrange mcp serve` exposes the fixed catalog, search, open-product, and finish actions over stdio.
 
@@ -199,7 +199,7 @@ The proof binds the nonce, exact scheme, host, port, subdomain choice, maximum p
 - R0, R1, and headed Chromium R2 runners exist. The local Caddy target reports the HTTP protocol it observed for the egress-boundary connection. That value is explicitly not attributed to the worker. Worker TLS, HTTP/2/3 fingerprint, and JA4 evidence remain unavailable.
 - The default baseline is automated fixture traffic. It is not a production-human false-positive estimate. Human-corpus reporting support exists, but the actual consented corpus and its review remain outstanding.
 - Docker and the local Caddy topology are validated. Podman is not installed on the validation host and remains unvalidated.
-- Finding replay, signed manifests, bounded Web Bot Auth verification and directory resolution, signed HTTP-worker traffic, model traces, discovery, non-MFA recorder replay, release diff, regression gates, SARIF, ZAP, and three adapter SDKs are implemented and locally exercised. No real external Web Bot Auth directory was contacted. Signed browser traffic, interactive MFA, production-human collection, third-party adapters, and public scorecards remain unavailable or gated.
+- Finding replay, signed manifests, bounded Web Bot Auth verification and directory resolution, signed HTTP-worker and headed-browser traffic, model traces, discovery, non-MFA recorder replay, release diff, regression gates, SARIF, ZAP, and three adapter SDKs are implemented and locally exercised. No real external Web Bot Auth directory or target was contacted. Interactive MFA, production-human collection, third-party adapters, and public scorecards remain unavailable or gated.
 - Counsel review, design-partner completion, independent conformance, statistical review, and public benchmark gates remain outstanding.
 
 See [implementation status](docs/implementation-status.md), [scoring](SCORING.md), [security policy](SECURITY.md), [acceptable use](ACCEPTABLE_USE.md), and [contribution requirements](CONTRIBUTING.md).

@@ -400,9 +400,6 @@ func newExecutor(ctx context.Context, input Input) (executor, error) {
 	var base executor
 	var err error
 	if input.Cell.Runtime == "R2" {
-		if input.Cell.Identity == "validly_signed" {
-			return nil, errors.New("validly_signed browser cells are unavailable until browser request signing is implemented")
-		}
 		if input.Config.Evidence.CaptureBodies && input.Scenario.CaptureBodies {
 			return nil, errors.New("browser body capture is unavailable until CDP capture has bounded redaction parity")
 		}

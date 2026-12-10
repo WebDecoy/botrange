@@ -10,12 +10,16 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/chromedp/cdproto/fetch"
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 	"github.com/webdecoy/botrange/internal/model"
+	"github.com/webdecoy/botrange/internal/webbotauth"
 )
 
 type browserExecutor struct {
@@ -27,6 +31,13 @@ type browserExecutor struct {
 	xvfb      *exec.Cmd
 	userAgent string
 	initial   []model.HTTPObservation
+	signer    *browserRequestSigner
+}
+
+type browserRequestSigner struct {
+	signer *webbotauth.Signer
+	mu     sync.Mutex
+	err    error
 }
 
 type browserFetchResult struct {
@@ -102,8 +113,51 @@ func newBrowserExecutor(parent context.Context, input Input) (*browserExecutor, 
 		}
 		return nil, fmt.Errorf("set Chromium proxy authorization: %w", err)
 	}
+	var requestSigner *browserRequestSigner
+	if input.Cell.Identity == "validly_signed" {
+		if !input.Config.AgentIdentity.Enabled {
+			cancel()
+			if xvfb != nil && xvfb.Process != nil {
+				_ = xvfb.Process.Kill()
+			}
+			return nil, errors.New("validly_signed browser cell has no enabled agent identity")
+		}
+		signer, signErr := webbotauth.NewSigner(input.Config.AgentIdentity.PrivateKeyFile, input.Config.AgentIdentity.AgentURL)
+		if signErr != nil {
+			cancel()
+			if xvfb != nil && xvfb.Process != nil {
+				_ = xvfb.Process.Kill()
+			}
+			return nil, fmt.Errorf("load browser request signer: %w", signErr)
+		}
+		requestSigner = &browserRequestSigner{signer: signer}
+		if listenErr := chromedp.Listen(ctx, func(event any) {
+			paused, ok := event.(*fetch.EventRequestPaused)
+			if !ok {
+				return
+			}
+			go requestSigner.continueRequest(ctx, paused)
+		}); listenErr != nil {
+			cancel()
+			if xvfb != nil && xvfb.Process != nil {
+				_ = xvfb.Process.Kill()
+			}
+			return nil, fmt.Errorf("listen for browser signing requests: %w", listenErr)
+		}
+		pattern := input.TargetURL + "/*"
+		if _, enableErr := chromedp.Call(ctx, fetch.Enable, fetch.EnableParams{Patterns: []*fetch.RequestPattern{{URLPattern: pattern, RequestStage: fetch.RequestStageRequest}}}); enableErr != nil {
+			cancel()
+			if xvfb != nil && xvfb.Process != nil {
+				_ = xvfb.Process.Kill()
+			}
+			return nil, fmt.Errorf("enable browser request signing: %w", enableErr)
+		}
+	}
 	started := time.Now().UTC()
 	response, err := chromedp.Run(ctx, chromedp.NavigateResponse(input.TargetURL+"/"))
+	if requestSigner != nil && requestSigner.Err() != nil {
+		err = requestSigner.Err()
+	}
 	if err != nil {
 		cancel()
 		if xvfb != nil && xvfb.Process != nil {
@@ -127,6 +181,9 @@ func newBrowserExecutor(parent context.Context, input Input) (*browserExecutor, 
 	botDStarted := time.Now().UTC()
 	botDExpression := fmt.Sprintf(`(async()=>{const module=await import(%s);const detector=await module.load({monitoring:false});const result=detector.detect();const entries=performance.getEntriesByName(%s);const resource=entries.length?entries[entries.length-1]:null;return {bot:Boolean(result.bot),botKind:result.botKind||"",resourceStatus:resource&&resource.responseStatus?resource.responseStatus:200,transferSize:resource&&resource.transferSize?resource.transferSize:0,duration:resource&&resource.duration?resource.duration:0}})()`, moduleJSON, moduleJSON)
 	botDResult, err := chromedp.Run(ctx, chromedp.Evaluate[botDExecutionResult](botDExpression, chromedp.EvalAwaitPromise))
+	if requestSigner != nil && requestSigner.Err() != nil {
+		err = requestSigner.Err()
+	}
 	if err != nil {
 		cancel()
 		if xvfb != nil && xvfb.Process != nil {
@@ -141,7 +198,73 @@ func newBrowserExecutor(parent context.Context, input Input) (*browserExecutor, 
 	}
 	botDSignal := model.DetectorSignal{Detector: "@fingerprintjs/botd", Version: "2.0.0", Classification: classification, Identity: "unresolved", Action: "unknown", Signal: botDResult.BotKind, ObservedAt: botDFinished, Provenance: model.Provenance{Observer: model.PlaneDetector, Implementation: "@fingerprintjs/botd", ImplementationVer: "2.0.0", CapturedAt: botDFinished, TransportAttribution: "browser JavaScript signal; no transport fingerprint"}}
 	moduleObservation := model.HTTPObservation{Sequence: 2, Method: http.MethodGet, URL: moduleURL, RequestHeaders: model.NewHeaders(map[string][]string{"X-BotRange-Cell": {input.Cell.ID}, "User-Agent": {ua}}), ResponseStatus: botDResult.ResourceStatus, RequestBytes: 0, ResponseBytes: botDResult.TransferSize, StartedAt: botDStarted, FinishedAt: botDFinished, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "Chromium ResourceTiming", ImplementationVer: "1", CapturedAt: botDFinished, ConnectionAltered: true, ConnectionAlteredBy: "BotRange egress boundary", TransportAttribution: "browser resource event only; transport fingerprint unavailable without target instrumentation"}, DetectorSignals: []model.DetectorSignal{botDSignal}}
-	return &browserExecutor{ctx: ctx, cancel: cancel, base: base, cell: input.Cell, sequence: 2, xvfb: xvfb, userAgent: ua, initial: []model.HTTPObservation{initial, moduleObservation}}, nil
+	return &browserExecutor{ctx: ctx, cancel: cancel, base: base, cell: input.Cell, sequence: 2, xvfb: xvfb, userAgent: ua, initial: []model.HTTPObservation{initial, moduleObservation}, signer: requestSigner}, nil
+}
+
+func (s *browserRequestSigner) continueRequest(ctx context.Context, paused *fetch.EventRequestPaused) {
+	if paused == nil || paused.Request == nil {
+		return
+	}
+	headers, err := signedBrowserHeaders(s.signer, paused.Request.URL, paused.Request.Method, paused.Request.Headers, time.Now().UTC())
+	if err != nil {
+		s.setError(err)
+		_, _ = chromedp.Call(ctx, fetch.FailRequest, fetch.FailRequestParams{RequestID: paused.RequestID, ErrorReason: network.ErrorReasonBlockedByClient})
+		return
+	}
+	if _, err := chromedp.Call(ctx, fetch.ContinueRequest, fetch.ContinueRequestParams{RequestID: paused.RequestID, Headers: headers}); err != nil && ctx.Err() == nil {
+		s.setError(fmt.Errorf("continue signed browser request: %w", err))
+	}
+}
+
+func signedBrowserHeaders(signer *webbotauth.Signer, targetURL, method string, existing network.Headers, now time.Time) ([]*fetch.HeaderEntry, error) {
+	if signer == nil {
+		return nil, errors.New("browser request signer is unavailable")
+	}
+	check, err := signer.SignRequest(targetURL, method, now, 2*time.Minute)
+	if err != nil {
+		return nil, err
+	}
+	values := map[string]string{}
+	for name, value := range existing {
+		if strings.EqualFold(name, "signature") || strings.EqualFold(name, "signature-input") || strings.EqualFold(name, "signature-agent") {
+			continue
+		}
+		rendered := fmt.Sprint(value)
+		if strings.ContainsAny(name+rendered, "\r\n") {
+			return nil, errors.New("browser request header contains a line break")
+		}
+		values[name] = rendered
+	}
+	values["Signature-Agent"] = check.SignatureAgent
+	values["Signature-Input"] = check.SignatureInput
+	values["Signature"] = check.Signature
+	names := make([]string, 0, len(values))
+	for name := range values {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	headers := make([]*fetch.HeaderEntry, 0, len(names))
+	for _, name := range names {
+		headers = append(headers, &fetch.HeaderEntry{Name: name, Value: values[name]})
+	}
+	return headers, nil
+}
+
+func (s *browserRequestSigner) setError(err error) {
+	if err == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.err == nil {
+		s.err = err
+	}
+}
+
+func (s *browserRequestSigner) Err() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.err
 }
 
 func (b *browserExecutor) Close() error {
@@ -194,6 +317,9 @@ func (b *browserExecutor) Do(ctx context.Context, spec requestSpec) model.HTTPOb
 	}
 	expression := browserFetchExpression(target.String(), spec.Method, headers, body)
 	result, err := chromedp.Run(b.ctx, chromedp.Evaluate[browserFetchResult](expression, chromedp.EvalAwaitPromise))
+	if b.signer != nil && b.signer.Err() != nil {
+		err = b.signer.Err()
+	}
 	finished := time.Now().UTC()
 	requestHeaders := make(http.Header)
 	for key, value := range headers {

@@ -20,6 +20,7 @@ import (
 	"github.com/webdecoy/botrange/internal/egress"
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/reference"
+	"github.com/webdecoy/botrange/internal/webbotauth"
 )
 
 func TestBlindHTTPRunnerDoesNotExposeGroundTruthOnTargetWire(t *testing.T) {
@@ -104,6 +105,40 @@ func TestRouteBindingsRewriteTemplatesAndFailClosedOnMethodMismatch(t *testing.T
 	}
 	if _, err := applyRouteBindings([]model.RouteBinding{{Path: "/login", Method: "GET"}}, []requestSpec{{Method: "POST", Path: "/login", Action: "submit-login"}}); err == nil {
 		t.Fatal("method-incompatible binding was accepted")
+	}
+}
+
+func TestSignedBrowserHeadersReplaceStaleValuesAndFailClosed(t *testing.T) {
+	dir := t.TempDir()
+	privatePath := filepath.Join(dir, "agent-private.pem")
+	if _, err := webbotauth.GenerateFiles(privatePath, filepath.Join(dir, "agent-jwks.json")); err != nil {
+		t.Fatal(err)
+	}
+	signer, err := webbotauth.NewSigner(privatePath, "https://agent.botrange.invalid/jwks.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	headers, err := signedBrowserHeaders(signer, "http://reference:8080/products/1", "GET", map[string]any{"Accept": "text/html", "signature": "stale"}, time.Unix(1796916000, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	values := map[string]string{}
+	for _, header := range headers {
+		if _, exists := values[header.Name]; exists {
+			t.Fatalf("duplicate header %q", header.Name)
+		}
+		values[header.Name] = header.Value
+	}
+	for _, name := range []string{"Signature-Agent", "Signature-Input", "Signature"} {
+		if values[name] == "" || values[name] == "stale" {
+			t.Fatalf("fresh %s header missing: %+v", name, values)
+		}
+	}
+	if _, err := signedBrowserHeaders(signer, "http://outside.invalid/", "GET", nil, time.Now()); err == nil {
+		t.Fatal("unsafe browser signing target was accepted")
+	}
+	if _, err := signedBrowserHeaders(signer, "http://reference:8080/", "GET", map[string]any{"X-Test": "bad\r\nvalue"}, time.Now()); err == nil {
+		t.Fatal("header line break was accepted")
 	}
 }
 

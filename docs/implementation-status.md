@@ -39,10 +39,10 @@ Status meanings: `implemented` has working code plus focused or end-to-end evide
 | FR-14 replay | implemented | `botrange replay` authenticates private evidence or verifies shareable evidence, checks the stored evidence hash, actual source finding membership, scenario hash, target, detector, posture and worker digest, then executes exactly one isolated cell. Encrypted local replay `20261210T150436Z-f84f88eb919b` and signed replay `20261210T150914Z-3af2aada9766` each observed one clean cell. | External replay remains unexercised by policy. |
 | FR-15 signed manifests | implemented | Ed25519 key generation, compact full-payload JWS signing of exact final manifest bytes, verification, key IDs and restrictive private-key permissions are implemented. A live verifier caught and led to correction of an early pre-final replay signature. Run `20261210T155634Z-e19e9a9ce32b` verifies with its final JWS. | Release key custody and public provenance remain gated. |
 | FR-16 OWASP evidence view | partial | JSON and offline HTML show tested, untested and not-applicable states for 13 implemented OAT scenarios, with versioned ASVS 4.0.3, API Security 2023 and related references plus a non-compliance disclaimer. | Complete and independently review the ASVS 5.0 registry before v1.0. |
-| FR-17 Web Bot Auth | partial | `agent-check keygen`, signing and verification use Ed25519, RFC 9421 fields, JWK thumbprints, bounded validity and verified, invalid or unresolved outcomes. The current IETF draft vector passes. `agent-check resolve` implements the pinned draft's direct HTTPS JWKS resolution with URL-key attribution, query-free identifier normalization, public-address validation before fetch and at dial time, no proxy or redirects, port 443 only, media-type checks, a 1 MiB cap and a strict artifact. The local reference target now verifies fresh per-request signatures from public material while the private key is mounted only into signed workers. Scoring-version `0.1.0-alpha.2` run `20261210T162711Z-336c5202c9ce` target-observed verified identity for both a benign baseline and hostile OAT-011 action while preserving separate monitor and throttle policy outcomes. | No real external directory or target was contacted under this session's local-only constraint. Signed browser traffic is explicitly unavailable. Identity is never treated as authorization or benignness. Independent protocol review remains outstanding. |
+| FR-17 Web Bot Auth | partial | `agent-check keygen`, signing and verification use Ed25519, RFC 9421 fields, JWK thumbprints, bounded validity and verified, invalid or unresolved outcomes. The current IETF draft vector passes. `agent-check resolve` implements the pinned draft's direct HTTPS JWKS resolution with URL-key attribution, query-free identifier normalization, public-address validation before fetch and at dial time, no proxy or redirects, port 443 only, media-type checks, a 1 MiB cap and a strict artifact. The local reference target verifies fresh per-request signatures from public material while the private key is mounted only into signed workers. Scoring-version `0.1.0-alpha.2` run `20261210T172420Z-d874b413cd2c` exercised fresh signing in headed Chromium through exact-target CDP interception and produced target-observed verified identity for both benign and hostile cells while preserving separate policy outcomes. | No real external directory or target was contacted under this session's local-only constraint. Identity is never treated as authorization or benignness. Independent protocol review remains outstanding. |
 | FR-18 GitHub Action regression gate | partial | Root `action.yml` builds the exact checkout or requires a digest-pinned image, runs without a container network, and invokes a manifest-hash-pinned comparable regression gate. Wilson intervals and practical thresholds govern failures; unavailable metrics cannot fail. Identical and synthetic-regression local comparisons passed. | The action has not been pushed or exercised on GitHub because push and remote workflow execution are prohibited in this session. |
 | FR-19 MCP action server | implemented | Official Go MCP SDK v1.9.1 serves a fixed stdio action surface. Completed traces are bounded to 20 catalog, search, product and finish actions; no arbitrary URL or direct model network action exists. Run `20261210T152425Z-16b4c2bf5206` executed the exact seven-action local trace with 6/6 observed cells and clean state. | User-supplied model integration remains unexercised; the local deterministic trace is not claimed as a real model result. |
-| FR-20 legitimate baseline | partial | Versioned automated cells cover headed desktop, mobile emulation, privacy headers, an accessibility keyboard fixture, benign declared automation, and an independently scored validly signed agent. `report.v1` keeps agent recognition and policy actions separate from legitimate-browser false positives. Run `20261210T162711Z-336c5202c9ce` observed both signed cells as verified, but correctly left the 2/2 recognition rate unavailable below the minimum of three. `human-corpus.v1` validates pseudonymous, consent-review-attested metadata into a statistically separate report. | No consented-human corpus is bundled or claimed. Actual consent review, independent accessibility review, third-party agent coverage and corpus review remain outstanding. |
+| FR-20 legitimate baseline | partial | Versioned automated cells cover headed desktop, mobile emulation, privacy headers, an accessibility keyboard fixture, benign declared automation, and an independently scored validly signed agent. `report.v1` keeps agent recognition and policy actions separate from legitimate-browser false positives. Run `20261210T172420Z-d874b413cd2c` observed signed HTTP and headed-browser strata as verified, but correctly left the 2/2 recognition rate unavailable below the minimum of three. `human-corpus.v1` validates pseudonymous, consent-review-attested metadata into a statistically separate report. | No consented-human corpus is bundled or claimed. Actual consent review, independent accessibility review, third-party agent coverage and corpus review remain outstanding. |
 | FR-21 adapter SDKs | partial | One protobuf contract and gRPC SDKs for Go, Python and TypeScript preserve observed, not-applicable and unavailable semantics. Language loopback tests pass, and the Go conformance runner passed a live Python adapter for all three states. `grpc-oci` now requires an immutable image pin, preflights the live declaration without target or Internet connectivity, and runs a restricted sidecar on the internal worker network. Local run `20261210T165325Z-1fd0cc90279b` observed 6/6 cells through the real gRPC path, and replay `20261210T165358Z-73a30aa23524` observed its exact source cell. | Obtain three third-party adapters and complete the independent conformance gate. The bundled local fixture does not satisfy either gate. Adapter-only OAT-009 traffic preparation remains outstanding. |
 | FR-22 Parquet | deferred | P2. | After v1. |
 | FR-23 leaderboard | deferred | P2. | After v1 and legal review. |
@@ -424,6 +424,39 @@ remaining run containers and worker networks=0
 
 The target container mounted only `.botrange/agent-jwks.json`; signed workers alone mounted the `0600` private key. Durable shareable observations redacted `Signature` and `Signature-Input`, retained the public Signature-Agent identifier and target-observed identity result, and contained no PEM private-key material. The final worker image digest was `sha256:2ad9e90f7e150b56379bd14379398439f2ea14a718e3eeca2a097afbc8c48c7f`. The first validation run exposed a missing `verified_agent` manifest-schema enumeration and an unchanged scoring-version identifier. Both were corrected before the final run above. This is a local first-party fixture, not third-party agent recognition evidence.
 
+Headed Chromium Web Bot Auth traffic:
+
+```text
+worker image=sha256:3e243cfc7dab3f5770e751d4b500e089e2c00dea77f6a737568c0280653bdb1f
+image size=1,491,143,813 bytes
+
+run_id=20261210T172420Z-d874b413cd2c
+9/9 observed, unavailable=0, invalid_run=0
+signed R2 attack cell=4ef4b86b7ad7152b354758e9
+target-observed identity=verified, classification=automation, action=throttle
+target signal=bounded-request-burst; web-bot-auth-verified
+signed baseline action=monitor, signed hostile action=throttle
+verified-agent recognition numerator=2, denominator=2, state=unavailable below minimum 3
+initial and final target state equal
+manifest.v1, report.v1 and 9 finding.v1 documents passed strict schemas
+final manifest JWS valid
+evidence hashes checked=34, failures=0
+private-key material scan=absent
+signed workers with private-key mount=2, unsigned workers with private-key mount=0
+remaining run containers and worker networks=0
+
+go vet ./...
+PASS
+go test -race ./...
+PASS
+(cd reference-app && npm test)
+4 passed, 0 failed
+```
+
+Chromium request interception is limited to the exact configured target origin and signs each paused request with a fresh validity window. Stale signature fields are replaced. Signing or request continuation errors fail the request closed and are returned to the worker. A focused test also rejects out-of-scope signing URLs and header line breaks. This path was exercised only against the purpose-built local fixture.
+
+The first durable-evidence scan matched the public header names and incorrectly reported signature proof as present. A value-aware check of every shareable observation and HAR showed `Signature=[REDACTED]` and `Signature-Input=[REDACTED]`; only the public `Signature-Agent` URL remains. The corrected value-aware result is counted. No external Web Bot Auth directory or target was contacted.
+
 OCI-isolated external adapter path:
 
 ```text
@@ -553,6 +586,6 @@ remaining run containers and worker networks=0
 1. Validate Podman on a supported host without weakening Docker isolation. Podman is not installed here.
 2. Resolve scanner `NOASSERTION` entries only with source-backed license evidence. Keep counsel review outstanding.
 3. Run the quickstart from a clean supported machine and conduct the five unassisted design-partner runs. Record failures honestly.
-4. Complete remaining independent v0.5 engineering: authenticated discovery, GraphQL capture, approved upstream proxy chaining, interactive MFA UI and cell handoff, signed browser traffic, and the adapter-only OAT-009 traffic path. Keep every human and counsel gate pending.
+4. Complete remaining independent v0.5 engineering: authenticated discovery, GraphQL capture, approved upstream proxy chaining, interactive MFA UI and cell handoff, and the adapter-only OAT-009 traffic path. Keep every human and counsel gate pending.
 5. Obtain a real consented-human corpus and named consent review outside automation, then exercise `human-corpus.v1`. Do not create a sample that could be mistaken for real evidence.
 6. Continue v1 engineering and operational readiness without publishing: scoring freeze preparation, live OCI failure injection, clean-host quickstart and documentation consistency. The implemented pre-1.0 compatibility matrix and proposed stable window still require human operational approval. Public beta and v1 exits remain blocked on the explicit human gates above.
