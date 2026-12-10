@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/webdecoy/botrange/internal/adapter"
+	"github.com/webdecoy/botrange/internal/adapterfixture"
 	"github.com/webdecoy/botrange/internal/authflow"
 	"github.com/webdecoy/botrange/internal/discovery"
 	"github.com/webdecoy/botrange/internal/egress"
@@ -26,8 +28,36 @@ import (
 
 func newInternal() *cobra.Command {
 	root := &cobra.Command{Use: "internal", Hidden: true}
-	root.AddCommand(newInternalGateway(), newInternalWorker(), newInternalDiscovery(), newInternalAuthReplay(), newInternalContainmentProbe(), newInternalUDPFixture(), newInternalResourceProbe(), newInternalBrowserDecompressionProbe(), newInternalValidateArtifact())
+	root.AddCommand(newInternalGateway(), newInternalWorker(), newInternalAdapterFixture(), newInternalAdapterDeclare(), newInternalDiscovery(), newInternalAuthReplay(), newInternalContainmentProbe(), newInternalUDPFixture(), newInternalResourceProbe(), newInternalBrowserDecompressionProbe(), newInternalValidateArtifact())
 	return root
+}
+
+func newInternalAdapterDeclare() *cobra.Command {
+	var address, outputPath string
+	cmd := &cobra.Command{Use: "adapter-declare", Hidden: true, Args: cobra.NoArgs, RunE: func(_ *cobra.Command, _ []string) error {
+		instance, err := adapter.New("grpc-oci", map[string]string{"address": address})
+		if err != nil {
+			return err
+		}
+		encoded, err := json.MarshalIndent(instance.Declaration(), "", "  ")
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(outputPath, append(encoded, '\n'), 0o640)
+	}}
+	cmd.Flags().StringVar(&address, "address", "detector-adapter:8082", "isolated adapter service address")
+	cmd.Flags().StringVar(&outputPath, "output", "", "declaration output path")
+	_ = cmd.MarkFlagRequired("output")
+	return cmd
+}
+
+func newInternalAdapterFixture() *cobra.Command {
+	var listen string
+	cmd := &cobra.Command{Use: "adapter-fixture", Hidden: true, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		return adapterfixture.Serve(cmd.Context(), listen)
+	}}
+	cmd.Flags().StringVar(&listen, "listen", "0.0.0.0:8082", "gRPC fixture listen address")
+	return cmd
 }
 
 func newInternalAuthReplay() *cobra.Command {

@@ -111,6 +111,16 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 			err = cleanupErr
 		}
 	}()
+	if cfg.Detector.Adapter == "grpc-oci" {
+		adapterContainer := "botrange-adapter-" + suffix
+		workerContainers = append(workerContainers, adapterContainer)
+		if err := command(cfg.Isolation.OCICommand, restrictedAdapterArgs(adapterContainer, workerNetwork, cfg.Detector.Options["image"])...); err != nil {
+			return output, fmt.Errorf("start external adapter: %w", err)
+		}
+		if err := waitContainer(ctx, cfg.Isolation.OCICommand, adapterContainer); err != nil {
+			return output, fmt.Errorf("wait for external adapter: %w", err)
+		}
+	}
 	if err := os.MkdirAll(runDir, 0o750); err != nil {
 		return output, err
 	}
@@ -157,6 +167,14 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		workerConfig.Evidence.PrivateKeyEnv = ""
 		workerConfig.Evidence.PrivateKeyFile = "/run/secrets/evidence.key"
 		workerConfig.AgentIdentity.JWKSFile = ""
+		if cfg.Detector.Adapter == "grpc-oci" {
+			workerConfig.Detector.Options = cloneStrings(cfg.Detector.Options)
+			workerConfig.Detector.Options["address"] = "detector-adapter:8082"
+			workerConfig.Detector.Options["expected_name"] = manifest.Environment.AdditionalFacts["detector_adapter_name"]
+			workerConfig.Detector.Options["expected_version"] = manifest.Detector.Version
+			redactHeaders, _ := json.Marshal(cfg.Evidence.RedactHeaders)
+			workerConfig.Detector.Options["redact_headers_json"] = string(redactHeaders)
+		}
 		if cell.Identity == "validly_signed" {
 			workerConfig.AgentIdentity.PrivateKeyFile = "/run/secrets/agent-private.pem"
 		} else {
@@ -256,7 +274,7 @@ func waitContainer(ctx context.Context, oci, name string) error {
 		time.Sleep(100 * time.Millisecond)
 	}
 	logs, _ := output(oci, "logs", name)
-	return fmt.Errorf("egress container failed to start: %s", logs)
+	return fmt.Errorf("container %s failed to start: %s", name, logs)
 }
 func writeJSON(path string, value any, mode os.FileMode) error {
 	data, err := json.MarshalIndent(value, "", "  ")
@@ -298,4 +316,12 @@ func sanitize(value string) string {
 		}
 	}
 	return builder.String()
+}
+
+func cloneStrings(values map[string]string) map[string]string {
+	out := make(map[string]string, len(values)+3)
+	for key, value := range values {
+		out[key] = value
+	}
+	return out
 }

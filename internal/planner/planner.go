@@ -68,7 +68,7 @@ func Build(cfg model.Config, scenarios []model.Scenario, version string, now tim
 	configHash := digest(configBytes)
 	var cells []model.Cell
 	var hashes []model.NamedHash
-	var corpusHashes []model.NamedHash
+	corpusHashes := []model.NamedHash{}
 
 	for _, s := range scenarios {
 		scenarioBytes, err := json.Marshal(s)

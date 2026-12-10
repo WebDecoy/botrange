@@ -91,6 +91,18 @@ func newRun() *cobra.Command {
 		if err != nil {
 			return err
 		}
+		if cfg.Detector.Adapter == "grpc-oci" {
+			declaration, imageDigest, probeErr := ocirun.ProbeExternalAdapter(cmd.Context(), cfg.Isolation.OCICommand, cfg.Isolation.Image, cfg.Detector.Options["image"])
+			if probeErr != nil {
+				return fmt.Errorf("external adapter preflight: %w", probeErr)
+			}
+			applyDetectorDeclaration(&m, declaration)
+			if m.Environment.AdditionalFacts == nil {
+				m.Environment.AdditionalFacts = map[string]string{}
+			}
+			m.Environment.AdditionalFacts["detector_adapter_name"] = declaration.ID
+			m.Environment.AdditionalFacts["detector_adapter_image_digest"] = imageDigest
+		}
 		if cfg.Target.Mode == model.TargetExternal {
 			record, verifyErr := ownership.Verify(cmd.Context(), cfg.Target, cfg.Posture, now)
 			if verifyErr != nil {
@@ -107,11 +119,7 @@ func newRun() *cobra.Command {
 		}
 		if detector, adapterErr := adapter.New(cfg.Detector.Adapter, cfg.Detector.Options); adapterErr == nil {
 			declaration := detector.Declaration()
-			m.Detector.Version = declaration.Version
-			m.Detector.Capabilities = declaration.Capabilities
-			m.Detector.EvidencePlanes = declaration.EvidencePlanes
-			m.Detector.ApplicableRuntimes = declaration.ApplicableRuntimes
-			m.Detector.ApplicableOAT = declaration.ApplicableOAT
+			applyDetectorDeclaration(&m, declaration)
 		}
 		if digest, digestErr := ocirun.InspectImage(cfg.Isolation.OCICommand, cfg.Isolation.Image); digestErr == nil {
 			m.Environment.WorkerDigest = digest
@@ -173,6 +181,14 @@ func newRun() *cobra.Command {
 	cmd.Flags().StringSliceVar(&oats, "oat", nil, "limit attack scenarios to OAT IDs")
 	cmd.Flags().StringSliceVar(&runtimes, "runtime", nil, "limit attack runtimes to R0, R1, or R2")
 	return cmd
+}
+
+func applyDetectorDeclaration(manifest *model.Manifest, declaration adapter.Declaration) {
+	manifest.Detector.Version = declaration.Version
+	manifest.Detector.Capabilities = declaration.Capabilities
+	manifest.Detector.EvidencePlanes = declaration.EvidencePlanes
+	manifest.Detector.ApplicableRuntimes = declaration.ApplicableRuntimes
+	manifest.Detector.ApplicableOAT = declaration.ApplicableOAT
 }
 
 func observeReference(base string) (build, state string, topology *model.TargetTopology) {

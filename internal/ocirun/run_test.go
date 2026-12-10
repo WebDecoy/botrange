@@ -2,6 +2,7 @@ package ocirun
 
 import (
 	"bytes"
+	"slices"
 	"testing"
 
 	"github.com/webdecoy/botrange/internal/evidence"
@@ -20,6 +21,20 @@ func TestCellEvidenceKeysAreDeterministicAndSeparated(t *testing.T) {
 	}
 	if bytes.Equal(first, second) || bytes.Equal(first, master) {
 		t.Fatal("cell evidence keys are not separated from each other and the master")
+	}
+}
+
+func TestExternalAdapterContainerIsRestrictedAndInternal(t *testing.T) {
+	args := restrictedAdapterArgs("botrange-adapter-test", "botrange-workers-test", "sha256:"+string(bytes.Repeat([]byte{'a'}, 64)))
+	for _, required := range []string{"--network", "botrange-workers-test", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=64", "--memory=128m", "--cpus=0.5", "--user", "65532:65532"} {
+		if !slices.Contains(args, required) {
+			t.Fatalf("restricted adapter args missing %q: %v", required, args)
+		}
+	}
+	for _, forbidden := range []string{"--privileged", "--network=host", "/var/run/docker.sock"} {
+		if slices.Contains(args, forbidden) {
+			t.Fatalf("restricted adapter args contain %q", forbidden)
+		}
 	}
 }
 

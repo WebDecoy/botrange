@@ -150,6 +150,8 @@ The model controller consumes only a bounded, completed MCP action trace and giv
 
 The versioned detector-adapter contract is [adapter.proto](proto/botrange/adapter/v1/adapter.proto). Go, Python, and TypeScript SDKs and loopback conformance tests live under [sdk](sdk). A first-party pass does not satisfy the independent-adapter gate.
 
+Production runs can select `grpc-oci` with an adapter image pinned by immutable image ID or repository digest. BotRange validates the live declaration on a temporary internal-only network, then runs the adapter with a read-only root filesystem, dropped capabilities, fixed resource limits, and only the internal worker network. Workers send bounded response status, filtered response headers, and timestamps. Request headers, URLs, bodies, cookies, tokens, and secret-like response headers are not sent. See [the adapter SDK contract](sdk/README.md) for the container requirements.
+
 Human-operated corpus metadata can be validated and summarized into a separate report with `botrange corpus`. BotRange requires an external consent-record hash and named human reviewer, accepts no raw credentials, cookies, addresses, or user agents, and never merges this report into automated baseline metrics. No consented-human corpus is included in this repository.
 
 ## Planning without traffic

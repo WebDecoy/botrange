@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -82,8 +83,19 @@ func Validate(cfg model.Config) error {
 			problems = append(problems, errors.New("local_reference target.internal_base_url must be an absolute http URL for the isolated target network"))
 		}
 	}
-	if !slices.Contains([]string{"reference-response", "coraza-crs-response", "botd-response", "generic-response"}, cfg.Detector.Adapter) {
+	if !slices.Contains([]string{"reference-response", "coraza-crs-response", "botd-response", "generic-response", "grpc-oci"}, cfg.Detector.Adapter) {
 		problems = append(problems, errors.New("detector.adapter is unsupported"))
+	}
+	if cfg.Detector.Adapter == "grpc-oci" {
+		image := cfg.Detector.Options["image"]
+		if !pinnedImagePattern.MatchString(image) {
+			problems = append(problems, errors.New("grpc-oci detector requires options.image pinned by sha256 image ID or repository digest"))
+		}
+		for key := range cfg.Detector.Options {
+			if key != "image" {
+				problems = append(problems, fmt.Errorf("grpc-oci detector option %q is not operator-configurable", key))
+			}
+		}
 	}
 	if len(cfg.Selection.Scenarios) == 0 {
 		problems = append(problems, errors.New("selection.scenarios must not be empty"))
@@ -181,6 +193,8 @@ func Validate(cfg model.Config) error {
 	}
 	return errors.Join(problems...)
 }
+
+var pinnedImagePattern = regexp.MustCompile(`^(?:sha256:[a-f0-9]{64}|[^@[:space:]]+@sha256:[a-f0-9]{64})$`)
 
 func canonicalOrigin(value string) string {
 	u, err := url.Parse(value)

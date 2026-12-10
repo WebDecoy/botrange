@@ -84,6 +84,9 @@ func newReplay() *cobra.Command {
 		if !scenarioHashMatches(source, manifest, cell.ScenarioID) {
 			return errors.New("current scenario hash differs from the stored manifest")
 		}
+		if manifest.Detector.ConfigDigest != source.Detector.ConfigDigest {
+			return errors.New("current detector configuration differs from the stored manifest")
+		}
 		manifest.Environment.AdditionalFacts = map[string]string{"replay_source_run": source.RunID, "replay_source_cell": cell.ID, "replay_source_directory": sourceRunDir}
 		if cfg.Target.Mode == model.TargetExternal {
 			record, verifyErr := ownership.Verify(cmd.Context(), cfg.Target, cfg.Posture, now)
@@ -94,13 +97,24 @@ func newReplay() *cobra.Command {
 		} else {
 			manifest.Target.Build, manifest.Target.StateDigest, manifest.Target.Topology = observeReference(cfg.Target.BaseURL)
 		}
-		declaration, err := adapter.New(cfg.Detector.Adapter, cfg.Detector.Options)
-		if err != nil {
-			return err
+		if cfg.Detector.Adapter == "grpc-oci" {
+			decl, imageDigest, probeErr := ocirun.ProbeExternalAdapter(cmd.Context(), cfg.Isolation.OCICommand, cfg.Isolation.Image, cfg.Detector.Options["image"])
+			if probeErr != nil {
+				return fmt.Errorf("external adapter replay preflight: %w", probeErr)
+			}
+			applyDetectorDeclaration(&manifest, decl)
+			manifest.Environment.AdditionalFacts["detector_adapter_name"] = decl.ID
+			manifest.Environment.AdditionalFacts["detector_adapter_image_digest"] = imageDigest
+		} else {
+			declaration, declarationErr := adapter.New(cfg.Detector.Adapter, cfg.Detector.Options)
+			if declarationErr != nil {
+				return declarationErr
+			}
+			applyDetectorDeclaration(&manifest, declaration.Declaration())
 		}
-		decl := declaration.Declaration()
-		manifest.Detector.Version, manifest.Detector.Capabilities = decl.Version, decl.Capabilities
-		manifest.Detector.EvidencePlanes, manifest.Detector.ApplicableRuntimes, manifest.Detector.ApplicableOAT = decl.EvidencePlanes, decl.ApplicableRuntimes, decl.ApplicableOAT
+		if !reflect.DeepEqual(manifest.Detector, source.Detector) {
+			return errors.New("current detector declaration differs from the stored manifest")
+		}
 		currentDigest, err := ocirun.InspectImage(cfg.Isolation.OCICommand, cfg.Isolation.Image)
 		if err != nil {
 			return err

@@ -107,6 +107,18 @@ func TestPostureProducesExplicitSkippedCells(t *testing.T) {
 	}
 }
 
+func TestAttackOnlyPlanSerializesEmptyCorpusHashArray(t *testing.T) {
+	all, _ := scenario.LoadCatalog()
+	selected, _ := scenario.Select(all, []string{"oat-011-catalog-scraping"})
+	manifest, err := Build(testConfig(), selected, "test", time.Unix(100, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if manifest.Environment.CorpusHashes == nil || len(manifest.Environment.CorpusHashes) != 0 {
+		t.Fatalf("attack-only corpus hashes must be an empty array: %#v", manifest.Environment.CorpusHashes)
+	}
+}
+
 func testConfig() model.Config {
 	return model.Config{Schema: model.ConfigSchema, Target: model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://127.0.0.1:8787"}, Detector: model.DetectorConfig{Adapter: "reference-response"}, Selection: model.Selection{Scenarios: []string{"oat-011-catalog-scraping"}}, Dimensions: model.Dimensions{Runtimes: []string{"R0", "R1", "R2"}, Controllers: []string{"script"}, Identities: []string{"undeclared", "declared"}, Conditions: []model.Condition{{ID: "stable", Concurrency: 1, NetworkClass: "local", Fingerprint: "stable"}}}, Posture: "observe", LabelMode: "blind", Budgets: model.Budget{Requests: 100, Bytes: 1000000, Mutations: 10, Concurrency: 4, RatePerSec: 10, TimeoutSec: 100}, Evidence: model.EvidenceConfig{PrivateKeyFile: "key", MaxCapturedBodyByte: 1000}, Isolation: model.Isolation{Mode: "oci", OCICommand: "docker", Image: "test"}}
 }

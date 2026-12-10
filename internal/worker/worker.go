@@ -169,7 +169,13 @@ func Run(ctx context.Context, input Input) Output {
 	if adapterErr != nil {
 		result.Verdict = failureVerdict(input.Cell, "adapter_error", adapterErr.Error())
 	} else {
-		result.Verdict = adapt.Evaluate(input.Cell, observations)
+		if contextual, ok := adapt.(interface {
+			EvaluateContext(context.Context, model.Cell, []model.HTTPObservation) model.Verdict
+		}); ok {
+			result.Verdict = contextual.EvaluateContext(ctx, input.Cell, observations)
+		} else {
+			result.Verdict = adapt.Evaluate(input.Cell, observations)
+		}
 	}
 	if setupErr != nil || runErr != nil {
 		result.Verdict = failureVerdict(input.Cell, "target_error", firstError(setupErr, runErr).Error())

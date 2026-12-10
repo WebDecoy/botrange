@@ -36,6 +36,8 @@ func New(name string, options map[string]string) (Adapter, error) {
 		return botDResponse{}, nil
 	case "generic-response":
 		return genericResponse{options: options}, nil
+	case "grpc-oci":
+		return newGRPCAdapter(options)
 	default:
 		return nil, fmt.Errorf("unknown detector adapter %q", name)
 	}
