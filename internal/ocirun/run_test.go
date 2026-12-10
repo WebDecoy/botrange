@@ -2,7 +2,10 @@ package ocirun
 
 import (
 	"bytes"
+	"errors"
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/webdecoy/botrange/internal/evidence"
@@ -21,6 +24,34 @@ func TestCellEvidenceKeysAreDeterministicAndSeparated(t *testing.T) {
 	}
 	if bytes.Equal(first, second) || bytes.Equal(first, master) {
 		t.Fatal("cell evidence keys are not separated from each other and the master")
+	}
+}
+
+func TestCleanupFailuresAreReturnedWithoutSkippingRemainingResources(t *testing.T) {
+	var calls []string
+	run := func(_ string, args ...string) error {
+		call := strings.Join(args, " ")
+		calls = append(calls, call)
+		switch call {
+		case "rm -f botrange-cell-missing":
+			return errors.New("No such container")
+		case "rm -f botrange-egress-test":
+			return errors.New("injected gateway cleanup failure")
+		case "network rm botrange-workers-test":
+			return errors.New("injected network cleanup failure")
+		default:
+			return nil
+		}
+	}
+	err := cleanupRunWith(run, "docker", []string{"botrange-cell-missing", "botrange-cell-present"}, "botrange-egress-test", "botrange-workers-test", "botrange-target-test")
+	if err == nil || !strings.Contains(err.Error(), "gateway cleanup") || !strings.Contains(err.Error(), "network cleanup") {
+		t.Fatalf("cleanup failures were not joined: %v", err)
+	}
+	if len(calls) != 5 {
+		t.Fatalf("cleanup stopped early: %v", calls)
+	}
+	if got := fmt.Sprint(calls); !strings.Contains(got, "botrange-target-test") {
+		t.Fatalf("later cleanup target was skipped: %v", calls)
 	}
 }
 

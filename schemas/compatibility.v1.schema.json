@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://botrange.dev/schemas/compatibility.v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "release_status", "active_window", "proposed_stable_window", "contracts", "limitations"],
+  "properties": {
+    "schema": {"const": "compatibility.v1"},
+    "release_status": {"const": "pre-1.0"},
+    "active_window": {"type": "string", "minLength": 1},
+    "proposed_stable_window": {"type": "string", "minLength": 1},
+    "contracts": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/contract"}},
+    "limitations": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}
+  },
+  "$defs": {
+    "contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "kind", "readable", "writable", "exact_for_comparison", "policy"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "kind": {"enum": ["schema", "protocol", "method"]},
+        "readable": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+        "writable": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+        "exact_for_comparison": {"type": "boolean"},
+        "policy": {"type": "string", "minLength": 1}
+      }
+    }
+  }
+}

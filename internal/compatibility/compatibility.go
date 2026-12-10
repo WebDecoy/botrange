@@ -1,0 +1,83 @@
+package compatibility
+
+import (
+	"errors"
+	"slices"
+)
+
+const Schema = "compatibility.v1"
+
+type Contract struct {
+	Name               string   `json:"name"`
+	Kind               string   `json:"kind"`
+	Readable           []string `json:"readable"`
+	Writable           []string `json:"writable"`
+	ExactForComparison bool     `json:"exact_for_comparison"`
+	Policy             string   `json:"policy"`
+}
+
+type Document struct {
+	Schema               string     `json:"schema"`
+	ReleaseStatus        string     `json:"release_status"`
+	ActiveWindow         string     `json:"active_window"`
+	ProposedStableWindow string     `json:"proposed_stable_window"`
+	Contracts            []Contract `json:"contracts"`
+	Limitations          []string   `json:"limitations"`
+}
+
+func Current() Document {
+	schema := func(name, version, policy string) Contract {
+		return Contract{Name: name, Kind: "schema", Readable: []string{version}, Writable: []string{version}, Policy: policy}
+	}
+	return Document{
+		Schema:               Schema,
+		ReleaseStatus:        "pre-1.0",
+		ActiveWindow:         "Only the exact versions listed below are supported before 1.0. No implicit downgrade, upgrade, or scoring conversion is performed.",
+		ProposedStableWindow: "Subject to maintainer approval, a stable schema or adapter-protocol major version remains readable for at least 12 months after its successor is released. Writers emit only the current version.",
+		Contracts: []Contract{
+			schema("agent-directory-resolution", "agent-directory-resolution.v1", "draft and key-resolution provenance remain explicit"),
+			schema("auth-replay", "auth-replay.v1", "authentication failures and skipped interactive steps are preserved"),
+			schema("compatibility", "compatibility.v1", "the matrix describes implemented support and proposed policy separately"),
+			schema("config", "config.v1", "unknown fields and versions fail closed"),
+			schema("detector", "detector.v1", "capabilities and evidence planes must be declared explicitly"),
+			schema("discovery", "discovery.v1", "discovery remains non-scoring and retains route provenance"),
+			schema("encrypted-evidence", "encrypted-evidence.v1", "authentication and key-derivation metadata are required"),
+			schema("finding", "finding.v1", "replay verifies the stored manifest and evidence hash"),
+			schema("human-baseline-report", "human-baseline-report.v1", "human and automated baselines remain statistically separate"),
+			schema("human-corpus", "human-corpus.v1", "consent-review metadata is mandatory and is never synthesized"),
+			{Name: "manifest", Kind: "schema", Readable: []string{"manifest.v1"}, Writable: []string{"manifest.v1"}, ExactForComparison: true, Policy: "reconstruction and replay require exact scenario, detector, and image pins"},
+			schema("report", "report.v1", "derived reports retain the source scoring version"),
+			schema("sarif-export", "sarif-2.1.0", "the local export profile is a strict subset of SARIF 2.1.0"),
+			schema("scenario", "scenario.v1", "scenario content versions are pinned separately in manifests"),
+			schema("verdict", "verdict.v1", "failure states are not converted"),
+			schema("zap-export", "zap-alerts.v1", "the local ZAP alert export profile is versioned independently"),
+			{Name: "detector-adapter", Kind: "protocol", Readable: []string{"botrange.adapter.v1"}, Writable: []string{"botrange.adapter.v1"}, Policy: "OCI images and declarations are pinned exactly per run"},
+			{Name: "scoring", Kind: "method", Readable: []string{"0.1.0-alpha.2"}, Writable: []string{"0.1.0-alpha.2"}, ExactForComparison: true, Policy: "results from different scoring versions are incompatible, never converted"},
+		},
+		Limitations: []string{
+			"This pre-1.0 matrix is an implemented compatibility boundary, not a stable-release promise.",
+			"The proposed stable window requires named-maintainer approval and an end-of-life announcement process before release.",
+			"Security-fix service levels and third-party adapter support remain outstanding human operational gates.",
+		},
+	}
+}
+
+func Check(name, version, mode string) error {
+	if mode != "read" && mode != "write" {
+		return errors.New("compatibility mode must be read or write")
+	}
+	for _, contract := range Current().Contracts {
+		if contract.Name != name {
+			continue
+		}
+		versions := contract.Readable
+		if mode == "write" {
+			versions = contract.Writable
+		}
+		if !slices.Contains(versions, version) {
+			return errors.New("version is outside the active pre-1.0 compatibility window")
+		}
+		return nil
+	}
+	return errors.New("unknown compatibility contract")
+}

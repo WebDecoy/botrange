@@ -237,22 +237,26 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 }
 
 func cleanupRun(oci string, workers []string, gateway, workerNetwork, targetNetwork string) error {
+	return cleanupRunWith(command, oci, workers, gateway, workerNetwork, targetNetwork)
+}
+
+func cleanupRunWith(run func(string, ...string) error, oci string, workers []string, gateway, workerNetwork, targetNetwork string) error {
 	var failures []error
 	for _, worker := range workers {
 		if safeName(worker) {
-			if err := command(oci, "rm", "-f", worker); err != nil && !strings.Contains(err.Error(), "No such container") {
+			if err := run(oci, "rm", "-f", worker); err != nil && !strings.Contains(err.Error(), "No such container") {
 				failures = append(failures, err)
 			}
 		}
 	}
 	if safeName(gateway) {
-		if err := command(oci, "rm", "-f", gateway); err != nil && !strings.Contains(err.Error(), "No such container") {
+		if err := run(oci, "rm", "-f", gateway); err != nil && !strings.Contains(err.Error(), "No such container") {
 			failures = append(failures, err)
 		}
 	}
 	for _, network := range []string{workerNetwork, targetNetwork} {
 		if network != "" && safeName(network) {
-			if err := command(oci, "network", "rm", network); err != nil {
+			if err := run(oci, "network", "rm", network); err != nil {
 				failures = append(failures, err)
 			}
 		}
