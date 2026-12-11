@@ -151,9 +151,11 @@ func RunPairedEvaluation(ctx context.Context, input EvaluationInput) (Evaluation
 				cleanup()
 				return evaluation, err
 			}
+			trialContext, cancelTrial := context.WithTimeout(ctx, time.Duration(input.Profile.Budget.Traffic.TimeoutSec)*time.Second)
 			started := time.Now()
-			artifact, runErr := Run(ctx, EngineInput{InvestigationID: fmt.Sprintf("%s-%s-%d", input.EvaluationID, arm, pair), Profile: input.Profile, Provider: provider, Agent: agent, Executor: executor, Now: input.InvestigationNow})
+			artifact, runErr := Run(trialContext, EngineInput{InvestigationID: fmt.Sprintf("%s-%s-%d", input.EvaluationID, arm, pair), Profile: input.Profile, Provider: provider, Agent: agent, Executor: executor, Now: input.InvestigationNow})
 			duration := time.Since(started).Microseconds()
+			cancelTrial()
 			cleanup()
 			if runErr != nil {
 				return evaluation, fmt.Errorf("paired trial %d %s: %w", pair, arm, runErr)

@@ -15,6 +15,13 @@ type evaluationExecutor struct {
 	calls int
 }
 
+type timeoutEvaluationExecutor struct{}
+
+func (timeoutEvaluationExecutor) Execute(ctx context.Context, _ ResolvedAction, _ bool) (ExecutionResult, error) {
+	<-ctx.Done()
+	return ExecutionResult{}, ctx.Err()
+}
+
 func (e *evaluationExecutor) Execute(_ context.Context, action ResolvedAction, _ bool) (ExecutionResult, error) {
 	e.calls++
 	body := `{"business_state":"visible","available_capability":"account-export"}`
@@ -92,5 +99,25 @@ func TestPairedEvaluationRejectsWeakerOrOutOfScopeScriptPlan(t *testing.T) {
 	_, err := RunPairedEvaluation(context.Background(), EvaluationInput{EvaluationID: "invalid-plan", Profile: profile, ModelAgents: func(int) (Agent, func(), error) { return &scriptedAgent{}, func() {}, nil }, ModelSeed: func(pair int) uint64 { return uint64(pair) }, Executors: func(int, string) (Executor, error) { return &evaluationExecutor{}, nil }, ScriptProposals: proposals})
 	if err == nil || !strings.Contains(err.Error(), "script plan") {
 		t.Fatalf("out-of-scope script plan accepted: %v", err)
+	}
+}
+
+func TestPairedEvaluationEnforcesEachTrialTimeout(t *testing.T) {
+	profile := evaluationProfile()
+	profile.Budget.Traffic.TimeoutSec = 1
+	started := time.Now()
+	_, err := RunPairedEvaluation(context.Background(), EvaluationInput{
+		EvaluationID: "trial-timeout", Profile: profile,
+		ModelProvider:   ProviderProvenance{Provider: "fixture", Model: "deterministic", Adapter: "fake-provider-v1", Mode: "deterministic_test"},
+		ModelAgents:     func(int) (Agent, func(), error) { return &scriptedAgent{}, func() {}, nil },
+		ModelSeed:       func(pair int) uint64 { return uint64(pair) },
+		Executors:       func(int, string) (Executor, error) { return timeoutEvaluationExecutor{}, nil },
+		ScriptProposals: evaluationProposals(),
+	})
+	if err == nil || !strings.Contains(err.Error(), "context deadline exceeded") {
+		t.Fatalf("trial timeout was not enforced: %v", err)
+	}
+	if elapsed := time.Since(started); elapsed < time.Second || elapsed > 3*time.Second {
+		t.Fatalf("trial timeout elapsed outside its bound: %s", elapsed)
 	}
 }
