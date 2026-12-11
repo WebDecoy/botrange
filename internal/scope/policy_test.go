@@ -2,8 +2,10 @@ package scope
 
 import (
 	"context"
+	"errors"
 	"net/netip"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/webdecoy/botrange/internal/model"
@@ -33,6 +35,81 @@ func (r *sequenceResolver) LookupNetIP(context.Context, string, string) ([]netip
 		r.index++
 	}
 	return answer, nil
+}
+
+type familyResolver struct {
+	answers  map[string][]netip.Addr
+	errors   map[string]error
+	networks []string
+}
+
+func (r *familyResolver) LookupNetIP(_ context.Context, network, _ string) ([]netip.Addr, error) {
+	r.networks = append(r.networks, network)
+	return r.answers[network], r.errors[network]
+}
+
+func TestLocalPolicyResolvesIPv4WithoutWaitingForUnrelatedAAAA(t *testing.T) {
+	resolver := &familyResolver{answers: map[string][]netip.Addr{
+		"ip4": {netip.MustParseAddr("10.88.0.2")},
+	}}
+	p, err := NewWithResolver(model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://reference:8080"}, resolver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, _ := url.Parse("http://reference:8080/catalog")
+	addresses, err := p.ValidateURL(context.Background(), u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(addresses) != 1 || addresses[0].String() != "10.88.0.2" {
+		t.Fatalf("unexpected local addresses: %v", addresses)
+	}
+	if len(resolver.networks) != 1 || resolver.networks[0] != "ip4" {
+		t.Fatalf("local reference lookup queried unexpected families: %v", resolver.networks)
+	}
+}
+
+func TestLocalPolicyFallsBackToIPv6WhenIPv4IsUnavailable(t *testing.T) {
+	resolver := &familyResolver{
+		answers: map[string][]netip.Addr{"ip6": {netip.MustParseAddr("fd00::2")}},
+		errors:  map[string]error{"ip4": errors.New("no IPv4 answer")},
+	}
+	p, err := NewWithResolver(model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://reference:8080"}, resolver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, _ := url.Parse("http://reference:8080/catalog")
+	addresses, err := p.ValidateURL(context.Background(), u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(addresses) != 1 || addresses[0].String() != "fd00::2" {
+		t.Fatalf("unexpected IPv6 fallback addresses: %v", addresses)
+	}
+	if got := strings.Join(resolver.networks, ","); got != "ip4,ip6" {
+		t.Fatalf("unexpected local lookup order: %s", got)
+	}
+}
+
+func TestExternalPolicyStillRevalidatesAllAddressFamilies(t *testing.T) {
+	resolver := &familyResolver{answers: map[string][]netip.Addr{
+		"ip": {netip.MustParseAddr("8.8.8.8"), netip.MustParseAddr("2001:4860:4860::8888")},
+	}}
+	p, err := NewWithResolver(model.TargetConfig{Mode: model.TargetExternal, BaseURL: "https://owned.example"}, resolver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, _ := url.Parse("https://owned.example/")
+	addresses, err := p.ValidateURL(context.Background(), u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(addresses) != 2 {
+		t.Fatalf("external answer families were lost: %v", addresses)
+	}
+	if len(resolver.networks) != 1 || resolver.networks[0] != "ip" {
+		t.Fatalf("external lookup did not request all address families: %v", resolver.networks)
+	}
 }
 
 func TestExternalPolicyRevalidatesEveryDNSAnswer(t *testing.T) {

@@ -112,7 +112,24 @@ func (p *Policy) resolve(ctx context.Context, host string) ([]netip.Addr, error)
 	if address, err := netip.ParseAddr(host); err == nil {
 		return []netip.Addr{address.Unmap()}, nil
 	}
-	values, err := p.resolver.LookupNetIP(ctx, "ip", host)
+	network := "ip"
+	if p.mode == model.TargetLocal {
+		// Rootless OCI DNS implementations may return the private IPv4 answer
+		// immediately but leave the concurrent AAAA lookup unanswered until the
+		// resolver's five-second timeout. The local reference networks created by
+		// BotRange are IPv4 networks, so resolve that family directly. Fall back
+		// to IPv6 for an explicitly IPv6-only local fixture. External targets keep
+		// resolving both families so every reachable answer is revalidated.
+		network = "ip4"
+	}
+	values, err := p.resolver.LookupNetIP(ctx, network, host)
+	if p.mode == model.TargetLocal && (err != nil || len(values) == 0) {
+		ipv4Err := err
+		values, err = p.resolver.LookupNetIP(ctx, "ip6", host)
+		if err != nil && ipv4Err != nil {
+			err = errors.Join(ipv4Err, err)
+		}
+	}
 	if err != nil {
 		return nil, fmt.Errorf("resolve %q: %w", host, err)
 	}
