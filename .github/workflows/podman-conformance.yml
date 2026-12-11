@@ -1,0 +1,111 @@
+name: Podman local conformance
+
+on:
+  push:
+    branches:
+      - build/botrange-harness
+    paths:
+      - ".github/workflows/podman-conformance.yml"
+      - "Dockerfile"
+      - "go.mod"
+      - "go.sum"
+      - "cmd/**"
+      - "internal/**"
+      - "mappings/**"
+      - "reference-app/**"
+      - "tools/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: podman-conformance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rootless-podman:
+    name: Rootless Podman fixture and containment
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out the exact revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Go from go.mod
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Install the Ubuntu Podman runtime
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends podman uidmap slirp4netns fuse-overlayfs
+          podman --version
+          podman info --format 'rootless={{.Host.Security.Rootless}} graph_driver={{.Store.GraphDriverName}} network_backend={{.Host.NetworkBackend}} cgroup_version={{.Host.CgroupVersion}}'
+          test "$(podman info --format '{{.Host.Security.Rootless}}')" = "true"
+      - name: Build the exact fixture image with rootless Podman
+        run: |
+          podman build \
+            --platform linux/amd64 \
+            --build-arg BUILDPLATFORM=linux/amd64 \
+            --build-arg TARGETOS=linux \
+            --build-arg TARGETARCH=amd64 \
+            --tag localhost/botrange:podman .
+      - name: Build the runner-owned BotRange binary
+        run: make build
+      - name: Run the local fixture, containment, cleanup, and complete plan
+        env:
+          BOTRANGE_PODMAN_WORKSPACE: ${{ runner.temp }}/botrange-podman-workspace
+          BOTRANGE_PODMAN_CONTAINMENT: ${{ runner.temp }}/botrange-podman-containment.json
+          BOTRANGE_PODMAN_CLEANUP: ${{ runner.temp }}/botrange-podman-cleanup.json
+        run: |
+          set -euo pipefail
+          bin/botrange init \
+            --workspace "$BOTRANGE_PODMAN_WORKSPACE" \
+            --oci-command podman \
+            --image localhost/botrange:podman
+          bin/botrange conformance containment \
+            --config "$BOTRANGE_PODMAN_WORKSPACE/config.yaml" \
+            > "$BOTRANGE_PODMAN_CONTAINMENT"
+          jq -e '
+            .target_tcp_control and
+            .target_udp_control and
+            .worker_tcp_denied and
+            .worker_udp_denied and
+            .quic_handshake_control and
+            .worker_quic_denied and
+            .quic_packet_capture and
+            .pid_limit_denied and
+            .memory_limit_denied and
+            .browser_decompression_denied
+          ' "$BOTRANGE_PODMAN_CONTAINMENT"
+          bin/botrange conformance cleanup \
+            --config "$BOTRANGE_PODMAN_WORKSPACE/config.yaml" \
+            > "$BOTRANGE_PODMAN_CLEANUP"
+          jq -e '
+            .schema == "cleanup-conformance.v1" and
+            .oci_command == "podman" and
+            .first_failure_observed and
+            .later_target_network_removed and
+            .scoped_cleanup_complete
+          ' "$BOTRANGE_PODMAN_CLEANUP"
+          bin/botrange run --ci --config "$BOTRANGE_PODMAN_WORKSPACE/config.yaml"
+      - name: Stop the fixture and verify scoped cleanup
+        if: always()
+        env:
+          BOTRANGE_PODMAN_WORKSPACE: ${{ runner.temp }}/botrange-podman-workspace
+        run: |
+          set -euo pipefail
+          if [[ -x bin/botrange && -f "$BOTRANGE_PODMAN_WORKSPACE/reference-runtime.json" ]]; then
+            bin/botrange stop --workspace "$BOTRANGE_PODMAN_WORKSPACE"
+          fi
+          containers=$(podman ps -a --format '{{.Names}}' | grep '^botrange-' || true)
+          networks=$(podman network ls --format '{{.Name}}' | grep '^botrange-' || true)
+          if [[ -n "$containers" || -n "$networks" ]]; then
+            printf 'leftover containers:\n%s\nleftover networks:\n%s\n' "$containers" "$networks" >&2
+            exit 1
+          fi
+          echo "BotRange Podman containers and networks remaining: 0"
