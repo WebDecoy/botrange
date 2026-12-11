@@ -134,9 +134,9 @@ Read the [scoring method](SCORING.md) before interpreting rates or comparing run
 
 ## GitHub Actions
 
-The repository includes a [composite Action](action.yml) for comparing existing reports against a pinned baseline. A complete run-and-compare workflow, artifact handling, and hosted validation are being finished as part of the audit fixes.
+The repository includes a [composite Action](action.yml) with `compare`, local `run`, and `run-and-compare` modes. It extracts the exact selected image's binary and runs it as the hosted runner owner, so restrictive runner-owned artifacts remain readable without widening their modes. Run modes execute only the purpose-built local reference target, expose safe artifact paths, preserve regression output in the step summary on failure, and always attempt scoped reference cleanup.
 
-**It is not published to the Actions Marketplace yet.** See [audit findings A09–A11](docs/audits/2026-12-10-prd-audit.md) for the remaining work.
+**It is not published to the Actions Marketplace.** Hosted branch validation and all publication remain gated. See the [implementation ledger](docs/implementation-status.md) for exact evidence and remaining work.
 
 ## Project status
 
@@ -146,8 +146,8 @@ The repository includes a [composite Action](action.yml) for comparing existing 
 | External targets and HTTPS | Ownership checks exist; execution and enforcement gaps remain under remediation. |
 | Runtime coverage | R0 HTTP, pinned R1 target-connection mimicry, stock Chromium R2, and an explicitly bounded R3 profile exist. Local target fixtures verify R1 TLS and HTTP/2 characteristics, while worker transport fingerprints remain unavailable after trusted egress termination. |
 | Baselines and model control | Automated fixtures and recorded MCP action traces exist. R3 and model strata expand to five independently seeded trials, but live feedback-driven model control and richer legitimate journeys still need work. |
-| Integrations | WebDecoy-specific integration and broader vendor validation remain unfinished. |
-| Release readiness | Hosted CI, platform coverage, independent reviews, and design-partner validation remain open. |
+| Integrations | Source-backed WebDecoy and generic-log adapters have local contract coverage. Live credentials and third-party adoption remain unvalidated. |
+| Release readiness | Nonpublishing hosted CI, platform coverage, independent reviews, and design-partner validation remain open. |
 
 The [PRD](docs/product/PRD.md) describes the destination. The [audit](docs/audits/2026-12-10-prd-audit.md) and [implementation ledger](docs/implementation-status.md) describe the work still needed to get there.
 

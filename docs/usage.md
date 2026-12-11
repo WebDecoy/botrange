@@ -249,6 +249,8 @@ bin/botrange export parquet --manifest manifest.json \
   --results results.json --output traces.parquet
 ```
 
+The repository composite Action supports three modes. `compare` reads existing repository-relative artifacts. `run` builds or selects the exact BotRange image, extracts its binary for the runner owner, and executes the purpose-built local reference target. `run-and-compare` performs that local run before applying the pinned gate. A supplied image must use an immutable `@sha256:` reference. Run workspaces must be new repository-relative paths. The action exposes the current manifest, JSON report, offline HTML report, and run directory as outputs. It preserves `0640` artifact modes, emits the comparison summary even when the gate fails, and always attempts scoped reference cleanup. Workflows must upload only the named redacted reports, manifest, signature, event stream, and shareable evidence. They must never upload workspace keys, private encrypted evidence, raw worker inputs, or the local run index.
+
 The Parquet export uses Apache Arrow and emits one row for every planned cell, including missing and failure states. It contains dimensions, verdict semantics, aggregate counts and provenance names, but no URLs, headers, bodies, cookies, tokens, screenshots or decrypted private evidence. The command refuses to overwrite an existing output file.
 
 Prepare and technically verify an aggregate-only leaderboard artifact from a completed local run:

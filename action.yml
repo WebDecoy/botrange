@@ -1,23 +1,36 @@
 name: BotRange regression gate
-description: Evaluate a current BotRange report against an explicitly pinned comparable baseline without network access
+description: Run the isolated local reference harness and evaluate a pinned comparable regression without publishing
 inputs:
+  mode:
+    description: compare, run, or run-and-compare
+    required: false
+    default: compare
   baseline-manifest:
-    description: Repository-relative path to the baseline manifest
-    required: true
+    description: Repository-relative path to the baseline manifest, required for compare modes
+    required: false
+    default: ""
   baseline-report:
-    description: Repository-relative path to the baseline report
-    required: true
+    description: Repository-relative path to the baseline report, required for compare modes
+    required: false
+    default: ""
   baseline-sha256:
-    description: Exact SHA-256 of the pinned baseline manifest
-    required: true
+    description: Exact SHA-256 of the pinned baseline manifest, required for compare modes
+    required: false
+    default: ""
   current-manifest:
-    description: Repository-relative path to the current manifest
-    required: true
+    description: Repository-relative path to an existing current manifest in compare mode
+    required: false
+    default: ""
   current-report:
-    description: Repository-relative path to the current report
-    required: true
+    description: Repository-relative path to an existing current report in compare mode
+    required: false
+    default: ""
+  workspace:
+    description: New repository-relative workspace used only by run modes
+    required: false
+    default: .botrange-action
   image:
-    description: Optional BotRange image pinned by digest. When empty, build this exact checkout locally.
+    description: Optional BotRange image pinned by digest. When empty, build this exact action checkout locally.
     required: false
     default: ""
   classification-drop:
@@ -32,10 +45,24 @@ inputs:
     description: Minimum practical automated-baseline false-positive rise
     required: false
     default: "0.05"
+outputs:
+  current-manifest:
+    description: Repository-relative current manifest path created or evaluated by the action
+    value: ${{ steps.execute.outputs.current-manifest }}
+  current-report:
+    description: Repository-relative current JSON report path created or evaluated by the action
+    value: ${{ steps.execute.outputs.current-report }}
+  current-html:
+    description: Repository-relative current offline HTML report path created by a run mode
+    value: ${{ steps.execute.outputs.current-html }}
+  run-directory:
+    description: Repository-relative directory containing the current run artifacts
+    value: ${{ steps.execute.outputs.run-directory }}
 runs:
   using: composite
   steps:
-    - name: Validate inputs and select exact image
+    - name: Select exact image and runner-owned binary
+      id: prepare
       shell: bash
       env:
         BOTRANGE_IMAGE: ${{ inputs.image }}
@@ -46,39 +73,44 @@ runs:
           exit 1
         fi
         if [[ -z "$BOTRANGE_IMAGE" ]]; then
-          BOTRANGE_IMAGE="botrange-ci:${GITHUB_SHA}"
+          BOTRANGE_IMAGE="botrange-action:${GITHUB_SHA}"
           docker build --pull=false --tag "$BOTRANGE_IMAGE" "$GITHUB_ACTION_PATH"
+        elif ! docker image inspect "$BOTRANGE_IMAGE" >/dev/null 2>&1; then
+          docker pull "$BOTRANGE_IMAGE"
         fi
-        echo "BOTRANGE_ACTION_IMAGE=$BOTRANGE_IMAGE" >> "$GITHUB_ENV"
-    - name: Evaluate pinned comparable reports
+        docker tag "$BOTRANGE_IMAGE" botrange:dev
+        stage=$(mktemp -d "$RUNNER_TEMP/botrange-action.XXXXXX")
+        container=$(docker create "$BOTRANGE_IMAGE")
+        trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
+        docker cp "$container:/usr/local/bin/botrange" "$stage/botrange"
+        chmod 0700 "$stage/botrange"
+        echo "BOTRANGE_ACTION_BINARY=$stage/botrange" >> "$GITHUB_ENV"
+        echo "BOTRANGE_ACTION_STAGE=$stage" >> "$GITHUB_ENV"
+    - name: Run local harness and evaluate regression
+      id: execute
       shell: bash
       env:
-        BASELINE_MANIFEST: ${{ inputs.baseline-manifest }}
-        BASELINE_REPORT: ${{ inputs.baseline-report }}
-        BASELINE_SHA256: ${{ inputs.baseline-sha256 }}
-        CURRENT_MANIFEST: ${{ inputs.current-manifest }}
-        CURRENT_REPORT: ${{ inputs.current-report }}
-        CLASSIFICATION_DROP: ${{ inputs.classification-drop }}
-        MITIGATION_DROP: ${{ inputs.mitigation-drop }}
-        FALSE_POSITIVE_RISE: ${{ inputs.false-positive-rise }}
+        BOTRANGE_ACTION_MODE: ${{ inputs.mode }}
+        BOTRANGE_ACTION_WORKSPACE: ${{ inputs.workspace }}
+        BOTRANGE_BASELINE_MANIFEST: ${{ inputs.baseline-manifest }}
+        BOTRANGE_BASELINE_REPORT: ${{ inputs.baseline-report }}
+        BOTRANGE_BASELINE_SHA256: ${{ inputs.baseline-sha256 }}
+        BOTRANGE_CURRENT_MANIFEST: ${{ inputs.current-manifest }}
+        BOTRANGE_CURRENT_REPORT: ${{ inputs.current-report }}
+        BOTRANGE_CLASSIFICATION_DROP: ${{ inputs.classification-drop }}
+        BOTRANGE_MITIGATION_DROP: ${{ inputs.mitigation-drop }}
+        BOTRANGE_FALSE_POSITIVE_RISE: ${{ inputs.false-positive-rise }}
+      run: "$GITHUB_ACTION_PATH/scripts/action-execute.sh"
+    - name: Clean local reference resources
+      if: always()
+      shell: bash
+      env:
+        BOTRANGE_ACTION_WORKSPACE: ${{ inputs.workspace }}
       run: |
-        set -euo pipefail
-        output=$(mktemp)
-        trap 'unlink "$output"' EXIT
-        docker run --rm --network none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
-          --user 65532:65532 -v "$GITHUB_WORKSPACE:/workspace:ro" \
-          "$BOTRANGE_ACTION_IMAGE" ci compare \
-          --baseline-manifest "/workspace/$BASELINE_MANIFEST" \
-          --baseline-report "/workspace/$BASELINE_REPORT" \
-          --baseline-sha256 "$BASELINE_SHA256" \
-          --current-manifest "/workspace/$CURRENT_MANIFEST" \
-          --current-report "/workspace/$CURRENT_REPORT" \
-          --classification-drop "$CLASSIFICATION_DROP" \
-          --mitigation-drop "$MITIGATION_DROP" \
-          --false-positive-rise "$FALSE_POSITIVE_RISE" | tee "$output"
-        {
-          echo '### BotRange regression gate'
-          echo '```json'
-          cat "$output"
-          echo '```'
-        } >> "$GITHUB_STEP_SUMMARY"
+        set -u
+        if [[ -n "${BOTRANGE_ACTION_BINARY:-}" && -x "${BOTRANGE_ACTION_BINARY:-}" && -n "$BOTRANGE_ACTION_WORKSPACE" && "$BOTRANGE_ACTION_WORKSPACE" != /* && "$BOTRANGE_ACTION_WORKSPACE" != *..* ]]; then
+          "$BOTRANGE_ACTION_BINARY" stop --workspace "$GITHUB_WORKSPACE/$BOTRANGE_ACTION_WORKSPACE" >/dev/null 2>&1 || true
+        fi
+        case "${BOTRANGE_ACTION_STAGE:-}" in
+          "$RUNNER_TEMP"/botrange-action.*) rm -r "$BOTRANGE_ACTION_STAGE" ;;
+        esac

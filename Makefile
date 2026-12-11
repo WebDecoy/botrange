@@ -6,6 +6,7 @@ build:
 
 test:
 	go test ./...
+	scripts/action-execute_test.sh
 
 image:
 	docker build --pull=false -t botrange:dev .
