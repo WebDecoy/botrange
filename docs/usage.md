@@ -306,6 +306,37 @@ The controller entry point receives `BOTRANGE_MCP_ENDPOINT`, `BOTRANGE_MODEL_SES
 
 `testdata/model-controller.Dockerfile` and `testdata/interactive-model-config.yaml` are deterministic local conformance fixtures. They prove feedback, isolation, provenance, transcript, timeout, and cleanup behavior. They are not a language model, a detector benchmark, or evidence of model quality. A controller that needs a remote API is incompatible with the no-egress interactive architecture.
 
+`interactive_host` keeps the worker on that same no-egress network but runs a controlled inference broker in the BotRange host process. The model receives only the four typed actions and bounded worker feedback. It receives no target URL, header, body, credential, detector signal, shell, filesystem, or general network tool. Turn, cumulative input-token, cumulative output-token, and wall-clock limits are enforced outside the provider. Cancellation and provider failure finalize the worker and retain truthful failure provenance.
+
+OpenAI uses the compiled `https://api.openai.com/v1/responses` endpoint and requires a named environment or macOS Keychain credential reference. LM Studio uses its OpenAI-compatible Responses API, permits credential-free local service, and accepts only an exact IPv4 loopback endpoint. Proxies, DNS names, redirects, LAN addresses, wildcard binds, arbitrary paths, query strings, and fragments are rejected. If LM Studio authentication is enabled, use the same environment or Keychain reference flags. Credential values never enter YAML, CLI arguments, manifests, transcripts, settings, artifacts, or container configuration.
+
+```yaml
+dimensions:
+  controllers: [model]
+model:
+  provider: lmstudio
+  name: qwen/qwen3-coder
+  mode: interactive_host
+  endpoint: http://127.0.0.1:1234/v1/responses
+  credentials: {source: none}
+  limits:
+    max_turns: 8
+    max_input_tokens: 24000
+    max_output_tokens: 4000
+    timeout_seconds: 120
+```
+
+With an operator-started LM Studio server listening only on `127.0.0.1`, the equivalent planning override is:
+
+```sh
+bin/botrange plan --config testdata/host-model-config.yaml \
+  --model-provider lmstudio \
+  --model qwen/qwen3-coder \
+  --model-endpoint http://127.0.0.1:1234/v1/responses
+```
+
+The repository does not start, stop, download models for, or reconfigure LM Studio. `testdata/lmstudio-model-config.yaml` and deterministic provider tests validate configuration, transport containment, evidence provenance and the ordinary execution path without a live inference request. A real Qwen and LM Studio run is still a machine-dependent acceptance check and must not be inferred from those fixture results.
+
 The versioned detector-adapter contract is [adapter.proto](../proto/botrange/adapter/v1/adapter.proto). Go, Python, and TypeScript SDKs and loopback conformance tests live under [sdk](../sdk). A first-party pass does not satisfy the independent-adapter gate.
 
 Production runs can select `grpc-oci` with an adapter image pinned by immutable image ID or repository digest. BotRange validates the live declaration on a temporary internal-only network, then runs the adapter with a read-only root filesystem, dropped capabilities, fixed resource limits, and only the internal worker network. Workers send bounded response status, filtered response headers, and timestamps. Request headers, URLs, bodies, cookies, tokens, and secret-like response headers are not sent. See [the adapter SDK contract](../sdk/README.md) for the container requirements.
