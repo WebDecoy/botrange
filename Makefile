@@ -8,6 +8,7 @@ test:
 	go test ./...
 	scripts/action-execute_test.sh
 	scripts/stage-ci-artifacts_test.sh
+	scripts/stage-release-artifacts_test.sh
 	scripts/merge-image-snapshots_test.sh
 
 ci:
@@ -15,6 +16,7 @@ ci:
 	go test -race ./...
 	scripts/action-execute_test.sh
 	scripts/stage-ci-artifacts_test.sh
+	scripts/stage-release-artifacts_test.sh
 	scripts/merge-image-snapshots_test.sh
 	cd reference-app && npm ci --ignore-scripts && npm test
 	cd sdk/typescript && npm ci --ignore-scripts && npm run build && npm test

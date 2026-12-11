@@ -50,6 +50,7 @@ jobs:
         run: |
           scripts/action-execute_test.sh
           scripts/stage-ci-artifacts_test.sh
+          scripts/stage-release-artifacts_test.sh
           scripts/merge-image-snapshots_test.sh
       - name: Test the reference application
         working-directory: reference-app
