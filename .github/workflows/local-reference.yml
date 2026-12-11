@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - build/botrange-harness
+    paths-ignore:
+      - "docs/**"
   schedule:
     - cron: "17 5 * * *"
   workflow_dispatch:
@@ -34,7 +36,7 @@ jobs:
       - name: Stage only the explicit redacted artifact allowlist
         env:
           BOTRANGE_RUN_DIRECTORY: ${{ steps.botrange.outputs.run-directory }}
-        run: scripts/stage-ci-artifacts.sh "$BOTRANGE_RUN_DIRECTORY" .botrange-ci-upload
+        run: scripts/stage-ci-artifacts.sh "$BOTRANGE_RUN_DIRECTORY" botrange-ci-upload
       - name: Verify the known regression path remains nonzero
         run: |
           scripts/action-execute_test.sh
@@ -47,7 +49,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: botrange-local-reference-${{ github.run_id }}
-          path: .botrange-ci-upload/
+          path: botrange-ci-upload/
           if-no-files-found: error
           include-hidden-files: false
           retention-days: 7

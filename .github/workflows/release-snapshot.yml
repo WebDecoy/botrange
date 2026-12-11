@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - build/botrange-harness
+    paths-ignore:
+      - "docs/**"
   workflow_dispatch:
 
 permissions:
