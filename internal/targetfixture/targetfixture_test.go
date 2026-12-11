@@ -35,3 +35,14 @@ func TestHandlerExposesOnlyOrdinaryReadRoutes(t *testing.T) {
 		})
 	}
 }
+
+func TestHandlerEchoesPurposeBuiltPrivacyEvidence(t *testing.T) {
+	request := httptest.NewRequest(http.MethodGet, "/catalog", nil)
+	request.Header.Set("DNT", "1")
+	request.Header.Set("Sec-GPC", "1")
+	response := httptest.NewRecorder()
+	Handler{}.ServeHTTP(response, request)
+	if response.Code != http.StatusOK || response.Header().Get("X-Target-Observed-DNT") != "1" || response.Header().Get("X-Target-Observed-Sec-GPC") != "1" {
+		t.Fatalf("privacy signal evidence was not echoed: status=%d headers=%v", response.Code, response.Header())
+	}
+}

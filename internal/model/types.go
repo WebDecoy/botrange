@@ -496,12 +496,22 @@ type RuntimeObservation struct {
 	Profile             string     `json:"profile"`
 	Implementation      string     `json:"implementation"`
 	ImplementationVer   string     `json:"implementation_version"`
+	DeviceClass         string     `json:"device_class"`
+	DeviceScaleFactor   float64    `json:"device_scale_factor"`
+	MobileEmulation     bool       `json:"mobile_emulation"`
+	TouchEmulation      bool       `json:"touch_emulation"`
+	PrivacySignals      []string   `json:"privacy_signals"`
+	InputMethods        []string   `json:"input_methods"`
+	KeyboardEvents      int        `json:"keyboard_events"`
+	ActiveElement       string     `json:"active_element"`
 	UserAgent           string     `json:"user_agent"`
 	Platform            string     `json:"platform"`
 	Language            string     `json:"language"`
 	NavigatorWebdriver  string     `json:"navigator_webdriver"`
 	HardwareConcurrency int        `json:"hardware_concurrency"`
 	MaxTouchPoints      int        `json:"max_touch_points"`
+	ScreenWidth         int        `json:"screen_width"`
+	ScreenHeight        int        `json:"screen_height"`
 	WindowWidth         int        `json:"window_width"`
 	WindowHeight        int        `json:"window_height"`
 	HistoryEntries      int        `json:"history_entries"`

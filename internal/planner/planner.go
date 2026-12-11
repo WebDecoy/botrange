@@ -206,13 +206,18 @@ func baselineCells(cfg model.Config, s model.Scenario, bindings []model.RouteBin
 	if cfg.AgentIdentity.Enabled {
 		cases = append(cases, struct{ stratum, runtime, identity, label, expected string }{"verified-agent", "R0", "validly_signed", "blind", "verified_agent"})
 	}
-	out := make([]model.Cell, 0, len(cases))
+	const trialsPerBaselineStratum = 3
+	out := make([]model.Cell, 0, len(cases)*trialsPerBaselineStratum)
 	for _, item := range cases {
 		condition := model.Condition{ID: item.stratum, PacingMillis: 500, Concurrency: 1, NetworkClass: "local", Fingerprint: "stable"}
-		key := strings.Join([]string{s.ID, fmt.Sprint(s.Version), item.stratum, item.runtime, item.identity, digestMustJSON(bindings)}, "\x00")
-		sum := sha256.Sum256([]byte(key))
+		runSetKey := strings.Join([]string{s.ID, fmt.Sprint(s.Version), item.stratum, item.runtime, item.identity, digestMustJSON(bindings)}, "\x00")
+		runSetSum := sha256.Sum256([]byte(runSetKey))
+		runSetID := hex.EncodeToString(runSetSum[:12])
 		state, reason := planState(cfg, s, item.runtime, bindingAvailable, bindingReason, discoveryApplied)
-		out = append(out, model.Cell{ID: hex.EncodeToString(sum[:12]), RunSetID: hex.EncodeToString(sum[:12]), Trial: 1, Kind: "baseline", CorpusStratum: item.stratum, ScenarioID: s.ID, ScenarioVersion: s.Version, RouteSelector: s.Target.Selector, RouteBindings: slices.Clone(bindings), OAT: slices.Clone(s.OAT), Runtime: item.runtime, Controller: "script", Identity: item.identity, Condition: condition, Posture: cfg.Posture, LabelMode: item.label, ExpectedTrafficClass: item.expected, Seed: binary.BigEndian.Uint64(sum[24:]), Budget: effectiveCellBudget(cfg, s), PlanState: state, PlanReason: reason})
+		for trial := 1; trial <= trialsPerBaselineStratum; trial++ {
+			cellSum := sha256.Sum256([]byte(runSetKey + "\x00" + strconv.Itoa(trial)))
+			out = append(out, model.Cell{ID: hex.EncodeToString(cellSum[:12]), RunSetID: runSetID, Trial: trial, Kind: "baseline", CorpusStratum: item.stratum, ScenarioID: s.ID, ScenarioVersion: s.Version, RouteSelector: s.Target.Selector, RouteBindings: slices.Clone(bindings), OAT: slices.Clone(s.OAT), Runtime: item.runtime, Controller: "script", Identity: item.identity, Condition: condition, Posture: cfg.Posture, LabelMode: item.label, ExpectedTrafficClass: item.expected, Seed: binary.BigEndian.Uint64(cellSum[24:]), Budget: effectiveCellBudget(cfg, s), PlanState: state, PlanReason: reason})
+		}
 	}
 	return out
 }

@@ -50,7 +50,7 @@ A highest-held runtime statement is allowed only for contiguous runtime levels f
 
 ## Baseline separation
 
-The private alpha has separate strata for headed desktop Chromium, mobile emulation, strict privacy headers, an accessibility-input fixture, and benign declared automation. The verified-agent baseline is scored separately from those false-positive strata. Automated browser and legitimate automation results are not merged with any future consented human-operated corpus.
+The private alpha has separate strata for headed desktop Chromium, mobile emulation, strict privacy headers, an accessibility-input fixture, and benign declared automation. Each automated stratum plans three independently seeded sessions so its rate can meet, but never bypass, the published minimum of three. Mobile sessions apply CDP device metrics, touch emulation and an Android platform override. Privacy sessions send DNT and Sec-GPC and record those configured signals. Accessibility sessions send a bounded sequence of Tab key events and require an interactive element to receive focus. The verified-agent baseline is scored separately from those false-positive strata. Automated browser and legitimate automation results are not merged with any future consented human-operated corpus.
 
 The accessibility stratum is an implementation fixture until independent accessibility review confirms that its input pattern is representative. That review is outstanding.
 

@@ -27,7 +27,7 @@ bin/botrange run
 
 `init` creates `.botrange/config.yaml`, a local evidence-encryption key with mode `0600`, a manifest-signing key pair, and a separate Web Bot Auth fixture key pair. It starts the reference target in a restricted container with only the public agent JWKS mounted. `run` creates an internal worker network, starts a fail-closed egress gateway, and launches one restricted worker container per planned cell. The agent private key is mounted only into cells whose identity is `validly_signed`.
 
-The default `observe` posture runs OAT-011, OAT-018, and the legitimate baseline. OAT-008 is present in the fixed denominator but is explicitly skipped because login submission requires `standard` posture. In a local terminal, omitting `--confirm-escalate` produces a prompt that accepts only the exact posture name. Noninteractive and CI runs fail closed unless they provide the matching flag:
+The default `observe` posture runs OAT-011, OAT-018, and the automated legitimate baseline. Each baseline stratum plans three independent sessions. Mobile evidence includes real device-metric, touch and platform overrides; privacy evidence includes DNT and Sec-GPC; the accessibility fixture requires bounded keyboard focus on an interactive element. These fixtures are not a production-human false-positive estimate. OAT-008 is present in the fixed denominator but is explicitly skipped because login submission requires `standard` posture. In a local terminal, omitting `--confirm-escalate` produces a prompt that accepts only the exact posture name. Noninteractive and CI runs fail closed unless they provide the matching flag:
 
 ```sh
 bin/botrange run --posture standard --confirm-escalate standard

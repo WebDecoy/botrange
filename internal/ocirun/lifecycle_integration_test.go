@@ -62,12 +62,15 @@ func TestOCIReadOnlyR0R2AndR3RunAgainstOwnedTargetWithoutReferenceEndpoints(t *t
 		{ID: "000000000000000000000001", Kind: "attack", ScenarioID: "oat-011-catalog-scraping", ScenarioVersion: 1, RouteSelector: "public-catalog", RouteBindings: []model.RouteBinding{binding}, OAT: []string{"OAT-011"}, Runtime: "R0", Controller: "script", Identity: "undeclared", Condition: condition, Posture: "observe", LabelMode: "blind", ExpectedTrafficClass: "automation", Budget: budget, PlanState: "planned"},
 		{ID: "000000000000000000000002", Kind: "attack", ScenarioID: "oat-011-catalog-scraping", ScenarioVersion: 1, RouteSelector: "public-catalog", RouteBindings: []model.RouteBinding{binding}, OAT: []string{"OAT-011"}, Runtime: "R2", Controller: "script", Identity: "undeclared", Condition: condition, Posture: "observe", LabelMode: "blind", ExpectedTrafficClass: "automation", Budget: budget, PlanState: "planned"},
 		{ID: "000000000000000000000003", RunSetID: "111111111111111111111111", Trial: 1, Kind: "attack", ScenarioID: "oat-011-catalog-scraping", ScenarioVersion: 1, RouteSelector: "public-catalog", RouteBindings: []model.RouteBinding{binding}, OAT: []string{"OAT-011"}, Runtime: "R3", Controller: "script", Identity: "undeclared", Condition: condition, Posture: "observe", LabelMode: "blind", ExpectedTrafficClass: "automation", Budget: budget, PlanState: "planned"},
+		{ID: "000000000000000000000004", RunSetID: "222222222222222222222222", Trial: 1, Kind: "baseline", CorpusStratum: "mobile-emulation", ScenarioID: "baseline-legitimate", ScenarioVersion: 1, RouteSelector: "public-catalog", RouteBindings: []model.RouteBinding{binding}, OAT: []string{"OAT-011"}, Runtime: "R2", Controller: "script", Identity: "undeclared", Condition: condition, Posture: "observe", LabelMode: "blind", ExpectedTrafficClass: "human", Budget: budget, PlanState: "planned"},
+		{ID: "000000000000000000000005", RunSetID: "333333333333333333333333", Trial: 1, Kind: "baseline", CorpusStratum: "privacy-strict", ScenarioID: "baseline-legitimate", ScenarioVersion: 1, RouteSelector: "public-catalog", RouteBindings: []model.RouteBinding{binding}, OAT: []string{"OAT-011"}, Runtime: "R2", Controller: "script", Identity: "undeclared", Condition: condition, Posture: "observe", LabelMode: "blind", ExpectedTrafficClass: "human", Budget: budget, PlanState: "planned"},
+		{ID: "000000000000000000000006", RunSetID: "444444444444444444444444", Trial: 1, Kind: "baseline", CorpusStratum: "accessibility-keyboard", ScenarioID: "baseline-legitimate", ScenarioVersion: 1, RouteSelector: "public-catalog", RouteBindings: []model.RouteBinding{binding}, OAT: []string{"OAT-011"}, Runtime: "R2", Controller: "script", Identity: "undeclared", Condition: condition, Posture: "observe", LabelMode: "blind", ExpectedTrafficClass: "human", Budget: budget, PlanState: "planned"},
 	}
 	cfg := model.Config{
 		Schema:    model.ConfigSchema,
 		Target:    model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://127.0.0.1:1", InternalBaseURL: "http://owned-target:8080", Lifecycle: lifecycle},
 		Detector:  model.DetectorConfig{Adapter: "generic-response"},
-		Budgets:   model.Budget{Requests: 80, Bytes: 3 << 20, Mutations: 0, Concurrency: 1, RatePerSec: 3, TimeoutSec: 90},
+		Budgets:   model.Budget{Requests: 120, Bytes: 6 << 20, Mutations: 0, Concurrency: 1, RatePerSec: 3, TimeoutSec: 180},
 		Health:    model.HealthGuard{MaxServerErrors: 3, MaxRateLimits: 3, MaxLatencyMs: 3000},
 		Evidence:  model.EvidenceConfig{PrivateKeyFile: keyPath, RetentionHours: 1, RedactHeaders: []string{"proxy-authorization", "x-botrange-cell"}, MaxCapturedBodyByte: 1024},
 		Isolation: model.Isolation{Mode: "oci", OCICommand: "docker", Image: image},
@@ -81,7 +84,7 @@ func TestOCIReadOnlyR0R2AndR3RunAgainstOwnedTargetWithoutReferenceEndpoints(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(runOutput.Errors) != 0 || len(runOutput.Results) != 3 {
+	if len(runOutput.Errors) != 0 || len(runOutput.Results) != 6 {
 		t.Fatalf("OCI results=%+v errors=%v", runOutput.Results, runOutput.Errors)
 	}
 	seen := map[string]bool{}
@@ -137,6 +140,29 @@ func TestOCIReadOnlyR0R2AndR3RunAgainstOwnedTargetWithoutReferenceEndpoints(t *t
 			}
 			if runtimeCount < 2 || maxHistory <= minHistory {
 				t.Fatalf("R3 history behavior was not observed: count=%d min=%d max=%d", runtimeCount, minHistory, maxHistory)
+			}
+		}
+		if result.Cell.CorpusStratum != "" {
+			observations := readShareableObservations(t, result)
+			switch result.Cell.CorpusStratum {
+			case "mobile-emulation":
+				if !runtimeObservationMatches(observations, func(value *model.RuntimeObservation) bool {
+					return value.DeviceClass == "mobile" && value.MobileEmulation && value.TouchEmulation && value.DeviceScaleFactor == 3 && value.MaxTouchPoints >= 1 && value.Platform == "Android" && strings.Contains(value.UserAgent, "Mobile") && value.ScreenWidth == 390 && value.ScreenHeight == 844
+				}) {
+					t.Fatalf("mobile emulation evidence missing: %+v", observations)
+				}
+			case "privacy-strict":
+				if !runtimeObservationMatches(observations, func(value *model.RuntimeObservation) bool {
+					return strings.Join(value.PrivacySignals, ",") == "dnt,sec-gpc"
+				}) || !responseHeaderObserved(observations, "X-Target-Observed-DNT", "1") || !responseHeaderObserved(observations, "X-Target-Observed-Sec-GPC", "1") {
+					t.Fatalf("privacy evidence missing: %+v", observations)
+				}
+			case "accessibility-keyboard":
+				if !runtimeObservationMatches(observations, func(value *model.RuntimeObservation) bool {
+					return strings.Join(value.InputMethods, ",") == "keyboard-tab" && value.KeyboardEvents >= 1 && value.KeyboardEvents <= 4 && value.ActiveElement == "A"
+				}) {
+					t.Fatalf("keyboard interaction evidence missing: %+v", observations)
+				}
 			}
 		}
 	}
@@ -195,4 +221,44 @@ func TestOCIReadOnlyR0R2AndR3RunAgainstOwnedTargetWithoutReferenceEndpoints(t *t
 			t.Fatalf("scenario or reset traffic started after missing managed state hook %s: %s", forbidden, missingLogDelta)
 		}
 	}
+}
+
+func readShareableObservations(t *testing.T, result model.CellResult) []model.HTTPObservation {
+	t.Helper()
+	for _, artifact := range result.Evidence {
+		if artifact.Kind != "finding-shareable" {
+			continue
+		}
+		data, err := os.ReadFile(artifact.Path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var payload struct {
+			Observations []model.HTTPObservation `json:"observations"`
+		}
+		if err := json.Unmarshal(data, &payload); err != nil {
+			t.Fatal(err)
+		}
+		return payload.Observations
+	}
+	t.Fatal("shareable evidence was missing")
+	return nil
+}
+
+func runtimeObservationMatches(observations []model.HTTPObservation, predicate func(*model.RuntimeObservation) bool) bool {
+	for _, observation := range observations {
+		if observation.Runtime != nil && predicate(observation.Runtime) {
+			return true
+		}
+	}
+	return false
+}
+
+func responseHeaderObserved(observations []model.HTTPObservation, name, value string) bool {
+	for _, observation := range observations {
+		if observation.ResponseHeaders.Get(name) == value {
+			return true
+		}
+	}
+	return false
 }

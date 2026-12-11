@@ -23,6 +23,12 @@ func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method unavailable", http.StatusMethodNotAllowed)
 		return
 	}
+	if value := r.Header.Get("DNT"); value != "" {
+		w.Header().Set("X-Target-Observed-DNT", value)
+	}
+	if value := r.Header.Get("Sec-GPC"); value != "" {
+		w.Header().Set("X-Target-Observed-Sec-GPC", value)
+	}
 	switch r.URL.Path {
 	case "/":
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")

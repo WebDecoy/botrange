@@ -100,6 +100,53 @@ func TestR3AndModelStrataExpandToFiveDistinctDeterministicTrials(t *testing.T) {
 	})
 }
 
+func TestBaselineStrataExpandToThreeIndependentSessions(t *testing.T) {
+	all, err := scenario.LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	selected, err := scenario.Select(all, []string{"oat-011-catalog-scraping"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	selected, err = scenario.WithBaseline(all, selected)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := testConfig()
+	cfg.Dimensions.Runtimes = []string{"R0"}
+	cfg.Dimensions.Identities = []string{"undeclared"}
+	manifest, err := Build(cfg, selected, "test", time.Unix(100, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	strata := map[string][]model.Cell{}
+	for _, cell := range manifest.Cells {
+		if cell.Kind == "baseline" {
+			strata[cell.CorpusStratum] = append(strata[cell.CorpusStratum], cell)
+		}
+	}
+	if len(strata) != 5 {
+		t.Fatalf("baseline strata=%d want=5", len(strata))
+	}
+	for name, cells := range strata {
+		if len(cells) != 3 {
+			t.Fatalf("stratum %s sessions=%d want=3", name, len(cells))
+		}
+		ids, seeds := map[string]bool{}, map[uint64]bool{}
+		for index, cell := range cells {
+			if cell.Trial != index+1 || cell.RunSetID != cells[0].RunSetID {
+				t.Fatalf("stratum %s invalid trial identity: %+v", name, cell)
+			}
+			ids[cell.ID] = true
+			seeds[cell.Seed] = true
+		}
+		if len(ids) != 3 || len(seeds) != 3 {
+			t.Fatalf("stratum %s reused session identity: ids=%d seeds=%d", name, len(ids), len(seeds))
+		}
+	}
+}
+
 func TestPlanPinsApprovedUpstreamProxyProvenance(t *testing.T) {
 	all, _ := scenario.LoadCatalog()
 	selected, _ := scenario.Select(all, []string{"oat-011-catalog-scraping"})
@@ -172,7 +219,7 @@ func TestVerifiedAgentPlanPinsPublicKeyAndSeparatesBaseline(t *testing.T) {
 			signedAttack++
 		}
 	}
-	if signedBaseline != 1 || signedAttack != 1 {
+	if signedBaseline != 3 || signedAttack != 1 {
 		t.Fatalf("unexpected signed matrix: baseline=%d attack=%d", signedBaseline, signedAttack)
 	}
 	if manifest.Environment.AdditionalFacts["verified_agent_key_id"] != keyID || manifest.Environment.AdditionalFacts["verified_agent_public_jwks_sha256"] == "" {

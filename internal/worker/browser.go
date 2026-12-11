@@ -12,15 +12,18 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/cdproto/fetch"
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
+	"github.com/chromedp/chromedp/kb"
 	"github.com/webdecoy/botrange/internal/authflow"
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/tlsboundary"
@@ -28,19 +31,27 @@ import (
 )
 
 type browserExecutor struct {
-	ctx       context.Context
-	cancel    context.CancelFunc
-	base      *url.URL
-	cell      model.Cell
-	sequence  int
-	xvfb      *exec.Cmd
-	userAgent string
-	initial   []model.HTTPObservation
-	signer    *browserRequestSigner
-	alteredBy string
-	runtime   string
-	profile   string
-	version   string
+	ctx               context.Context
+	cancel            context.CancelFunc
+	base              *url.URL
+	cell              model.Cell
+	sequence          int
+	xvfb              *exec.Cmd
+	userAgent         string
+	initial           []model.HTTPObservation
+	signer            *browserRequestSigner
+	alteredBy         string
+	runtime           string
+	profile           string
+	version           string
+	deviceClass       string
+	deviceScaleFactor float64
+	mobileEmulation   bool
+	touchEmulation    bool
+	privacySignals    []string
+	inputMethods      []string
+	keyboardEvents    int
+	requestHeaders    http.Header
 }
 
 type browserRequestSigner struct {
@@ -79,9 +90,12 @@ type browserRuntimeState struct {
 	NavigatorWebdriver  string `json:"navigatorWebdriver"`
 	HardwareConcurrency int    `json:"hardwareConcurrency"`
 	MaxTouchPoints      int    `json:"maxTouchPoints"`
+	ScreenWidth         int    `json:"screenWidth"`
+	ScreenHeight        int    `json:"screenHeight"`
 	WindowWidth         int    `json:"windowWidth"`
 	WindowHeight        int    `json:"windowHeight"`
 	HistoryEntries      int    `json:"historyEntries"`
+	ActiveElement       string `json:"activeElement"`
 }
 
 func newBrowserExecutor(parent context.Context, input Input) (*browserExecutor, error) {
@@ -117,9 +131,17 @@ func newBrowserExecutor(parent context.Context, input Input) (*browserExecutor, 
 	}
 	ua := fmt.Sprintf("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/%s.0.0.0 Safari/537.36", major)
 	windowSize := "1280,720"
+	deviceClass := "desktop"
+	deviceScaleFactor := 1.0
+	mobileEmulation := false
+	touchEmulation := false
 	if input.Cell.CorpusStratum == "mobile-emulation" {
 		ua = fmt.Sprintf("Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/%s.0.0.0 Mobile Safari/537.36", major)
 		windowSize = "390,844"
+		deviceClass = "mobile"
+		deviceScaleFactor = 3.0
+		mobileEmulation = true
+		touchEmulation = true
 	}
 	options := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.ExecPath(chrome), chromedp.Flag("headless", false), chromedp.Flag("disable-gpu", true), chromedp.Flag("disable-quic", true), chromedp.Flag("disable-background-networking", true), chromedp.Flag("disable-component-update", true), chromedp.Flag("disable-sync", true), chromedp.Flag("metrics-recording-only", true), chromedp.Flag("no-first-run", true), chromedp.Flag("no-default-browser-check", true), chromedp.Flag("no-sandbox", true), chromedp.ProxyServer(input.ProxyURL), chromedp.UserAgent(ua))
 	profile := R2BrowserProfile
@@ -155,6 +177,29 @@ func newBrowserExecutor(parent context.Context, input Input) (*browserExecutor, 
 			_ = xvfb.Process.Kill()
 		}
 		return nil, fmt.Errorf("set Chromium proxy authorization: %w", err)
+	}
+	if mobileEmulation {
+		if _, err := chromedp.Call(ctx, emulation.SetDeviceMetricsOverride, emulation.SetDeviceMetricsOverrideParams{Width: 390, Height: 844, DeviceScaleFactor: deviceScaleFactor, Mobile: true, ScreenWidth: 390, ScreenHeight: 844}); err != nil {
+			cancel()
+			if xvfb != nil && xvfb.Process != nil {
+				_ = xvfb.Process.Kill()
+			}
+			return nil, fmt.Errorf("apply mobile device metrics: %w", err)
+		}
+		if _, err := chromedp.Call(ctx, emulation.SetTouchEmulationEnabled, emulation.SetTouchEmulationEnabledParams{Enabled: true, MaxTouchPoints: 5}); err != nil {
+			cancel()
+			if xvfb != nil && xvfb.Process != nil {
+				_ = xvfb.Process.Kill()
+			}
+			return nil, fmt.Errorf("apply mobile touch emulation: %w", err)
+		}
+		if _, err := chromedp.Call(ctx, emulation.SetUserAgentOverride, emulation.SetUserAgentOverrideParams{UserAgent: ua, AcceptLanguage: "en-US,en;q=0.9", Platform: "Android"}); err != nil {
+			cancel()
+			if xvfb != nil && xvfb.Process != nil {
+				_ = xvfb.Process.Kill()
+			}
+			return nil, fmt.Errorf("apply mobile user-agent platform: %w", err)
+		}
 	}
 	if input.Cell.Runtime == "R3" {
 		_, err := chromedp.Call(ctx, page.AddScriptToEvaluateOnNewDocument, page.AddScriptToEvaluateOnNewDocumentParams{Source: `(()=>{try{Object.defineProperty(Navigator.prototype,"webdriver",{get:()=>undefined,configurable:true})}catch(_){}})()`})
@@ -238,13 +283,49 @@ func newBrowserExecutor(parent context.Context, input Input) (*browserExecutor, 
 	finished := time.Now().UTC()
 	initialHeaders := model.NewHeaders(responseHeaders)
 	alteredBy := connectionAlteredBy(input.Config)
-	executor := &browserExecutor{ctx: ctx, cancel: cancel, base: base, cell: input.Cell, sequence: 1, xvfb: xvfb, userAgent: ua, signer: requestSigner, alteredBy: alteredBy, runtime: input.Cell.Runtime, profile: profile, version: version}
+	privacySignals := []string{}
+	requestHeaders := make(http.Header)
+	requestHeaders.Set("X-BotRange-Cell", input.Cell.ID)
+	requestHeaders.Set("User-Agent", ua)
+	if input.Cell.LabelMode == "declared" {
+		requestHeaders.Set("X-BotRange-Declared-Run", "true")
+	}
+	if input.Cell.CorpusStratum == "privacy-strict" {
+		privacySignals = append(privacySignals, "dnt", "sec-gpc")
+		requestHeaders.Set("DNT", "1")
+		requestHeaders.Set("Sec-GPC", "1")
+	}
+	executor := &browserExecutor{ctx: ctx, cancel: cancel, base: base, cell: input.Cell, sequence: 1, xvfb: xvfb, userAgent: ua, signer: requestSigner, alteredBy: alteredBy, runtime: input.Cell.Runtime, profile: profile, version: version, deviceClass: deviceClass, deviceScaleFactor: deviceScaleFactor, mobileEmulation: mobileEmulation, touchEmulation: touchEmulation, privacySignals: privacySignals, inputMethods: []string{}, requestHeaders: requestHeaders}
+	if input.Cell.CorpusStratum == "accessibility-keyboard" {
+		focused := false
+		for attempt := 0; attempt < 4; attempt++ {
+			if _, err := chromedp.Run(ctx, chromedp.KeyEvent(kb.Tab)); err != nil {
+				_ = executor.Close()
+				return nil, fmt.Errorf("perform accessibility keyboard interaction: %w", err)
+			}
+			executor.keyboardEvents++
+			active, err := chromedp.Run(ctx, chromedp.Evaluate[string](`document.activeElement&&document.activeElement.tagName?document.activeElement.tagName:""`))
+			if err != nil {
+				_ = executor.Close()
+				return nil, fmt.Errorf("observe accessibility keyboard focus: %w", err)
+			}
+			if slices.Contains([]string{"A", "BUTTON", "INPUT", "SELECT", "TEXTAREA"}, active) {
+				focused = true
+				break
+			}
+		}
+		if !focused {
+			_ = executor.Close()
+			return nil, errors.New("accessibility keyboard interaction did not focus an interactive element within four Tab events")
+		}
+		executor.inputMethods = append(executor.inputMethods, "keyboard-tab")
+	}
 	runtimeObservation, runtimeErr := executor.captureRuntimeObservation()
 	if runtimeErr != nil {
 		_ = executor.Close()
 		return nil, fmt.Errorf("capture browser runtime state: %w", runtimeErr)
 	}
-	initial := model.HTTPObservation{Sequence: 1, Method: http.MethodGet, URL: input.TargetURL + "/", RequestHeaders: model.NewHeaders(map[string][]string{"X-BotRange-Cell": {input.Cell.ID}, "User-Agent": {ua}}), ResponseStatus: status, ResponseHeaders: initialHeaders, Transport: targetTransport(initialHeaders, finished, alteredBy), Runtime: runtimeObservation, StartedAt: started, FinishedAt: finished, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "Chromium navigation worker", ImplementationVer: "1", CapturedAt: finished, ConnectionAltered: true, ConnectionAlteredBy: alteredBy, TransportAttribution: workerTransportAttribution(alteredBy, "browser events only; worker transport fingerprint unavailable")}}
+	initial := model.HTTPObservation{Sequence: 1, Method: http.MethodGet, URL: input.TargetURL + "/", RequestHeaders: model.NewHeaders(requestHeaders), ResponseStatus: status, ResponseHeaders: initialHeaders, Transport: targetTransport(initialHeaders, finished, alteredBy), Runtime: runtimeObservation, StartedAt: started, FinishedAt: finished, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "Chromium navigation worker", ImplementationVer: "1", CapturedAt: finished, ConnectionAltered: true, ConnectionAlteredBy: alteredBy, TransportAttribution: workerTransportAttribution(alteredBy, "browser events only; worker transport fingerprint unavailable")}}
 	executor.initial = []model.HTTPObservation{initial}
 	if input.Config.Detector.Adapter != "botd-response" {
 		return executor, nil
@@ -411,12 +492,12 @@ func parseChromiumVersion(output string) (version, major string, err error) {
 }
 
 func (b *browserExecutor) captureRuntimeObservation() (*model.RuntimeObservation, error) {
-	expression := `(()=>({userAgent:navigator.userAgent,platform:navigator.platform||"",language:navigator.language||"",navigatorWebdriver:typeof navigator.webdriver==="undefined"?"undefined":String(navigator.webdriver),hardwareConcurrency:Number(navigator.hardwareConcurrency||0),maxTouchPoints:Number(navigator.maxTouchPoints||0),windowWidth:Number(window.innerWidth||0),windowHeight:Number(window.innerHeight||0),historyEntries:Number(history.length||0)}))()`
+	expression := `(()=>({userAgent:navigator.userAgent,platform:navigator.platform||"",language:navigator.language||"",navigatorWebdriver:typeof navigator.webdriver==="undefined"?"undefined":String(navigator.webdriver),hardwareConcurrency:Number(navigator.hardwareConcurrency||0),maxTouchPoints:Number(navigator.maxTouchPoints||0),screenWidth:Number(screen.width||0),screenHeight:Number(screen.height||0),windowWidth:Number(window.innerWidth||0),windowHeight:Number(window.innerHeight||0),historyEntries:Number(history.length||0),activeElement:document.activeElement&&document.activeElement.tagName?document.activeElement.tagName:""}))()`
 	state, err := chromedp.Run(b.ctx, chromedp.Evaluate[browserRuntimeState](expression))
 	if err != nil {
 		return nil, err
 	}
-	if state.UserAgent == "" || state.WindowWidth < 1 || state.WindowHeight < 1 || state.HistoryEntries < 1 {
+	if state.UserAgent == "" || state.ScreenWidth < 1 || state.ScreenHeight < 1 || state.WindowWidth < 1 || state.WindowHeight < 1 || state.HistoryEntries < 1 {
 		return nil, errors.New("browser runtime state was incomplete")
 	}
 	if state.NavigatorWebdriver != "true" && state.NavigatorWebdriver != "false" && state.NavigatorWebdriver != "undefined" {
@@ -428,12 +509,22 @@ func (b *browserExecutor) captureRuntimeObservation() (*model.RuntimeObservation
 		Profile:             b.profile,
 		Implementation:      "Chromium",
 		ImplementationVer:   b.version,
+		DeviceClass:         b.deviceClass,
+		DeviceScaleFactor:   b.deviceScaleFactor,
+		MobileEmulation:     b.mobileEmulation,
+		TouchEmulation:      b.touchEmulation,
+		PrivacySignals:      append([]string{}, b.privacySignals...),
+		InputMethods:        append([]string{}, b.inputMethods...),
+		KeyboardEvents:      b.keyboardEvents,
+		ActiveElement:       state.ActiveElement,
 		UserAgent:           state.UserAgent,
 		Platform:            state.Platform,
 		Language:            state.Language,
 		NavigatorWebdriver:  state.NavigatorWebdriver,
 		HardwareConcurrency: state.HardwareConcurrency,
 		MaxTouchPoints:      state.MaxTouchPoints,
+		ScreenWidth:         state.ScreenWidth,
+		ScreenHeight:        state.ScreenHeight,
 		WindowWidth:         state.WindowWidth,
 		WindowHeight:        state.WindowHeight,
 		HistoryEntries:      state.HistoryEntries,
@@ -499,12 +590,10 @@ func (b *browserExecutor) Do(ctx context.Context, spec requestSpec) model.HTTPOb
 		err = b.signer.Err()
 	}
 	finished := time.Now().UTC()
-	requestHeaders := make(http.Header)
+	requestHeaders := b.requestHeaders.Clone()
 	for key, value := range headers {
 		requestHeaders.Set(key, value)
 	}
-	requestHeaders.Set("X-BotRange-Cell", b.cell.ID)
-	requestHeaders.Set("User-Agent", b.userAgent)
 	responseHeaders := make(http.Header)
 	for key, value := range result.Headers {
 		responseHeaders.Set(key, value)
