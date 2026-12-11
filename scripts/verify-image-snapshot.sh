@@ -35,7 +35,7 @@ duplicate_member=$(tar -tf "$layout" | sort | uniq -d | head -n 1)
 }
 
 tar -xf "$layout" -C "$work_dir"
-if find "$work_dir" -type l -print -quit | grep -q .; then
+if [[ -n $(find "$work_dir" -type l -print -quit) ]]; then
   printf 'OCI archive contains a symbolic link\n' >&2
   exit 1
 fi

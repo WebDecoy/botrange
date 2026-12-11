@@ -3,7 +3,10 @@ FROM golang:1.27-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e6
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
-COPY . .
+COPY cmd ./cmd
+COPY internal ./internal
+COPY mappings ./mappings
+COPY sdk/go ./sdk/go
 RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/botrange ./cmd/botrange
 
 FROM golang:1.27-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f AS caddy-build

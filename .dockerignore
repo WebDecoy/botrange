@@ -4,6 +4,7 @@ bin
 dist
 runs
 docs
+docs-site
 *.log
 node_modules
 **/node_modules

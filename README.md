@@ -161,6 +161,8 @@ The [PRD](docs/product/PRD.md) describes the destination. The [audit](docs/audit
 | [Security policy](SECURITY.md) | [OWASP mapping registry](mappings/owasp-mapping-registry.v1.json) |
 | [Acceptable use](ACCEPTABLE_USE.md) | [Dependency inventory](THIRD-PARTY.md) |
 
+Run `make docs-check` to build the pinned Astro Starlight site into `docs-site/dist`, generate its local Pagefind index, audit its production dependencies, and verify required routes plus generated local links. The site is a local build artifact only. No `botrange.dev` deployment is configured or claimed.
+
 ## Contributing
 
 Useful contributions include reproducible bugs, realistic local fixtures, scenario improvements, adapters, and reviews of measurement behavior. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [open audit findings](docs/audits/2026-12-10-prd-audit.md).

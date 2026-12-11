@@ -1,0 +1,104 @@
+import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const siteRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const repositoryRoot = path.resolve(siteRoot, '..');
+const outputRoot = path.join(siteRoot, 'src', 'content', 'docs');
+const assetRoot = path.join(siteRoot, 'public', 'assets');
+
+const pages = [
+  ['README.md', 'index.md', 'BotRange', 1],
+  ['docs/usage.md', 'guides/usage.md', 'Usage and command reference', 1],
+  ['docs/scenario-authoring.md', 'guides/scenario-authoring.md', 'Scenario authoring', 2],
+  ['docs/adapters.md', 'guides/adapters.md', 'Detector adapters', 3],
+  ['docs/ci-release.md', 'guides/ci-release.md', 'CI and nonpublishing release preparation', 4],
+  ['SCORING.md', 'reference/scoring.md', 'Scoring and uncertainty', 1],
+  ['sdk/README.md', 'reference/adapter-sdk.md', 'Adapter SDKs', 2],
+  ['SUPPORT.md', 'project/support.md', 'Support and compatibility', 1],
+  ['SECURITY.md', 'project/security.md', 'Security policy', 2],
+  ['ACCEPTABLE_USE.md', 'project/acceptable-use.md', 'Acceptable use', 3],
+  ['CONTRIBUTING.md', 'project/contributing.md', 'Contributing', 4],
+  ['THIRD-PARTY.md', 'project/third-party.md', 'Third-party software', 5],
+  ['TRADEMARK.md', 'project/trademark.md', 'Trademark policy', 6],
+  ['NOTICE', 'project/notice.md', 'Notices', 7],
+  ['docs/product/PRD.md', 'project/product-requirements.md', 'Product requirements', 8],
+  ['docs/audits/2026-12-10-prd-audit.md', 'project/implementation-audit.md', 'Independent implementation audit', 9],
+  ['docs/implementation-status.md', 'project/implementation-status.md', 'Implementation status', 10],
+];
+
+const routeBySource = new Map(
+  pages.map(([source, destination]) => [source, routeFor(destination)]),
+);
+
+function routeFor(destination) {
+  if (destination === 'index.md') return '/';
+  return `/${destination.replace(/\.md$/, '')}/`;
+}
+
+function quote(value) {
+  return JSON.stringify(value);
+}
+
+function rewriteLinks(markdown, source) {
+  const sourceDirectory = path.posix.dirname(source);
+  return markdown
+    .replace(/(href|src)="docs\/assets\/([^"#?]+)"/g, '$1="/assets/$2"')
+    .replace(/href="([^"#][^"]*)"/g, (match, target) => {
+      if (/^(?:[a-z]+:|\/)/i.test(target)) return match;
+      return `href="${rewriteTarget(target, sourceDirectory)}"`;
+    })
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (match, label, target) => {
+      if (/^(?:[a-z]+:|#|\/)/i.test(target)) return match;
+      return `[${label}](${rewriteTarget(target, sourceDirectory)})`;
+    });
+}
+
+function rewriteTarget(target, sourceDirectory) {
+  const [filePart, fragment = ''] = target.split('#', 2);
+  const normalized = path.posix.normalize(path.posix.join(sourceDirectory, filePart));
+  const route = routeBySource.get(normalized);
+  if (route) return `${route}${fragment ? `#${fragment}` : ''}`;
+  const githubPath = normalized.split('/').map(encodeURIComponent).join('/');
+  return `https://github.com/WebDecoy/botrange/blob/main/${githubPath}${fragment ? `#${fragment}` : ''}`;
+}
+
+function removeFirstHeading(markdown) {
+  return markdown.replace(/^(?:<p[\s\S]*?<\/p>\s*)*#\s+[^\n]+\n+/, (match) => {
+    const heading = match.lastIndexOf('# ');
+    return heading === -1 ? match : match.slice(0, heading);
+  });
+}
+
+await rm(outputRoot, { recursive: true, force: true });
+await rm(assetRoot, { recursive: true, force: true });
+await mkdir(outputRoot, { recursive: true });
+await mkdir(assetRoot, { recursive: true });
+
+for (const [source, destination, title, order] of pages) {
+  const sourcePath = path.join(repositoryRoot, source);
+  const destinationPath = path.join(outputRoot, destination);
+  let markdown = await readFile(sourcePath, 'utf8');
+  markdown = removeFirstHeading(rewriteLinks(markdown, source));
+  const frontmatter = [
+    '---',
+    `title: ${quote(title)}`,
+    'sidebar:',
+    `  order: ${order}`,
+    '---',
+    '',
+  ].join('\n');
+  await mkdir(path.dirname(destinationPath), { recursive: true });
+  await writeFile(destinationPath, `${frontmatter}${markdown}`, 'utf8');
+}
+
+await cp(
+  path.join(repositoryRoot, 'docs', 'assets', 'botrange-banner.svg'),
+  path.join(assetRoot, 'botrange-banner.svg'),
+);
+await cp(
+  path.join(repositoryRoot, 'docs', 'assets', 'webdecoy-logo.png'),
+  path.join(assetRoot, 'webdecoy-logo.png'),
+);
+
+process.stdout.write(`docs_site_pages=${pages.length}\n`);

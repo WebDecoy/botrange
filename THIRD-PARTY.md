@@ -35,6 +35,10 @@ This inventory covers Go packages linked into the current binary and major packa
 | @grpc/grpc-js | v1.14.7 | Apache-2.0 | TypeScript adapter SDK transport |
 | @grpc/proto-loader | v0.8.1 | Apache-2.0 | TypeScript adapter Protocol Buffers loader |
 | tsx | v4.23.15 | MIT | TypeScript SDK test runner |
+| Astro | v7.5.0 | MIT | Build-only static documentation framework |
+| @astrojs/starlight | v0.43.2 | MIT | Build-only documentation theme and search integration |
+| sharp | v0.35.6 | Apache-2.0 | Build-only documentation image processing |
+| css-what | v8.1.0 | BSD-2-Clause | Security-fixed selector parser override in the documentation build graph |
 | grpcio | v1.86.0 | Apache-2.0 | Python adapter SDK transport |
 | protobuf for Python | v7.37.0 | BSD-3-Clause | Python generated adapter protocol messages |
 | quic-go | v0.66.0 | MIT | Isolated local QUIC handshake conformance fixture |
@@ -45,4 +49,4 @@ This inventory covers Go packages linked into the current binary and major packa
 | Chromium from Debian | resolved at build time | Multiple, including BSD and LGPL components | R2 browser runtime |
 | Xvfb from Debian | resolved at build time | X11 family | Headed browser display |
 
-The core `go.sum`, isolated `tools/caddy/go.sum`, and `reference-app/package-lock.json` record dependency checksums. Build and runtime base images are pinned by digest. BotD is downloaded from its package registry URL and checked against the recorded SHA-256 before extraction. `docs/sbom/` contains a generated SPDX image SBOM, full Go module streams for the core and Caddy, and a CycloneDX runtime dependency SBOM for the reference application. The image inventory includes Debian packages and detected license expressions, including explicit `NOASSERTION` gaps. The missing `fhttp` license declaration is a real distribution blocker pending authoritative upstream clarification or replacement. Dependency-license counsel review, unresolved license assertions, third-party terms review, signed release SBOMs, and release provenance remain outstanding.
+The core `go.sum`, isolated `tools/caddy/go.sum`, `reference-app/package-lock.json`, and `docs-site/package-lock.json` record dependency checksums. Build and runtime base images are pinned by digest. BotD is downloaded from its package registry URL and checked against the recorded SHA-256 before extraction. `docs/sbom/` contains a generated SPDX image SBOM, full Go module streams for the core and Caddy, and CycloneDX dependency inventories for the reference application and static documentation build. The image inventory includes Debian packages and detected license expressions, including explicit `NOASSERTION` gaps. The missing `fhttp` license declaration is a real distribution blocker pending authoritative upstream clarification or replacement. Dependency-license counsel review, unresolved license assertions, third-party terms review, signed release SBOMs, and published release provenance remain outstanding.

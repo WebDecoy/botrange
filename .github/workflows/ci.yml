@@ -50,6 +50,7 @@ jobs:
         run: |
           scripts/action-execute_test.sh
           scripts/stage-ci-artifacts_test.sh
+          scripts/merge-image-snapshots_test.sh
       - name: Test the reference application
         working-directory: reference-app
         run: |
@@ -64,3 +65,9 @@ jobs:
       - name: Test the locked Python adapter SDK
         working-directory: sdk/python
         run: uv run --frozen python test_sdk.py
+      - name: Build and verify the local documentation site
+        working-directory: docs-site
+        run: |
+          npm ci --ignore-scripts
+          npm audit --audit-level=moderate
+          npm run build

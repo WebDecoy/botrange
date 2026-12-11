@@ -1,4 +1,4 @@
-.PHONY: build test ci image sbom release-check image-snapshot quickstart clean-local
+.PHONY: build test ci docs-check image sbom release-check image-snapshot quickstart clean-local
 
 build:
 	mkdir -p bin
@@ -8,15 +8,21 @@ test:
 	go test ./...
 	scripts/action-execute_test.sh
 	scripts/stage-ci-artifacts_test.sh
+	scripts/merge-image-snapshots_test.sh
 
 ci:
 	go vet ./...
 	go test -race ./...
 	scripts/action-execute_test.sh
 	scripts/stage-ci-artifacts_test.sh
+	scripts/merge-image-snapshots_test.sh
 	cd reference-app && npm ci --ignore-scripts && npm test
 	cd sdk/typescript && npm ci --ignore-scripts && npm run build && npm test
 	cd sdk/python && uv run --frozen python test_sdk.py
+	cd docs-site && npm ci --ignore-scripts && npm audit --audit-level=moderate && npm run build
+
+docs-check:
+	cd docs-site && npm ci --ignore-scripts && npm audit --audit-level=moderate && npm run build
 
 image:
 	docker build --pull=false -t botrange:dev .
@@ -31,11 +37,17 @@ image-snapshot:
 	@snapshot_dir=$$(mktemp -d "$${TMPDIR:-/tmp}/botrange-image-snapshot.XXXXXX"); \
 	cleanup() { find "$$snapshot_dir" -depth -delete; }; \
 	trap cleanup EXIT; \
-	docker buildx build --platform linux/amd64,linux/arm64 \
-		--sbom=generator=docker.io/docker/buildkit-syft-scanner@sha256:a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430 \
-		--provenance=mode=max,version=v1 \
-		--output "type=oci,dest=$$snapshot_dir/botrange.oci.tar" \
-		--metadata-file "$$snapshot_dir/metadata.json" .; \
+	for architecture in amd64 arm64; do \
+		docker buildx build --platform "linux/$$architecture" \
+			--sbom=generator=docker.io/docker/buildkit-syft-scanner@sha256:a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430 \
+			--provenance=mode=max,version=v1 \
+			--output "type=oci,dest=$$snapshot_dir/$$architecture,tar=false" \
+			--metadata-file "$$snapshot_dir/$$architecture-metadata.json" .; \
+	done; \
+	scripts/merge-image-snapshots.sh \
+		"$$snapshot_dir/amd64" "$$snapshot_dir/amd64-metadata.json" \
+		"$$snapshot_dir/arm64" "$$snapshot_dir/arm64-metadata.json" \
+		"$$snapshot_dir/botrange.oci.tar" "$$snapshot_dir/metadata.json"; \
 	scripts/verify-image-snapshot.sh "$$snapshot_dir/botrange.oci.tar" "$$snapshot_dir/metadata.json"
 
 quickstart: build image
