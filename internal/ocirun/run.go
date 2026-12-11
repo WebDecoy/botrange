@@ -161,7 +161,7 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 			return ""
 		}())
 		if modelNetwork != "" {
-			cleanupErr = errors.Join(cleanupErr, command(cfg.Isolation.OCICommand, "network", "rm", modelNetwork))
+			cleanupErr = errors.Join(cleanupErr, removeNetwork(cfg.Isolation.OCICommand, modelNetwork))
 		}
 		if err == nil && cleanupErr != nil {
 			err = cleanupErr
@@ -339,7 +339,8 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		} else {
 			workerArgs = append(workerArgs, "--rm")
 		}
-		workerArgs = append(workerArgs, "--name", containerName, "--network", workerNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=256", "--memory=768m", "--cpus=1", "--tmpfs", "/tmp:rw,nosuid,size=128m", "--tmpfs", "/tmp/.X11-unix:rw,nosuid,size=1m,mode=1777,uid=0,gid=0")
+		workerArgs = append(workerArgs, "--name", containerName, "--network", workerNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=256", "--memory=768m", "--cpus=1")
+		workerArgs = append(workerArgs, browserTmpfsArgs(cfg.Isolation.OCICommand)...)
 		workerArgs = append(workerArgs, hostUserArgs(cfg.Isolation.OCICommand, uidgid)...)
 		workerArgs = append(workerArgs, "-e", "HOME=/tmp", "-v", cellDir+":/output", "-v", inputPath+":/input/input.json:ro")
 		workerArgs = append(workerArgs, "-e", "BOTRANGE_EVIDENCE_KEY_FILE=/run/secrets/evidence.key", "-v", cellKeyPath+":/run/secrets/evidence.key:ro", "-v", tlsFiles.CACertificatePath+":/run/secrets/egress-ca.pem:ro")
@@ -487,7 +488,7 @@ func cleanupRunWith(run func(string, ...string) error, oci string, workers []str
 	}
 	for _, network := range []string{workerNetwork, targetNetwork} {
 		if network != "" && safeName(network) {
-			if err := run(oci, "network", "rm", network); err != nil {
+			if err := removeNetworkWith(run, oci, network, 10, time.Sleep); err != nil {
 				failures = append(failures, err)
 			}
 		}

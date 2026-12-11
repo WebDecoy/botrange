@@ -57,7 +57,7 @@ func ValidateLocalContainment(ctx context.Context, runtime ReferenceRuntime, tim
 		for _, name := range cleanupNames {
 			_ = command(runtime.OCICommand, "rm", "-f", name)
 		}
-		_ = command(runtime.OCICommand, "network", "rm", workerNetwork)
+		_ = removeNetwork(runtime.OCICommand, workerNetwork)
 	}()
 	running, inspectErr := output(runtime.OCICommand, "inspect", "-f", "{{.State.Running}}", runtime.Container)
 	if inspectErr != nil || strings.TrimSpace(running) != "true" {
@@ -148,7 +148,9 @@ func ValidateLocalContainment(ctx context.Context, runtime ReferenceRuntime, tim
 		return result, err
 	}
 	result.WorkerQuicDenied = true
-	browserArgs := []string{"run", "--rm", "--name", browserProbe, "--network", runtime.Network, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=256", "--memory=768m", "--cpus=1", "--tmpfs", "/tmp:rw,nosuid,size=128m", "--tmpfs", "/tmp/.X11-unix:rw,nosuid,size=1m,mode=1777,uid=0,gid=0", "--user", "65532:65532", "-e", "HOME=/tmp", runtime.Image, "internal", "browser-decompression-probe"}
+	browserArgs := []string{"run", "--rm", "--name", browserProbe, "--network", runtime.Network, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=256", "--memory=768m", "--cpus=1"}
+	browserArgs = append(browserArgs, browserTmpfsArgs(runtime.OCICommand)...)
+	browserArgs = append(browserArgs, "--user", "65532:65532", "-e", "HOME=/tmp", runtime.Image, "internal", "browser-decompression-probe")
 	if err := commandContext(ctx, runtime.OCICommand, browserArgs...); err != nil {
 		return result, fmt.Errorf("browser decompression containment failed: %w", err)
 	}

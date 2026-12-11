@@ -125,7 +125,8 @@ func ReplayAuth(ctx context.Context, cfg model.Config, configPath, recordingPath
 	if err != nil {
 		return result, err
 	}
-	workerArgs := []string{"run", "--rm", "--name", workerContainer, "--network", workerNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=256", "--memory=768m", "--cpus=1", "--tmpfs", "/tmp:rw,nosuid,size=128m", "--tmpfs", "/tmp/.X11-unix:rw,nosuid,size=1m,mode=1777,uid=0,gid=0"}
+	workerArgs := []string{"run", "--rm", "--name", workerContainer, "--network", workerNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=256", "--memory=768m", "--cpus=1"}
+	workerArgs = append(workerArgs, browserTmpfsArgs(cfg.Isolation.OCICommand)...)
 	workerArgs = append(workerArgs, hostUserArgs(cfg.Isolation.OCICommand, uidgid)...)
 	workerArgs = append(workerArgs, "-e", "HOME=/tmp", "-v", outputDir+":/output", "-v", inputPath+":/input/auth.json:ro", "-v", absoluteRecording+":/input/recording.json:ro", "-v", tlsFiles.CACertificatePath+":/run/secrets/egress-ca.pem:ro")
 	for _, name := range validation.SecretNames {

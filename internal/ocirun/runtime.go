@@ -102,7 +102,7 @@ func StopReference(runtime ReferenceRuntime) error {
 		failures = append(failures, errors.New("unsafe reference container name"))
 	}
 	if safeName(runtime.Network) {
-		if err := command(runtime.OCICommand, "network", "rm", runtime.Network); err != nil {
+		if err := removeNetwork(runtime.OCICommand, runtime.Network); err != nil {
 			failures = append(failures, err)
 		}
 	} else {

@@ -48,7 +48,7 @@ func ValidateCleanupContinuation(ctx context.Context, oci, image string) (result
 			fallback = append(fallback, err)
 		}
 		for _, network := range []string{workerNetwork, targetNetwork} {
-			if err := command(oci, "network", "rm", network); err != nil && !strings.Contains(err.Error(), "not found") {
+			if err := removeNetwork(oci, network); err != nil && !strings.Contains(err.Error(), "not found") {
 				fallback = append(fallback, err)
 			}
 		}

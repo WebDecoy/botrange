@@ -93,7 +93,7 @@ func cleanupAdapterProbe(oci string, containers []string, network string) error 
 			failures = append(failures, err)
 		}
 	}
-	if err := command(oci, "network", "rm", network); err != nil {
+	if err := removeNetwork(oci, network); err != nil {
 		failures = append(failures, err)
 	}
 	return errors.Join(failures...)
