@@ -110,25 +110,26 @@ jobs:
           cosign generate-key-pair --output-key-prefix "$signing_dir/ephemeral"
           for artifact in dist/checksums.txt "$RUNNER_TEMP/botrange-image-index-digest.txt"; do
             artifact_name=$(basename "$artifact")
-            signature="$signing_dir/$artifact_name.sig"
+            bundle="$signing_dir/$artifact_name.sigstore.json"
             cosign sign-blob \
               --key "$signing_dir/ephemeral.key" \
               --use-signing-config=false \
-              --new-bundle-format=false \
               --tlog-upload=false \
-              --output-signature "$signature" \
+              --bundle "$bundle" \
               --yes \
               "$artifact"
             cosign verify-blob \
               --key "$signing_dir/ephemeral.pub" \
-              --signature "$signature" \
+              --bundle "$bundle" \
+              --insecure-ignore-tlog \
               "$artifact"
           done
           cp dist/checksums.txt "$signing_dir/tampered-checksums.txt"
           printf '\ntampered\n' >> "$signing_dir/tampered-checksums.txt"
           if cosign verify-blob \
             --key "$signing_dir/ephemeral.pub" \
-            --signature "$signing_dir/checksums.txt.sig" \
+            --bundle "$signing_dir/checksums.txt.sigstore.json" \
+            --insecure-ignore-tlog \
             "$signing_dir/tampered-checksums.txt"; then
             echo "Cosign accepted the tampered checksum file" >&2
             exit 1
