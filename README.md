@@ -19,7 +19,7 @@
 <p align="center">
   <img alt="Stage: development preview" src="https://img.shields.io/badge/stage-development_preview-fc519a?style=flat-square">
   <img alt="Core: Go" src="https://img.shields.io/badge/core-Go-00ADD8?style=flat-square">
-  <img alt="Workers: Docker" src="https://img.shields.io/badge/workers-Docker-2496ED?style=flat-square">
+  <img alt="Workers: Docker and Podman" src="https://img.shields.io/badge/workers-Docker_%7C_Podman-2496ED?style=flat-square">
   <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache_2.0-a99adc?style=flat-square"></a>
 </p>
 
@@ -34,7 +34,7 @@ Bot defenses change. Rules change. Your tests should tell you what changed with 
 
 ## Quickstart
 
-**You need:** Git, Make, Go **1.27+**, Docker, and at least **4 GB of free memory** for browser workers. Local validation has used macOS arm64 and Docker 29. See [supported environments](SUPPORT.md).
+**You need:** Git, Make, Go **1.27+**, a supported Docker or rootless Podman runtime, and at least **4 GB of free memory** for browser workers. Source image builds currently require Docker Buildx because the checksum-qualified Dockerfile is not accepted by the validated Podman 4.9 builder. Runtime validation covers macOS arm64 with Docker 29 and hosted Ubuntu 24.04 with rootless Podman 4.9. See [supported environments](SUPPORT.md).
 
 ```bash
 # Use the development branch while the harness is being finalized.
