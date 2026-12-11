@@ -162,6 +162,9 @@ func (o *OpenAI) nextFunction(ctx context.Context, feedback any, initialContext 
 	if err := json.Unmarshal(data, &value); err != nil {
 		return Decision{}, errors.New("decode Responses result")
 	}
+	if o.provider == "LM Studio" {
+		value.coalesceTerminalCalls(o.tools)
+	}
 	decision, call, err := value.decision()
 	if err != nil {
 		return Decision{}, err
@@ -247,4 +250,63 @@ func (r openAIResponse) decision() (Decision, openAIOutputItem, error) {
 		Usage:      Usage{InputTokens: r.Usage.InputTokens, OutputTokens: r.Usage.OutputTokens, TotalTokens: r.Usage.TotalTokens},
 	}
 	return decision, *selected, nil
+}
+
+// coalesceTerminalCalls handles local models returning several terminal calls.
+// Only identical terminal tool names with valid bounded argument shapes qualify.
+// Mixed calls and multiple actions still fail closed. This never executes a tool.
+func (r *openAIResponse) coalesceTerminalCalls(tools []openAITool) {
+	var terminal string
+	var first json.RawMessage
+	count := 0
+	for _, raw := range r.Output {
+		var item openAIOutputItem
+		if json.Unmarshal(raw, &item) != nil {
+			return
+		}
+		if item.Type != "function_call" {
+			continue
+		}
+		if item.Name != "stop" && item.Name != "finish" {
+			return
+		}
+		if terminal != "" && item.Name != terminal {
+			return
+		}
+		allowed := false
+		for _, tool := range tools {
+			if tool.Name == item.Name {
+				allowed = true
+			}
+		}
+		if !allowed || !safePublicText(item.CallID, 256) {
+			return
+		}
+		var args map[string]string
+		if json.Unmarshal([]byte(item.Arguments), &args) != nil {
+			return
+		}
+		if item.Name == "stop" && (len(args) != 1 || !safePublicText(args["reason"], maxProviderResponseBytes)) {
+			return
+		}
+		if item.Name == "finish" && len(args) != 0 {
+			return
+		}
+		terminal = item.Name
+		if first == nil {
+			first = raw
+		}
+		count++
+	}
+	if count > 1 {
+		var item openAIOutputItem
+		_ = json.Unmarshal(first, &item)
+		// Do not retain competing or oversized model explanations as the
+		// canonical reason. Termination itself grants no action authority.
+		if terminal == "stop" {
+			item.Arguments = `{"reason":"The local model requested termination with multiple stop calls; their explanations were omitted."}`
+		}
+		canonical, _ := json.Marshal(item)
+		r.Output = []json.RawMessage{canonical}
+	}
 }

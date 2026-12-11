@@ -144,7 +144,14 @@ func redactBody(input *model.CapturedBody, fields map[string]bool, limit int64) 
 		out.Text = values.Encode()
 		out.Bytes = int64(len(out.Text))
 		return &out
-	case "application/json":
+	case "application/json", "text/plain":
+		// Go http.Error commonly labels JSON error objects as text/plain.
+		// Parse and redact those objects; never retain arbitrary plain text.
+		if strings.EqualFold(mediaType, "text/plain") && !strings.HasPrefix(strings.TrimSpace(input.Text), "{") {
+			out.Text = ""
+			out.OmittedReason = "plain text body is not a JSON object"
+			return &out
+		}
 		decoder := json.NewDecoder(strings.NewReader(input.Text))
 		decoder.UseNumber()
 		var value any

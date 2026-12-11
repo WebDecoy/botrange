@@ -100,3 +100,53 @@ func TestLMStudioRedirectCannotExpandAuthority(t *testing.T) {
 		t.Fatalf("redirect was not rejected: %v", err)
 	}
 }
+
+func TestLMStudioCoalescesOnlyTerminalCalls(t *testing.T) {
+	for _, tc := range []struct {
+		name, first, second string
+		wantError           bool
+	}{
+		{"finish", "finish", "finish", false},
+		{"actions", "catalog", "catalog", true},
+		{"mixed", "catalog", "finish", true},
+		{"different terminal tools", "stop", "finish", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				output := []map[string]string{{"type": "function_call", "call_id": "a", "name": tc.first, "arguments": "{}"}, {"type": "function_call", "call_id": "b", "name": tc.second, "arguments": "{}"}}
+				_ = json.NewEncoder(w).Encode(map[string]any{"id": "local", "status": "completed", "output": output, "usage": map[string]int{"input_tokens": 4, "output_tokens": 2, "total_tokens": 6}})
+			}))
+			defer server.Close()
+			provider, err := NewLMStudio("local", nil, 1, server.URL+"/v1/responses")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer provider.Close()
+			decision, err := provider.Next(context.Background(), nil, 16)
+			if (err != nil) != tc.wantError {
+				t.Fatalf("decision=%+v err=%v", decision, err)
+			}
+			if !tc.wantError && (decision.Action.Name != "finish" || decision.Usage.TotalTokens != 6) {
+				t.Fatalf("decision=%+v", decision)
+			}
+		})
+	}
+}
+
+func TestTerminalStopCoalescingValidatesEveryCall(t *testing.T) {
+	for _, args := range []string{`{"reason":"done"}`, `{"reason":"` + strings.Repeat("x", 1024) + `"}`, `{}`, `{"reason":"done","extra":"bad"}`, `{"reason":""}`} {
+		response := openAIResponse{ID: "local", Status: "completed"}
+		for i, arg := range []string{`{"reason":"finished"}`, args} {
+			raw, _ := json.Marshal(map[string]string{"type": "function_call", "call_id": string(rune('a' + i)), "name": "stop", "arguments": arg})
+			response.Output = append(response.Output, raw)
+		}
+		response.coalesceTerminalCalls(investigationTools(providerInvestigationProfile()))
+		decision, _, err := response.decision()
+		if err == nil && (!safePublicText(decision.Action.Params["reason"], 512) || strings.Contains(decision.Action.Params["reason"], strings.Repeat("x", 32))) {
+			t.Fatal("terminal explanation was not replaced with a bounded reason")
+		}
+		if (err == nil) != (args == `{"reason":"done"}` || len(args) > 1024) {
+			t.Fatalf("args=%s err=%v", args, err)
+		}
+	}
+}

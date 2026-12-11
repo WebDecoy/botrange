@@ -362,6 +362,8 @@ bin/botrange investigate \
   --model-timeout-seconds 60
 ```
 
+The LM Studio adapter accepts repeated calls with well-formed arguments to the same terminal tool (`stop` or `finish`) as one termination, replaces competing stop explanations with a fixed bounded reason, and retains the provider-reported token totals. Mixed terminal/action batches and multiple investigation actions are rejected without execution. This accommodates local models that ignore `parallel_tool_calls: false` when stopping.
+
 Use the same command with `--paired-evaluation` for the required five alternating script-versus-model pairs. The script arm exercises every authorized non-initial route, so the comparison does not weaken its coverage to manufacture a model advantage. Both arms use the same profile, target revision, accounts, routes, runtime and caps. Results report actual timing and token differences without attributing causality.
 
 Each ordinary investigation writes:

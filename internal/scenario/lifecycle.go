@@ -27,6 +27,9 @@ func RequiresManagedLifecycle(value model.Scenario) bool {
 			if lifecycleActions[step.Action] {
 				continue
 			}
+			if step.Action == "investigation-route" && (step.Params["method"] == "GET" || step.Params["method"] == "HEAD") {
+				continue
+			}
 			if !readOnlyActions[step.Action] {
 				return true
 			}

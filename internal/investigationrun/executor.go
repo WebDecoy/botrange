@@ -94,8 +94,11 @@ func (e *Executor) Execute(ctx context.Context, resolved investigation.ResolvedA
 	if err != nil {
 		return investigation.ExecutionResult{}, err
 	}
-	if len(manifest.Cells) != 1 || manifest.Cells[0].PlanState != "planned" {
+	if len(manifest.Cells) != 1 {
 		return investigation.ExecutionResult{}, errors.New("investigation action did not compile to one planned cell")
+	}
+	if manifest.Cells[0].PlanState != "planned" {
+		return investigation.ExecutionResult{}, fmt.Errorf("investigation action is %s: %s", manifest.Cells[0].PlanState, manifest.Cells[0].PlanReason)
 	}
 	manifest.Target.Build = e.targetBuild
 	manifest.Target.StateDigest = e.targetState

@@ -1,9 +1,11 @@
 package investigationrun
 
 import (
+	"github.com/webdecoy/botrange/internal/planner"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/webdecoy/botrange/internal/investigation"
 	"github.com/webdecoy/botrange/internal/model"
@@ -119,5 +121,37 @@ func TestManagedActionRefusesToStartWithoutLifecycleRequestAllowance(t *testing.
 	executor := &Executor{profile: profile, used: model.Budget{Requests: 5}}
 	if _, err := executor.remainingBudget(minimumRequests(scenario)); err == nil || !strings.Contains(err.Error(), "exhausted") {
 		t.Fatalf("managed action started without complete lifecycle allowance: %v", err)
+	}
+}
+
+func TestReadOnlyInvestigationCompilesToPlannedCell(t *testing.T) {
+	profile := testProfile()
+	for _, method := range []string{"GET", "HEAD", "POST"} {
+		t.Run(method, func(t *testing.T) {
+			resolved, err := investigation.Resolve(profile, profile.InitialScript[0])
+			if err != nil {
+				t.Fatal(err)
+			}
+			resolved.Route.Method = method
+			compiled, err := compileScenario(profile, resolved)
+			if err != nil {
+				t.Fatal(err)
+			}
+			executor := &Executor{cfg: testConfig()}
+			manifest, err := planner.Build(executor.executionConfig(compiled), []model.Scenario{compiled}, "test", time.Now())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(manifest.Cells) != 1 {
+				t.Fatalf("cells = %d", len(manifest.Cells))
+			}
+			wanted := "planned"
+			if method == "POST" {
+				wanted = "unavailable"
+			}
+			if manifest.Cells[0].PlanState != wanted {
+				t.Fatalf("cell=%+v", manifest.Cells[0])
+			}
+		})
 	}
 }

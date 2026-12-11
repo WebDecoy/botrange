@@ -248,3 +248,19 @@ func TestDecryptUnlabeledLegacyAndTransitionBundles(t *testing.T) {
 		})
 	}
 }
+
+func TestPlainTextJSONErrorsAreRedactedBeforeCapture(t *testing.T) {
+	for _, body := range []string{`{"error":"unauthorized","nested":{"password":"private"}}`, `{"password":"private"} trailing`, `{"password":`, `"private"`} {
+		redacted := redactBody(&model.CapturedBody{ContentType: "text/plain; charset=utf-8", Text: body, Bytes: int64(len(body))}, map[string]bool{"password": true}, 1024)
+		if strings.Contains(redacted.Text, "private") {
+			t.Fatal("private field retained")
+		}
+		if json.Valid([]byte(body)) && strings.HasPrefix(body, "{") {
+			if !strings.Contains(redacted.Text, "unauthorized") || !strings.Contains(redacted.Text, "[REDACTED]") || redacted.ContentType != "text/plain; charset=utf-8" {
+				t.Fatalf("redacted=%+v", redacted)
+			}
+		} else if redacted.Text != "" || redacted.OmittedReason == "" {
+			t.Fatalf("unsafe body=%+v", redacted)
+		}
+	}
+}
