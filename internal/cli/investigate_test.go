@@ -239,13 +239,15 @@ func TestHexDigestRejectsMalformedProfileDigest(t *testing.T) {
 
 func TestResolveLocalInvestigationTargetAcceptsPinnedGenericReadOnlyTarget(t *testing.T) {
 	target := model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://127.0.0.1:9876", Lifecycle: model.TargetLifecycleConfig{Mode: "read_only"}}
+	observerCalled := false
 	build, state, topology, err := resolveLocalInvestigationTarget(context.Background(), target, "lowering-local-revision", "lowering-local-revision", func(string) (string, string, *model.TargetTopology) {
+		observerCalled = true
 		return "unavailable", "unavailable", nil
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if build != "lowering-local-revision" || state != "read_only" || topology != nil {
+	if observerCalled || build != "lowering-local-revision" || state != "read_only" || topology != nil {
 		t.Fatalf("unexpected generic local provenance: build=%q state=%q topology=%+v", build, state, topology)
 	}
 }
@@ -274,13 +276,15 @@ func TestResolveLocalInvestigationTargetUsesManagedStateAssertion(t *testing.T) 
 		Mode: model.TargetLocal, BaseURL: server.URL,
 		Lifecycle: model.TargetLifecycleConfig{Mode: "managed", State: &model.TargetStateAssertion{Method: http.MethodHead, Path: "/state", DigestHeader: "X-Test-State", ExpectedStatuses: []int{http.StatusNoContent}}},
 	}
+	observerCalled := false
 	build, state, _, err := resolveLocalInvestigationTarget(context.Background(), target, "generic-managed-v1", "generic-managed-v1", func(string) (string, string, *model.TargetTopology) {
+		observerCalled = true
 		return "unavailable", "unavailable", nil
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if build != "generic-managed-v1" || state != "clean-managed-state" {
+	if observerCalled || build != "generic-managed-v1" || state != "clean-managed-state" {
 		t.Fatalf("unexpected managed target provenance: build=%q state=%q", build, state)
 	}
 }

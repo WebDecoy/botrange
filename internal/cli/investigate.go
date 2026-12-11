@@ -209,16 +209,25 @@ func newInvestigateWith(dependencies investigateDependencies) *cobra.Command {
 }
 
 func resolveLocalInvestigationTarget(ctx context.Context, target model.TargetConfig, requiredRevision, suppliedRevision string, observe func(string) (string, string, *model.TargetTopology)) (string, string, *model.TargetTopology, error) {
+	if suppliedRevision != "" {
+		if suppliedRevision != requiredRevision {
+			return "", "", nil, errors.New("generic local investigation requires --target-revision exactly matching the pinned profile")
+		}
+		if target.Lifecycle.Mode == "read_only" {
+			return suppliedRevision, "read_only", nil, nil
+		}
+		state, err := observeManagedTargetState(ctx, target)
+		if err != nil {
+			return "", "", nil, fmt.Errorf("local investigation target state is unavailable: %w", err)
+		}
+		return suppliedRevision, state, nil, nil
+	}
 	build, state, topology := observe(target.BaseURL)
 	if build != "unavailable" && build != requiredRevision {
 		return "", "", nil, fmt.Errorf("local investigation target revision mismatch: observed %q, profile requires %q", build, requiredRevision)
 	}
 	if build == "unavailable" {
-		if suppliedRevision == "" || suppliedRevision != requiredRevision {
-			return "", "", nil, errors.New("generic local investigation requires --target-revision exactly matching the pinned profile when reference build provenance is unavailable")
-		}
-		build = suppliedRevision
-		topology = nil
+		return "", "", nil, errors.New("generic local investigation requires --target-revision exactly matching the pinned profile when reference build provenance is unavailable")
 	}
 	if state != "unavailable" {
 		return build, state, topology, nil
