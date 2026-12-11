@@ -11,7 +11,7 @@
     "at": {"type": "string", "format": "date-time"},
     "cell_id": {"type": "string", "pattern": "^[a-f0-9]{24}$"},
     "verdict_state": {"enum": ["observed", "unavailable", "not_applicable", "skipped", "adapter_error", "target_error", "invalid_run"]},
-    "observer": {"enum": ["worker", "egress", "target", "detector"]},
+    "observer": {"enum": ["worker", "harness", "egress", "target", "detector"]},
     "implementation": {"type": "string", "minLength": 1, "maxLength": 256},
     "requests": {"type": "integer", "minimum": 0},
     "bytes": {"type": "integer", "minimum": 0},

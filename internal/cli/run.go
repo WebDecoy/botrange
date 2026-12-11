@@ -27,12 +27,18 @@ func newRun() *cobra.Command {
 	var configPath, posture, confirmation, adapterName, discoveryPath string
 	var oats, runtimes []string
 	var ci bool
+	var modelOverrides modelFlags
 	cmd := &cobra.Command{Use: "run", Short: "Execute an isolated, scoped run and write JSON and offline HTML reports", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		cfg, err := config.Load(configPath)
 		if err != nil {
 			return err
 		}
 		cfg.CI = ci
+		if modelOverrides.any(cmd) {
+			if err := modelOverrides.apply(cmd, &cfg); err != nil {
+				return err
+			}
+		}
 		if posture != "" {
 			cfg.Posture = posture
 			if err := config.Validate(cfg); err != nil {
@@ -224,6 +230,7 @@ func newRun() *cobra.Command {
 	cmd.Flags().StringSliceVar(&oats, "oat", nil, "limit attack scenarios to OAT IDs")
 	cmd.Flags().StringSliceVar(&runtimes, "runtime", nil, "limit attack runtimes to R0, R1, R2, or R3")
 	cmd.Flags().BoolVar(&ci, "ci", false, "skip scenarios that require interactive MFA with an explicit reason")
+	modelOverrides.bind(cmd)
 	return cmd
 }
 

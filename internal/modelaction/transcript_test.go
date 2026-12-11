@@ -10,7 +10,7 @@ func TestValidateTranscriptRejectsMisleadingOrUnboundedFeedback(t *testing.T) {
 	now := time.Now().UTC()
 	valid := Transcript{
 		Schema: TranscriptSchema, CellID: "cell", Trial: 1, Seed: 1,
-		ControllerImage: "sha256:" + strings.Repeat("a", 64), Protocol: "mcp-streamable-http-v1",
+		ControllerMode: "interactive_oci", ControllerImage: "sha256:" + strings.Repeat("a", 64), Protocol: "mcp-streamable-http-v1",
 		StartedAt: now, FinishedAt: now.Add(time.Second),
 		Entries: []TranscriptEntry{
 			{Sequence: 1, Action: "catalog", ParamsSHA256: strings.Repeat("b", 64), Feedback: Feedback{State: "executed", RequestCount: 1, ResponseStatuses: []int{200}}, ObservedAt: now.Add(100 * time.Millisecond)},

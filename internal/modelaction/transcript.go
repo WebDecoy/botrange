@@ -35,11 +35,25 @@ type Transcript struct {
 	CellID          string            `json:"cell_id"`
 	Trial           int               `json:"trial"`
 	Seed            uint64            `json:"seed"`
-	ControllerImage string            `json:"controller_image"`
+	ControllerMode  string            `json:"controller_mode"`
+	ControllerImage string            `json:"controller_image,omitempty"`
+	Provider        string            `json:"provider,omitempty"`
+	Model           string            `json:"model,omitempty"`
+	ProviderAdapter string            `json:"provider_adapter,omitempty"`
+	Broker          string            `json:"broker,omitempty"`
 	Protocol        string            `json:"protocol"`
 	StartedAt       time.Time         `json:"started_at"`
 	FinishedAt      time.Time         `json:"finished_at"`
 	Entries         []TranscriptEntry `json:"entries"`
+}
+
+type Controller struct {
+	Mode            string
+	Image           string
+	Provider        string
+	Model           string
+	ProviderAdapter string
+	Broker          string
 }
 
 func ParamsHash(params map[string]string) string {
@@ -75,18 +89,30 @@ func ValidateTranscript(transcript Transcript) error {
 	if transcript.Schema != TranscriptSchema || transcript.CellID == "" || transcript.Trial < 1 || transcript.Trial > 5 || transcript.Seed == 0 || transcript.Protocol != "mcp-streamable-http-v1" || transcript.StartedAt.IsZero() || transcript.FinishedAt.IsZero() || transcript.FinishedAt.Before(transcript.StartedAt) {
 		return errors.New("incomplete model action transcript")
 	}
-	digest := transcript.ControllerImage
-	if index := strings.LastIndex(digest, "@sha256:"); index >= 0 {
-		if index == 0 {
-			return errors.New("model controller image repository is empty")
+	switch transcript.ControllerMode {
+	case "interactive_oci":
+		if transcript.Provider != "" || transcript.Model != "" || transcript.ProviderAdapter != "" || transcript.Broker != "" {
+			return errors.New("OCI model transcript must not claim host provider provenance")
 		}
-		digest = digest[index+1:]
-	}
-	if !strings.HasPrefix(digest, "sha256:") || len(digest) != len("sha256:")+64 {
-		return errors.New("model controller image is not digest pinned")
-	}
-	if _, err := hex.DecodeString(strings.TrimPrefix(digest, "sha256:")); err != nil {
-		return errors.New("model controller image digest is invalid")
+		digest := transcript.ControllerImage
+		if index := strings.LastIndex(digest, "@sha256:"); index >= 0 {
+			if index == 0 {
+				return errors.New("model controller image repository is empty")
+			}
+			digest = digest[index+1:]
+		}
+		if !strings.HasPrefix(digest, "sha256:") || len(digest) != len("sha256:")+64 {
+			return errors.New("model controller image is not digest pinned")
+		}
+		if _, err := hex.DecodeString(strings.TrimPrefix(digest, "sha256:")); err != nil {
+			return errors.New("model controller image digest is invalid")
+		}
+	case "interactive_host":
+		if transcript.ControllerImage != "" || transcript.Provider != "openai" || transcript.Model == "" || transcript.ProviderAdapter != "openai-responses-v1" || transcript.Broker != "botrange-host-inference-broker-v1" {
+			return errors.New("host model transcript lacks exact provider and broker provenance")
+		}
+	default:
+		return errors.New("model action transcript has an unsupported controller mode")
 	}
 	if len(transcript.Entries) == 0 || len(transcript.Entries) > 20 || transcript.Entries[len(transcript.Entries)-1].Action != "finish" {
 		return errors.New("model action transcript must contain 1..20 entries ending in finish")

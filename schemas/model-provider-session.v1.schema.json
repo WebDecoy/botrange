@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://botrange.dev/schemas/model-provider-session.v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema","cell_id","trial","seed","provider","model","provider_adapter","broker","credential_source","limits","started_at","finished_at","outcome","usage","turns"],
+  "properties": {
+    "schema": {"const":"model-provider-session.v1"},
+    "cell_id": {"type":"string","minLength":1},
+    "trial": {"type":"integer","minimum":1,"maximum":5},
+    "seed": {"type":"integer","minimum":1},
+    "provider": {"const":"openai"},
+    "model": {"type":"string","minLength":1},
+    "provider_adapter": {"const":"openai-responses-v1"},
+    "broker": {"const":"botrange-host-inference-broker-v1"},
+    "credential_source": {"enum":["environment","macos-keychain"]},
+    "limits": {"$ref":"manifest.v1.schema.json#/$defs/model_limits"},
+    "started_at": {"type":"string","format":"date-time"},
+    "finished_at": {"type":"string","format":"date-time"},
+    "outcome": {"enum":["completed","cancelled","timeout","provider_error","action_error","token_limit","turn_limit"]},
+    "reason": {"type":"string","minLength":1,"maxLength":256},
+    "usage": {"$ref":"#/$defs/usage"},
+    "turns": {"type":"array","maxItems":19,"items":{"$ref":"#/$defs/turn"}}
+  },
+  "$defs": {
+    "usage": {"type":"object","additionalProperties":false,"required":["input_tokens","output_tokens","total_tokens"],"properties":{"input_tokens":{"type":"integer","minimum":0,"maximum":1100000},"output_tokens":{"type":"integer","minimum":0,"maximum":116000},"total_tokens":{"type":"integer","minimum":0,"maximum":1216000}}},
+    "turn": {"type":"object","additionalProperties":false,"required":["sequence","response_id_sha256","action","usage","started_at","finished_at"],"properties":{"sequence":{"type":"integer","minimum":1,"maximum":19},"response_id_sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"},"action":{"enum":["catalog","search","open_product","finish"]},"usage":{"$ref":"#/$defs/usage"},"started_at":{"type":"string","format":"date-time"},"finished_at":{"type":"string","format":"date-time"}}}
+  }
+}

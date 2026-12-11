@@ -24,9 +24,9 @@ type InteractiveStore struct {
 	doneOnce   sync.Once
 }
 
-func NewInteractiveStore(path, cellID, controllerImage string, trial int, seed uint64, execute ActionExecutor) (*InteractiveStore, error) {
-	if path == "" || cellID == "" || controllerImage == "" || trial < 1 || seed == 0 || execute == nil {
-		return nil, errors.New("interactive store requires path, cell, controller image, trial, seed, and executor")
+func NewInteractiveStore(path, cellID string, controller modelaction.Controller, trial int, seed uint64, execute ActionExecutor) (*InteractiveStore, error) {
+	if path == "" || cellID == "" || controller.Mode == "" || trial < 1 || seed == 0 || execute == nil {
+		return nil, errors.New("interactive store requires path, cell, controller provenance, trial, seed, and executor")
 	}
 	if _, err := os.Stat(path); err == nil {
 		return nil, fmt.Errorf("refusing to overwrite existing model action transcript %s", path)
@@ -41,7 +41,12 @@ func NewInteractiveStore(path, cellID, controllerImage string, trial int, seed u
 			CellID:          cellID,
 			Trial:           trial,
 			Seed:            seed,
-			ControllerImage: controllerImage,
+			ControllerMode:  controller.Mode,
+			ControllerImage: controller.Image,
+			Provider:        controller.Provider,
+			Model:           controller.Model,
+			ProviderAdapter: controller.ProviderAdapter,
+			Broker:          controller.Broker,
 			Protocol:        "mcp-streamable-http-v1",
 			StartedAt:       now,
 			Entries:         []modelaction.TranscriptEntry{},

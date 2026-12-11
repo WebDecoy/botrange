@@ -6,13 +6,15 @@ import (
 )
 
 const (
-	ConfigSchema   = "config.v1"
-	ScenarioSchema = "scenario.v1"
-	ManifestSchema = "manifest.v1"
-	VerdictSchema  = "verdict.v1"
-	FindingSchema  = "finding.v1"
-	ReportSchema   = "report.v1"
-	ScoringVersion = "0.1.0-alpha.3"
+	ConfigSchema           = "config.v1"
+	ScenarioSchema         = "scenario.v1"
+	ManifestSchema         = "manifest.v1"
+	VerdictSchema          = "verdict.v1"
+	FindingSchema          = "finding.v1"
+	ReportSchema           = "report.v1"
+	ScoringVersion         = "0.1.0-alpha.3"
+	OpenAIResponsesAdapter = "openai-responses-v1"
+	HostInferenceBroker    = "botrange-host-inference-broker-v1"
 )
 
 type TargetMode string
@@ -82,6 +84,23 @@ type ModelConfig struct {
 	ActionTraceFile   string            `yaml:"action_trace_file,omitempty" json:"action_trace_file,omitempty"`
 	ActionTraceSHA256 string            `yaml:"-" json:"action_trace_sha256,omitempty"`
 	ControllerImage   string            `yaml:"controller_image,omitempty" json:"controller_image,omitempty"`
+	Credentials       ModelCredentials  `yaml:"credentials,omitempty" json:"credentials,omitempty"`
+	Limits            ModelLimits       `yaml:"limits,omitempty" json:"limits,omitempty"`
+}
+
+type ModelCredentials struct {
+	Source              string `yaml:"source,omitempty" json:"source,omitempty"`
+	EnvironmentVariable string `yaml:"environment_variable,omitempty" json:"environment_variable,omitempty"`
+	Service             string `yaml:"service,omitempty" json:"service,omitempty"`
+	Account             string `yaml:"account,omitempty" json:"account,omitempty"`
+	Keychain            string `yaml:"keychain,omitempty" json:"keychain,omitempty"`
+}
+
+type ModelLimits struct {
+	MaxTurns        int `yaml:"max_turns,omitempty" json:"max_turns,omitempty"`
+	MaxInputTokens  int `yaml:"max_input_tokens,omitempty" json:"max_input_tokens,omitempty"`
+	MaxOutputTokens int `yaml:"max_output_tokens,omitempty" json:"max_output_tokens,omitempty"`
+	TimeoutSeconds  int `yaml:"timeout_seconds,omitempty" json:"timeout_seconds,omitempty"`
 }
 
 type TargetConfig struct {
@@ -301,14 +320,18 @@ type DiscoveryPlan struct {
 }
 
 type ModelState struct {
-	Provider          string `json:"provider"`
-	Name              string `json:"name"`
-	Mode              string `json:"mode"`
-	SettingsDigest    string `json:"settings_digest"`
-	Protocol          string `json:"protocol"`
-	ActionTraceSHA256 string `json:"action_trace_sha256,omitempty"`
-	ActionCount       int    `json:"action_count,omitempty"`
-	ControllerImage   string `json:"controller_image,omitempty"`
+	Provider          string       `json:"provider"`
+	Name              string       `json:"name"`
+	Mode              string       `json:"mode"`
+	SettingsDigest    string       `json:"settings_digest"`
+	Protocol          string       `json:"protocol"`
+	ActionTraceSHA256 string       `json:"action_trace_sha256,omitempty"`
+	ActionCount       int          `json:"action_count,omitempty"`
+	ControllerImage   string       `json:"controller_image,omitempty"`
+	ProviderAdapter   string       `json:"provider_adapter,omitempty"`
+	Broker            string       `json:"broker,omitempty"`
+	CredentialSource  string       `json:"credential_source,omitempty"`
+	Limits            *ModelLimits `json:"limits,omitempty"`
 }
 
 type NamedHash struct {
@@ -414,6 +437,7 @@ type EvidencePlane string
 
 const (
 	PlaneWorker   EvidencePlane = "worker"
+	PlaneHarness  EvidencePlane = "harness"
 	PlaneEgress   EvidencePlane = "egress"
 	PlaneTarget   EvidencePlane = "target"
 	PlaneDetector EvidencePlane = "detector"

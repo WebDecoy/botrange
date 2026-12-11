@@ -35,8 +35,14 @@ import (
 
 func newInternal() *cobra.Command {
 	root := &cobra.Command{Use: "internal", Hidden: true}
-	root.AddCommand(newInternalGateway(), newInternalWorker(), newInternalModelControllerFixture(), newInternalAdapterFixture(), newInternalAdapterDeclare(), newInternalChallengeAdapterFixture(), newInternalChallengeAdapterDeclare(), newInternalDiscovery(), newInternalAuthReplay(), newInternalContainmentProbe(), newInternalUDPFixture(), newInternalResourceProbe(), newInternalBrowserDecompressionProbe(), newInternalUpstreamProxyFixture(), newInternalOwnedTargetFixture(), newInternalValidateArtifact())
+	root.AddCommand(newInternalGateway(), newInternalWorker(), newInternalModelControllerFixture(), newInternalModelBridge(), newInternalAdapterFixture(), newInternalAdapterDeclare(), newInternalChallengeAdapterFixture(), newInternalChallengeAdapterDeclare(), newInternalDiscovery(), newInternalAuthReplay(), newInternalContainmentProbe(), newInternalUDPFixture(), newInternalResourceProbe(), newInternalBrowserDecompressionProbe(), newInternalUpstreamProxyFixture(), newInternalOwnedTargetFixture(), newInternalValidateArtifact())
 	return root
+}
+
+func newInternalModelBridge() *cobra.Command {
+	return &cobra.Command{Use: "model-bridge", Hidden: true, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		return modelcontroller.RunBridge(cmd.Context(), cmd.InOrStdin(), cmd.OutOrStdout())
+	}}
 }
 
 func newInternalModelControllerFixture() *cobra.Command {

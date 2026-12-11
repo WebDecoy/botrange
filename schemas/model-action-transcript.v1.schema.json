@@ -3,13 +3,18 @@
   "$id": "https://botrange.dev/schemas/model-action-transcript.v1.schema.json",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema", "cell_id", "trial", "seed", "controller_image", "protocol", "started_at", "finished_at", "entries"],
+  "required": ["schema", "cell_id", "trial", "seed", "controller_mode", "protocol", "started_at", "finished_at", "entries"],
   "properties": {
     "schema": {"const": "model-action-transcript.v1"},
     "cell_id": {"type": "string", "minLength": 1},
     "trial": {"type": "integer", "minimum": 1, "maximum": 5},
     "seed": {"type": "integer"},
+    "controller_mode": {"enum": ["interactive_oci", "interactive_host"]},
     "controller_image": {"type": "string", "pattern": "^(sha256:[a-f0-9]{64}|[^@\\s]+@sha256:[a-f0-9]{64})$"},
+    "provider": {"const": "openai"},
+    "model": {"type": "string", "minLength": 1},
+    "provider_adapter": {"const": "openai-responses-v1"},
+    "broker": {"const": "botrange-host-inference-broker-v1"},
     "protocol": {"const": "mcp-streamable-http-v1"},
     "started_at": {"type": "string", "format": "date-time"},
     "finished_at": {"type": "string", "format": "date-time"},
@@ -41,5 +46,9 @@
         }
       }
     }
-  }
+  },
+  "oneOf": [
+    {"properties":{"controller_mode":{"const":"interactive_oci"}},"required":["controller_image"],"not":{"anyOf":[{"required":["provider"]},{"required":["model"]},{"required":["provider_adapter"]},{"required":["broker"]}]}},
+    {"properties":{"controller_mode":{"const":"interactive_host"}},"required":["provider","model","provider_adapter","broker"],"not":{"required":["controller_image"]}}
+  ]
 }

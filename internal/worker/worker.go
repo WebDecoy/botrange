@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -331,7 +332,7 @@ func Run(ctx context.Context, input Input) Output {
 	if setupErr == nil {
 		scenarioTrafficStarted = true
 		if input.Cell.Controller == "model" {
-			if input.Config.Model.Mode == "interactive_oci" {
+			if input.Config.Model.Mode == "interactive_oci" || input.Config.Model.Mode == "interactive_host" {
 				var actionErr error
 				modelTranscriptSummary, runErr = runInteractiveModel(ctx, input, func(_ context.Context, action modelaction.Action) modelaction.Feedback {
 					before := len(observations)
@@ -462,17 +463,32 @@ func runInteractiveModel(ctx context.Context, input Input, execute mcpserver.Act
 		return nil, errors.New("interactive model session token is unavailable")
 	}
 	transcriptPath := filepath.Join(input.OutputDir, "model-action-transcript.json")
-	store, err := mcpserver.NewInteractiveStore(transcriptPath, input.Cell.ID, input.Config.Model.ControllerImage, input.Cell.Trial, input.Cell.Seed, execute)
+	controller := modelaction.Controller{Mode: input.Config.Model.Mode, Image: input.Config.Model.ControllerImage}
+	if input.Config.Model.Mode == "interactive_host" {
+		controller.Provider = input.Config.Model.Provider
+		controller.Model = input.Config.Model.Name
+		controller.ProviderAdapter = model.OpenAIResponsesAdapter
+		controller.Broker = model.HostInferenceBroker
+	}
+	store, err := mcpserver.NewInteractiveStore(transcriptPath, input.Cell.ID, controller, input.Cell.Trial, input.Cell.Seed, execute)
 	if err != nil {
 		return nil, err
 	}
 	server := mcpserver.NewInteractive(store, model.ScoringVersion)
 	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{Stateless: true})
 	authorized := authorizedModelHandler(token, handler)
-	httpServer := &http.Server{Addr: "0.0.0.0:8090", Handler: authorized, ReadHeaderTimeout: 2 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 15 * time.Second}
+	httpServer := &http.Server{Handler: authorized, ReadHeaderTimeout: 2 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 15 * time.Second}
+	listen := "0.0.0.0:8090"
+	if input.Config.Model.Mode == "interactive_host" {
+		listen = "127.0.0.1:8090"
+	}
+	listener, err := net.Listen("tcp", listen)
+	if err != nil {
+		return nil, err
+	}
 	serveErr := make(chan error, 1)
 	go func() {
-		err := httpServer.ListenAndServe()
+		err := httpServer.Serve(listener)
 		if !errors.Is(err, http.ErrServerClosed) {
 			serveErr <- err
 		}

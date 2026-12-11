@@ -56,6 +56,11 @@ func Build(cfg model.Config, scenarios []model.Scenario, version string, now tim
 	normalized.Evidence.RedactHeaders = sortedUnique(cfg.Evidence.RedactHeaders)
 	normalized.Evidence.RedactQuery = sortedUnique(cfg.Evidence.RedactQuery)
 	normalized.Evidence.RedactSelectors = sortedUnique(cfg.Evidence.RedactSelectors)
+	if cfg.Model.Mode == "interactive_host" {
+		// Credential lookup metadata is local execution state, not plan state.
+		// Preserve only the source kind that is disclosed in the manifest.
+		normalized.Model.Credentials = model.ModelCredentials{Source: cfg.Model.Credentials.Source}
+	}
 	agentFacts := config.UpstreamProxyFacts(cfg)
 	agentFacts["owasp_mapping_registry_schema"] = registry.Schema
 	agentFacts["owasp_mapping_registry_version"] = registry.Version
@@ -97,7 +102,10 @@ func Build(cfg model.Config, scenarios []model.Scenario, version string, now tim
 	}
 	var modelState *model.ModelState
 	if slices.Contains(controllers, "model") {
-		modelState = &model.ModelState{Provider: cfg.Model.Provider, Name: cfg.Model.Name, Mode: cfg.Model.Mode, SettingsDigest: digestMustJSON(cfg.Model.Settings), Protocol: "mcp-streamable-http-v1"}
+		modelState = &model.ModelState{Provider: cfg.Model.Provider, Name: cfg.Model.Name, Mode: cfg.Model.Mode, SettingsDigest: digestMustJSON(struct {
+			Settings map[string]string `json:"settings"`
+			Limits   model.ModelLimits `json:"limits"`
+		}{cfg.Model.Settings, cfg.Model.Limits}), Protocol: "mcp-streamable-http-v1"}
 		if cfg.Model.Mode == "prerecorded" {
 			trace, data, traceErr := modelaction.Read(cfg.Model.ActionTraceFile)
 			if traceErr != nil {
@@ -106,8 +114,14 @@ func Build(cfg model.Config, scenarios []model.Scenario, version string, now tim
 			normalized.Model.ActionTraceSHA256 = modelaction.Hash(data)
 			modelState.ActionTraceSHA256 = normalized.Model.ActionTraceSHA256
 			modelState.ActionCount = len(trace.Actions)
-		} else {
+		} else if cfg.Model.Mode == "interactive_oci" {
 			modelState.ControllerImage = cfg.Model.ControllerImage
+		} else {
+			limits := cfg.Model.Limits
+			modelState.ProviderAdapter = model.OpenAIResponsesAdapter
+			modelState.Broker = model.HostInferenceBroker
+			modelState.CredentialSource = cfg.Model.Credentials.Source
+			modelState.Limits = &limits
 		}
 	}
 	configBytes, err := json.Marshal(normalized)

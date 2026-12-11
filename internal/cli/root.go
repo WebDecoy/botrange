@@ -460,8 +460,12 @@ func newStop() *cobra.Command {
 func newPlan() *cobra.Command {
 	var configPath, fromManifest, output, discoveryPath string
 	var ci bool
+	var modelOverrides modelFlags
 	cmd := &cobra.Command{Use: "plan", Short: "Create or reconstruct a deterministic traffic plan without sending traffic", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		if fromManifest != "" {
+			if modelOverrides.any(cmd) {
+				return errors.New("model overrides cannot be applied while reconstructing a stored manifest")
+			}
 			m, err := manifestio.Read(fromManifest)
 			if err != nil {
 				return err
@@ -488,6 +492,11 @@ func newPlan() *cobra.Command {
 			return err
 		}
 		cfg.CI = ci
+		if modelOverrides.any(cmd) {
+			if err := modelOverrides.apply(cmd, &cfg); err != nil {
+				return err
+			}
+		}
 		all, err := scenario.LoadCatalog()
 		if err != nil {
 			return err
@@ -518,6 +527,7 @@ func newPlan() *cobra.Command {
 	cmd.Flags().StringVar(&discoveryPath, "discovery-map", "", "validated local discovery.v1 artifact used to bind route selectors")
 	cmd.Flags().StringVarP(&output, "output", "o", "", "manifest output path")
 	cmd.Flags().BoolVar(&ci, "ci", false, "plan scenarios requiring interactive MFA as explicitly skipped")
+	modelOverrides.bind(cmd)
 	return cmd
 }
 

@@ -20,12 +20,15 @@ import (
 )
 
 const (
-	MaxRequests    = 500
-	MaxBytes       = 16 << 20
-	MaxMutations   = 100
-	MaxConcurrency = 4
-	MaxRatePerSec  = 10
-	MaxTimeoutSec  = 300
+	MaxRequests          = 500
+	MaxBytes             = 16 << 20
+	MaxMutations         = 100
+	MaxConcurrency       = 4
+	MaxRatePerSec        = 10
+	MaxTimeoutSec        = 300
+	MaxModelTurns        = 19
+	MaxModelInputTokens  = 100000
+	MaxModelOutputTokens = 16000
 )
 
 func Load(path string) (model.Config, error) {
@@ -59,6 +62,13 @@ func Load(path string) (model.Config, error) {
 	}
 	if cfg.Model.ActionTraceFile != "" && !filepath.IsAbs(cfg.Model.ActionTraceFile) {
 		cfg.Model.ActionTraceFile = filepath.Join(filepath.Dir(path), cfg.Model.ActionTraceFile)
+	}
+	if cfg.Model.Credentials.Keychain != "" && !filepath.IsAbs(cfg.Model.Credentials.Keychain) {
+		resolved, resolveErr := filepath.Abs(filepath.Join(filepath.Dir(path), cfg.Model.Credentials.Keychain))
+		if resolveErr != nil {
+			return model.Config{}, fmt.Errorf("resolve model credential keychain path: %w", resolveErr)
+		}
+		cfg.Model.Credentials.Keychain = resolved
 	}
 	if cfg.AuthenticatedFlow != nil && cfg.AuthenticatedFlow.RecordingFile != "" && !filepath.IsAbs(cfg.AuthenticatedFlow.RecordingFile) {
 		resolved, resolveErr := filepath.Abs(filepath.Join(filepath.Dir(path), cfg.AuthenticatedFlow.RecordingFile))
@@ -231,6 +241,9 @@ func Validate(cfg model.Config) error {
 		if cfg.Model.Provider == "" || cfg.Model.Name == "" {
 			problems = append(problems, errors.New("model controller requires model.provider and model.name"))
 		}
+		if !safeBoundedText(cfg.Model.Provider, 256) || !safeBoundedText(cfg.Model.Name, 256) {
+			problems = append(problems, errors.New("model.provider and model.name must be bounded public single-line values"))
+		}
 		for key, value := range cfg.Model.Settings {
 			if !modelSettingNamePattern.MatchString(key) || len(value) > 512 || strings.ContainsAny(value, "\x00\r\n") {
 				problems = append(problems, fmt.Errorf("model setting %q must be a bounded single-line non-secret value", key))
@@ -245,20 +258,32 @@ func Validate(cfg model.Config) error {
 		}
 		switch cfg.Model.Mode {
 		case "prerecorded":
-			if cfg.Model.ActionTraceFile == "" || cfg.Model.ControllerImage != "" {
+			if cfg.Model.ActionTraceFile == "" || cfg.Model.ControllerImage != "" || modelCredentialsConfigured(cfg.Model.Credentials) || modelLimitsConfigured(cfg.Model.Limits) {
 				problems = append(problems, errors.New("prerecorded model mode requires action_trace_file and forbids controller_image"))
 			}
 		case "interactive_oci":
-			if cfg.Model.ActionTraceFile != "" {
+			if cfg.Model.ActionTraceFile != "" || modelCredentialsConfigured(cfg.Model.Credentials) || modelLimitsConfigured(cfg.Model.Limits) {
 				problems = append(problems, errors.New("interactive_oci model mode forbids action_trace_file"))
 			}
 			if !pinnedImagePattern.MatchString(cfg.Model.ControllerImage) {
 				problems = append(problems, errors.New("interactive_oci model mode requires controller_image pinned by sha256 image ID or repository digest"))
 			}
+		case "interactive_host":
+			if cfg.Model.Provider != "openai" {
+				problems = append(problems, errors.New("interactive_host currently supports model.provider=openai"))
+			}
+			if cfg.Model.ActionTraceFile != "" || cfg.Model.ControllerImage != "" {
+				problems = append(problems, errors.New("interactive_host model mode forbids action_trace_file and controller_image"))
+			}
+			if len(cfg.Model.Settings) != 0 {
+				problems = append(problems, errors.New("interactive_host uses typed limits and does not accept unversioned model.settings"))
+			}
+			problems = append(problems, validateModelCredentials(cfg.Model.Credentials)...)
+			problems = append(problems, validateModelLimits(cfg.Model.Limits)...)
 		default:
-			problems = append(problems, errors.New("model.mode must be prerecorded or interactive_oci"))
+			problems = append(problems, errors.New("model.mode must be prerecorded, interactive_oci, or interactive_host"))
 		}
-	} else if cfg.Model.Provider != "" || cfg.Model.Name != "" || cfg.Model.Mode != "" || cfg.Model.ActionTraceFile != "" || cfg.Model.ControllerImage != "" || len(cfg.Model.Settings) != 0 {
+	} else if cfg.Model.Provider != "" || cfg.Model.Name != "" || cfg.Model.Mode != "" || cfg.Model.ActionTraceFile != "" || cfg.Model.ControllerImage != "" || len(cfg.Model.Settings) != 0 || modelCredentialsConfigured(cfg.Model.Credentials) || modelLimitsConfigured(cfg.Model.Limits) {
 		problems = append(problems, errors.New("model configuration requires the model controller dimension"))
 	}
 	if !slices.Contains([]string{"observe", "standard", "aggressive"}, cfg.Posture) {
@@ -461,6 +486,57 @@ func safeBoundedText(value string, limit int) bool {
 
 var pinnedImagePattern = regexp.MustCompile(`^(?:sha256:[a-f0-9]{64}|[^@[:space:]]+@sha256:[a-f0-9]{64})$`)
 var modelSettingNamePattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_.-]{0,63}$`)
+
+func modelCredentialsConfigured(credentials model.ModelCredentials) bool {
+	return credentials.Source != "" || credentials.EnvironmentVariable != "" || credentials.Service != "" || credentials.Account != "" || credentials.Keychain != ""
+}
+
+func modelLimitsConfigured(limits model.ModelLimits) bool {
+	return limits.MaxTurns != 0 || limits.MaxInputTokens != 0 || limits.MaxOutputTokens != 0 || limits.TimeoutSeconds != 0
+}
+
+func validateModelCredentials(credentials model.ModelCredentials) []error {
+	var problems []error
+	switch credentials.Source {
+	case "environment":
+		if !environmentNamePattern.MatchString(credentials.EnvironmentVariable) {
+			problems = append(problems, errors.New("interactive_host environment credentials require an uppercase environment_variable name"))
+		}
+		if credentials.Service != "" || credentials.Account != "" || credentials.Keychain != "" {
+			problems = append(problems, errors.New("interactive_host environment credentials must not set keychain metadata"))
+		}
+	case "macos-keychain":
+		if credentials.EnvironmentVariable != "" {
+			problems = append(problems, errors.New("interactive_host macos-keychain credentials must not set environment_variable"))
+		}
+		if !safeSecretMetadata(credentials.Service) || !safeSecretMetadata(credentials.Account) {
+			problems = append(problems, errors.New("interactive_host macos-keychain credentials require bounded service and account metadata"))
+		}
+		if credentials.Keychain != "" && !safeSecretPath(credentials.Keychain) {
+			problems = append(problems, errors.New("interactive_host model credential keychain path is invalid"))
+		}
+	default:
+		problems = append(problems, errors.New("interactive_host model credentials.source must be environment or macos-keychain"))
+	}
+	return problems
+}
+
+func validateModelLimits(limits model.ModelLimits) []error {
+	var problems []error
+	if limits.MaxTurns < 1 || limits.MaxTurns > MaxModelTurns {
+		problems = append(problems, fmt.Errorf("model.limits.max_turns must be 1..%d", MaxModelTurns))
+	}
+	if limits.MaxInputTokens < 1 || limits.MaxInputTokens > MaxModelInputTokens {
+		problems = append(problems, fmt.Errorf("model.limits.max_input_tokens must be 1..%d", MaxModelInputTokens))
+	}
+	if limits.MaxOutputTokens < 1 || limits.MaxOutputTokens > MaxModelOutputTokens {
+		problems = append(problems, fmt.Errorf("model.limits.max_output_tokens must be 1..%d", MaxModelOutputTokens))
+	}
+	if limits.TimeoutSeconds < 1 || limits.TimeoutSeconds > MaxTimeoutSec {
+		problems = append(problems, fmt.Errorf("model.limits.timeout_seconds must be 1..%d", MaxTimeoutSec))
+	}
+	return problems
+}
 
 func UpstreamProxyFacts(cfg model.Config) map[string]string {
 	if cfg.Egress == nil || cfg.Egress.UpstreamProxy == nil {

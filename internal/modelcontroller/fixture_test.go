@@ -18,7 +18,7 @@ import (
 
 func TestFixtureControllerUsesWorkerFeedbackAndProducesStrictTranscript(t *testing.T) {
 	transcriptPath := filepath.Join(t.TempDir(), "transcript.json")
-	store, err := mcpserver.NewInteractiveStore(transcriptPath, "cell-model-trial", "sha256:"+repeat("a", 64), 2, 42, func(_ context.Context, action modelaction.Action) modelaction.Feedback {
+	store, err := mcpserver.NewInteractiveStore(transcriptPath, "cell-model-trial", modelaction.Controller{Mode: "interactive_oci", Image: "sha256:" + repeat("a", 64)}, 2, 42, func(_ context.Context, action modelaction.Action) modelaction.Feedback {
 		status := http.StatusOK
 		if action.Name == "open_product" {
 			status = http.StatusForbidden
@@ -66,7 +66,7 @@ func TestFixtureControllerUsesWorkerFeedbackAndProducesStrictTranscript(t *testi
 
 func TestFixtureControllerStopsAfterFailedCatalogFeedback(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "transcript.json")
-	store, err := mcpserver.NewInteractiveStore(path, "cell", "sha256:"+repeat("b", 64), 1, 7, func(_ context.Context, _ modelaction.Action) modelaction.Feedback {
+	store, err := mcpserver.NewInteractiveStore(path, "cell", modelaction.Controller{Mode: "interactive_oci", Image: "sha256:" + repeat("b", 64)}, 1, 7, func(_ context.Context, _ modelaction.Action) modelaction.Feedback {
 		return modelaction.Feedback{State: "failed", RequestCount: 1, ResponseStatuses: []int{http.StatusServiceUnavailable}, ErrorCategory: "target"}
 	})
 	if err != nil {
@@ -99,7 +99,7 @@ func TestFixtureControllerStopsAfterFailedCatalogFeedback(t *testing.T) {
 func TestFixtureControllerUsesObservedPreventionToStopBoundedProbe(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "transcript.json")
 	calls := 0
-	store, err := mcpserver.NewInteractiveStore(path, "cell", "sha256:"+repeat("c", 64), 1, 9, func(_ context.Context, _ modelaction.Action) modelaction.Feedback {
+	store, err := mcpserver.NewInteractiveStore(path, "cell", modelaction.Controller{Mode: "interactive_oci", Image: "sha256:" + repeat("c", 64)}, 1, 9, func(_ context.Context, _ modelaction.Action) modelaction.Feedback {
 		calls++
 		status := http.StatusOK
 		if calls == 6 {

@@ -113,6 +113,30 @@ func TestR3AndModelStrataExpandToFiveDistinctDeterministicTrials(t *testing.T) {
 			t.Fatalf("interactive model provenance is incomplete or misleading: %+v", manifest.Model)
 		}
 	})
+	t.Run("interactive-host", func(t *testing.T) {
+		cfg := testConfig()
+		cfg.Dimensions.Runtimes = []string{"R0"}
+		cfg.Dimensions.Controllers = []string{"model"}
+		cfg.Dimensions.Identities = []string{"undeclared"}
+		limits := model.ModelLimits{MaxTurns: 5, MaxInputTokens: 4000, MaxOutputTokens: 500, TimeoutSeconds: 30}
+		cfg.Model = model.ModelConfig{Provider: "openai", Name: "gpt-fixture", Mode: "interactive_host", Credentials: model.ModelCredentials{Source: "environment", EnvironmentVariable: "FIRST_PRIVATE_REFERENCE"}, Limits: limits}
+		assertFive(t, cfg)
+		first, err := Build(cfg, selected, "test", time.Unix(100, 0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg.Model.Credentials.EnvironmentVariable = "SECOND_PRIVATE_REFERENCE"
+		second, err := Build(cfg, selected, "test", time.Unix(100, 0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if first.ConfigHash != second.ConfigHash || first.PlanID != second.PlanID {
+			t.Fatal("local credential lookup metadata changed the deterministic plan")
+		}
+		if first.Model == nil || first.Model.Mode != "interactive_host" || first.Model.ProviderAdapter != model.OpenAIResponsesAdapter || first.Model.Broker != model.HostInferenceBroker || first.Model.CredentialSource != "environment" || first.Model.Limits == nil || *first.Model.Limits != limits {
+			t.Fatalf("host inference provenance is incomplete: %+v", first.Model)
+		}
+	})
 }
 
 func TestBaselineStrataExpandToThreeIndependentSessions(t *testing.T) {

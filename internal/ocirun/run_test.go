@@ -140,3 +140,14 @@ func TestInspectNetworkPayloadShape(t *testing.T) {
 		t.Fatal("missing network address accepted")
 	}
 }
+
+func TestModelCredentialSourcesKeepValuesOutOfRuntimeMetadata(t *testing.T) {
+	name, sources := modelCredentialSources(model.ModelCredentials{Source: "environment", EnvironmentVariable: "BOTRANGE_PROVIDER_KEY"})
+	if name != "BOTRANGE_PROVIDER_KEY" || sources[name].Provider != "environment" || sources[name].Service != "" {
+		t.Fatalf("unexpected environment source: name=%q sources=%+v", name, sources)
+	}
+	name, sources = modelCredentialSources(model.ModelCredentials{Source: "macos-keychain", Service: "dev.botrange.provider", Account: "alpha", Keychain: "/tmp/test.keychain-db"})
+	if name != modelCredentialSecretName || sources[name].Provider != "macos-keychain" || sources[name].Service != "dev.botrange.provider" || sources[name].Account != "alpha" {
+		t.Fatalf("unexpected keychain source: name=%q sources=%+v", name, sources)
+	}
+}

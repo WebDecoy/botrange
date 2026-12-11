@@ -269,6 +269,71 @@ func TestModelModesSeparatePrerecordedReplayFromDigestPinnedInteractiveExecution
 	}
 }
 
+func TestInteractiveHostModelRequiresSupportedProviderSecureCredentialReferenceAndBounds(t *testing.T) {
+	cfg := model.Config{
+		Schema:    model.ConfigSchema,
+		Target:    model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://127.0.0.1:8787", InternalBaseURL: "http://reference:8080", Lifecycle: testManagedLifecycle()},
+		Detector:  model.DetectorConfig{Adapter: "reference-response"},
+		Selection: model.Selection{Scenarios: []string{"oat-011-catalog-scraping"}},
+		Dimensions: model.Dimensions{Runtimes: []string{"R0"}, Controllers: []string{"model"}, Identities: []string{"undeclared"}, Conditions: []model.Condition{{
+			ID: "local", Concurrency: 1, NetworkClass: "local", Fingerprint: "stable",
+		}}},
+		Posture: "observe", LabelMode: "blind",
+		Budgets:   model.Budget{Requests: 20, Bytes: 1 << 20, Mutations: 2, Concurrency: 1, RatePerSec: 2, TimeoutSec: 30},
+		Health:    model.HealthGuard{MaxServerErrors: 1, MaxRateLimits: 1, MaxLatencyMs: 1000},
+		Evidence:  model.EvidenceConfig{PrivateKeyFile: "key", RetentionHours: 1, MaxCapturedBodyByte: 1024},
+		Isolation: model.Isolation{Mode: "oci", OCICommand: "docker", Image: "botrange:dev"},
+		Model: model.ModelConfig{
+			Provider: "openai", Name: "gpt-test", Mode: "interactive_host",
+			Credentials: model.ModelCredentials{Source: "environment", EnvironmentVariable: "OPENAI_API_KEY"},
+			Limits:      model.ModelLimits{MaxTurns: 8, MaxInputTokens: 4096, MaxOutputTokens: 1024, TimeoutSeconds: 20},
+		},
+	}
+	if err := Validate(cfg); err != nil {
+		t.Fatalf("bounded host model rejected: %v", err)
+	}
+	cfg.Model.Provider = "invented"
+	if err := Validate(cfg); err == nil || !strings.Contains(err.Error(), "provider=openai") {
+		t.Fatalf("unsupported host provider accepted: %v", err)
+	}
+	cfg.Model.Provider = "openai"
+	cfg.Model.Credentials.EnvironmentVariable = "literal-secret-value"
+	if err := Validate(cfg); err == nil || !strings.Contains(err.Error(), "environment_variable") {
+		t.Fatalf("literal credential accepted as environment name: %v", err)
+	}
+	cfg.Model.Credentials = model.ModelCredentials{Source: "macos-keychain", Service: "dev.botrange.openai", Account: "fixture"}
+	if err := Validate(cfg); err != nil {
+		t.Fatalf("keychain credential metadata rejected: %v", err)
+	}
+	cfg.Model.Limits.MaxTurns = MaxModelTurns + 1
+	if err := Validate(cfg); err == nil || !strings.Contains(err.Error(), "max_turns") {
+		t.Fatalf("unbounded model turns accepted: %v", err)
+	}
+	cfg.Model.Limits.MaxTurns = 8
+	cfg.Model.Settings = map[string]string{"temperature": "0"}
+	if err := Validate(cfg); err == nil || !strings.Contains(err.Error(), "typed limits") {
+		t.Fatalf("unversioned host settings accepted: %v", err)
+	}
+}
+
+func TestHostModelYAMLFixtureSelectsProviderWithoutContainingCredential(t *testing.T) {
+	path := filepath.Join("..", "..", "testdata", "host-model-config.yaml")
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Model.Mode != "interactive_host" || cfg.Model.Provider != "openai" || cfg.Model.Name != "gpt-5-mini" || cfg.Model.Credentials.Source != "environment" || cfg.Model.Credentials.EnvironmentVariable != "BOTRANGE_OPENAI_API_KEY" {
+		t.Fatalf("unexpected host model fixture: %+v", cfg.Model)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "sk-") || strings.Contains(string(data), "api_key:") {
+		t.Fatal("host model fixture contains a provider credential value")
+	}
+}
+
 func TestApprovedUpstreamProxyRequiresExplicitSafeHTTPOrigin(t *testing.T) {
 	cfg := model.Config{
 		Schema:    model.ConfigSchema,

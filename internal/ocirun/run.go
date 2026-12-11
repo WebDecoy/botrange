@@ -2,7 +2,9 @@ package ocirun
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -21,6 +23,8 @@ import (
 	"github.com/webdecoy/botrange/internal/evidence"
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/modelaction"
+	"github.com/webdecoy/botrange/internal/modelcontroller"
+	"github.com/webdecoy/botrange/internal/modelprovider"
 	"github.com/webdecoy/botrange/internal/scenario"
 	"github.com/webdecoy/botrange/internal/secretprovider"
 	"github.com/webdecoy/botrange/internal/tlsboundary"
@@ -44,8 +48,11 @@ type RunOutput struct {
 }
 
 type RunOptions struct {
-	MFAProvider authflow.MFAProvider
+	MFAProvider     authflow.MFAProvider
+	ProviderFactory ModelProviderFactory
 }
+
+type ModelProviderFactory func(context.Context, model.ModelConfig, model.Cell, []byte) (modelprovider.Provider, error)
 
 func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, configPath, runDir string, options ...RunOptions) (output RunOutput, err error) {
 	var runOptions RunOptions
@@ -78,6 +85,23 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		if err := command(cfg.Isolation.OCICommand, "image", "inspect", cfg.Model.ControllerImage); err != nil {
 			return output, fmt.Errorf("interactive model controller image unavailable: %w", err)
 		}
+	}
+	providerFactory := runOptions.ProviderFactory
+	if providerFactory == nil {
+		providerFactory = func(_ context.Context, configured model.ModelConfig, cell model.Cell, credential []byte) (modelprovider.Provider, error) {
+			return modelprovider.NewOpenAI(configured.Name, credential, cell.Seed)
+		}
+	}
+	var providerCredential []byte
+	var providerCredentialValues map[string][]byte
+	if cfg.Model.Mode == "interactive_host" {
+		credentialName, sources := modelCredentialSources(cfg.Model.Credentials)
+		providerCredentialValues, err = secretprovider.Resolve(ctx, []string{credentialName}, sources)
+		if err != nil {
+			return output, fmt.Errorf("resolve model provider credential: %w", err)
+		}
+		defer secretprovider.Zero(providerCredentialValues)
+		providerCredential = providerCredentialValues[credentialName]
 	}
 	masterEvidenceKey, err := evidence.LoadKey(cfg.Evidence)
 	if err != nil {
@@ -224,6 +248,7 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 	gatewayConfig := cfg
 	gatewayConfig.AgentIdentity.PrivateKeyFile = ""
 	gatewayConfig.AuthenticatedFlow = nil
+	gatewayConfig.Model.Credentials = model.ModelCredentials{}
 	gatewayConfig.CI = false
 	gatewayInput := GatewayInput{Config: gatewayConfig, Manifest: manifest, Target: target, TargetPinnedAddresses: targetPinnedAddresses, TLSCACertificateFile: "/run/secrets/egress-ca.pem", TLSCAPrivateKeyFile: "/run/secrets/egress-ca-key.pem", TLSServerPrivateKeyFile: "/run/secrets/egress-server-key.pem"}
 	gatewayPath := filepath.Join(runDir, "gateway-input.json")
@@ -262,8 +287,15 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		output.EnvironmentFacts["local_target_network_ip"] = targetPinnedAddresses[0]
 		output.EnvironmentFacts["local_target_address_source"] = "oci-runtime-inspection"
 	}
-	if cfg.Model.Mode == "interactive_oci" {
+	if cfg.Model.Mode == "interactive_oci" || cfg.Model.Mode == "interactive_host" {
 		output.EnvironmentFacts["interactive_model_parameter_evidence"] = "transcript-digests-only; search query redacted before durable evidence"
+	}
+	if cfg.Model.Mode == "interactive_host" {
+		output.EnvironmentFacts["model_provider_adapter"] = model.OpenAIResponsesAdapter
+		output.EnvironmentFacts["model_inference_broker"] = model.HostInferenceBroker
+		output.EnvironmentFacts["model_host_broker_transport"] = "oci-exec-stdio-to-worker-loopback"
+		output.EnvironmentFacts["model_provider_credential_source"] = cfg.Model.Credentials.Source
+		output.EnvironmentFacts["model_worker_provider_egress"] = "none; provider access terminates at host broker"
 	}
 	for _, cell := range manifest.Cells {
 		switch cell.Runtime {
@@ -312,7 +344,8 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		workerConfig.AgentIdentity.JWKSFile = ""
 		workerConfig.AuthenticatedFlow = nil
 		workerConfig.CI = false
-		if cell.Controller == "model" && cfg.Model.Mode == "interactive_oci" {
+		workerConfig.Model.Credentials = model.ModelCredentials{}
+		if cell.Controller == "model" && (cfg.Model.Mode == "interactive_oci" || cfg.Model.Mode == "interactive_host") {
 			workerConfig.Evidence.RedactQuery = append([]string(nil), cfg.Evidence.RedactQuery...)
 			if !slices.Contains(workerConfig.Evidence.RedactQuery, "q") {
 				workerConfig.Evidence.RedactQuery = append(workerConfig.Evidence.RedactQuery, "q")
@@ -367,7 +400,7 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		if err := os.WriteFile(cellKeyPath, []byte(base64.StdEncoding.EncodeToString(cellKey)+"\n"), 0o600); err != nil {
 			return output, err
 		}
-		interactiveCell := cell.Controller == "model" && cfg.Model.Mode == "interactive_oci"
+		interactiveCell := cell.Controller == "model" && (cfg.Model.Mode == "interactive_oci" || cfg.Model.Mode == "interactive_host")
 		workerArgs := []string{"run"}
 		if interactiveCell {
 			workerArgs = append(workerArgs, "-d")
@@ -406,8 +439,12 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 			}
 		}
 		modelTokenPath := ""
+		var modelSessionSecret []byte
+		var providerSessionData []byte
+		var providerSessionPath string
 		if interactiveCell {
-			modelSessionSecret, secretErr := newModelSessionSecret()
+			var secretErr error
+			modelSessionSecret, secretErr = newModelSessionSecret()
 			runErr = secretErr
 			if runErr != nil {
 				return output, runErr
@@ -417,7 +454,6 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 				secretprovider.Zero(map[string][]byte{"token": modelSessionSecret})
 				return output, runErr
 			}
-			secretprovider.Zero(map[string][]byte{"token": modelSessionSecret})
 			injected := []string{"--sysctl", "net.ipv4.ip_forward=0", "--sysctl", "net.ipv6.conf.all.forwarding=0", "-e", "BOTRANGE_MODEL_SESSION_TOKEN_FILE=/run/secrets/model-session-token", "-v", modelTokenPath + ":/run/secrets/model-session-token:ro"}
 			workerArgs = append(workerArgs[:workerImageIndex], append(injected, workerArgs[workerImageIndex:]...)...)
 		}
@@ -426,13 +462,13 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 			if runErr == nil {
 				data = ""
 			}
-			if runErr == nil {
+			if runErr == nil && cfg.Model.Mode == "interactive_oci" {
 				runErr = command(cfg.Isolation.OCICommand, "network", "connect", "--alias", "model-worker", modelNetwork, containerName)
 			}
 			if runErr == nil {
 				runErr = waitContainer(ctx, cfg.Isolation.OCICommand, containerName)
 			}
-			if runErr == nil {
+			if runErr == nil && cfg.Model.Mode == "interactive_oci" {
 				modelWorkerIP, inspectErr := inspectNetworkIP(cfg.Isolation.OCICommand, containerName, modelNetwork)
 				if inspectErr != nil {
 					runErr = fmt.Errorf("inspect model worker network address: %w", inspectErr)
@@ -467,6 +503,55 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 						_ = command(cfg.Isolation.OCICommand, "rm", "-f", containerName)
 					}
 				}
+			} else if runErr == nil {
+				workerCanExitCleanly := false
+				brokerCtx, brokerCancel := context.WithTimeout(ctx, time.Duration(min(cell.Budget.TimeoutSec, cfg.Model.Limits.TimeoutSeconds))*time.Second)
+				actionSession, connectErr := modelcontroller.StartOCIActionBridge(brokerCtx, cfg.Isolation.OCICommand, containerName)
+				if connectErr != nil {
+					runErr = connectErr
+					_ = command(cfg.Isolation.OCICommand, "rm", "-f", containerName)
+				} else {
+					workerCanExitCleanly = true
+					provider, providerErr := providerFactory(brokerCtx, cfg.Model, cell, providerCredential)
+					var brokerErr error
+					if providerErr != nil {
+						runErr = providerErr
+						_, _ = actionSession.Call(brokerCtx, modelaction.Action{Name: "finish", Params: map[string]string{"reason": "provider initialization failed"}})
+					} else {
+						providerSession, runBrokerErr := modelprovider.Run(brokerCtx, provider, actionSession, modelprovider.SessionInput{CellID: cell.ID, Trial: cell.Trial, Seed: cell.Seed, Provider: cfg.Model.Provider, Model: cfg.Model.Name, CredentialSource: cfg.Model.Credentials.Source, Limits: cfg.Model.Limits})
+						brokerErr = runBrokerErr
+						if closer, ok := provider.(interface{ Close() }); ok {
+							closer.Close()
+						}
+						providerSessionPath = filepath.Join(cellDir, "evidence", "model-provider-session.json")
+						providerSessionData, providerErr = modelprovider.WriteSession(providerSessionPath, providerSession)
+						runErr = errors.Join(runErr, brokerErr, providerErr)
+					}
+					finished := actionSession.Finished()
+					_ = actionSession.Close()
+					if (brokerErr != nil || providerErr != nil) && !finished {
+						finalizeCtx, finalizeCancel := context.WithTimeout(context.Background(), 3*time.Second)
+						finalizeSession, finalizeErr := modelcontroller.StartOCIActionBridge(finalizeCtx, cfg.Isolation.OCICommand, containerName)
+						if finalizeErr == nil {
+							_, finalizeErr = finalizeSession.Call(finalizeCtx, modelaction.Action{Name: "finish", Params: map[string]string{"reason": "host inference broker stopped"}})
+							_ = finalizeSession.Close()
+						}
+						finalizeCancel()
+						if finalizeErr != nil {
+							runErr = errors.Join(runErr, errors.New("host inference broker could not finalize the isolated worker"))
+						}
+					}
+				}
+				brokerCancel()
+				if workerCanExitCleanly {
+					waitCtx, waitCancel := context.WithTimeout(ctx, 10*time.Second)
+					exitCode, waitErr := outputCommandContext(waitCtx, cfg.Isolation.OCICommand, "wait", containerName)
+					waitCancel()
+					if waitErr != nil || strings.TrimSpace(exitCode) != "0" {
+						runErr = errors.Join(runErr, errors.New("interactive worker exited unsuccessfully"))
+					}
+				}
+				_ = command(cfg.Isolation.OCICommand, "rm", "-f", containerName)
 			}
 		} else if authenticatedCell && cfg.AuthenticatedFlow.NeedsMFA {
 			data, runErr = outputMFACommandContextWithEnv(ctx, runOptions.MFAProvider, secretValues, cfg.Isolation.OCICommand, workerArgs...)
@@ -474,6 +559,7 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 			data, runErr = outputCommandContextWithEnv(ctx, secretValues, cfg.Isolation.OCICommand, workerArgs...)
 		}
 		secretprovider.Zero(secretValues)
+		secretprovider.ZeroBytes(modelSessionSecret)
 		if modelTokenPath != "" {
 			if removeErr := os.Remove(modelTokenPath); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
 				output.Errors = append(output.Errors, fmt.Sprintf("cell %s model token cleanup failed: %v", cell.ID, removeErr))
@@ -506,6 +592,13 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 			if strings.HasPrefix(workerOutput.Result.Evidence[index].Path, "/output/") {
 				workerOutput.Result.Evidence[index].Path = filepath.Join(cellDir, strings.TrimPrefix(workerOutput.Result.Evidence[index].Path, "/output/"))
 			}
+		}
+		if len(providerSessionData) > 0 {
+			sum := sha256.Sum256(providerSessionData)
+			workerOutput.Result.Evidence = append(workerOutput.Result.Evidence, model.EvidenceSummary{
+				Kind: "model-provider-session", Path: providerSessionPath, SHA256: hex.EncodeToString(sum[:]), Shareable: true, Encrypted: false,
+				Provenance: model.Provenance{Observer: model.PlaneHarness, Implementation: model.HostInferenceBroker, ImplementationVer: "1", CapturedAt: time.Now().UTC(), TransportAttribution: "provider control-plane metadata only; no target transport observation"},
+			})
 		}
 		output.Results = append(output.Results, workerOutput.Result)
 		if workerOutput.Error != "" {
@@ -620,6 +713,25 @@ func configuredSecretSources(cfg model.Config, recordingPath string) map[string]
 		return nil
 	}
 	return cfg.AuthenticatedFlow.SecretSources
+}
+
+const modelCredentialSecretName = "BOTRANGE_INTERNAL_MODEL_PROVIDER_CREDENTIAL"
+
+func modelCredentialSources(credentials model.ModelCredentials) (string, map[string]model.SecretSourceConfig) {
+	switch credentials.Source {
+	case "environment":
+		return credentials.EnvironmentVariable, map[string]model.SecretSourceConfig{
+			credentials.EnvironmentVariable: {Provider: "environment"},
+		}
+	case "macos-keychain":
+		return modelCredentialSecretName, map[string]model.SecretSourceConfig{
+			modelCredentialSecretName: {Provider: "macos-keychain", Service: credentials.Service, Account: credentials.Account, Keychain: credentials.Keychain},
+		}
+	default:
+		return modelCredentialSecretName, map[string]model.SecretSourceConfig{
+			modelCredentialSecretName: {Provider: credentials.Source},
+		}
+	}
 }
 
 func inspectNetworkIP(oci, container, network string) (string, error) {

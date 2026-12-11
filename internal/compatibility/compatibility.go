@@ -51,6 +51,7 @@ func Current() Document {
 			schema("leaderboard-verification", "leaderboard-verification.v1", "technical verification never grants publication readiness or authenticates human approvals"),
 			{Name: "manifest", Kind: "schema", Readable: []string{"manifest.v1"}, Writable: []string{"manifest.v1"}, ExactForComparison: true, Policy: "reconstruction and replay require exact scenario, detector, and image pins"},
 			schema("model-action-transcript", "model-action-transcript.v1", "interactive action feedback is privacy-bounded and controller parameters are retained only by digest"),
+			schema("model-provider-session", "model-provider-session.v1", "host inference provenance retains bounded usage and response identifier digests without prompts, tool arguments, or credentials"),
 			schema("owasp-mapping-registry", "owasp-mapping-registry.v1", "source versions and hashes are pinned and independent review status remains explicit"),
 			schema("ownership-proof", "ownership-proof.v1", "proofs bind exact scope and expire within 30 days"),
 			schema("regression-gate", "regression-gate.v1", "controlled axes and unavailable metrics remain explicit"),
