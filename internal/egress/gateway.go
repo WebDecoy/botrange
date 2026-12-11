@@ -46,9 +46,10 @@ type Gateway struct {
 }
 
 type gatewayOptions struct {
-	tlsBoundary    *tlsboundary.Authority
-	targetTLSRoots *x509.CertPool
-	detectorURL    string
+	tlsBoundary           *tlsboundary.Authority
+	targetTLSRoots        *x509.CertPool
+	targetPinnedAddresses []string
+	detectorURL           string
 }
 
 // WithDetectorEndpoint adds one exact detector polling endpoint to the scoped
@@ -66,6 +67,16 @@ func WithDetectorEndpoint(endpoint string) Option {
 }
 
 type Option func(*gatewayOptions) error
+
+func WithPinnedTargetAddresses(addresses []string) Option {
+	return func(options *gatewayOptions) error {
+		if len(addresses) == 0 {
+			return errors.New("pinned target addresses cannot be empty")
+		}
+		options.targetPinnedAddresses = append([]string(nil), addresses...)
+		return nil
+	}
+}
 
 func WithTLSBoundaryFiles(caCertificateFile, caPrivateKeyFile, serverPrivateKeyFile string) Option {
 	return func(options *gatewayOptions) error {
@@ -103,7 +114,13 @@ func New(target model.TargetConfig, aggregate model.Budget, cells []model.Cell, 
 			return nil, err
 		}
 	}
-	policy, err := scope.New(target)
+	var policy *scope.Policy
+	var err error
+	if len(options.targetPinnedAddresses) > 0 {
+		policy, err = scope.NewWithPinnedAddresses(target, options.targetPinnedAddresses)
+	} else {
+		policy, err = scope.New(target)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -130,7 +147,14 @@ func New(target model.TargetConfig, aggregate model.Budget, cells []model.Cell, 
 			return nil, parseErr
 		}
 		detectorMode := detectorEndpointMode(targetURL, detectorURL, target.Mode)
-		detectorPolicy, policyErr := scope.New(model.TargetConfig{Mode: detectorMode, BaseURL: detectorURL.String()})
+		detectorTarget := model.TargetConfig{Mode: detectorMode, BaseURL: detectorURL.String()}
+		var detectorPolicy *scope.Policy
+		var policyErr error
+		if detectorMode == model.TargetLocal && len(options.targetPinnedAddresses) > 0 {
+			detectorPolicy, policyErr = scope.NewWithPinnedAddresses(detectorTarget, options.targetPinnedAddresses)
+		} else {
+			detectorPolicy, policyErr = scope.New(detectorTarget)
+		}
 		if policyErr != nil {
 			return nil, fmt.Errorf("detector endpoint scope: %w", policyErr)
 		}

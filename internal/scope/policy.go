@@ -26,8 +26,38 @@ type Resolver interface {
 	LookupNetIP(context.Context, string, string) ([]netip.Addr, error)
 }
 
+type pinnedResolver struct {
+	addresses []netip.Addr
+}
+
+func (r pinnedResolver) LookupNetIP(context.Context, string, string) ([]netip.Addr, error) {
+	return append([]netip.Addr(nil), r.addresses...), nil
+}
+
 func New(target model.TargetConfig) (*Policy, error) {
 	return NewWithResolver(target, net.DefaultResolver)
+}
+
+func NewWithPinnedAddresses(target model.TargetConfig, raw []string) (*Policy, error) {
+	if target.Mode != model.TargetLocal {
+		return nil, errors.New("pinned target addresses are limited to local OCI targets")
+	}
+	if len(raw) == 0 || len(raw) > 8 {
+		return nil, errors.New("pinned target addresses require 1..8 entries")
+	}
+	addresses := make([]netip.Addr, 0, len(raw))
+	for _, value := range raw {
+		address, err := netip.ParseAddr(value)
+		if err != nil {
+			return nil, fmt.Errorf("invalid pinned target address %q", value)
+		}
+		address = address.Unmap()
+		if !address.IsLoopback() && !address.IsPrivate() {
+			return nil, fmt.Errorf("pinned target address %s is not local or private", address)
+		}
+		addresses = append(addresses, address)
+	}
+	return NewWithResolver(target, pinnedResolver{addresses: addresses})
 }
 
 func NewWithResolver(target model.TargetConfig, resolver Resolver) (*Policy, error) {

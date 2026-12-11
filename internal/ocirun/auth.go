@@ -44,6 +44,7 @@ func ReplayAuth(ctx context.Context, cfg model.Config, configPath, recordingPath
 	workerContainer := "botrange-auth-worker-" + suffix
 	target := cfg.Target
 	targetNetwork := ""
+	var targetPinnedAddresses []string
 	removeTargetNetwork := false
 	if cfg.Target.Mode == model.TargetLocal {
 		runtime, readErr := ReadRuntime(RuntimePath(filepath.Dir(configPath)))
@@ -54,6 +55,11 @@ func ReplayAuth(ctx context.Context, cfg model.Config, configPath, recordingPath
 			return result, runtimeErr
 		}
 		targetNetwork, target.BaseURL = runtime.Network, cfg.Target.InternalBaseURL
+		targetAddress, inspectErr := inspectNetworkIP(cfg.Isolation.OCICommand, runtime.Container, runtime.Network)
+		if inspectErr != nil {
+			return result, fmt.Errorf("inspect local target network address: %w", inspectErr)
+		}
+		targetPinnedAddresses = []string{targetAddress}
 	} else {
 		targetNetwork = "botrange-auth-target-" + suffix
 		removeTargetNetwork = true
@@ -100,7 +106,7 @@ func ReplayAuth(ctx context.Context, cfg model.Config, configPath, recordingPath
 	gatewayConfig := cfg
 	gatewayConfig.AuthenticatedFlow = nil
 	gatewayConfig.CI = false
-	if err := writeJSON(gatewayPath, GatewayInput{Config: gatewayConfig, Manifest: manifest, Target: target, TLSCACertificateFile: "/run/secrets/egress-ca.pem", TLSCAPrivateKeyFile: "/run/secrets/egress-ca-key.pem", TLSServerPrivateKeyFile: "/run/secrets/egress-server-key.pem"}, 0o640); err != nil {
+	if err := writeJSON(gatewayPath, GatewayInput{Config: gatewayConfig, Manifest: manifest, Target: target, TargetPinnedAddresses: targetPinnedAddresses, TLSCACertificateFile: "/run/secrets/egress-ca.pem", TLSCAPrivateKeyFile: "/run/secrets/egress-ca-key.pem", TLSServerPrivateKeyFile: "/run/secrets/egress-server-key.pem"}, 0o640); err != nil {
 		return result, err
 	}
 	uidgid := strconv.Itoa(os.Getuid()) + ":" + strconv.Itoa(os.Getgid())

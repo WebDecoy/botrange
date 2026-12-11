@@ -164,7 +164,7 @@ jobs:
           done < <(find "${report_path%/report.json}/cells" -name shareable.json -type f -print | sort)
           jq -e '
             .coverage.planned == 30 and
-            .coverage.executed == 27 and
+            .coverage.executed == 30 and
             .coverage.observed == 27 and
             .coverage.skipped == 3 and
             .coverage.unavailable == 0 and

@@ -291,6 +291,9 @@ func newInternalGateway() *cobra.Command {
 			upstream = input.Config.Egress.UpstreamProxy
 		}
 		gatewayOptions := []egress.Option{egress.WithTLSBoundaryFiles(input.TLSCACertificateFile, input.TLSCAPrivateKeyFile, input.TLSServerPrivateKeyFile)}
+		if len(input.TargetPinnedAddresses) > 0 {
+			gatewayOptions = append(gatewayOptions, egress.WithPinnedTargetAddresses(input.TargetPinnedAddresses))
+		}
 		if input.Config.Detector.Adapter == "webdecoy-log" || input.Config.Detector.Adapter == "generic-log" {
 			gatewayOptions = append(gatewayOptions, egress.WithDetectorEndpoint(input.Config.Detector.Options["endpoint"]))
 		}

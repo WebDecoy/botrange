@@ -57,6 +57,7 @@ func Discover(ctx context.Context, cfg model.Config, configPath, outputDir strin
 	workerContainer := "botrange-discovery-worker-" + suffix
 	target := cfg.Target
 	targetNetwork := ""
+	var targetPinnedAddresses []string
 	removeTargetNetwork := false
 	if cfg.Target.Mode == model.TargetLocal {
 		runtime, err := ReadRuntime(RuntimePath(filepath.Dir(configPath)))
@@ -67,6 +68,11 @@ func Discover(ctx context.Context, cfg model.Config, configPath, outputDir strin
 			return doc, runtimeErr
 		}
 		targetNetwork, target.BaseURL = runtime.Network, cfg.Target.InternalBaseURL
+		targetAddress, inspectErr := inspectNetworkIP(cfg.Isolation.OCICommand, runtime.Container, runtime.Network)
+		if inspectErr != nil {
+			return doc, fmt.Errorf("inspect local target network address: %w", inspectErr)
+		}
+		targetPinnedAddresses = []string{targetAddress}
 	} else {
 		targetNetwork = "botrange-discovery-target-" + suffix
 		removeTargetNetwork = true
@@ -112,7 +118,7 @@ func Discover(ctx context.Context, cfg model.Config, configPath, outputDir strin
 	gatewayPath := filepath.Join(outputDir, "gateway-input.json")
 	gatewayConfig := cfg
 	gatewayConfig.AuthenticatedFlow = nil
-	if err := writeJSON(gatewayPath, GatewayInput{Config: gatewayConfig, Manifest: manifest, Target: target, TLSCACertificateFile: "/run/secrets/egress-ca.pem", TLSCAPrivateKeyFile: "/run/secrets/egress-ca-key.pem", TLSServerPrivateKeyFile: "/run/secrets/egress-server-key.pem"}, 0o640); err != nil {
+	if err := writeJSON(gatewayPath, GatewayInput{Config: gatewayConfig, Manifest: manifest, Target: target, TargetPinnedAddresses: targetPinnedAddresses, TLSCACertificateFile: "/run/secrets/egress-ca.pem", TLSCAPrivateKeyFile: "/run/secrets/egress-ca-key.pem", TLSServerPrivateKeyFile: "/run/secrets/egress-server-key.pem"}, 0o640); err != nil {
 		return doc, err
 	}
 	uidgid := strconv.Itoa(os.Getuid()) + ":" + strconv.Itoa(os.Getgid())

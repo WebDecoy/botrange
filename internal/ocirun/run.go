@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -30,6 +31,7 @@ type GatewayInput struct {
 	Config                  model.Config       `json:"config"`
 	Manifest                model.Manifest     `json:"manifest"`
 	Target                  model.TargetConfig `json:"target"`
+	TargetPinnedAddresses   []string           `json:"target_pinned_addresses,omitempty"`
 	TLSCACertificateFile    string             `json:"tls_ca_certificate_file"`
 	TLSCAPrivateKeyFile     string             `json:"tls_ca_private_key_file"`
 	TLSServerPrivateKeyFile string             `json:"tls_server_private_key_file"`
@@ -123,6 +125,7 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		}
 	}
 	var targetNetwork string
+	var targetPinnedAddresses []string
 	removeTargetNetwork := false
 	target := cfg.Target
 	if cfg.Target.Mode == model.TargetLocal {
@@ -135,6 +138,11 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		}
 		targetNetwork = runtime.Network
 		target.BaseURL = cfg.Target.InternalBaseURL
+		targetAddress, inspectErr := inspectNetworkIP(cfg.Isolation.OCICommand, runtime.Container, runtime.Network)
+		if inspectErr != nil {
+			return output, fmt.Errorf("inspect local target network address: %w", inspectErr)
+		}
+		targetPinnedAddresses = []string{targetAddress}
 	} else {
 		targetNetwork = "botrange-target-" + suffix
 		removeTargetNetwork = true
@@ -217,7 +225,7 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 	gatewayConfig.AgentIdentity.PrivateKeyFile = ""
 	gatewayConfig.AuthenticatedFlow = nil
 	gatewayConfig.CI = false
-	gatewayInput := GatewayInput{Config: gatewayConfig, Manifest: manifest, Target: target, TLSCACertificateFile: "/run/secrets/egress-ca.pem", TLSCAPrivateKeyFile: "/run/secrets/egress-ca-key.pem", TLSServerPrivateKeyFile: "/run/secrets/egress-server-key.pem"}
+	gatewayInput := GatewayInput{Config: gatewayConfig, Manifest: manifest, Target: target, TargetPinnedAddresses: targetPinnedAddresses, TLSCACertificateFile: "/run/secrets/egress-ca.pem", TLSCAPrivateKeyFile: "/run/secrets/egress-ca-key.pem", TLSServerPrivateKeyFile: "/run/secrets/egress-server-key.pem"}
 	gatewayPath := filepath.Join(runDir, "gateway-input.json")
 	if err := writeJSON(gatewayPath, gatewayInput, 0o640); err != nil {
 		return output, err
@@ -625,7 +633,11 @@ func parseNetworkIP(data []byte, network string) (string, error) {
 	if err := json.Unmarshal(data, &networks); err != nil {
 		return "", err
 	}
-	return networks[network].IPAddress, nil
+	value, ok := networks[network]
+	if !ok || net.ParseIP(value.IPAddress) == nil {
+		return "", fmt.Errorf("network %q has no valid container IP address", network)
+	}
+	return value.IPAddress, nil
 }
 func sanitize(value string) string {
 	value = strings.ToLower(value)

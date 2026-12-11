@@ -1076,3 +1076,15 @@ func TestDetectorEndpointModeKeepsLocalFixturePrivateAndDistinctVendorPublic(t *
 		t.Fatalf("external detector mode=%q", got)
 	}
 }
+
+func TestPinnedTargetAddressesAreLimitedToLocalGatewayPolicy(t *testing.T) {
+	budget := model.Budget{Requests: 1, Bytes: 4096, Mutations: 0, Concurrency: 1, RatePerSec: 1, TimeoutSec: 10}
+	cell := model.Cell{ID: "cell", Budget: budget}
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	if _, err := New(model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://reference:8080"}, budget, []model.Cell{cell}, model.HealthGuard{}, nil, logger, WithPinnedTargetAddresses([]string{"10.88.0.7"})); err != nil {
+		t.Fatalf("local pinned gateway rejected: %v", err)
+	}
+	if _, err := New(model.TargetConfig{Mode: model.TargetExternal, BaseURL: "https://owned.example"}, budget, []model.Cell{cell}, model.HealthGuard{}, nil, logger, WithPinnedTargetAddresses([]string{"8.8.8.8"})); err == nil {
+		t.Fatal("external gateway accepted an orchestrator-pinned address")
+	}
+}

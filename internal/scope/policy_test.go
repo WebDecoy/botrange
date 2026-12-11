@@ -91,6 +91,33 @@ func TestLocalPolicyFallsBackToIPv6WhenIPv4IsUnavailable(t *testing.T) {
 	}
 }
 
+func TestLocalPolicyUsesPinnedOCIAddressWithoutChangingHostname(t *testing.T) {
+	policy, err := NewWithPinnedAddresses(model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://reference:8080"}, []string{"10.88.0.7"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, _ := url.Parse("http://reference:8080/catalog")
+	addresses, err := policy.ValidateURL(context.Background(), u)
+	if err != nil || len(addresses) != 1 || addresses[0].String() != "10.88.0.7" {
+		t.Fatalf("pinned resolution = %v, error = %v", addresses, err)
+	}
+	for _, test := range []struct {
+		name   string
+		target model.TargetConfig
+		value  string
+	}{
+		{name: "external mode", target: model.TargetConfig{Mode: model.TargetExternal, BaseURL: "https://owned.example"}, value: "8.8.8.8"},
+		{name: "public local address", target: model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://reference:8080"}, value: "8.8.8.8"},
+		{name: "hostname", target: model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://reference:8080"}, value: "reference"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if _, err := NewWithPinnedAddresses(test.target, []string{test.value}); err == nil {
+				t.Fatal("unsafe pinned target address accepted")
+			}
+		})
+	}
+}
+
 func TestExternalPolicyStillRevalidatesAllAddressFamilies(t *testing.T) {
 	resolver := &familyResolver{answers: map[string][]netip.Addr{
 		"ip": {netip.MustParseAddr("8.8.8.8"), netip.MustParseAddr("2001:4860:4860::8888")},

@@ -136,4 +136,7 @@ func TestInspectNetworkPayloadShape(t *testing.T) {
 	if address != "172.20.0.3" {
 		t.Fatalf("address=%q", address)
 	}
+	if _, err := parseNetworkIP([]byte(`{"other":{"IPAddress":"172.20.0.4"}}`), "botrange-workers-test"); err == nil {
+		t.Fatal("missing network address accepted")
+	}
 }
