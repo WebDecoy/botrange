@@ -38,6 +38,10 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      - name: Create an isolated Buildx builder
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver: docker-container
       - name: Install the Ubuntu Podman runtime
         run: |
           set -euo pipefail
@@ -46,14 +50,24 @@ jobs:
           podman --version
           podman info --format 'rootless={{.Host.Security.Rootless}} graph_driver={{.Store.GraphDriverName}} network_backend={{.Host.NetworkBackend}}'
           test "$(podman info --format '{{.Host.Security.Rootless}}')" = "true"
-      - name: Build the exact fixture image with rootless Podman
+      - name: Transfer the exact fixture image to rootless Podman without a registry
         run: |
-          podman build \
+          set -euo pipefail
+          transfer_directory=$(mktemp -d "$RUNNER_TEMP/botrange-podman-transfer.XXXXXX")
+          cleanup_transfer() {
+            find "$transfer_directory" -depth -delete
+          }
+          trap cleanup_transfer EXIT
+          docker buildx build \
             --platform linux/amd64 \
-            --build-arg BUILDPLATFORM=linux/amd64 \
-            --build-arg TARGETOS=linux \
-            --build-arg TARGETARCH=amd64 \
+            --provenance=false \
+            --load \
             --tag localhost/botrange:podman .
+          docker save --output "$transfer_directory/botrange.tar" localhost/botrange:podman
+          docker image rm localhost/botrange:podman
+          docker buildx prune --all --force
+          podman load --input "$transfer_directory/botrange.tar"
+          podman image inspect localhost/botrange:podman >/dev/null
       - name: Build the runner-owned BotRange binary
         run: make build
       - name: Run the local fixture, containment, cleanup, and complete plan
