@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/webdecoy/botrange/internal/authflow"
+	"github.com/webdecoy/botrange/internal/egress"
 	"github.com/webdecoy/botrange/internal/evidence"
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/modelaction"
@@ -183,6 +184,19 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 	output.EnvironmentFacts["worker_tls_terminated_by"] = "egress-boundary"
 	output.EnvironmentFacts["target_connection_origin"] = "egress-boundary"
 	output.EnvironmentFacts["worker_transport_fingerprint_attribution"] = "unavailable-after-egress-termination"
+	for _, cell := range manifest.Cells {
+		switch cell.Runtime {
+		case "R1":
+			subject, profile, implementation, version := egress.R1TransportProvenance()
+			output.EnvironmentFacts["r1_target_connection_subject"] = subject
+			output.EnvironmentFacts["r1_transport_profile"] = profile
+			output.EnvironmentFacts["r1_transport_implementation"] = implementation + "@" + version
+			output.EnvironmentFacts["r1_worker_transport_fingerprint"] = "unavailable"
+		case "R3":
+			output.EnvironmentFacts["r3_runtime_profile"] = worker.R3BrowserProfile
+			output.EnvironmentFacts["r3_runtime_evidence"] = "worker-observed-browser-state-per-request"
+		}
+	}
 	if address, inspectErr := inspectNetworkIP(cfg.Isolation.OCICommand, gatewayContainer, targetNetwork); inspectErr == nil && address != "" {
 		output.EnvironmentFacts["egress_target_network_ip"] = address
 	}

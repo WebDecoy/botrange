@@ -135,6 +135,21 @@ func TestBundlesPersistOnlyAlreadyRedactedScreenshot(t *testing.T) {
 	}
 }
 
+func TestScreenshotMetadataSerializesEmptyRedactionSelectorsAsArray(t *testing.T) {
+	dir := t.TempDir()
+	png := append([]byte("\x89PNG\r\n\x1a\n"), []byte("redacted-fixture")...)
+	if _, err := WriteBundles(dir, model.Cell{ID: "browser-cell"}, model.Verdict{State: "observed"}, nil, png, model.EvidenceConfig{}, make([]byte, 32), ""); err != nil {
+		t.Fatal(err)
+	}
+	shareable, err := os.ReadFile(filepath.Join(dir, "shareable.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(shareable), `"redaction_selectors": []`) {
+		t.Fatalf("empty screenshot selectors must remain a JSON array: %s", shareable)
+	}
+}
+
 func TestBundleWriteFailureRemovesPartialEvidence(t *testing.T) {
 	dir := t.TempDir()
 	writes := 0

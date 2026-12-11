@@ -32,8 +32,11 @@ type Gateway struct {
 	health           model.HealthGuard
 	log              *slog.Logger
 	client           *http.Client
+	r1Client         *r1TransportClient
 	tlsBoundary      *tlsboundary.Authority
 	labelModes       map[string]string
+	runtimes         map[string]string
+	targetScheme     string
 	mu               sync.Mutex
 	errors           int
 	limits           int
@@ -91,10 +94,18 @@ func New(target model.TargetConfig, aggregate model.Budget, cells []model.Cell, 
 		transport.TLSClientConfig = &tls.Config{RootCAs: options.targetTLSRoots, MinVersion: tls.VersionTLS12}
 	}
 	labelModes := make(map[string]string, len(cells))
+	runtimes := make(map[string]string, len(cells))
+	hasR1 := false
 	for _, cell := range cells {
 		labelModes[cell.ID] = cell.LabelMode
+		runtimes[cell.ID] = cell.Runtime
+		hasR1 = hasR1 || cell.Runtime == "R1"
 	}
-	gateway := &Gateway{policy: policy, tracker: NewTracker(aggregate, cells), health: health, log: log, tlsBoundary: options.tlsBoundary, labelModes: labelModes}
+	targetURL, err := url.Parse(target.BaseURL)
+	if err != nil {
+		return nil, err
+	}
+	gateway := &Gateway{policy: policy, tracker: NewTracker(aggregate, cells), health: health, log: log, tlsBoundary: options.tlsBoundary, labelModes: labelModes, runtimes: runtimes, targetScheme: targetURL.Scheme}
 	var roundTripper http.RoundTripper = transport
 	if upstream != nil {
 		proxyURL, parseErr := url.Parse(upstream.URL)
@@ -114,6 +125,16 @@ func New(target model.TargetConfig, aggregate model.Budget, cells []model.Cell, 
 		roundTripper = &upstreamHTTPRoundTripper{proxyURL: proxyURL, policy: proxyPolicy, targetTLSConfig: targetTLSConfig}
 	}
 	gateway.client = &http.Client{Transport: roundTripper, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
+	if hasR1 {
+		dial := policy.DialContext
+		if gateway.upstreamProxyURL != nil {
+			dial = gateway.dialR1ThroughApprovedProxy
+		}
+		gateway.r1Client, err = newR1TransportClient(dial, options.targetTLSRoots)
+		if err != nil {
+			return nil, fmt.Errorf("initialize R1 transport profile: %w", err)
+		}
+	}
 	return gateway, nil
 }
 
@@ -185,7 +206,16 @@ func (g *Gateway) forward(w http.ResponseWriter, r *http.Request, cellID string,
 		out.Host = r.URL.Host
 	}
 	started := time.Now()
-	response, err := g.client.Do(out)
+	var response *http.Response
+	if g.runtimes[cellID] == "R1" {
+		if g.r1Client == nil {
+			g.deny(w, errors.New("R1 transport profile unavailable"))
+			return
+		}
+		response, err = g.r1Client.Do(out)
+	} else {
+		response, err = g.client.Do(out)
+	}
 	latency := time.Since(started)
 	if err != nil {
 		g.recordHealth(0, latency)
@@ -215,6 +245,12 @@ func (g *Gateway) forward(w http.ResponseWriter, r *http.Request, cellID string,
 	}
 	if g.upstreamProxyURL != nil {
 		provenance += ";upstream_proxy=true"
+	}
+	if g.runtimes[cellID] == "R1" {
+		provenance += ";target_connection_subject=egress-r1-transport-driver;target_connection_profile=" + r1TransportProfile + ";target_connection_implementation=" + r1TransportImplementation + "@" + r1TransportVersion + ";worker_transport_fingerprint=unavailable"
+		w.Header().Set("X-BotRange-Egress-Transport-Subject", "egress-r1-transport-driver")
+		w.Header().Set("X-BotRange-Egress-Transport-Profile", r1TransportProfile)
+		w.Header().Set("X-BotRange-Egress-Transport-Implementation", r1TransportImplementation+"@"+r1TransportVersion)
 	}
 	w.Header().Set("X-BotRange-Egress-Provenance", provenance)
 	w.WriteHeader(response.StatusCode)
@@ -462,6 +498,18 @@ func (g *Gateway) dialUpstreamTunnel(ctx context.Context, target *url.URL) (net.
 	return dialApprovedProxyTunnel(ctx, g.upstreamProxyURL, g.upstreamPolicy, pinned.Host)
 }
 
+func (g *Gateway) dialR1ThroughApprovedProxy(ctx context.Context, network, address string) (net.Conn, error) {
+	if network != "tcp" && network != "tcp4" && network != "tcp6" {
+		return nil, errors.New("R1 approved-proxy transport permits TCP only")
+	}
+	target := &url.URL{Scheme: g.targetScheme, Host: address}
+	connection, reader, err := g.dialUpstreamTunnel(ctx, target)
+	if err != nil {
+		return nil, err
+	}
+	return &readConn{Conn: connection, reader: reader}, nil
+}
+
 func dialApprovedProxyTunnel(ctx context.Context, proxyURL *url.URL, proxyPolicy *scope.Policy, pinnedTarget string) (net.Conn, io.Reader, error) {
 	proxyAddress := proxyURL.Host
 	if proxyURL.Port() == "" {
@@ -658,6 +706,7 @@ func removeHopByHop(header http.Header) {
 }
 
 func Serve(ctx context.Context, listen string, gateway *Gateway) error {
+	defer gateway.Close()
 	server := &http.Server{Addr: listen, Handler: gateway, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 10 * time.Second, MaxHeaderBytes: 64 << 10}
 	done := make(chan error, 1)
 	go func() { done <- server.ListenAndServe() }()
@@ -671,6 +720,20 @@ func Serve(ctx context.Context, listen string, gateway *Gateway) error {
 			return nil
 		}
 		return err
+	}
+}
+
+func (g *Gateway) Close() {
+	if g == nil {
+		return
+	}
+	if g.client != nil {
+		if closer, ok := g.client.Transport.(interface{ CloseIdleConnections() }); ok {
+			closer.CloseIdleConnections()
+		}
+	}
+	if g.r1Client != nil {
+		g.r1Client.Close()
 	}
 }
 

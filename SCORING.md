@@ -6,7 +6,7 @@ This file defines the scoring semantics used by the private alpha. Changes requi
 
 ## Unit of analysis
 
-The primary unit is a planned cell: scenario version, OAT ID, runtime, controller, identity, condition, posture, and label mode. Repeated cells remain separate observations. Results are stratified by at least OAT ID, runtime, controller, identity, posture, corpus stratum, and evidence completeness.
+The primary unit is a planned cell: scenario version, OAT ID, runtime, controller, identity, condition, posture, and label mode. Every cell records a run-set ID, one-based trial number, and independent deterministic seed. Repeated cells remain separate observations. Results are stratified by at least OAT ID, runtime, controller, identity, posture, corpus stratum, and evidence completeness.
 
 `report.v1.cell_matrix` contains every manifest cell in manifest order, including its complete dimensions, plan state, outcome state and reason, component outcomes, traffic counts, reset state and available provenance. `report.v1.attack_strata` groups attack cells only when OAT, scenario version, route selector, runtime, controller, identity, condition, posture and label mode are all equal. The per-OAT aggregate is secondary and does not replace either view.
 
@@ -30,7 +30,7 @@ Verified-agent recognition rate is the number of observed `validly_signed` cells
 
 The alpha minimum is 3 observed cells for a reported rate. A denominator below 3 produces `unavailable` with a reason. Every available rate carries a two-sided 95 percent Wilson score interval.
 
-This minimum supports implementation validation, not public vendor comparison. Statistical review must set release-grade sample counts before public beta. Model-driven and R3 results, when implemented, require at least 5 repeated runs per stratum and are reported as distributions.
+This minimum supports implementation validation, not public vendor comparison. Statistical review must set release-grade sample counts before public beta. Model-driven and R3 strata require at least 5 repeated trials. Four measurable trials remain unavailable. Reports expose every trial outcome and the aggregate Wilson interval rather than allowing script cells or another runtime to inflate the five-trial denominator.
 
 ## Verdict and failure semantics
 

@@ -6,6 +6,7 @@ import (
 	"html/template"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -91,6 +92,7 @@ var page = template.Must(template.New("report").Funcs(template.FuncMap{
 	"coverage":  coverageSummary,
 	"condition": conditionSummary,
 	"effects":   effectSummary,
+	"trials":    trialSummary,
 	"oats":      func(values []string) string { return strings.Join(values, ", ") },
 }).Parse(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{.Title}}</title></head>
@@ -99,8 +101,8 @@ var page = template.Must(template.New("report").Funcs(template.FuncMap{
 <h2>Worst finding</h2><p>{{.Worst}}</p>
 <h2>Coverage</h2><table><tr><th>Planned</th><th>Executed</th><th>Observed</th><th>Unavailable</th><th>Not applicable</th><th>Skipped</th><th>Errors</th><th>Invalid</th><th>Missing</th></tr><tr><td>{{.Coverage.Planned}}</td><td>{{.Coverage.Executed}}</td><td>{{.Coverage.Observed}}</td><td>{{.Coverage.Unavailable}}</td><td>{{.Coverage.NotApplicable}}</td><td>{{.Coverage.Skipped}}</td><td>{{.Coverage.AdapterError}} adapter, {{.Coverage.TargetError}} target</td><td>{{.Coverage.InvalidRun}}</td><td>{{.Coverage.Missing}}</td></tr></table>
 <h2>Component metrics by OAT</h2><table><tr><th>OAT</th><th>Coverage</th><th>Classification</th><th>Mitigation</th><th>Business effects</th><th>Median requests</th><th>Median latency ms</th></tr>{{range .OAT}}<tr><td>{{.OAT}}</td><td>{{coverage .Coverage}}</td><td>{{metric .ClassificationRate}}</td><td>{{metric .MitigationRate}}</td><td>{{effects .BusinessEffects}}</td><td>{{with .MedianRequestsToVerdict}}{{.}}{{else}}unavailable{{end}}</td><td>{{with .MedianVerdictLatencyMillis}}{{.}}{{else}}unavailable{{end}}</td></tr>{{end}}</table>
-<h2>Attack metrics by complete dimension stratum</h2><p>Each row keeps scenario, runtime, controller, identity, condition, posture, label mode and route separate. Below-minimum rows remain unavailable.</p><table><tr><th>OAT</th><th>Scenario</th><th>Route</th><th>Runtime</th><th>Controller</th><th>Identity</th><th>Condition</th><th>Posture</th><th>Label</th><th>Coverage</th><th>Classification</th><th>Mitigation</th><th>Business effects</th></tr>{{range .Strata}}<tr><td>{{.OAT}}</td><td>{{.ScenarioID}} v{{.ScenarioVersion}}</td><td>{{.RouteSelector}}</td><td>{{.Runtime}}</td><td>{{.Controller}}</td><td>{{.Identity}}</td><td>{{condition .Condition}}</td><td>{{.Posture}}</td><td>{{.LabelMode}}</td><td>{{coverage .Coverage}}</td><td>{{metric .ClassificationRate}}</td><td>{{metric .MitigationRate}}</td><td>{{effects .BusinessEffects}}</td></tr>{{end}}</table>
-<h2>Complete planned cell matrix</h2><p>Every manifest cell appears once. Missing and unavailable results are retained with their reasons.</p><table><tr><th>Cell</th><th>Kind</th><th>Scenario and OAT</th><th>Runtime</th><th>Controller</th><th>Identity</th><th>Condition</th><th>Posture</th><th>Label</th><th>Plan</th><th>Outcome</th><th>Classification</th><th>Identity outcome</th><th>Action</th><th>Business effect</th><th>Traffic</th><th>Reset</th></tr>{{range .Cells}}<tr><td><code>{{.CellID}}</code></td><td>{{.Kind}}{{with .CorpusStratum}}: {{.}}{{end}}</td><td>{{.ScenarioID}} v{{.ScenarioVersion}}; {{oats .OAT}}{{with .RouteSelector}}; {{.}}{{end}}</td><td>{{.Runtime}}</td><td>{{.Controller}}</td><td>{{.Identity}}</td><td>{{condition .Condition}}</td><td>{{.Posture}}</td><td>{{.LabelMode}}</td><td>{{.PlanState}}{{with .PlanReason}}: {{.}}{{end}}</td><td>{{.Outcome.State}}{{with .Outcome.Reason}}: {{.}}{{end}}</td><td>{{.Outcome.Classification}}</td><td>{{.Outcome.Identity}}</td><td>{{.Outcome.Action}}</td><td>{{.Outcome.BusinessEffect}}</td><td>{{.Outcome.Requests}} requests; {{.Outcome.Bytes}} bytes; {{.Outcome.Mutations}} mutations</td><td>{{.Outcome.StateReset}}{{with .Outcome.StateResetReason}}: {{.}}{{end}}</td></tr>{{end}}</table>
+<h2>Attack metrics by complete dimension stratum</h2><p>Each row keeps scenario, runtime, controller, identity, condition, posture, label mode and route separate. Below-minimum rows remain unavailable. Trial distributions stay visible for R3 and model-driven strata.</p><table><tr><th>OAT</th><th>Scenario</th><th>Route</th><th>Runtime</th><th>Controller</th><th>Identity</th><th>Condition</th><th>Posture</th><th>Label</th><th>Coverage</th><th>Classification</th><th>Mitigation</th><th>Business effects</th><th>Trials</th></tr>{{range .Strata}}<tr><td>{{.OAT}}</td><td>{{.ScenarioID}} v{{.ScenarioVersion}}</td><td>{{.RouteSelector}}</td><td>{{.Runtime}}</td><td>{{.Controller}}</td><td>{{.Identity}}</td><td>{{condition .Condition}}</td><td>{{.Posture}}</td><td>{{.LabelMode}}</td><td>{{coverage .Coverage}}</td><td>{{metric .ClassificationRate}}</td><td>{{metric .MitigationRate}}</td><td>{{effects .BusinessEffects}}</td><td>{{trials .TrialOutcomes}}</td></tr>{{end}}</table>
+<h2>Complete planned cell matrix</h2><p>Every manifest cell appears once. Missing and unavailable results are retained with their reasons.</p><table><tr><th>Cell</th><th>Run set and trial</th><th>Kind</th><th>Scenario and OAT</th><th>Runtime</th><th>Controller</th><th>Identity</th><th>Condition</th><th>Posture</th><th>Label</th><th>Plan</th><th>Outcome</th><th>Classification</th><th>Identity outcome</th><th>Action</th><th>Business effect</th><th>Traffic</th><th>Reset</th></tr>{{range .Cells}}<tr><td><code>{{.CellID}}</code></td><td><code>{{.RunSetID}}</code>; {{.Trial}}</td><td>{{.Kind}}{{with .CorpusStratum}}: {{.}}{{end}}</td><td>{{.ScenarioID}} v{{.ScenarioVersion}}; {{oats .OAT}}{{with .RouteSelector}}; {{.}}{{end}}</td><td>{{.Runtime}}</td><td>{{.Controller}}</td><td>{{.Identity}}</td><td>{{condition .Condition}}</td><td>{{.Posture}}</td><td>{{.LabelMode}}</td><td>{{.PlanState}}{{with .PlanReason}}: {{.}}{{end}}</td><td>{{.Outcome.State}}{{with .Outcome.Reason}}: {{.}}{{end}}</td><td>{{.Outcome.Classification}}</td><td>{{.Outcome.Identity}}</td><td>{{.Outcome.Action}}</td><td>{{.Outcome.BusinessEffect}}</td><td>{{.Outcome.Requests}} requests; {{.Outcome.Bytes}} bytes; {{.Outcome.Mutations}} mutations</td><td>{{.Outcome.StateReset}}{{with .Outcome.StateResetReason}}: {{.}}{{end}}</td></tr>{{end}}</table>
 <h2>Legitimate automated baseline</h2><p>False-positive rate: {{metric .Baseline.FalsePositiveRate}}.</p><p>{{.Baseline.Limitation}}</p><table><tr><th>Stratum</th><th>False-positive rate</th></tr>{{range $stratum, $value := .Baseline.ByStratum}}<tr><td>{{$stratum}}</td><td>{{metric $value}}</td></tr>{{end}}</table>
 {{with .Discovery}}<h2>Discovery route coverage</h2><p>Non-scoring: <code>{{.NonScoring}}</code>. Observed routes: {{.ObservedRoutes}}. Supplied routes: {{.SuppliedRoutes}}.</p><table><tr><th>Selector</th><th>State</th><th>Matched routes</th><th>Reason</th></tr>{{range .Selectors}}<tr><td>{{.Selector}}</td><td>{{.State}}</td><td>{{len .MatchedRoutes}}</td><td>{{.Reason}}</td></tr>{{end}}</table>{{end}}
 <h2>Verified agents</h2><p>Recognition: {{metric .Verified.RecognitionRate}}. Baseline cells: {{.Verified.BaselineCells}}. Hostile action cells: {{.Verified.HostileActionCells}}.</p><p>{{.Verified.Limitation}}</p><ul>{{range $action, $count := .Verified.PolicyActions}}<li>{{$action}}: {{$count}}</li>{{end}}</ul>
@@ -140,6 +142,34 @@ func effectSummary(values map[string]int) string {
 	}
 	if len(parts) == 0 {
 		return "none observed"
+	}
+	return strings.Join(parts, ", ")
+}
+
+func trialSummary(values []scoring.TrialOutcome) string {
+	if len(values) == 0 {
+		return "none"
+	}
+	states := map[string]int{}
+	classifications := map[string]int{}
+	actions := map[string]int{}
+	for _, value := range values {
+		states[value.State]++
+		classifications[value.Classification]++
+		actions[value.Action]++
+	}
+	return fmt.Sprintf("%d trials; states %s; classifications %s; actions %s", len(values), countSummary(states), countSummary(classifications), countSummary(actions))
+}
+
+func countSummary(values map[string]int) string {
+	keys := make([]string, 0, len(values))
+	for key := range values {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	parts := make([]string, 0, len(keys))
+	for _, key := range keys {
+		parts = append(parts, fmt.Sprintf("%s=%d", key, values[key]))
 	}
 	return strings.Join(parts, ", ")
 }

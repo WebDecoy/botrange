@@ -254,17 +254,27 @@ func TestReadOnlyLifecycleRunsGenericR0WithoutReferenceEndpoints(t *testing.T) {
 
 func TestManagedLifecycleUsesConfiguredHooksAndPreservesDirtyStateChecks(t *testing.T) {
 	state, resetCalls, stateCalls, contactCalls := 0, 0, 0, 0
+	lifecycleDeclaredLabels, scenarioDeclaredLabels := 0, 0
 	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/fixture/reset":
+			if r.Header.Get("X-BotRange-Declared-Run") != "" {
+				lifecycleDeclaredLabels++
+			}
 			resetCalls++
 			state = 0
 			w.WriteHeader(http.StatusOK)
 		case "/fixture/state":
+			if r.Header.Get("X-BotRange-Declared-Run") != "" {
+				lifecycleDeclaredLabels++
+			}
 			stateCalls++
 			w.Header().Set("X-Fixture-State", fmt.Sprintf("state-%d", state))
 			w.WriteHeader(http.StatusOK)
 		case "/contact":
+			if r.Header.Get("X-BotRange-Declared-Run") == "true" {
+				scenarioDeclaredLabels++
+			}
 			contactCalls++
 			state++
 			w.WriteHeader(http.StatusOK)
@@ -274,7 +284,7 @@ func TestManagedLifecycleUsesConfiguredHooksAndPreservesDirtyStateChecks(t *test
 	}))
 	defer target.Close()
 	budget := model.Budget{Requests: 30, Bytes: 1 << 20, Mutations: 10, Concurrency: 1, RatePerSec: 10, TimeoutSec: 10}
-	cell := model.Cell{ID: "managed-cell", Kind: "attack", ScenarioID: "managed-fixture", Runtime: "R0", Controller: "script", LabelMode: "blind", Budget: budget, PlanState: "planned"}
+	cell := model.Cell{ID: "managed-cell", Kind: "attack", ScenarioID: "managed-fixture", Runtime: "R0", Controller: "script", LabelMode: "declared", Budget: budget, PlanState: "planned"}
 	gateway, err := egress.New(model.TargetConfig{Mode: model.TargetLocal, BaseURL: target.URL}, budget, []model.Cell{cell}, model.HealthGuard{MaxServerErrors: 3, MaxRateLimits: 3, MaxLatencyMs: 1000}, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
@@ -294,6 +304,9 @@ func TestManagedLifecycleUsesConfiguredHooksAndPreservesDirtyStateChecks(t *test
 	}
 	if resetCalls != 2 || stateCalls != 3 || contactCalls != 1 || state != 0 {
 		t.Fatalf("configured lifecycle calls reset=%d state=%d contact=%d final=%d", resetCalls, stateCalls, contactCalls, state)
+	}
+	if lifecycleDeclaredLabels != 0 || scenarioDeclaredLabels != 1 {
+		t.Fatalf("lifecycle control traffic inherited experiment labels: lifecycle=%d scenario=%d", lifecycleDeclaredLabels, scenarioDeclaredLabels)
 	}
 
 	state = 0
@@ -384,10 +397,10 @@ func TestRouteBindingsRewriteTemplatesAndFailClosedOnMethodMismatch(t *testing.T
 }
 
 func TestMinimumRatePacingIncludesRollingWindowGuardBand(t *testing.T) {
-	if got := minimumRatePacing(2); got != 510*time.Millisecond {
+	if got := minimumRatePacing(2); got != 1010*time.Millisecond {
 		t.Fatalf("two-per-second pacing=%s", got)
 	}
-	if got := minimumRatePacing(10); got != 110*time.Millisecond {
+	if got := minimumRatePacing(10); got != time.Second/9+10*time.Millisecond {
 		t.Fatalf("ten-per-second pacing=%s", got)
 	}
 	if got := minimumRatePacing(0); got != 0 {

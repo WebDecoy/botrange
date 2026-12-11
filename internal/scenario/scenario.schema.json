@@ -18,7 +18,7 @@
     "capabilities": {"type":"array","minItems":1,"uniqueItems":true,"items":{"type":"string","minLength":1}},
     "target": {"type":"object","additionalProperties":false,"required":["selector"],"properties":{"selector":{"type":"string","minLength":1}}},
     "budgets": {"$ref":"#/$defs/budget"},
-    "runtimes": {"type":"array","minItems":1,"uniqueItems":true,"items":{"enum":["R0","R1","R2"]}},
+    "runtimes": {"type":"array","minItems":1,"uniqueItems":true,"items":{"enum":["R0","R1","R2","R3"]}},
     "controllers": {"type":"array","minItems":1,"uniqueItems":true,"items":{"enum":["script","model"]}},
     "identities": {"type":"array","minItems":1,"uniqueItems":true,"items":{"enum":["undeclared","declared","validly_signed"]}},
     "setup": {"type":"array","items":{"$ref":"#/$defs/step"}},

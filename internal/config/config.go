@@ -202,10 +202,10 @@ func Validate(cfg model.Config) error {
 	if len(cfg.Selection.Scenarios) == 0 {
 		problems = append(problems, errors.New("selection.scenarios must not be empty"))
 	}
-	validRuntime := []string{"R0", "R1", "R2"}
+	validRuntime := []string{"R0", "R1", "R2", "R3"}
 	for _, runtime := range cfg.Dimensions.Runtimes {
 		if !slices.Contains(validRuntime, runtime) {
-			problems = append(problems, fmt.Errorf("runtime %q is unsupported in v0.1", runtime))
+			problems = append(problems, fmt.Errorf("runtime %q is unsupported", runtime))
 		}
 	}
 	for _, identity := range cfg.Dimensions.Identities {

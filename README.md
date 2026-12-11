@@ -34,7 +34,7 @@ Bot defenses change. Rules change. Your tests should tell you what changed with 
 
 ## Quickstart
 
-**You need:** Git, Make, Go **1.26+**, Docker, and at least **4 GB of free memory** for browser workers. Local validation has used macOS arm64 and Docker 29. See [supported environments](SUPPORT.md).
+**You need:** Git, Make, Go **1.27+**, Docker, and at least **4 GB of free memory** for browser workers. Local validation has used macOS arm64 and Docker 29. See [supported environments](SUPPORT.md).
 
 ```bash
 # Use the development branch while the harness is being finalized.
@@ -122,7 +122,7 @@ flowchart LR
 
 Each planned **cell** identifies a scenario, runtime, controller, identity, and execution conditions. The manifest records the plan and environment so a later run can reconstruct them. Reconstruction does not promise identical detector or network outcomes.
 
-The measurement model separates **classification**, **identity**, **mitigation**, and **business effect**. Missing evidence belongs in an explicit unavailable state. The audit is tracking gaps where the implementation does not yet meet that contract, including independent business-outcome measurement and the complete report matrix.
+The measurement model separates **classification**, **identity**, **mitigation**, and **business effect**. Missing evidence belongs in an explicit unavailable state. Reports retain the complete planned-cell matrix, independently measured target outcomes, and exact repeated-trial distributions.
 
 Read the [scoring method](SCORING.md) before interpreting rates or comparing runs. Automated baseline results are not estimates of false positives across real production users.
 
@@ -138,8 +138,8 @@ The repository includes a [composite Action](action.yml) for comparing existing 
 | --- | --- |
 | Local reference workflow | Implemented and exercised with purpose-built local fixtures. |
 | External targets and HTTPS | Ownership checks exist; execution and enforcement gaps remain under remediation. |
-| Runtime coverage | HTTP and Chromium paths exist. Full R1 transport mimicry, R3, and target-observed fingerprints remain incomplete. |
-| Baselines and model control | Automated fixtures and recorded MCP action traces exist. Richer journeys, live control, and repeated-trial reporting need work. |
+| Runtime coverage | R0 HTTP, pinned R1 target-connection mimicry, stock Chromium R2, and an explicitly bounded R3 profile exist. Local target fixtures verify R1 TLS and HTTP/2 characteristics, while worker transport fingerprints remain unavailable after trusted egress termination. |
+| Baselines and model control | Automated fixtures and recorded MCP action traces exist. R3 and model strata expand to five independently seeded trials, but live feedback-driven model control and richer legitimate journeys still need work. |
 | Integrations | WebDecoy-specific integration and broader vendor validation remain unfinished. |
 | Release readiness | Hosted CI, platform coverage, independent reviews, and design-partner validation remain open. |
 

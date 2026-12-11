@@ -16,7 +16,12 @@
     },
     "transport": {
       "type": "object", "additionalProperties": false, "required": ["subject", "provenance"],
-      "properties": {"http_protocol": {"type": "string", "minLength": 1}, "tls_version": {"type": "string", "minLength": 1}, "tls_cipher": {"type": "string", "minLength": 1}, "ja4": {"type": "string", "minLength": 1}, "subject": {"enum": ["egress-boundary", "worker"]}, "provenance": {"$ref": "verdict.v1.schema.json#/$defs/provenance"}}
+      "properties": {"http_protocol": {"type": "string", "minLength": 1}, "tls_version": {"type": "string", "minLength": 1}, "tls_cipher": {"type": "string", "minLength": 1}, "ja4": {"type": "string", "minLength": 1}, "subject": {"enum": ["egress-boundary", "egress-r1-transport-driver", "worker"]}, "provenance": {"$ref": "verdict.v1.schema.json#/$defs/provenance"}}
+    },
+    "runtime_observation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["runtime", "profile", "implementation", "implementation_version", "user_agent", "platform", "language", "navigator_webdriver", "hardware_concurrency", "max_touch_points", "window_width", "window_height", "history_entries", "provenance"],
+      "properties": {"runtime": {"enum": ["R2", "R3"]}, "profile": {"enum": ["stock-browser-automation", "hardened-browser-automation-v1"]}, "implementation": {"type": "string", "minLength": 1}, "implementation_version": {"type": "string", "minLength": 1}, "user_agent": {"type": "string", "minLength": 1}, "platform": {"type": "string"}, "language": {"type": "string"}, "navigator_webdriver": {"enum": ["true", "false", "undefined"]}, "hardware_concurrency": {"type": "integer", "minimum": 0}, "max_touch_points": {"type": "integer", "minimum": 0}, "window_width": {"type": "integer", "minimum": 1}, "window_height": {"type": "integer", "minimum": 1}, "history_entries": {"type": "integer", "minimum": 1}, "provenance": {"$ref": "verdict.v1.schema.json#/$defs/provenance"}}
     },
     "detector_signal": {
       "type": "object", "additionalProperties": false, "required": ["detector", "version", "classification", "identity", "action", "observed_at", "provenance"],
@@ -29,7 +34,7 @@
         "sequence": {"type": "integer", "minimum": 1}, "scenario_action": {"type": "string", "minLength": 1}, "method": {"type": "string", "minLength": 1}, "url": {"type": "string", "format": "uri"},
         "request_headers": {"$ref": "#/$defs/headers"}, "response_status": {"type": "integer", "minimum": 0, "maximum": 599}, "response_headers": {"$ref": "#/$defs/headers"},
         "request_bytes": {"type": "integer", "minimum": 0}, "response_bytes": {"type": "integer", "minimum": 0}, "request_body": {"$ref": "#/$defs/captured_body"}, "response_body": {"$ref": "#/$defs/captured_body"},
-        "transport": {"$ref": "#/$defs/transport"}, "started_at": {"type": "string", "format": "date-time"}, "finished_at": {"type": "string", "format": "date-time"}, "error": {"type": "string", "minLength": 1},
+        "transport": {"$ref": "#/$defs/transport"}, "runtime": {"$ref": "#/$defs/runtime_observation"}, "started_at": {"type": "string", "format": "date-time"}, "finished_at": {"type": "string", "format": "date-time"}, "error": {"type": "string", "minLength": 1},
         "provenance": {"$ref": "verdict.v1.schema.json#/$defs/provenance"}, "detector_signals": {"type": "array", "items": {"$ref": "#/$defs/detector_signal"}}
       }
     },

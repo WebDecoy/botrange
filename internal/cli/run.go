@@ -219,7 +219,7 @@ func newRun() *cobra.Command {
 	cmd.Flags().StringVar(&adapterName, "adapter", "", "override the configured detector adapter")
 	cmd.Flags().StringVar(&discoveryPath, "discovery-map", "", "validated local discovery.v1 artifact used to bind route selectors")
 	cmd.Flags().StringSliceVar(&oats, "oat", nil, "limit attack scenarios to OAT IDs")
-	cmd.Flags().StringSliceVar(&runtimes, "runtime", nil, "limit attack runtimes to R0, R1, or R2")
+	cmd.Flags().StringSliceVar(&runtimes, "runtime", nil, "limit attack runtimes to R0, R1, R2, or R3")
 	cmd.Flags().BoolVar(&ci, "ci", false, "skip scenarios that require interactive MFA with an explicit reason")
 	return cmd
 }

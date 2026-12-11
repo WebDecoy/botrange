@@ -11,7 +11,7 @@ capture_bodies: false
 capabilities: [multi-step-flow, synthetic-expedite, authenticated-session]
 target: {selector: synthetic-expedite-flow}
 budgets: {requests: 20, bytes: 262144, mutations: 12, concurrency: 1, rate_per_second: 10, timeout_seconds: 60}
-runtimes: [R2]
+runtimes: [R2, R3]
 controllers: [script]
 identities: [undeclared]
 setup: [{action: reset-reference}]

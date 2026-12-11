@@ -2,8 +2,11 @@ package egress
 
 import (
 	"bufio"
+	"bytes"
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -11,6 +14,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -19,7 +23,31 @@ import (
 
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/tlsboundary"
+	"golang.org/x/net/http2"
+	"golang.org/x/net/http2/hpack"
 )
+
+type decryptedCaptureConn struct {
+	net.Conn
+	mu   sync.Mutex
+	read []byte
+}
+
+func (c *decryptedCaptureConn) Read(buffer []byte) (int, error) {
+	n, err := c.Conn.Read(buffer)
+	if n > 0 {
+		c.mu.Lock()
+		c.read = append(c.read, buffer[:n]...)
+		c.mu.Unlock()
+	}
+	return n, err
+}
+
+func (c *decryptedCaptureConn) Snapshot() []byte {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append([]byte(nil), c.read...)
+}
 
 func TestGatewayForwardsScopedTrafficAndDeniesRedirectEscape(t *testing.T) {
 	escape := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("escaped")) }))
@@ -261,6 +289,192 @@ func TestGatewayHTTPSBoundaryEnforcesPerRequestBudgetsAndStripsBlindLabels(t *te
 	}
 }
 
+func TestR1GatewayTransportUsesPinnedBrowserLikeTLSAndHTTP2Profile(t *testing.T) {
+	type clientHelloSnapshot struct {
+		cipherSuites []uint16
+		curves       []tls.CurveID
+		protocols    []string
+	}
+	type targetRequestSnapshot struct {
+		protocol string
+		headers  http.Header
+	}
+	hellos := make(chan clientHelloSnapshot, 1)
+	requests := make(chan targetRequestSnapshot, 1)
+	seedServer := httptest.NewTLSServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	serverCertificate := seedServer.TLS.Certificates[0]
+	rootCertificate := seedServer.Certificate()
+	seedServer.Close()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+	targetURL := "https://" + listener.Addr().String()
+	var capturedConnection *decryptedCaptureConn
+	targetHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests <- targetRequestSnapshot{protocol: r.Proto, headers: r.Header.Clone()}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	targetTLS := &tls.Config{
+		Certificates: []tls.Certificate{serverCertificate},
+		NextProtos:   []string{"h2"},
+		MinVersion:   tls.VersionTLS12,
+		GetConfigForClient: func(info *tls.ClientHelloInfo) (*tls.Config, error) {
+			hellos <- clientHelloSnapshot{
+				cipherSuites: append([]uint16(nil), info.CipherSuites...),
+				curves:       append([]tls.CurveID(nil), info.SupportedCurves...),
+				protocols:    append([]string(nil), info.SupportedProtos...),
+			}
+			return nil, nil
+		},
+	}
+	serverErrors := make(chan error, 1)
+	go func() {
+		raw, acceptErr := listener.Accept()
+		if acceptErr != nil {
+			serverErrors <- acceptErr
+			return
+		}
+		capture := &decryptedCaptureConn{Conn: tls.Server(raw, targetTLS)}
+		capturedConnection = capture
+		server := &http2.Server{}
+		server.ServeConn(capture, &http2.ServeConnOpts{Handler: targetHandler})
+		serverErrors <- nil
+	}()
+	budget := model.Budget{Requests: 3, Bytes: 10000, Mutations: 0, Concurrency: 1, RatePerSec: 3, TimeoutSec: 10}
+	cell := model.Cell{ID: "r1-transport-cell", Runtime: "R1", LabelMode: "blind", Budget: budget}
+	gateway, proxy, client := newHTTPSBoundaryFixtureForURL(t, targetURL, rootCertificate, budget, cell, model.HealthGuard{MaxServerErrors: 3, MaxRateLimits: 3, MaxLatencyMs: 1000}, nil)
+	defer proxy.Close()
+	defer gateway.Close()
+	request, err := http.NewRequest(http.MethodGet, targetURL+"/profile", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Proxy-Authorization", "BotRange "+cell.ID)
+	request.Header.Set("X-BotRange-Cell", cell.ID)
+	request.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36")
+	request.Header.Set("Sec-CH-UA", `"Chromium";v="150", "Not-A.Brand";v="99"`)
+	response, err := client.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusNoContent {
+		t.Fatalf("status=%d", response.StatusCode)
+	}
+	if response.Header.Get("X-BotRange-Egress-Transport-Subject") != "egress-r1-transport-driver" || response.Header.Get("X-BotRange-Egress-Transport-Profile") != r1TransportProfile {
+		t.Fatalf("R1 egress profile headers=%v", response.Header)
+	}
+	provenance := response.Header.Get("X-BotRange-Egress-Provenance")
+	if !strings.Contains(provenance, "target_connection_subject=egress-r1-transport-driver") || !strings.Contains(provenance, "worker_transport_fingerprint=unavailable") {
+		t.Fatalf("R1 provenance=%q", provenance)
+	}
+	var hello clientHelloSnapshot
+	select {
+	case hello = <-hellos:
+	case <-time.After(3 * time.Second):
+		t.Fatal("target did not observe R1 ClientHello")
+	}
+	if len(hello.cipherSuites) < 15 {
+		t.Fatalf("R1 ClientHello cipher suite count=%d", len(hello.cipherSuites))
+	}
+	if len(hello.protocols) < 2 || hello.protocols[0] != "h2" || hello.protocols[1] != "http/1.1" {
+		t.Fatalf("R1 ALPN order=%v", hello.protocols)
+	}
+	if !slices.Contains(hello.curves, tls.X25519MLKEM768) {
+		t.Fatalf("R1 ClientHello curves=%v", hello.curves)
+	}
+	var observed targetRequestSnapshot
+	select {
+	case observed = <-requests:
+	case <-time.After(3 * time.Second):
+		t.Fatal("target did not observe R1 request")
+	}
+	if observed.protocol != "HTTP/2.0" || !strings.Contains(observed.headers.Get("User-Agent"), "Chrome/150.0.0.0") {
+		t.Fatalf("target R1 protocol=%q headers=%v", observed.protocol, observed.headers)
+	}
+	for key := range observed.headers {
+		if strings.EqualFold(key, "Proxy-Authorization") || strings.HasPrefix(strings.ToLower(key), "x-botrange-") {
+			t.Fatalf("R1 control label leaked to target: %s", key)
+		}
+	}
+	if capturedConnection == nil {
+		t.Fatal("target did not retain its decrypted HTTP/2 observation")
+	}
+	settings, pseudoHeaders, parseErr := parseClientHTTP2Fingerprint(capturedConnection.Snapshot())
+	if parseErr != nil {
+		t.Fatal(parseErr)
+	}
+	wantSettings := []string{"1=65536", "2=0", "4=6291456", "6=262144"}
+	wantPseudoHeaders := []string{":method", ":authority", ":scheme", ":path"}
+	if !slices.Equal(settings, wantSettings) || !slices.Equal(pseudoHeaders, wantPseudoHeaders) {
+		t.Fatalf("target-observed HTTP/2 fingerprint settings=%v pseudo_headers=%v", settings, pseudoHeaders)
+	}
+}
+
+func parseClientHTTP2Fingerprint(data []byte) ([]string, []string, error) {
+	if !bytes.HasPrefix(data, []byte(http2.ClientPreface)) {
+		return nil, nil, errors.New("target capture omitted the HTTP/2 client preface")
+	}
+	framer := http2.NewFramer(io.Discard, bytes.NewReader(data[len(http2.ClientPreface):]))
+	settings := []string{}
+	pseudoHeaders := []string{}
+	var headerBlock bytes.Buffer
+	streamID := uint32(0)
+	for {
+		frame, err := framer.ReadFrame()
+		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+			break
+		}
+		if err != nil {
+			return nil, nil, fmt.Errorf("parse target-observed HTTP/2 frame: %w", err)
+		}
+		switch typed := frame.(type) {
+		case *http2.SettingsFrame:
+			if typed.IsAck() || len(settings) > 0 {
+				continue
+			}
+			if err := typed.ForeachSetting(func(setting http2.Setting) error {
+				settings = append(settings, fmt.Sprintf("%d=%d", setting.ID, setting.Val))
+				return nil
+			}); err != nil {
+				return nil, nil, err
+			}
+		case *http2.HeadersFrame:
+			if streamID == 0 {
+				streamID = typed.StreamID
+				headerBlock.Write(typed.HeaderBlockFragment())
+				if typed.HeadersEnded() {
+					pseudoHeaders = decodePseudoHeaderOrder(headerBlock.Bytes())
+				}
+			}
+		case *http2.ContinuationFrame:
+			if streamID != 0 && typed.StreamID == streamID && len(pseudoHeaders) == 0 {
+				headerBlock.Write(typed.HeaderBlockFragment())
+				if typed.HeadersEnded() {
+					pseudoHeaders = decodePseudoHeaderOrder(headerBlock.Bytes())
+				}
+			}
+		}
+	}
+	if len(settings) == 0 || len(pseudoHeaders) == 0 {
+		return nil, nil, errors.New("target capture omitted HTTP/2 settings or request pseudo-headers")
+	}
+	return settings, pseudoHeaders, nil
+}
+
+func decodePseudoHeaderOrder(block []byte) []string {
+	values := []string{}
+	decoder := hpack.NewDecoder(4096, func(field hpack.HeaderField) {
+		if strings.HasPrefix(field.Name, ":") {
+			values = append(values, field.Name)
+		}
+	})
+	_, _ = decoder.Write(block)
+	return values
+}
+
 func TestGatewayHTTPSBoundaryAllowsObserveGETAndForbidsPOST(t *testing.T) {
 	var calls atomic.Int32
 	target := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -496,7 +710,7 @@ func TestGatewayHTTPSBoundaryChainsApprovedProxyAfterEnforcement(t *testing.T) {
 	}))
 	defer upstreamProxy.Close()
 	budget := model.Budget{Requests: 2, Bytes: 4096, Mutations: 1, Concurrency: 1, RatePerSec: 2, TimeoutSec: 10}
-	cell := model.Cell{ID: "cell", LabelMode: "blind", Budget: budget}
+	cell := model.Cell{ID: "cell", Runtime: "R1", LabelMode: "blind", Budget: budget}
 	upstream := &model.UpstreamProxyConfig{URL: upstreamProxy.URL, Approved: true}
 	_, proxy, client := newHTTPSBoundaryFixtureWithUpstream(t, target, budget, cell, model.HealthGuard{}, upstream)
 	defer proxy.Close()
@@ -512,7 +726,7 @@ func TestGatewayHTTPSBoundaryChainsApprovedProxyAfterEnforcement(t *testing.T) {
 		t.Fatalf("status=%d body=%q", response.StatusCode, body)
 	}
 	provenance := response.Header.Get("X-BotRange-Egress-Provenance")
-	if !strings.Contains(provenance, "worker_tls_terminated_by=egress-boundary") || !strings.Contains(provenance, "upstream_proxy=true") {
+	if !strings.Contains(provenance, "worker_tls_terminated_by=egress-boundary") || !strings.Contains(provenance, "upstream_proxy=true") || !strings.Contains(provenance, "target_connection_profile="+r1TransportProfile) {
 		t.Fatalf("provenance=%q", provenance)
 	}
 	if proxyCalls.Load() != 1 || targetCalls.Load() != 1 {
@@ -526,17 +740,22 @@ func newHTTPSBoundaryFixture(t *testing.T, target *httptest.Server, budget model
 
 func newHTTPSBoundaryFixtureWithUpstream(t *testing.T, target *httptest.Server, budget model.Budget, cell model.Cell, health model.HealthGuard, upstream *model.UpstreamProxyConfig) (*Gateway, *httptest.Server, *http.Client) {
 	t.Helper()
+	return newHTTPSBoundaryFixtureForURL(t, target.URL, target.Certificate(), budget, cell, health, upstream)
+}
+
+func newHTTPSBoundaryFixtureForURL(t *testing.T, targetURL string, targetCertificate *x509.Certificate, budget model.Budget, cell model.Cell, health model.HealthGuard, upstream *model.UpstreamProxyConfig) (*Gateway, *httptest.Server, *http.Client) {
+	t.Helper()
 	dir := t.TempDir()
 	if err := os.Chmod(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	files, err := tlsboundary.Generate(dir, target.URL, false)
+	files, err := tlsboundary.Generate(dir, targetURL, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	targetRoots := x509.NewCertPool()
-	targetRoots.AddCert(target.Certificate())
-	gateway, err := New(model.TargetConfig{Mode: model.TargetLocal, BaseURL: target.URL}, budget, []model.Cell{cell}, health, upstream, slog.New(slog.NewTextHandler(io.Discard, nil)), WithTLSBoundaryFiles(files.CACertificatePath, files.CAPrivateKeyPath, files.ServerPrivateKeyPath), WithTargetTLSRoots(targetRoots))
+	targetRoots.AddCert(targetCertificate)
+	gateway, err := New(model.TargetConfig{Mode: model.TargetLocal, BaseURL: targetURL}, budget, []model.Cell{cell}, health, upstream, slog.New(slog.NewTextHandler(io.Discard, nil)), WithTLSBoundaryFiles(files.CACertificatePath, files.CAPrivateKeyPath, files.ServerPrivateKeyPath), WithTargetTLSRoots(targetRoots))
 	if err != nil {
 		t.Fatal(err)
 	}

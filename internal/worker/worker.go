@@ -80,30 +80,46 @@ var routeTemplateParameter = regexp.MustCompile(`\{([A-Za-z_][A-Za-z0-9_.-]{0,63
 
 type pacedExecutor struct {
 	inner executor
+	pacer *requestPacer
+}
+
+type requestPacer struct {
 	delay time.Duration
 	mu    sync.Mutex
 	last  time.Time
 }
 
 func (p *pacedExecutor) Do(ctx context.Context, spec requestSpec) model.HTTPObservation {
+	if err := p.pacer.wait(ctx); err != nil {
+		return model.HTTPObservation{Method: spec.Method, Error: err.Error(), StartedAt: time.Now().UTC(), FinishedAt: time.Now().UTC()}
+	}
+	return p.inner.Do(ctx, spec)
+}
+func (p *pacedExecutor) Close() error                     { return p.inner.Close() }
+func (p *pacedExecutor) Initial() []model.HTTPObservation { return p.inner.Initial() }
+
+func (p *requestPacer) wait(ctx context.Context) error {
 	p.mu.Lock()
+	defer p.mu.Unlock()
 	wait := p.delay - time.Since(p.last)
 	if !p.last.IsZero() && wait > 0 {
 		timer := time.NewTimer(wait)
 		select {
 		case <-ctx.Done():
 			timer.Stop()
-			p.mu.Unlock()
-			return model.HTTPObservation{Method: spec.Method, Error: ctx.Err().Error(), StartedAt: time.Now().UTC(), FinishedAt: time.Now().UTC()}
+			return ctx.Err()
 		case <-timer.C:
 		}
 	}
 	p.last = time.Now()
-	p.mu.Unlock()
-	return p.inner.Do(ctx, spec)
+	return nil
 }
-func (p *pacedExecutor) Close() error                     { return p.inner.Close() }
-func (p *pacedExecutor) Initial() []model.HTTPObservation { return p.inner.Initial() }
+
+func (p *requestPacer) markNow() {
+	p.mu.Lock()
+	p.last = time.Now()
+	p.mu.Unlock()
+}
 
 func Run(ctx context.Context, input Input) Output {
 	started := time.Now().UTC()
@@ -128,7 +144,7 @@ func Run(ctx context.Context, input Input) Output {
 	managedLifecycle := input.Config.Target.Lifecycle.Mode == "managed"
 	observations := []model.HTTPObservation{}
 	if managedLifecycle {
-		preflight, err := newHTTPExecutor(input)
+		preflight, err := newHTTPExecutor(lifecycleControlInput(input))
 		if err != nil {
 			result.Verdict = failureVerdict(input.Cell, "unavailable", "target lifecycle preflight unavailable: "+err.Error())
 			result.FinishedAt = time.Now().UTC()
@@ -157,15 +173,48 @@ func Run(ctx context.Context, input Input) Output {
 			return Output{Result: result}
 		}
 	}
-	runner, err := newExecutor(ctx, input)
-	if err != nil {
-		result.Verdict = failureVerdict(input.Cell, "unavailable", "runner unavailable: "+err.Error())
-		result.FinishedAt = time.Now().UTC()
-		return Output{Result: result, Error: err.Error()}
+	pacer := newRequestPacer(input)
+	var runner executor
+	defer func() {
+		if runner != nil {
+			_ = runner.Close()
+		}
+	}()
+	var lifecycleRunner executor
+	if managedLifecycle {
+		controlBase, controlErr := newHTTPExecutor(lifecycleControlInput(input))
+		if controlErr != nil {
+			result.Verdict = failureVerdict(input.Cell, "unavailable", "target lifecycle control path unavailable: "+controlErr.Error())
+			result.FinishedAt = time.Now().UTC()
+			return Output{Result: result, Error: controlErr.Error()}
+		}
+		lifecycleRunner = &pacedExecutor{inner: controlBase, pacer: pacer}
+		defer lifecycleRunner.Close()
 	}
-	defer runner.Close()
-	observations = append(observations, runner.Initial()...)
 	sequence := len(observations) + 1
+	ensureRunner := func() error {
+		if runner != nil {
+			return nil
+		}
+		// Browser construction performs an initial navigation before the paced
+		// executor exists. Pace that navigation after any lifecycle setup traffic.
+		if input.Cell.Runtime == "R2" || input.Cell.Runtime == "R3" {
+			if err := pacer.wait(ctx); err != nil {
+				return err
+			}
+		}
+		created, err := newExecutorWithPacer(ctx, input, pacer)
+		if err != nil {
+			return err
+		}
+		runner = created
+		for _, observation := range runner.Initial() {
+			observation.Sequence = sequence
+			sequence++
+			observations = append(observations, observation)
+		}
+		return nil
+	}
 	appendSteps := func(steps []model.Step) error {
 		for _, step := range steps {
 			if scenariopkg.IsLifecycleAction(step.Action) {
@@ -176,9 +225,9 @@ func Run(ctx context.Context, input Input) Output {
 				var lifecycleErr error
 				switch step.Action {
 				case "reset-reference", "remove-synthetic-accounts":
-					lifecycleObservations, lifecycleErr = resetTarget(ctx, runner, input.Config.Target.Lifecycle)
+					lifecycleObservations, lifecycleErr = resetTarget(ctx, lifecycleRunner, input.Config.Target.Lifecycle)
 				case "assert-clean-reference":
-					_, lifecycleObservations, lifecycleErr = observeTargetState(ctx, runner, input.Config.Target.Lifecycle)
+					_, lifecycleObservations, lifecycleErr = observeTargetState(ctx, lifecycleRunner, input.Config.Target.Lifecycle)
 				}
 				for _, observation := range lifecycleObservations {
 					observation.Sequence = sequence
@@ -189,6 +238,9 @@ func Run(ctx context.Context, input Input) Output {
 					return lifecycleErr
 				}
 				continue
+			}
+			if err := ensureRunner(); err != nil {
+				return fmt.Errorf("runner unavailable: %w", err)
 			}
 			if step.Action == "solve-synthetic-challenge" {
 				challengeObservations, err := executeSyntheticChallenge(ctx, runner, input, step)
@@ -241,7 +293,7 @@ func Run(ctx context.Context, input Input) Output {
 			if managedLifecycle && step.Action == "reset-reference" {
 				var stateBaseline []model.HTTPObservation
 				var stateErr error
-				baseline, stateBaseline, stateErr = observeTargetState(ctx, runner, input.Config.Target.Lifecycle)
+				baseline, stateBaseline, stateErr = observeTargetState(ctx, lifecycleRunner, input.Config.Target.Lifecycle)
 				for _, observation := range stateBaseline {
 					observation.Sequence = sequence
 					sequence++
@@ -258,7 +310,7 @@ func Run(ctx context.Context, input Input) Output {
 	if setupErr == nil && managedLifecycle && baseline == "" {
 		var stateBaseline []model.HTTPObservation
 		var stateErr error
-		baseline, stateBaseline, stateErr = observeTargetState(ctx, runner, input.Config.Target.Lifecycle)
+		baseline, stateBaseline, stateErr = observeTargetState(ctx, lifecycleRunner, input.Config.Target.Lifecycle)
 		for _, observation := range stateBaseline {
 			observation.Sequence = sequence
 			sequence++
@@ -286,7 +338,7 @@ func Run(ctx context.Context, input Input) Output {
 	if managedLifecycle && !capabilityFailure {
 		var stateObservations []model.HTTPObservation
 		var stateErr error
-		after, stateObservations, stateErr = observeTargetState(ctx, runner, input.Config.Target.Lifecycle)
+		after, stateObservations, stateErr = observeTargetState(ctx, lifecycleRunner, input.Config.Target.Lifecycle)
 		for _, observation := range stateObservations {
 			observation.Sequence = sequence
 			sequence++
@@ -367,6 +419,14 @@ func Run(ctx context.Context, input Input) Output {
 		return Output{Result: result, Error: screenshotErr.Error()}
 	}
 	return Output{Result: result}
+}
+
+func lifecycleControlInput(input Input) Input {
+	control := input
+	control.Cell.Runtime = "R0"
+	control.Cell.Identity = "unsigned"
+	control.Cell.LabelMode = "blind"
+	return control
 }
 
 type trafficAdapterError struct{ reason string }
@@ -520,8 +580,14 @@ func (e *httpExecutor) Do(ctx context.Context, spec requestSpec) model.HTTPObser
 	request.Header.Set("User-Agent", userAgent(e.runtime, e.cell.LabelMode))
 	request.Header.Set("Accept", "text/html,application/json;q=0.9,*/*;q=0.8")
 	if e.runtime == "R1" {
-		request.Header.Set("Sec-CH-UA", `"Chromium";v="124", "Not-A.Brand";v="99"`)
+		request.Header.Set("Sec-CH-UA", `"Chromium";v="150", "Not-A.Brand";v="99"`)
+		request.Header.Set("Sec-CH-UA-Mobile", "?0")
+		request.Header.Set("Sec-CH-UA-Platform", `"Windows"`)
+		request.Header.Set("Sec-Fetch-Dest", "document")
 		request.Header.Set("Sec-Fetch-Mode", "navigate")
+		request.Header.Set("Sec-Fetch-Site", "none")
+		request.Header.Set("Sec-Fetch-User", "?1")
+		request.Header.Set("Upgrade-Insecure-Requests", "1")
 		request.Header.Set("Accept-Language", "en-US,en;q=0.9")
 	}
 	if spec.Form != nil {
@@ -608,9 +674,25 @@ func workerTransportAttribution(alteredBy, base string) string {
 }
 
 func newExecutor(ctx context.Context, input Input) (executor, error) {
+	pacer := newRequestPacer(input)
+	return newExecutorWithPacer(ctx, input, pacer)
+}
+
+func newRequestPacer(input Input) *requestPacer {
+	delay := time.Duration(input.Cell.Condition.PacingMillis) * time.Millisecond
+	if input.Cell.Budget.RatePerSec > 0 {
+		minimum := minimumRatePacing(input.Cell.Budget.RatePerSec)
+		if delay < minimum {
+			delay = minimum
+		}
+	}
+	return &requestPacer{delay: delay}
+}
+
+func newExecutorWithPacer(ctx context.Context, input Input, pacer *requestPacer) (executor, error) {
 	var base executor
 	var err error
-	if input.Cell.Runtime == "R2" {
+	if input.Cell.Runtime == "R2" || input.Cell.Runtime == "R3" {
 		if input.Config.Evidence.CaptureBodies && input.Scenario.CaptureBodies {
 			return nil, errors.New("browser body capture is unavailable until CDP capture has bounded redaction parity")
 		}
@@ -621,28 +703,24 @@ func newExecutor(ctx context.Context, input Input) (executor, error) {
 	if err != nil {
 		return nil, err
 	}
-	delay := time.Duration(input.Cell.Condition.PacingMillis) * time.Millisecond
-	if input.Cell.Budget.RatePerSec > 0 {
-		minimum := minimumRatePacing(input.Cell.Budget.RatePerSec)
-		if delay < minimum {
-			delay = minimum
-		}
-	}
-	last := time.Time{}
 	if len(base.Initial()) > 0 {
-		last = time.Now()
+		pacer.markNow()
 	}
-	return &pacedExecutor{inner: base, delay: delay, last: last}, nil
+	return &pacedExecutor{inner: base, pacer: pacer}, nil
 }
 
 func minimumRatePacing(ratePerSecond int) time.Duration {
 	if ratePerSecond <= 0 {
 		return 0
 	}
-	// A request exactly on a rolling-window boundary can arrive a few
-	// microseconds early after scheduler and clock rounding. Keep a small,
-	// deterministic guard band so an allowed rate does not trip its own cap.
-	return time.Second/time.Duration(ratePerSecond) + 10*time.Millisecond
+	// The egress boundary enforces a rolling one-second window. N evenly spaced
+	// requests need N-1 intervals across that window, not N intervals. Keep a
+	// small deterministic guard band for scheduler and clock rounding.
+	intervals := ratePerSecond - 1
+	if intervals < 1 {
+		intervals = 1
+	}
+	return time.Second/time.Duration(intervals) + 10*time.Millisecond
 }
 
 func waitForRateBudget(ctx context.Context, ratePerSecond int) error {
@@ -913,7 +991,7 @@ func userAgent(runtime, labelMode string) string {
 		return "BotRange/0.1 declared local harness"
 	}
 	if runtime == "R1" {
-		return "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+		return "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
 	}
 	return "Go-http-client/1.1"
 }

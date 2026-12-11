@@ -1,6 +1,6 @@
 # Support and compatibility
 
-The private alpha is validated on macOS arm64 with Go 1.27 and Docker 29. The source declares Go 1.25 as its minimum language toolchain. Linux container workers use the pinned Debian and Chromium packages resolved during the image build.
+The private alpha is validated on macOS arm64 with Go 1.27 and Docker 29. The source declares Go 1.27 as its minimum language toolchain. Linux container workers use the pinned Debian and Chromium packages resolved during the image build.
 
 Docker is the only OCI runtime validated in the current implementation evidence. Podman compatibility is intended but unavailable until its containment suite passes.
 

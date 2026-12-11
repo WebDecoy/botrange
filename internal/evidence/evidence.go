@@ -248,7 +248,7 @@ func writeBundles(dir string, cell model.Cell, verdict model.Verdict, observatio
 	}
 	var screenshotRef *screenshotReference
 	var screenshotData string
-	limitations := []string{"response bodies are excluded by default unless both config and scenario opt in", "target-observed HTTP protocol, when present, describes the egress-boundary connection; worker TLS, HTTP/2/3 fingerprint, and JA4 remain unavailable"}
+	limitations := []string{"response bodies are excluded by default unless both config and scenario opt in", "target-observed transport fields describe the gateway-owned final connection; the worker TLS, HTTP/2/3 fingerprint, and JA4 remain unavailable after trusted egress termination"}
 	if len(screenshot) > 0 {
 		if len(screenshot) < 8 || string(screenshot[:8]) != "\x89PNG\r\n\x1a\n" {
 			return nil, errors.New("screenshot must be a PNG redacted before durable write")
@@ -257,7 +257,7 @@ func writeBundles(dir string, cell model.Cell, verdict model.Verdict, observatio
 		if err := write(screenshotPath, screenshot, 0o640); err != nil {
 			return nil, err
 		}
-		screenshotRef = &screenshotReference{Path: "screenshot.png", SHA256: digest(screenshot), RedactionSelectors: append([]string(nil), cfg.RedactSelectors...), Provenance: provenance}
+		screenshotRef = &screenshotReference{Path: "screenshot.png", SHA256: digest(screenshot), RedactionSelectors: append([]string{}, cfg.RedactSelectors...), Provenance: provenance}
 		screenshotData = base64.StdEncoding.EncodeToString(screenshot)
 	} else {
 		limitations = append(limitations, "no screenshot was captured by this non-browser runner")

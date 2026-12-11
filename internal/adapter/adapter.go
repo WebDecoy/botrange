@@ -46,7 +46,7 @@ func New(name string, options map[string]string) (Adapter, error) {
 type referenceResponse struct{}
 
 func (referenceResponse) Declaration() Declaration {
-	return Declaration{Schema: "detector.v1", ID: "reference-response", Version: "4", Capabilities: []string{"classification", "identity", "action", "target-observed-signal", "synchronous"}, EvidencePlanes: []string{"target"}, ApplicableRuntimes: []string{"R0", "R1", "R2"}, ApplicableOAT: []string{"OAT-001", "OAT-002", "OAT-004", "OAT-005", "OAT-006", "OAT-007", "OAT-008", "OAT-009", "OAT-011", "OAT-014", "OAT-015", "OAT-017", "OAT-018", "OAT-019"}}
+	return Declaration{Schema: "detector.v1", ID: "reference-response", Version: "4", Capabilities: []string{"classification", "identity", "action", "target-observed-signal", "synchronous"}, EvidencePlanes: []string{"target"}, ApplicableRuntimes: []string{"R0", "R1", "R2", "R3"}, ApplicableOAT: []string{"OAT-001", "OAT-002", "OAT-004", "OAT-005", "OAT-006", "OAT-007", "OAT-008", "OAT-009", "OAT-011", "OAT-014", "OAT-015", "OAT-017", "OAT-018", "OAT-019"}}
 }
 func (referenceResponse) Evaluate(cell model.Cell, observations []model.HTTPObservation) model.Verdict {
 	base := baseVerdict(cell, "reference target response headers")
@@ -93,7 +93,7 @@ func (referenceResponse) Evaluate(cell model.Cell, observations []model.HTTPObse
 type corazaResponse struct{}
 
 func (corazaResponse) Declaration() Declaration {
-	return Declaration{Schema: "detector.v1", ID: "coraza-crs-response", Version: "caddy-v2.11.9+coraza-caddy-v2.6.2+coraza-v3.8.1+crs-v4.25.0+adapter.2", Capabilities: []string{"classification", "action", "crs-interruption", "synchronous"}, EvidencePlanes: []string{"detector"}, ApplicableRuntimes: []string{"R0", "R1", "R2"}, ApplicableOAT: []string{"OAT-018"}}
+	return Declaration{Schema: "detector.v1", ID: "coraza-crs-response", Version: "caddy-v2.11.9+coraza-caddy-v2.6.2+coraza-v3.8.1+crs-v4.25.0+adapter.2", Capabilities: []string{"classification", "action", "crs-interruption", "synchronous"}, EvidencePlanes: []string{"detector"}, ApplicableRuntimes: []string{"R0", "R1", "R2", "R3"}, ApplicableOAT: []string{"OAT-018"}}
 }
 func (corazaResponse) Evaluate(cell model.Cell, observations []model.HTTPObservation) model.Verdict {
 	base := baseVerdict(cell, "Coraza CRS response integration")
@@ -151,11 +151,11 @@ func corazaSignal(headers model.Headers) string {
 type botDResponse struct{}
 
 func (botDResponse) Declaration() Declaration {
-	return Declaration{Schema: "detector.v1", ID: "botd-response", Version: "botd-v2.0.0+adapter.1", Capabilities: []string{"browser-classification", "synchronous"}, EvidencePlanes: []string{"detector"}, ApplicableRuntimes: []string{"R2"}, ApplicableOAT: []string{"OAT-008", "OAT-011", "OAT-018"}}
+	return Declaration{Schema: "detector.v1", ID: "botd-response", Version: "botd-v2.0.0+adapter.1", Capabilities: []string{"browser-classification", "synchronous"}, EvidencePlanes: []string{"detector"}, ApplicableRuntimes: []string{"R2", "R3"}, ApplicableOAT: []string{"OAT-008", "OAT-011", "OAT-018"}}
 }
 func (botDResponse) Evaluate(cell model.Cell, observations []model.HTTPObservation) model.Verdict {
 	base := baseVerdict(cell, "BotD browser instrumentation response")
-	if cell.Runtime != "R2" {
+	if cell.Runtime != "R2" && cell.Runtime != "R3" {
 		base.State, base.Reason = "not_applicable", "BotD requires a browser runtime"
 		return base
 	}
@@ -195,7 +195,7 @@ func (botDResponse) Evaluate(cell model.Cell, observations []model.HTTPObservati
 type genericResponse struct{ options map[string]string }
 
 func (genericResponse) Declaration() Declaration {
-	return Declaration{Schema: "detector.v1", ID: "generic-response", Version: "1", Capabilities: []string{"action", "synchronous"}, EvidencePlanes: []string{"worker"}, ApplicableRuntimes: []string{"R0", "R1", "R2"}}
+	return Declaration{Schema: "detector.v1", ID: "generic-response", Version: "1", Capabilities: []string{"action", "synchronous"}, EvidencePlanes: []string{"worker"}, ApplicableRuntimes: []string{"R0", "R1", "R2", "R3"}}
 }
 func (g genericResponse) Evaluate(cell model.Cell, observations []model.HTTPObservation) model.Verdict {
 	base := baseVerdict(cell, "generic HTTP response status")

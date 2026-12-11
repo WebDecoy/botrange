@@ -370,6 +370,8 @@ type DetectorEnv struct {
 
 type Cell struct {
 	ID                   string         `json:"id"`
+	RunSetID             string         `json:"run_set_id,omitempty"`
+	Trial                int            `json:"trial,omitempty"`
 	Kind                 string         `json:"kind"`
 	CorpusStratum        string         `json:"corpus_stratum,omitempty"`
 	ScenarioID           string         `json:"scenario_id"`
@@ -481,11 +483,29 @@ type HTTPObservation struct {
 	RequestBody     *CapturedBody         `json:"request_body,omitempty"`
 	ResponseBody    *CapturedBody         `json:"response_body,omitempty"`
 	Transport       *TransportObservation `json:"transport,omitempty"`
+	Runtime         *RuntimeObservation   `json:"runtime,omitempty"`
 	StartedAt       time.Time             `json:"started_at"`
 	FinishedAt      time.Time             `json:"finished_at"`
 	Error           string                `json:"error,omitempty"`
 	Provenance      Provenance            `json:"provenance"`
 	DetectorSignals []DetectorSignal      `json:"detector_signals,omitempty"`
+}
+
+type RuntimeObservation struct {
+	Runtime             string     `json:"runtime"`
+	Profile             string     `json:"profile"`
+	Implementation      string     `json:"implementation"`
+	ImplementationVer   string     `json:"implementation_version"`
+	UserAgent           string     `json:"user_agent"`
+	Platform            string     `json:"platform"`
+	Language            string     `json:"language"`
+	NavigatorWebdriver  string     `json:"navigator_webdriver"`
+	HardwareConcurrency int        `json:"hardware_concurrency"`
+	MaxTouchPoints      int        `json:"max_touch_points"`
+	WindowWidth         int        `json:"window_width"`
+	WindowHeight        int        `json:"window_height"`
+	HistoryEntries      int        `json:"history_entries"`
+	Provenance          Provenance `json:"provenance"`
 }
 
 type TransportObservation struct {

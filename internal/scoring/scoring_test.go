@@ -155,6 +155,34 @@ func TestWilsonRateAtMinimum(t *testing.T) {
 	}
 }
 
+func TestR3AndModelMetricsRequireFiveDistinctTrials(t *testing.T) {
+	for _, dimension := range []struct {
+		name       string
+		runtime    string
+		controller string
+	}{{name: "R3", runtime: "R3", controller: "script"}, {name: "model", runtime: "R2", controller: "model"}} {
+		t.Run(dimension.name, func(t *testing.T) {
+			condition := model.Condition{ID: "stable", Concurrency: 1, NetworkClass: "local", Fingerprint: "stable"}
+			cells := make([]model.Cell, 5)
+			results := make([]model.CellResult, 5)
+			for index := range cells {
+				cells[index] = model.Cell{ID: string(rune('a' + index)), RunSetID: "run-set", Trial: index + 1, Seed: uint64(index + 10), Kind: "attack", ScenarioID: "fixture", ScenarioVersion: 1, OAT: []string{"OAT-011"}, Runtime: dimension.runtime, Controller: dimension.controller, Identity: "undeclared", Condition: condition, Posture: "observe", LabelMode: "blind", ExpectedTrafficClass: "automation", PlanState: "planned"}
+				results[index] = model.CellResult{Cell: cells[index], Verdict: model.Verdict{State: "observed", Classification: "automation", Action: "block", BusinessEffect: "prevented", Applicable: true}}
+			}
+			four := mustScore(t, model.Manifest{RunID: "r", PlanID: "p", Cells: cells}, results[:4])
+			metric := four.AttackStrata[0].ClassificationRate
+			if metric.State != "unavailable" || metric.Denominator != 4 || metric.MinimumSamples != 5 || len(four.AttackStrata[0].TrialOutcomes) != 5 || four.AttackStrata[0].TrialOutcomes[4].State != "missing" {
+				t.Fatalf("four trials incorrectly produced a valid metric: %+v %+v", metric, four.AttackStrata[0].TrialOutcomes)
+			}
+			five := mustScore(t, model.Manifest{RunID: "r", PlanID: "p", Cells: cells}, results)
+			metric = five.AttackStrata[0].ClassificationRate
+			if metric.State != "observed" || metric.Denominator != 5 || metric.MinimumSamples != 5 || metric.Interval == nil {
+				t.Fatalf("five trials did not produce a distribution metric: %+v", metric)
+			}
+		})
+	}
+}
+
 func TestVerifiedAgentRecognitionIsSeparateFromBaselineFPRAndPolicy(t *testing.T) {
 	cells := []model.Cell{
 		{ID: "human", Kind: "baseline", CorpusStratum: "headed-desktop", Identity: "undeclared"},

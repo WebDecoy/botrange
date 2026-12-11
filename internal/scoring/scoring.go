@@ -75,6 +75,8 @@ type CellOutcome struct {
 
 type CellMatrixEntry struct {
 	CellID               string          `json:"cell_id"`
+	RunSetID             string          `json:"run_set_id,omitempty"`
+	Trial                int             `json:"trial,omitempty"`
 	Kind                 string          `json:"kind"`
 	CorpusStratum        string          `json:"corpus_stratum,omitempty"`
 	ScenarioID           string          `json:"scenario_id"`
@@ -91,6 +93,17 @@ type CellMatrixEntry struct {
 	PlanState            string          `json:"plan_state"`
 	PlanReason           string          `json:"plan_reason,omitempty"`
 	Outcome              CellOutcome     `json:"outcome"`
+}
+
+type TrialOutcome struct {
+	CellID         string `json:"cell_id"`
+	RunSetID       string `json:"run_set_id"`
+	Trial          int    `json:"trial"`
+	Seed           uint64 `json:"seed"`
+	State          string `json:"state"`
+	Classification string `json:"classification"`
+	Action         string `json:"action"`
+	BusinessEffect string `json:"business_effect"`
 }
 
 type AttackStratumMetrics struct {
@@ -110,6 +123,7 @@ type AttackStratumMetrics struct {
 	MedianRequestsToVerdict    *float64        `json:"median_requests_to_verdict,omitempty"`
 	MedianVerdictLatencyMillis *float64        `json:"median_verdict_latency_millis,omitempty"`
 	BusinessEffects            map[string]int  `json:"business_effects"`
+	TrialOutcomes              []TrialOutcome  `json:"trial_outcomes"`
 }
 type BaselineMetrics struct {
 	Corpus            string            `json:"corpus"`
@@ -285,12 +299,15 @@ func Score(manifest model.Manifest, results []model.CellResult) (Report, error) 
 func buildCellMatrix(cells []model.Cell, results map[string]model.CellResult) []CellMatrixEntry {
 	out := make([]CellMatrixEntry, 0, len(cells))
 	for _, cell := range cells {
+		runSetID, trial := normalizedTrialIdentity(cell)
 		planState := cell.PlanState
 		if planState == "" {
 			planState = "planned"
 		}
 		entry := CellMatrixEntry{
 			CellID:               cell.ID,
+			RunSetID:             runSetID,
+			Trial:                trial,
 			Kind:                 cell.Kind,
 			CorpusStratum:        cell.CorpusStratum,
 			ScenarioID:           cell.ScenarioID,
@@ -407,6 +424,25 @@ func scoreAttackStrata(cells []model.Cell, results map[string]model.CellResult) 
 	out := make([]AttackStratumMetrics, 0, len(keys))
 	for _, key := range keys {
 		aggregate := scoreOAT(key.OAT, groups[key], results)
+		trialOutcomes := make([]TrialOutcome, 0, len(groups[key]))
+		for _, cell := range groups[key] {
+			runSetID, trial := normalizedTrialIdentity(cell)
+			outcome := TrialOutcome{CellID: cell.ID, RunSetID: runSetID, Trial: trial, Seed: cell.Seed, State: "missing", Classification: "unknown", Action: "unknown", BusinessEffect: "unobserved"}
+			if result, ok := results[cell.ID]; ok {
+				value := cellOutcome(result)
+				outcome.State = value.State
+				outcome.Classification = value.Classification
+				outcome.Action = value.Action
+				outcome.BusinessEffect = value.BusinessEffect
+			}
+			trialOutcomes = append(trialOutcomes, outcome)
+		}
+		sort.Slice(trialOutcomes, func(i, j int) bool {
+			if trialOutcomes[i].Trial != trialOutcomes[j].Trial {
+				return trialOutcomes[i].Trial < trialOutcomes[j].Trial
+			}
+			return trialOutcomes[i].CellID < trialOutcomes[j].CellID
+		})
 		out = append(out, AttackStratumMetrics{
 			OAT:                        key.OAT,
 			ScenarioID:                 key.ScenarioID,
@@ -424,9 +460,22 @@ func scoreAttackStrata(cells []model.Cell, results map[string]model.CellResult) 
 			MedianRequestsToVerdict:    aggregate.MedianRequestsToVerdict,
 			MedianVerdictLatencyMillis: aggregate.MedianVerdictLatencyMillis,
 			BusinessEffects:            aggregate.BusinessEffects,
+			TrialOutcomes:              trialOutcomes,
 		})
 	}
 	return out
+}
+
+func normalizedTrialIdentity(cell model.Cell) (string, int) {
+	runSetID := cell.RunSetID
+	if runSetID == "" {
+		runSetID = cell.ID
+	}
+	trial := cell.Trial
+	if trial < 1 {
+		trial = 1
+	}
+	return runSetID, trial
 }
 
 func attackStratumSortKey(key attackStratumKey) string {
@@ -509,8 +558,9 @@ func scoreOAT(oat string, cells []model.Cell, results map[string]model.CellResul
 			latencies = append(latencies, float64(*result.Verdict.LatencyMillis))
 		}
 	}
-	out.ClassificationRate = rate(classification, classificationTotal)
-	out.MitigationRate = rate(mitigation, mitigationTotal)
+	minimum := minimumSamplesForCells(cells)
+	out.ClassificationRate = rateWithMinimum(classification, classificationTotal, minimum)
+	out.MitigationRate = rateWithMinimum(mitigation, mitigationTotal, minimum)
 	out.MedianRequestsToVerdict = median(requests)
 	out.MedianVerdictLatencyMillis = median(latencies)
 	return out
@@ -619,8 +669,12 @@ func coverage(cells []model.Cell, results map[string]model.CellResult) Coverage 
 	return out
 }
 func rate(numerator, denominator int) Metric {
-	out := Metric{State: "unavailable", Numerator: numerator, Denominator: denominator, MinimumSamples: MinimumSamples}
-	if denominator < MinimumSamples {
+	return rateWithMinimum(numerator, denominator, MinimumSamples)
+}
+
+func rateWithMinimum(numerator, denominator, minimum int) Metric {
+	out := Metric{State: "unavailable", Numerator: numerator, Denominator: denominator, MinimumSamples: minimum}
+	if denominator < minimum {
 		out.Reason = "denominator below published minimum sample count"
 		return out
 	}
@@ -630,6 +684,15 @@ func rate(numerator, denominator int) Metric {
 	interval := wilson(numerator, denominator)
 	out.Interval = &interval
 	return out
+}
+
+func minimumSamplesForCells(cells []model.Cell) int {
+	for _, cell := range cells {
+		if cell.Runtime == "R3" || cell.Controller == "model" {
+			return 5
+		}
+	}
+	return MinimumSamples
 }
 func wilson(success, total int) Interval {
 	z := 1.959963984540054

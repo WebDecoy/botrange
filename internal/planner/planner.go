@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -138,18 +139,23 @@ func Build(cfg model.Config, scenarios []model.Scenario, version string, now tim
 						continue
 					}
 					for _, condition := range conditions {
-						key := strings.Join([]string{s.ID, fmt.Sprint(s.Version), runtimeID, controller, identity, condition.ID, cfg.Posture, cfg.LabelMode, digestMustJSON(bindings)}, "\x00")
-						sum := sha256.Sum256([]byte(key))
+						runSetKey := strings.Join([]string{s.ID, fmt.Sprint(s.Version), runtimeID, controller, identity, condition.ID, cfg.Posture, cfg.LabelMode, digestMustJSON(bindings)}, "\x00")
+						runSetSum := sha256.Sum256([]byte(runSetKey))
+						runSetID := hex.EncodeToString(runSetSum[:12])
 						state, reason := planState(cfg, s, runtimeID, bindingAvailable, bindingReason, discoveryPlan != nil)
-						cells = append(cells, model.Cell{
-							ID: hex.EncodeToString(sum[:12]), Kind: "attack", ScenarioID: s.ID, ScenarioVersion: s.Version,
-							RouteSelector: s.Target.Selector,
-							RouteBindings: slices.Clone(bindings),
-							OAT:           slices.Clone(s.OAT), Runtime: runtimeID, Controller: controller, Identity: identity,
-							Condition: condition, Posture: cfg.Posture, LabelMode: cfg.LabelMode,
-							ExpectedTrafficClass: "automation", Seed: binary.BigEndian.Uint64(sum[24:]),
-							Budget: effectiveCellBudget(cfg, s), PlanState: state, PlanReason: reason,
-						})
+						for trial := 1; trial <= requiredTrials(runtimeID, controller); trial++ {
+							cellSum := sha256.Sum256([]byte(runSetKey + "\x00" + strconv.Itoa(trial)))
+							cells = append(cells, model.Cell{
+								ID: hex.EncodeToString(cellSum[:12]), RunSetID: runSetID, Trial: trial,
+								Kind: "attack", ScenarioID: s.ID, ScenarioVersion: s.Version,
+								RouteSelector: s.Target.Selector,
+								RouteBindings: slices.Clone(bindings),
+								OAT:           slices.Clone(s.OAT), Runtime: runtimeID, Controller: controller, Identity: identity,
+								Condition: condition, Posture: cfg.Posture, LabelMode: cfg.LabelMode,
+								ExpectedTrafficClass: "automation", Seed: binary.BigEndian.Uint64(cellSum[24:]),
+								Budget: effectiveCellBudget(cfg, s), PlanState: state, PlanReason: reason,
+							})
+						}
 					}
 				}
 			}
@@ -206,9 +212,16 @@ func baselineCells(cfg model.Config, s model.Scenario, bindings []model.RouteBin
 		key := strings.Join([]string{s.ID, fmt.Sprint(s.Version), item.stratum, item.runtime, item.identity, digestMustJSON(bindings)}, "\x00")
 		sum := sha256.Sum256([]byte(key))
 		state, reason := planState(cfg, s, item.runtime, bindingAvailable, bindingReason, discoveryApplied)
-		out = append(out, model.Cell{ID: hex.EncodeToString(sum[:12]), Kind: "baseline", CorpusStratum: item.stratum, ScenarioID: s.ID, ScenarioVersion: s.Version, RouteSelector: s.Target.Selector, RouteBindings: slices.Clone(bindings), OAT: slices.Clone(s.OAT), Runtime: item.runtime, Controller: "script", Identity: item.identity, Condition: condition, Posture: cfg.Posture, LabelMode: item.label, ExpectedTrafficClass: item.expected, Seed: binary.BigEndian.Uint64(sum[24:]), Budget: effectiveCellBudget(cfg, s), PlanState: state, PlanReason: reason})
+		out = append(out, model.Cell{ID: hex.EncodeToString(sum[:12]), RunSetID: hex.EncodeToString(sum[:12]), Trial: 1, Kind: "baseline", CorpusStratum: item.stratum, ScenarioID: s.ID, ScenarioVersion: s.Version, RouteSelector: s.Target.Selector, RouteBindings: slices.Clone(bindings), OAT: slices.Clone(s.OAT), Runtime: item.runtime, Controller: "script", Identity: item.identity, Condition: condition, Posture: cfg.Posture, LabelMode: item.label, ExpectedTrafficClass: item.expected, Seed: binary.BigEndian.Uint64(sum[24:]), Budget: effectiveCellBudget(cfg, s), PlanState: state, PlanReason: reason})
 	}
 	return out
+}
+
+func requiredTrials(runtimeID, controller string) int {
+	if runtimeID == "R3" || controller == "model" {
+		return 5
+	}
+	return 1
 }
 
 func routeBindings(plan *model.DiscoveryPlan, selector string) ([]model.RouteBinding, bool, string) {
@@ -250,8 +263,8 @@ func planState(cfg model.Config, scenario model.Scenario, runtimeID string, bind
 		if cfg.AuthenticatedFlow == nil {
 			return "unavailable", "scenario requires authenticated_flow; no authenticated result is fabricated"
 		}
-		if runtimeID != "R2" {
-			return "unavailable", "authenticated Recorder session handoff is supported only in the R2 browser runtime"
+		if runtimeID != "R2" && runtimeID != "R3" {
+			return "unavailable", "authenticated Recorder session handoff is supported only in browser runtimes R2 and R3"
 		}
 		if cfg.AuthenticatedFlow.NeedsMFA && cfg.CI {
 			return "skipped", "interactive MFA is required and CI cannot supply a user completion channel"

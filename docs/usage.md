@@ -10,7 +10,7 @@ The current alpha runs only against its purpose-built local reference target unl
 
 ## Prerequisites
 
-- Go 1.26 or newer to build the local CLI
+- Go 1.27 or newer to build the local CLI
 - Docker 29 or a compatible OCI runtime
 - At least 4 GB of free memory for Chromium worker cells
 
@@ -362,7 +362,8 @@ HTTPS workers trust only a per-run CA shared by the enforcement boundary. TLS te
 ## Honest alpha limitations
 
 - The local reference-response, BotD, and Coraza CRS integrations are implemented and exercised against the purpose-built fixture. Adapters still return `unavailable` or `not_applicable` when their real evidence or declared capability is absent. The generic-response adapter can infer actions from HTTP status; this is not evidence of a vendor classification.
-- R0 and headed Chromium R2 execution paths exist. The current R1 path changes HTTP headers rather than implementing the full transport-mimicry requirement; R3 is not implemented. The local Caddy target reports the HTTP protocol it observed for the egress-boundary connection. That value is explicitly not attributed to the worker. Worker TLS, HTTP/2/3 fingerprint, and JA4 evidence remain unavailable.
+- R0 uses Go HTTP automation. R1 uses the pinned `chrome-150-non-psk` profile from `github.com/bogdanfinn/tls-client` 1.18.1 for the gateway-owned target connection, with HTTP/3 disabled. Local TLS instrumentation verifies the ClientHello, HTTP/2 SETTINGS, pseudo-header order, and target-visible absence of control labels. Evidence names the subject `egress-r1-transport-driver`; it never attributes that fingerprint to the worker. The profile is browser-like, not proof of exact Chrome equivalence, and JA4 remains unavailable unless a real target or detector supplies it.
+- R2 uses headed stock Chromium and records the installed Chromium version plus worker-observed browser state. R3 uses the documented `hardened-browser-automation-v1` profile, removes the standard automation switch, makes `navigator.webdriver` consistently unavailable before page scripts, and records behavior and session-history state. This is a bounded test profile, not a promise of stealth or detector evasion. Every R3 stratum expands to five independently seeded trials and remains below the scoring minimum if fewer than five produce measurable evidence.
 - The default baseline is automated fixture traffic. It is not a production-human false-positive estimate. Human-corpus reporting support exists, but the actual consented corpus and its review remain outstanding.
 - Docker and the local Caddy topology are validated. Podman is not installed on the validation host and remains unvalidated.
 - Finding replay, signed manifests, bounded Web Bot Auth verification and directory resolution, signed HTTP-worker and headed-browser traffic, model traces, authenticated discovery without MFA, Recorder replay with local terminal MFA, authenticated R2 attack-cell session handoff, macOS Keychain secret lookup, release diff, regression gates, SARIF, ZAP, three detector-adapter SDKs, and the synthetic OAT-009 traffic-adapter path are implemented and locally exercised. No real external Web Bot Auth directory or target was contacted. Non-Keychain pluggable secret providers, production-human collection, human-operated challenge solving, third-party adapters, and public scorecards remain unavailable or gated.

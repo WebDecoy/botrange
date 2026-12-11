@@ -45,6 +45,61 @@ func TestPlanDeterministicAcrossDimensionOrder(t *testing.T) {
 	}
 }
 
+func TestR3AndModelStrataExpandToFiveDistinctDeterministicTrials(t *testing.T) {
+	all, err := scenario.LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	selected, err := scenario.Select(all, []string{"oat-011-catalog-scraping"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertFive := func(t *testing.T, cfg model.Config) {
+		t.Helper()
+		first, err := Build(cfg, selected, "test", time.Unix(100, 0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		second, err := Build(cfg, selected, "test", time.Unix(200, 0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if first.PlanID != second.PlanID || !reflect.DeepEqual(first.Cells, second.Cells) {
+			t.Fatal("repeated-trial expansion was not deterministic")
+		}
+		if len(first.Cells) != 5 {
+			t.Fatalf("cells=%d want=5", len(first.Cells))
+		}
+		runSet := first.Cells[0].RunSetID
+		ids, seeds := map[string]bool{}, map[uint64]bool{}
+		for index, cell := range first.Cells {
+			if cell.RunSetID != runSet || len(runSet) != 24 || cell.Trial != index+1 {
+				t.Fatalf("invalid run-set identity: %+v", cell)
+			}
+			ids[cell.ID] = true
+			seeds[cell.Seed] = true
+		}
+		if len(ids) != 5 || len(seeds) != 5 {
+			t.Fatalf("trials reused cell IDs or seeds: ids=%d seeds=%d", len(ids), len(seeds))
+		}
+	}
+	t.Run("R3", func(t *testing.T) {
+		cfg := testConfig()
+		cfg.Dimensions.Runtimes = []string{"R3"}
+		cfg.Dimensions.Controllers = []string{"script"}
+		cfg.Dimensions.Identities = []string{"undeclared"}
+		assertFive(t, cfg)
+	})
+	t.Run("model", func(t *testing.T) {
+		cfg := testConfig()
+		cfg.Dimensions.Runtimes = []string{"R0"}
+		cfg.Dimensions.Controllers = []string{"model"}
+		cfg.Dimensions.Identities = []string{"undeclared"}
+		cfg.Model = model.ModelConfig{Provider: "fixture", Name: "local-mcp-fixture", ActionTraceFile: filepath.Join("..", "..", "testdata", "model-actions-oat011.json")}
+		assertFive(t, cfg)
+	})
+}
+
 func TestPlanPinsApprovedUpstreamProxyProvenance(t *testing.T) {
 	all, _ := scenario.LoadCatalog()
 	selected, _ := scenario.Select(all, []string{"oat-011-catalog-scraping"})

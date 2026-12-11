@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/chromedp/cdproto/fetch"
 	"github.com/chromedp/cdproto/network"
+	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
 	"github.com/webdecoy/botrange/internal/authflow"
 	"github.com/webdecoy/botrange/internal/model"
@@ -36,6 +38,9 @@ type browserExecutor struct {
 	initial   []model.HTTPObservation
 	signer    *browserRequestSigner
 	alteredBy string
+	runtime   string
+	profile   string
+	version   string
 }
 
 type browserRequestSigner struct {
@@ -54,12 +59,29 @@ type browserFetchResult struct {
 
 const maxBrowserResponseBytes = 1 << 20
 
+const (
+	R2BrowserProfile = "stock-browser-automation"
+	R3BrowserProfile = "hardened-browser-automation-v1"
+)
+
 type botDExecutionResult struct {
 	Bot            bool    `json:"bot"`
 	BotKind        string  `json:"botKind"`
 	ResourceStatus int     `json:"resourceStatus"`
 	TransferSize   int64   `json:"transferSize"`
 	Duration       float64 `json:"duration"`
+}
+
+type browserRuntimeState struct {
+	UserAgent           string `json:"userAgent"`
+	Platform            string `json:"platform"`
+	Language            string `json:"language"`
+	NavigatorWebdriver  string `json:"navigatorWebdriver"`
+	HardwareConcurrency int    `json:"hardwareConcurrency"`
+	MaxTouchPoints      int    `json:"maxTouchPoints"`
+	WindowWidth         int    `json:"windowWidth"`
+	WindowHeight        int    `json:"windowHeight"`
+	HistoryEntries      int    `json:"historyEntries"`
 }
 
 func newBrowserExecutor(parent context.Context, input Input) (*browserExecutor, error) {
@@ -89,13 +111,22 @@ func newBrowserExecutor(parent context.Context, input Input) (*browserExecutor, 
 			return nil, errors.New("headed R2 requires DISPLAY or Xvfb")
 		}
 	}
-	ua := "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+	version, major, err := chromiumVersion(chrome)
+	if err != nil {
+		return nil, err
+	}
+	ua := fmt.Sprintf("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/%s.0.0.0 Safari/537.36", major)
 	windowSize := "1280,720"
 	if input.Cell.CorpusStratum == "mobile-emulation" {
-		ua = "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+		ua = fmt.Sprintf("Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/%s.0.0.0 Mobile Safari/537.36", major)
 		windowSize = "390,844"
 	}
 	options := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.ExecPath(chrome), chromedp.Flag("headless", false), chromedp.Flag("disable-gpu", true), chromedp.Flag("disable-quic", true), chromedp.Flag("disable-background-networking", true), chromedp.Flag("disable-component-update", true), chromedp.Flag("disable-sync", true), chromedp.Flag("metrics-recording-only", true), chromedp.Flag("no-first-run", true), chromedp.Flag("no-default-browser-check", true), chromedp.Flag("no-sandbox", true), chromedp.ProxyServer(input.ProxyURL), chromedp.UserAgent(ua))
+	profile := R2BrowserProfile
+	if input.Cell.Runtime == "R3" {
+		profile = R3BrowserProfile
+		options = append(options, chromedp.Flag("enable-automation", false), chromedp.Flag("disable-blink-features", "AutomationControlled"))
+	}
 	if base.Scheme == "https" {
 		options = append(options, chromedp.Flag("ignore-certificate-errors-spki-list", input.EgressCertificateSPKIPin))
 	}
@@ -124,6 +155,16 @@ func newBrowserExecutor(parent context.Context, input Input) (*browserExecutor, 
 			_ = xvfb.Process.Kill()
 		}
 		return nil, fmt.Errorf("set Chromium proxy authorization: %w", err)
+	}
+	if input.Cell.Runtime == "R3" {
+		_, err := chromedp.Call(ctx, page.AddScriptToEvaluateOnNewDocument, page.AddScriptToEvaluateOnNewDocumentParams{Source: `(()=>{try{Object.defineProperty(Navigator.prototype,"webdriver",{get:()=>undefined,configurable:true})}catch(_){}})()`})
+		if err != nil {
+			cancel()
+			if xvfb != nil && xvfb.Process != nil {
+				_ = xvfb.Process.Kill()
+			}
+			return nil, fmt.Errorf("install R3 browser consistency script: %w", err)
+		}
 	}
 	var requestSigner *browserRequestSigner
 	if input.Cell.Identity == "validly_signed" {
@@ -197,9 +238,16 @@ func newBrowserExecutor(parent context.Context, input Input) (*browserExecutor, 
 	finished := time.Now().UTC()
 	initialHeaders := model.NewHeaders(responseHeaders)
 	alteredBy := connectionAlteredBy(input.Config)
-	initial := model.HTTPObservation{Sequence: 1, Method: http.MethodGet, URL: input.TargetURL + "/", RequestHeaders: model.NewHeaders(map[string][]string{"X-BotRange-Cell": {input.Cell.ID}, "User-Agent": {ua}}), ResponseStatus: status, ResponseHeaders: initialHeaders, Transport: targetTransport(initialHeaders, finished, alteredBy), StartedAt: started, FinishedAt: finished, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "Chromium navigation worker", ImplementationVer: "1", CapturedAt: finished, ConnectionAltered: true, ConnectionAlteredBy: alteredBy, TransportAttribution: workerTransportAttribution(alteredBy, "browser events only; worker transport fingerprint unavailable")}}
+	executor := &browserExecutor{ctx: ctx, cancel: cancel, base: base, cell: input.Cell, sequence: 1, xvfb: xvfb, userAgent: ua, signer: requestSigner, alteredBy: alteredBy, runtime: input.Cell.Runtime, profile: profile, version: version}
+	runtimeObservation, runtimeErr := executor.captureRuntimeObservation()
+	if runtimeErr != nil {
+		_ = executor.Close()
+		return nil, fmt.Errorf("capture browser runtime state: %w", runtimeErr)
+	}
+	initial := model.HTTPObservation{Sequence: 1, Method: http.MethodGet, URL: input.TargetURL + "/", RequestHeaders: model.NewHeaders(map[string][]string{"X-BotRange-Cell": {input.Cell.ID}, "User-Agent": {ua}}), ResponseStatus: status, ResponseHeaders: initialHeaders, Transport: targetTransport(initialHeaders, finished, alteredBy), Runtime: runtimeObservation, StartedAt: started, FinishedAt: finished, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "Chromium navigation worker", ImplementationVer: "1", CapturedAt: finished, ConnectionAltered: true, ConnectionAlteredBy: alteredBy, TransportAttribution: workerTransportAttribution(alteredBy, "browser events only; worker transport fingerprint unavailable")}}
+	executor.initial = []model.HTTPObservation{initial}
 	if input.Config.Detector.Adapter != "botd-response" {
-		return &browserExecutor{ctx: ctx, cancel: cancel, base: base, cell: input.Cell, sequence: 1, xvfb: xvfb, userAgent: ua, initial: []model.HTTPObservation{initial}, signer: requestSigner, alteredBy: alteredBy}, nil
+		return executor, nil
 	}
 	moduleURL := input.TargetURL + "/assets/botd.esm.js"
 	moduleJSON, _ := json.Marshal(moduleURL)
@@ -223,7 +271,9 @@ func newBrowserExecutor(parent context.Context, input Input) (*browserExecutor, 
 	}
 	botDSignal := model.DetectorSignal{Detector: "@fingerprintjs/botd", Version: "2.0.0", Classification: classification, Identity: "unresolved", Action: "unknown", Signal: botDResult.BotKind, ObservedAt: botDFinished, Provenance: model.Provenance{Observer: model.PlaneDetector, Implementation: "@fingerprintjs/botd", ImplementationVer: "2.0.0", CapturedAt: botDFinished, TransportAttribution: "browser JavaScript signal; no transport fingerprint"}}
 	moduleObservation := model.HTTPObservation{Sequence: 2, Method: http.MethodGet, URL: moduleURL, RequestHeaders: model.NewHeaders(map[string][]string{"X-BotRange-Cell": {input.Cell.ID}, "User-Agent": {ua}}), ResponseStatus: botDResult.ResourceStatus, RequestBytes: 0, ResponseBytes: botDResult.TransferSize, StartedAt: botDStarted, FinishedAt: botDFinished, Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "Chromium ResourceTiming", ImplementationVer: "1", CapturedAt: botDFinished, ConnectionAltered: true, ConnectionAlteredBy: alteredBy, TransportAttribution: workerTransportAttribution(alteredBy, "browser resource event only; transport fingerprint unavailable without target instrumentation")}, DetectorSignals: []model.DetectorSignal{botDSignal}}
-	return &browserExecutor{ctx: ctx, cancel: cancel, base: base, cell: input.Cell, sequence: 2, xvfb: xvfb, userAgent: ua, initial: []model.HTTPObservation{initial, moduleObservation}, signer: requestSigner, alteredBy: alteredBy}, nil
+	executor.sequence = 2
+	executor.initial = append(executor.initial, moduleObservation)
+	return executor, nil
 }
 
 func establishAuthenticatedSession(browser context.Context, input Input) error {
@@ -338,6 +388,59 @@ func (b *browserExecutor) Initial() []model.HTTPObservation {
 	return append([]model.HTTPObservation(nil), b.initial...)
 }
 
+var chromiumVersionPattern = regexp.MustCompile(`(?i)chrom(?:e|ium)[ /]([0-9]+(?:\.[0-9]+){0,3})`)
+
+func chromiumVersion(executable string) (version, major string, err error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	output, err := exec.CommandContext(ctx, executable, "--version").Output()
+	if err != nil {
+		return "", "", fmt.Errorf("read Chromium version: %w", err)
+	}
+	return parseChromiumVersion(string(output))
+}
+
+func parseChromiumVersion(output string) (version, major string, err error) {
+	match := chromiumVersionPattern.FindStringSubmatch(strings.TrimSpace(output))
+	if len(match) != 2 {
+		return "", "", fmt.Errorf("parse Chromium version %q", strings.TrimSpace(output))
+	}
+	version = match[1]
+	major = strings.Split(version, ".")[0]
+	return version, major, nil
+}
+
+func (b *browserExecutor) captureRuntimeObservation() (*model.RuntimeObservation, error) {
+	expression := `(()=>({userAgent:navigator.userAgent,platform:navigator.platform||"",language:navigator.language||"",navigatorWebdriver:typeof navigator.webdriver==="undefined"?"undefined":String(navigator.webdriver),hardwareConcurrency:Number(navigator.hardwareConcurrency||0),maxTouchPoints:Number(navigator.maxTouchPoints||0),windowWidth:Number(window.innerWidth||0),windowHeight:Number(window.innerHeight||0),historyEntries:Number(history.length||0)}))()`
+	state, err := chromedp.Run(b.ctx, chromedp.Evaluate[browserRuntimeState](expression))
+	if err != nil {
+		return nil, err
+	}
+	if state.UserAgent == "" || state.WindowWidth < 1 || state.WindowHeight < 1 || state.HistoryEntries < 1 {
+		return nil, errors.New("browser runtime state was incomplete")
+	}
+	if state.NavigatorWebdriver != "true" && state.NavigatorWebdriver != "false" && state.NavigatorWebdriver != "undefined" {
+		return nil, errors.New("browser navigator.webdriver state was invalid")
+	}
+	now := time.Now().UTC()
+	return &model.RuntimeObservation{
+		Runtime:             b.runtime,
+		Profile:             b.profile,
+		Implementation:      "Chromium",
+		ImplementationVer:   b.version,
+		UserAgent:           state.UserAgent,
+		Platform:            state.Platform,
+		Language:            state.Language,
+		NavigatorWebdriver:  state.NavigatorWebdriver,
+		HardwareConcurrency: state.HardwareConcurrency,
+		MaxTouchPoints:      state.MaxTouchPoints,
+		WindowWidth:         state.WindowWidth,
+		WindowHeight:        state.WindowHeight,
+		HistoryEntries:      state.HistoryEntries,
+		Provenance:          model.Provenance{Observer: model.PlaneWorker, Implementation: "Chromium JavaScript runtime probe", ImplementationVer: "1", ConnectionAltered: false, CapturedAt: now, TransportAttribution: "browser runtime state only; no transport fingerprint"},
+	}, nil
+}
+
 func (b *browserExecutor) CaptureScreenshot(selectors []string) ([]byte, error) {
 	redact, err := screenshotRedactionExpression(selectors)
 	if err != nil {
@@ -377,6 +480,13 @@ func (b *browserExecutor) Do(ctx context.Context, spec requestSpec) model.HTTPOb
 	target.Path = filepath.ToSlash(filepath.Join(b.base.Path, spec.Path))
 	target.RawQuery = spec.Query.Encode()
 	started := time.Now().UTC()
+	if b.runtime == "R3" {
+		interaction := `new Promise(resolve=>requestAnimationFrame(()=>{window.scrollBy({top:Math.min(96,Math.max(1,document.body.scrollHeight-window.innerHeight)),left:0,behavior:"auto"});resolve(true)}))`
+		if _, err := chromedp.Run(b.ctx, chromedp.Evaluate[bool](interaction, chromedp.EvalAwaitPromise)); err != nil {
+			finished := time.Now().UTC()
+			return model.HTTPObservation{Sequence: b.sequence, ScenarioAction: spec.Action, Method: spec.Method, URL: target.String(), RequestHeaders: model.NewHeaders(http.Header{}), ResponseHeaders: model.NewHeaders(http.Header{}), StartedAt: started, FinishedAt: finished, Error: "R3 interaction preparation failed: " + err.Error(), Provenance: model.Provenance{Observer: model.PlaneWorker, Implementation: "Chromium CDP fetch worker", ImplementationVer: "1", CapturedAt: finished, ConnectionAltered: true, ConnectionAlteredBy: b.alteredBy, TransportAttribution: workerTransportAttribution(b.alteredBy, "browser events only; worker transport fingerprint unavailable")}}
+		}
+	}
 	headers := map[string]string{"Accept": "text/html,application/json;q=0.9,*/*;q=0.8"}
 	body := ""
 	if spec.Form != nil {
@@ -405,6 +515,20 @@ func (b *browserExecutor) Do(ctx context.Context, spec requestSpec) model.HTTPOb
 		observation.Error = err.Error()
 	} else if result.Error != "" {
 		observation.Error = result.Error
+	}
+	if observation.Error == "" && b.runtime == "R3" {
+		pathJSON, _ := json.Marshal(target.RequestURI())
+		if _, historyErr := chromedp.Run(b.ctx, chromedp.Evaluate[bool](fmt.Sprintf(`(()=>{history.pushState({botrangeRuntime:"R3"},"",%s);return true})()`, pathJSON))); historyErr != nil {
+			observation.Error = "R3 session history update failed: " + historyErr.Error()
+		}
+	}
+	runtimeObservation, runtimeErr := b.captureRuntimeObservation()
+	if runtimeErr != nil {
+		if observation.Error == "" {
+			observation.Error = "capture browser runtime state: " + runtimeErr.Error()
+		}
+	} else {
+		observation.Runtime = runtimeObservation
 	}
 	select {
 	case <-ctx.Done():

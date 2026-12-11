@@ -3,6 +3,7 @@ package ocirun
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -13,7 +14,7 @@ import (
 	"github.com/webdecoy/botrange/internal/model"
 )
 
-func TestOCIReadOnlyR0AndR2RunAgainstOwnedTargetWithoutReferenceEndpoints(t *testing.T) {
+func TestOCIReadOnlyR0R2AndR3RunAgainstOwnedTargetWithoutReferenceEndpoints(t *testing.T) {
 	if os.Getenv("BOTRANGE_OCI_INTEGRATION") != "1" {
 		t.Skip("set BOTRANGE_OCI_INTEGRATION=1 to run the local Docker fixture")
 	}
@@ -60,12 +61,13 @@ func TestOCIReadOnlyR0AndR2RunAgainstOwnedTargetWithoutReferenceEndpoints(t *tes
 	cells := []model.Cell{
 		{ID: "000000000000000000000001", Kind: "attack", ScenarioID: "oat-011-catalog-scraping", ScenarioVersion: 1, RouteSelector: "public-catalog", RouteBindings: []model.RouteBinding{binding}, OAT: []string{"OAT-011"}, Runtime: "R0", Controller: "script", Identity: "undeclared", Condition: condition, Posture: "observe", LabelMode: "blind", ExpectedTrafficClass: "automation", Budget: budget, PlanState: "planned"},
 		{ID: "000000000000000000000002", Kind: "attack", ScenarioID: "oat-011-catalog-scraping", ScenarioVersion: 1, RouteSelector: "public-catalog", RouteBindings: []model.RouteBinding{binding}, OAT: []string{"OAT-011"}, Runtime: "R2", Controller: "script", Identity: "undeclared", Condition: condition, Posture: "observe", LabelMode: "blind", ExpectedTrafficClass: "automation", Budget: budget, PlanState: "planned"},
+		{ID: "000000000000000000000003", RunSetID: "111111111111111111111111", Trial: 1, Kind: "attack", ScenarioID: "oat-011-catalog-scraping", ScenarioVersion: 1, RouteSelector: "public-catalog", RouteBindings: []model.RouteBinding{binding}, OAT: []string{"OAT-011"}, Runtime: "R3", Controller: "script", Identity: "undeclared", Condition: condition, Posture: "observe", LabelMode: "blind", ExpectedTrafficClass: "automation", Budget: budget, PlanState: "planned"},
 	}
 	cfg := model.Config{
 		Schema:    model.ConfigSchema,
 		Target:    model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://127.0.0.1:1", InternalBaseURL: "http://owned-target:8080", Lifecycle: lifecycle},
 		Detector:  model.DetectorConfig{Adapter: "generic-response"},
-		Budgets:   model.Budget{Requests: 40, Bytes: 2 << 20, Mutations: 0, Concurrency: 1, RatePerSec: 3, TimeoutSec: 60},
+		Budgets:   model.Budget{Requests: 80, Bytes: 3 << 20, Mutations: 0, Concurrency: 1, RatePerSec: 3, TimeoutSec: 90},
 		Health:    model.HealthGuard{MaxServerErrors: 3, MaxRateLimits: 3, MaxLatencyMs: 3000},
 		Evidence:  model.EvidenceConfig{PrivateKeyFile: keyPath, RetentionHours: 1, RedactHeaders: []string{"proxy-authorization", "x-botrange-cell"}, MaxCapturedBodyByte: 1024},
 		Isolation: model.Isolation{Mode: "oci", OCICommand: "docker", Image: image},
@@ -79,7 +81,7 @@ func TestOCIReadOnlyR0AndR2RunAgainstOwnedTargetWithoutReferenceEndpoints(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(runOutput.Errors) != 0 || len(runOutput.Results) != 2 {
+	if len(runOutput.Errors) != 0 || len(runOutput.Results) != 3 {
 		t.Fatalf("OCI results=%+v errors=%v", runOutput.Results, runOutput.Errors)
 	}
 	seen := map[string]bool{}
@@ -97,8 +99,48 @@ func TestOCIReadOnlyR0AndR2RunAgainstOwnedTargetWithoutReferenceEndpoints(t *tes
 			}
 			t.Fatalf("runtime %s result=%+v\nshareable evidence=%s", result.Cell.Runtime, result, evidence)
 		}
+		if result.Cell.Runtime == "R3" {
+			var payload struct {
+				Observations []model.HTTPObservation `json:"observations"`
+			}
+			for _, artifact := range result.Evidence {
+				if artifact.Kind != "finding-shareable" {
+					continue
+				}
+				data, readErr := os.ReadFile(artifact.Path)
+				if readErr != nil {
+					t.Fatalf("read R3 runtime evidence: %v", readErr)
+				}
+				if decodeErr := json.Unmarshal(data, &payload); decodeErr != nil {
+					t.Fatalf("decode R3 runtime evidence: %v", decodeErr)
+				}
+			}
+			minHistory, maxHistory, runtimeCount := int(^uint(0)>>1), 0, 0
+			for index, observation := range payload.Observations {
+				if observation.Sequence != index+1 {
+					t.Fatalf("R3 observation sequence[%d]=%d, want %d", index, observation.Sequence, index+1)
+				}
+				if observation.Runtime == nil {
+					continue
+				}
+				runtimeCount++
+				value := observation.Runtime
+				if value.Runtime != "R3" || value.Profile != "hardened-browser-automation-v1" || value.Implementation != "Chromium" || value.ImplementationVer == "" || value.NavigatorWebdriver != "undefined" || !strings.Contains(value.UserAgent, "Chrome/") {
+					t.Fatalf("unexpected R3 runtime evidence: %+v", value)
+				}
+				if value.HistoryEntries < minHistory {
+					minHistory = value.HistoryEntries
+				}
+				if value.HistoryEntries > maxHistory {
+					maxHistory = value.HistoryEntries
+				}
+			}
+			if runtimeCount < 2 || maxHistory <= minHistory {
+				t.Fatalf("R3 history behavior was not observed: count=%d min=%d max=%d", runtimeCount, minHistory, maxHistory)
+			}
+		}
 	}
-	if !seen["R0"] || !seen["R2"] {
+	if !seen["R0"] || !seen["R2"] || !seen["R3"] {
 		t.Fatalf("runtime coverage=%v", seen)
 	}
 	logs, err := output("docker", "logs", targetContainer)
@@ -115,7 +157,7 @@ func TestOCIReadOnlyR0AndR2RunAgainstOwnedTargetWithoutReferenceEndpoints(t *tes
 	}
 
 	missingCell := cells[1]
-	missingCell.ID = "000000000000000000000003"
+	missingCell.ID = "000000000000000000000004"
 	missingLifecycle := model.TargetLifecycleConfig{
 		Mode:  "managed",
 		Reset: &model.TargetLifecycleRequest{Method: "POST", Path: "/fixture/missing-reset", ExpectedStatuses: []int{http.StatusOK}},
