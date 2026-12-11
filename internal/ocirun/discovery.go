@@ -128,10 +128,18 @@ func Discover(ctx context.Context, cfg model.Config, configPath, outputDir strin
 	if err := waitContainer(ctx, cfg.Isolation.OCICommand, gatewayContainer); err != nil {
 		return doc, err
 	}
+	workerGatewayAddress, err := inspectNetworkIP(cfg.Isolation.OCICommand, gatewayContainer, workerNetwork)
+	if err != nil {
+		return doc, fmt.Errorf("inspect egress worker network address: %w", err)
+	}
+	workerProxyURL, err := proxyURLForAddress(workerGatewayAddress)
+	if err != nil {
+		return doc, err
+	}
 	input := discovery.Input{
 		TargetURL:                target.BaseURL,
 		OutputOrigin:             cfg.Target.BaseURL,
-		ProxyURL:                 "http://egress:8081",
+		ProxyURL:                 workerProxyURL,
 		EgressCertificateSPKIPin: tlsFiles.ServerSPKIPin,
 		CellID:                   cell.ID,
 		Options:                  options,

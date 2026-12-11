@@ -40,6 +40,27 @@ func TestBrowserTmpfsArgsPreserveDockerAndAvoidUnsupportedPodmanOwnership(t *tes
 	}
 }
 
+func TestProxyURLForAddressUsesExactInspectedIP(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		address string
+		want    string
+	}{
+		{name: "IPv4", address: "10.88.0.3", want: "http://10.88.0.3:8081"},
+		{name: "IPv6", address: "fd00::3", want: "http://[fd00::3]:8081"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			got, err := proxyURLForAddress(test.address)
+			if err != nil || got != test.want {
+				t.Fatalf("proxy URL = %q, error = %v, want %q", got, err, test.want)
+			}
+		})
+	}
+	if _, err := proxyURLForAddress("egress"); err == nil {
+		t.Fatal("hostname alias accepted where an inspected network IP is required")
+	}
+}
+
 func TestRemoveNetworkRetriesOnlyPodmanEndpointDetach(t *testing.T) {
 	calls := 0
 	waits := 0

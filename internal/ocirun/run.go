@@ -218,6 +218,14 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 	if err := waitContainer(ctx, cfg.Isolation.OCICommand, gatewayContainer); err != nil {
 		return output, err
 	}
+	workerGatewayAddress, err := inspectNetworkIP(cfg.Isolation.OCICommand, gatewayContainer, workerNetwork)
+	if err != nil {
+		return output, fmt.Errorf("inspect egress worker network address: %w", err)
+	}
+	workerProxyURL, err := proxyURLForAddress(workerGatewayAddress)
+	if err != nil {
+		return output, err
+	}
 	if output.EnvironmentFacts == nil {
 		output.EnvironmentFacts = map[string]string{}
 	}
@@ -244,9 +252,7 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 	if address, inspectErr := inspectNetworkIP(cfg.Isolation.OCICommand, gatewayContainer, targetNetwork); inspectErr == nil && address != "" {
 		output.EnvironmentFacts["egress_target_network_ip"] = address
 	}
-	if address, inspectErr := inspectNetworkIP(cfg.Isolation.OCICommand, gatewayContainer, workerNetwork); inspectErr == nil && address != "" {
-		output.EnvironmentFacts["egress_worker_network_ip"] = address
-	}
+	output.EnvironmentFacts["egress_worker_network_ip"] = workerGatewayAddress
 	for cellIndex, cell := range manifest.Cells {
 		if ctx.Err() != nil {
 			output.Errors = append(output.Errors, "operator kill: "+ctx.Err().Error())
@@ -293,7 +299,7 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		}
 		if cfg.Detector.Adapter == "webdecoy-log" || cfg.Detector.Adapter == "generic-log" {
 			workerConfig.Detector.Options = cloneStrings(cfg.Detector.Options)
-			workerConfig.Detector.Options["proxy_url"] = "http://egress:8081"
+			workerConfig.Detector.Options["proxy_url"] = workerProxyURL
 			workerConfig.Detector.Options["ca_file"] = "/run/secrets/egress-ca.pem"
 		}
 		if cell.Identity == "validly_signed" {
@@ -301,7 +307,7 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		} else {
 			workerConfig.AgentIdentity.PrivateKeyFile = ""
 		}
-		input := worker.Input{Config: workerConfig, Cell: cell, Scenario: s, TargetURL: target.BaseURL, ProxyURL: "http://egress:8081", EgressCACertFile: "/run/secrets/egress-ca.pem", EgressCertificateSPKIPin: tlsFiles.ServerSPKIPin, OutputDir: "/output/evidence", EvidenceKeyDerivation: evidence.CellKeyDerivation}
+		input := worker.Input{Config: workerConfig, Cell: cell, Scenario: s, TargetURL: target.BaseURL, ProxyURL: workerProxyURL, EgressCACertFile: "/run/secrets/egress-ca.pem", EgressCertificateSPKIPin: tlsFiles.ServerSPKIPin, OutputDir: "/output/evidence", EvidenceKeyDerivation: evidence.CellKeyDerivation}
 		authenticatedCell := cell.PlanState == "planned" && slices.Contains(s.Capabilities, "authenticated-session")
 		if authenticatedCell {
 			if cfg.AuthenticatedFlow == nil {

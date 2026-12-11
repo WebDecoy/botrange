@@ -1,9 +1,18 @@
 package ocirun
 
 import (
+	"fmt"
+	"net"
 	"strings"
 	"time"
 )
+
+func proxyURLForAddress(address string) (string, error) {
+	if net.ParseIP(address) == nil {
+		return "", fmt.Errorf("egress worker network address %q is not an IP address", address)
+	}
+	return "http://" + net.JoinHostPort(address, "8081"), nil
+}
 
 func hostUserArgs(oci, uidgid string) []string {
 	if oci == "podman" {

@@ -116,7 +116,15 @@ func ReplayAuth(ctx context.Context, cfg model.Config, configPath, recordingPath
 	if err := waitContainer(ctx, cfg.Isolation.OCICommand, gatewayContainer); err != nil {
 		return result, err
 	}
-	workerInput := authflow.Input{PublicOrigin: cfg.Target.BaseURL, InternalOrigin: target.BaseURL, ProxyURL: "http://egress:8081", EgressCertificateSPKIPin: tlsFiles.ServerSPKIPin, CellID: cell.ID, SuccessSelector: successSelector, Timeout: timeout, InteractiveMFA: validation.NeedsMFA}
+	workerGatewayAddress, err := inspectNetworkIP(cfg.Isolation.OCICommand, gatewayContainer, workerNetwork)
+	if err != nil {
+		return result, fmt.Errorf("inspect egress worker network address: %w", err)
+	}
+	workerProxyURL, err := proxyURLForAddress(workerGatewayAddress)
+	if err != nil {
+		return result, err
+	}
+	workerInput := authflow.Input{PublicOrigin: cfg.Target.BaseURL, InternalOrigin: target.BaseURL, ProxyURL: workerProxyURL, EgressCertificateSPKIPin: tlsFiles.ServerSPKIPin, CellID: cell.ID, SuccessSelector: successSelector, Timeout: timeout, InteractiveMFA: validation.NeedsMFA}
 	inputPath := filepath.Join(outputDir, "auth-input.json")
 	if err := writeJSON(inputPath, workerInput, 0o640); err != nil {
 		return result, err
