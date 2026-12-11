@@ -60,7 +60,7 @@ type Client struct {
 
 func NewClient(address string) (*Client, error) {
 	if !allowedHost(address) {
-		return nil, errors.New("traffic adapter address must be the isolated service alias or a loopback preflight address")
+		return nil, errors.New("traffic adapter address must be an inspected IP on port 8084 or a loopback preflight address")
 	}
 	connection, err := grpc.NewClient(address,
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
