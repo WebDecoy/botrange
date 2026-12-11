@@ -106,7 +106,36 @@ jobs:
             .later_target_network_removed and
             .scoped_cleanup_complete
           ' "$BOTRANGE_PODMAN_CLEANUP"
+          run_status=0
+          set +e
           bin/botrange run --ci --config "$BOTRANGE_PODMAN_WORKSPACE/config.yaml"
+          run_status=$?
+          set -e
+          report_path=$(find "$BOTRANGE_PODMAN_WORKSPACE/runs" -mindepth 2 -maxdepth 2 -name report.json -type f -print | sort | tail -1)
+          if [[ -z "$report_path" ]]; then
+            echo "Podman complete-plan run did not produce report.json" >&2
+            exit 1
+          fi
+          jq -c '{coverage}' "$report_path"
+          jq -c '
+            .cell_matrix[] |
+            select(.outcome.state != "observed") |
+            {
+              cell_id,
+              scenario_id,
+              runtime,
+              controller,
+              identity,
+              posture,
+              label_mode,
+              plan_state,
+              outcome_state: .outcome.state,
+              reason: .outcome.reason,
+              state_reset: .outcome.state_reset,
+              state_reset_reason: .outcome.state_reset_reason
+            }
+          ' "$report_path"
+          exit "$run_status"
       - name: Stop the fixture and verify scoped cleanup
         if: always()
         env:
