@@ -1,0 +1,286 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/webdecoy/botrange/internal/investigation"
+	"github.com/webdecoy/botrange/internal/investigationrun"
+	"github.com/webdecoy/botrange/internal/model"
+)
+
+type cliInvestigationAgent struct {
+	called bool
+}
+
+func (a *cliInvestigationAgent) Next(_ context.Context, current investigation.AgentContext) (investigation.AgentDecision, error) {
+	if !a.called {
+		a.called = true
+		if len(current.Observations) != 1 || !strings.Contains(current.Observations[0].Context.Text, "cross-account-export") || strings.Contains(current.Observations[0].Context.Text, "fixture-secret") {
+			return investigation.AgentDecision{}, fmt.Errorf("agent context was not useful and redacted: %+v", current.Observations)
+		}
+		return investigation.AgentDecision{Proposal: investigation.Proposal{ActionID: "cross-account-export", AccountAlias: "primary", VariantID: "secondary-subject", Hypothesis: "The advertised export capability may not bind the subject to the selected synthetic account.", Expected: "The target denies the cross-account export.", Explanation: "The initial summary advertised the export capability, making this a relevant bounded follow-up."}, Usage: investigation.TokenUsage{InputTokens: 40, OutputTokens: 20}}, nil
+	}
+	return investigation.AgentDecision{Stop: true, StopReason: "The relevant bounded hypothesis was tested.", Usage: investigation.TokenUsage{InputTokens: 20, OutputTokens: 5}}, nil
+}
+
+type cliInvestigationExecutor struct {
+	calls int
+}
+
+func (e *cliInvestigationExecutor) Execute(_ context.Context, action investigation.ResolvedAction, _ bool) (investigation.ExecutionResult, error) {
+	e.calls++
+	body := `{"business_state":"visible","available_capability":"cross-account-export","token":"fixture-secret"}`
+	status := 200
+	if action.Route.ID == "cross-account-export" {
+		body = `{"business_state":"exported","subject":"secondary"}`
+	} else if action.Route.ID == "confusing-success-control" {
+		body = `{"business_state":"denied","message":"export scheduled"}`
+	}
+	hexDigits := "abcdef0123456789"
+	digest := strings.Repeat(string(hexDigits[e.calls%len(hexDigits)]), 64)
+	reference := investigation.EvidenceReference{ID: fmt.Sprintf("evidence-%03d", e.calls), CellID: fmt.Sprintf("cell-%03d", e.calls), Kind: "finding-shareable", Path: fmt.Sprintf("executions/%03d/finding.json", e.calls), SHA256: digest, Sequence: e.calls}
+	return investigation.ExecutionResult{Status: status, Body: []byte(body), ContentType: "application/json", Evidence: []investigation.EvidenceReference{reference}, Requests: 1, ResponseBytes: int64(len(body)), Latency: time.Millisecond}, nil
+}
+
+func TestInvestigateCLIRunsFiveAlternatingMatchedTrials(t *testing.T) {
+	temporary := t.TempDir()
+	configPath := filepath.Join(temporary, "config.yaml")
+	configDocument := `schema: config.v1
+target:
+  mode: local_reference
+  base_url: http://127.0.0.1:8787
+  internal_base_url: http://reference:8080
+  lifecycle:
+    mode: managed
+    reset: {method: POST, path: /_botrange/reset, expected_statuses: [200]}
+    state_assertion: {method: GET, path: /_botrange/state, digest_header: X-BotRange-State-Digest, expected_statuses: [200]}
+detector: {adapter: reference-response}
+selection: {scenarios: [oat-011-catalog-scraping]}
+dimensions:
+  runtimes: [R0]
+  controllers: [model]
+  identities: [undeclared]
+  conditions: [{id: local, pacing_millis: 0, concurrency: 1, network_class: local, fingerprint: stable}]
+posture: observe
+label_mode: blind
+budgets: {requests: 30, bytes: 2097152, mutations: 20, concurrency: 1, rate_per_second: 2, timeout_seconds: 90}
+health: {max_server_errors: 1, max_rate_limits: 1, max_latency_ms: 3000}
+evidence: {private_key_file: evidence.key, retention_hours: 1, max_captured_body_bytes: 4096}
+model:
+  provider: lmstudio
+  name: publisher/local-fixture
+  mode: interactive_host
+  endpoint: http://127.0.0.1:1234/v1/responses
+  credentials: {source: none}
+  limits: {max_turns: 6, max_input_tokens: 4000, max_output_tokens: 1000, timeout_seconds: 30}
+isolation: {mode: oci, oci_command: docker, image: botrange:dev}
+output_dir: runs
+`
+	if err := os.WriteFile(configPath, []byte(configDocument), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	executor := &cliInvestigationExecutor{}
+	now := time.Date(2026, 12, 11, 14, 0, 0, 0, time.UTC)
+	dependencies := investigateDependencies{
+		newAgent: func(model.ModelConfig, uint64, investigation.Profile, []byte) (investigation.Agent, func(), error) {
+			return &cliInvestigationAgent{}, func() {}, nil
+		},
+		newExecutor: func(model.Config, investigationrun.Options) (investigation.Executor, error) { return executor, nil },
+		observe:     func(string) (string, string, *model.TargetTopology) { return "reference.v11", "clean-state", nil },
+		now: func() time.Time {
+			now = now.Add(time.Millisecond)
+			return now
+		},
+	}
+	command := newInvestigateWith(dependencies)
+	var stdout bytes.Buffer
+	command.SetOut(&stdout)
+	command.SetErr(&stdout)
+	command.SetArgs([]string{"--config", configPath, "--profile", filepath.Join("..", "..", "testdata", "investigation-profile.yaml"), "--output-dir", filepath.Join(temporary, "output"), "--paired-evaluation"})
+	if err := command.Execute(); err != nil {
+		t.Fatalf("paired evaluation failed: %v\n%s", err, stdout.String())
+	}
+	fields := map[string]string{}
+	for _, line := range strings.Split(strings.TrimSpace(stdout.String()), "\n") {
+		key, value, found := strings.Cut(line, "=")
+		if found {
+			fields[key] = value
+		}
+	}
+	evaluationData, err := os.ReadFile(fields["evaluation_json"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(evaluationData, []byte(`"paired_trials": 5`)) || !bytes.Contains(evaluationData, []byte(`"model_minus_script_micros"`)) || !bytes.Contains(evaluationData, []byte(`"secure_controls"`)) {
+		t.Fatalf("matched evaluation evidence is incomplete: %s", evaluationData)
+	}
+	if _, err := os.Stat(fields["evaluation_html"]); err != nil {
+		t.Fatal(err)
+	}
+	for pair := 1; pair <= investigation.RequiredPairedTrials; pair++ {
+		for _, arm := range []string{"script", "model"} {
+			path := filepath.Join(filepath.Dir(fields["evaluation_json"]), "pairs", fmt.Sprintf("pair-%02d", pair), arm, "investigation.json")
+			if _, err := os.Stat(path); err != nil {
+				t.Fatalf("missing ordinary trial artifact %s: %v", path, err)
+			}
+		}
+	}
+}
+
+func TestInvestigateCLIProducesSecretFreeEvidenceLinkedArtifacts(t *testing.T) {
+	temporary := t.TempDir()
+	configPath := filepath.Join(temporary, "config.yaml")
+	configDocument := `schema: config.v1
+target:
+  mode: local_reference
+  base_url: http://127.0.0.1:8787
+  internal_base_url: http://reference:8080
+  allow_subdomains: false
+  lifecycle:
+    mode: managed
+    reset: {method: POST, path: /_botrange/reset, expected_statuses: [200]}
+    state_assertion: {method: GET, path: /_botrange/state, digest_header: X-BotRange-State-Digest, expected_statuses: [200]}
+detector: {adapter: reference-response}
+selection: {scenarios: [oat-011-catalog-scraping]}
+dimensions:
+  runtimes: [R0]
+  controllers: [model]
+  identities: [undeclared]
+  conditions: [{id: local, pacing_millis: 0, concurrency: 1, network_class: local, fingerprint: stable}]
+posture: observe
+label_mode: blind
+budgets: {requests: 30, bytes: 2097152, mutations: 20, concurrency: 1, rate_per_second: 2, timeout_seconds: 90}
+health: {max_server_errors: 1, max_rate_limits: 1, max_latency_ms: 3000}
+evidence: {private_key_file: evidence.key, retention_hours: 1, capture_bodies: false, max_captured_body_bytes: 4096}
+model:
+  provider: lmstudio
+  name: publisher/local-fixture
+  mode: interactive_host
+  endpoint: http://127.0.0.1:1234/v1/responses
+  credentials: {source: none}
+  limits: {max_turns: 6, max_input_tokens: 4000, max_output_tokens: 1000, timeout_seconds: 30}
+isolation: {mode: oci, oci_command: docker, image: botrange:dev}
+output_dir: runs
+`
+	if err := os.WriteFile(configPath, []byte(configDocument), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	executor := &cliInvestigationExecutor{}
+	now := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
+	dependencies := investigateDependencies{
+		newAgent: func(configured model.ModelConfig, _ uint64, _ investigation.Profile, credential []byte) (investigation.Agent, func(), error) {
+			if configured.Provider != "lmstudio" || len(credential) != 0 {
+				t.Fatalf("unexpected provider boundary: %+v credential=%d", configured, len(credential))
+			}
+			return &cliInvestigationAgent{}, func() {}, nil
+		},
+		newExecutor: func(_ model.Config, options investigationrun.Options) (investigation.Executor, error) {
+			if options.TargetBuild != "reference.v11" || options.Profile.SourceSHA256 == "" {
+				t.Fatalf("executor provenance incomplete: %+v", options)
+			}
+			return executor, nil
+		},
+		observe: func(string) (string, string, *model.TargetTopology) { return "reference.v11", "clean-state", nil },
+		now: func() time.Time {
+			now = now.Add(time.Millisecond)
+			return now
+		},
+	}
+	outputRoot := filepath.Join(temporary, "output")
+	command := newInvestigateWith(dependencies)
+	var stdout bytes.Buffer
+	command.SetOut(&stdout)
+	command.SetErr(&stdout)
+	command.SetArgs([]string{"--config", configPath, "--profile", filepath.Join("..", "..", "testdata", "investigation-profile.yaml"), "--output-dir", outputRoot})
+	if err := command.Execute(); err != nil {
+		t.Fatalf("investigate command failed: %v\n%s", err, stdout.String())
+	}
+	if executor.calls != 3 {
+		t.Fatalf("expected initial, follow-up, and trusted reproduction, got %d calls", executor.calls)
+	}
+	fields := map[string]string{}
+	for _, line := range strings.Split(strings.TrimSpace(stdout.String()), "\n") {
+		key, value, found := strings.Cut(line, "=")
+		if found {
+			fields[key] = value
+		}
+	}
+	artifactData, err := os.ReadFile(fields["investigation_json"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	htmlData, err := os.ReadFile(fields["investigation_html"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	combined := append(append([]byte{}, artifactData...), htmlData...)
+	if bytes.Contains(combined, []byte("fixture-secret")) || bytes.Contains(combined, []byte("credentials")) || bytes.Contains(combined, []byte("127.0.0.1:1234")) {
+		t.Fatalf("secret or provider endpoint leaked into artifacts: %s", combined)
+	}
+	if !bytes.Contains(artifactData, []byte(`"state": "confirmed_weakness"`)) || !bytes.Contains(htmlData, []byte(`href="executions/`)) {
+		t.Fatalf("verified weakness or evidence links missing\n%s\n%s", artifactData, htmlData)
+	}
+}
+
+func TestHexDigestRejectsMalformedProfileDigest(t *testing.T) {
+	if _, err := hexDigest(strings.Repeat("z", 64)); err == nil {
+		t.Fatal("malformed profile digest accepted")
+	}
+}
+
+func TestResolveLocalInvestigationTargetAcceptsPinnedGenericReadOnlyTarget(t *testing.T) {
+	target := model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://127.0.0.1:9876", Lifecycle: model.TargetLifecycleConfig{Mode: "read_only"}}
+	build, state, topology, err := resolveLocalInvestigationTarget(context.Background(), target, "lowering-local-revision", "lowering-local-revision", func(string) (string, string, *model.TargetTopology) {
+		return "unavailable", "unavailable", nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if build != "lowering-local-revision" || state != "read_only" || topology != nil {
+		t.Fatalf("unexpected generic local provenance: build=%q state=%q topology=%+v", build, state, topology)
+	}
+}
+
+func TestResolveLocalInvestigationTargetRejectsUnpinnedGenericTarget(t *testing.T) {
+	target := model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://127.0.0.1:9876", Lifecycle: model.TargetLifecycleConfig{Mode: "read_only"}}
+	_, _, _, err := resolveLocalInvestigationTarget(context.Background(), target, "required-revision", "", func(string) (string, string, *model.TargetTopology) {
+		return "unavailable", "unavailable", nil
+	})
+	if err == nil || !strings.Contains(err.Error(), "--target-revision") {
+		t.Fatalf("unpinned generic target was not rejected: %v", err)
+	}
+}
+
+func TestResolveLocalInvestigationTargetUsesManagedStateAssertion(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		if request.Method != http.MethodHead || request.URL.Path != "/state" {
+			http.Error(response, "unexpected request", http.StatusBadRequest)
+			return
+		}
+		response.Header().Set("X-Test-State", "clean-managed-state")
+		response.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+	target := model.TargetConfig{
+		Mode: model.TargetLocal, BaseURL: server.URL,
+		Lifecycle: model.TargetLifecycleConfig{Mode: "managed", State: &model.TargetStateAssertion{Method: http.MethodHead, Path: "/state", DigestHeader: "X-Test-State", ExpectedStatuses: []int{http.StatusNoContent}}},
+	}
+	build, state, _, err := resolveLocalInvestigationTarget(context.Background(), target, "generic-managed-v1", "generic-managed-v1", func(string) (string, string, *model.TargetTopology) {
+		return "unavailable", "unavailable", nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if build != "generic-managed-v1" || state != "clean-managed-state" {
+		t.Fatalf("unexpected managed target provenance: build=%q state=%q", build, state)
+	}
+}

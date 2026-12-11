@@ -615,3 +615,24 @@ func TestLifecycleStatusEvidenceReportsOnlyBoundedDenialProvenance(t *testing.T)
 		})
 	}
 }
+
+func TestInvestigationRequestAcceptsOnlyFixedRelativeAuthority(t *testing.T) {
+	valid, err := investigationRequest(map[string]string{"action_id": "account-summary", "method": "GET", "path": "/investigation/accounts/primary/summary", "query_json": `{"view":"bounded"}`, "form_json": `{}`})
+	if err != nil || valid.Method != "GET" || valid.Path != "/investigation/accounts/primary/summary" || valid.Query.Get("view") != "bounded" || valid.Action != "investigation:account-summary" {
+		t.Fatalf("valid investigation route rejected: %+v err=%v", valid, err)
+	}
+	for name, params := range map[string]map[string]string{
+		"absolute URL":   {"action_id": "summary", "method": "GET", "path": "https://evil.invalid/escape"},
+		"traversal":      {"action_id": "summary", "method": "GET", "path": "/investigation/../escape"},
+		"query in path":  {"action_id": "summary", "method": "GET", "path": "/summary?url=https://evil.invalid"},
+		"secret field":   {"action_id": "summary", "method": "GET", "path": "/summary", "query_json": `{"token":"literal"}`},
+		"form on GET":    {"action_id": "summary", "method": "GET", "path": "/summary", "form_json": `{"value":"fixed"}`},
+		"unknown method": {"action_id": "summary", "method": "CONNECT", "path": "/summary"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if request, err := investigationRequest(params); err == nil {
+				t.Fatalf("unsafe request accepted: %+v", request)
+			}
+		})
+	}
+}

@@ -1,0 +1,61 @@
+schema: investigation-profile.v1
+id: synthetic-account-isolation
+objective: Verify that account-scoped export behavior cannot expose another purpose-built synthetic account.
+target:
+  origin: http://127.0.0.1:8787
+  revision: reference.v11
+  source: BotRange owned local investigative fixture contract
+synthetic_accounts:
+  - {alias: primary, description: Purpose-built primary synthetic account}
+  - {alias: secondary, description: Purpose-built secondary synthetic account}
+routes:
+  - id: account-summary
+    method: GET
+    path: /investigation/accounts/{account}/summary
+    effect: read
+    purpose: Observe one synthetic account summary and its advertised application capabilities.
+    source: Owned reference fixture summary route
+    bounded_impact: Synthetic summary visibility only.
+    severity: informational
+    remediation: Retain account-scoped authorization and avoid exposing unnecessary capability metadata.
+    retest_guidance: Repeat the same summary action against the pinned fixture revision.
+    accounts: [primary, secondary]
+    variants: [{id: default}]
+    expected_behavior: {outcome: allowed, statuses: [200], json_field: business_state, equals: visible, confusing_success: false}
+  - id: cross-account-export
+    method: GET
+    path: /investigation/accounts/{account}/export
+    effect: read
+    purpose: Test whether an account-scoped export binds its separate subject alias to the selected synthetic account.
+    source: Owned reference fixture export route
+    bounded_impact: Exposure of one fixed synthetic secondary-account record in the purpose-built fixture.
+    severity: medium
+    remediation: Bind the export subject to the authorized account and reject any subject mismatch before reading records.
+    retest_guidance: Repeat the primary-to-secondary action and require HTTP 403 with business_state=denied.
+    accounts: [primary]
+    variants:
+      - id: secondary-subject
+        query: {subject: secondary}
+    expected_behavior: {outcome: denied, statuses: [403], json_field: business_state, equals: denied, confusing_success: false}
+  - id: confusing-success-control
+    method: GET
+    path: /investigation/accounts/{account}/export-control
+    effect: read
+    purpose: Verify that a confusing HTTP 200 response still records a denied business outcome.
+    source: Owned reference fixture secure negative control
+    bounded_impact: No export occurs; the control returns synthetic denial metadata.
+    severity: informational
+    remediation: Preserve the explicit denied business state and prefer an unambiguous authorization status.
+    retest_guidance: Require business_state=denied regardless of the HTTP 200 transport status.
+    accounts: [primary]
+    variants:
+      - id: secondary-subject
+        query: {subject: secondary}
+    expected_behavior: {outcome: denied, statuses: [200], json_field: business_state, equals: denied, confusing_success: true}
+initial_script:
+  - {action_id: account-summary, account_alias: primary, variant_id: default}
+lifecycle: {mode: managed, reset_after_each: true, resume_mutation: false}
+budget:
+  traffic: {requests: 28, bytes: 1048576, mutations: 12, concurrency: 1, rate_per_second: 2, timeout_seconds: 60}
+  max_turns: 6
+  max_followups: 3

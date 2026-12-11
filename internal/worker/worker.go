@@ -942,6 +942,12 @@ func expand(step model.Step) ([]requestSpec, error) {
 		out = append(out, requestSpec{Method: http.MethodGet, Path: "/search", Query: url.Values{"q": []string{step.Params["query"]}}, Action: step.Action})
 	case "model-open-product":
 		out = append(out, requestSpec{Method: http.MethodGet, Path: "/products/" + step.Params["id"], Action: step.Action})
+	case "investigation-route":
+		request, err := investigationRequest(step.Params)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, request)
 	case "probe-public-path":
 		paths := []string{"/.env", "/.git/config", "/backup.zip", "/swagger.json", "/openapi.json", "/assets/app.js.map"}
 		for i := 0; i < repeat; i++ {
@@ -987,6 +993,54 @@ func expand(step model.Step) ([]requestSpec, error) {
 		return nil, fmt.Errorf("unsupported worker action %q", step.Action)
 	}
 	return out, nil
+}
+
+func investigationRequest(params map[string]string) (requestSpec, error) {
+	method := params["method"]
+	if !slices.Contains([]string{http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete}, method) {
+		return requestSpec{}, errors.New("investigation route method is invalid")
+	}
+	route := params["path"]
+	parsed, err := url.ParseRequestURI(route)
+	if err != nil || parsed.IsAbs() || parsed.Path != route || parsed.RawQuery != "" || parsed.Fragment != "" || !strings.HasPrefix(route, "/") || path.Clean(route) != route || strings.Contains(route, "..") {
+		return requestSpec{}, errors.New("investigation route path is invalid")
+	}
+	decode := func(raw string) (url.Values, error) {
+		if raw == "" {
+			return nil, nil
+		}
+		var fixed map[string]string
+		decoder := json.NewDecoder(strings.NewReader(raw))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&fixed); err != nil || decoder.Decode(&struct{}{}) != io.EOF || len(fixed) > 16 {
+			return nil, errors.New("investigation route fixed values are invalid")
+		}
+		values := url.Values{}
+		for key, value := range fixed {
+			normalized := strings.ToLower(key)
+			if key == "" || len(key) > 64 || len(value) > 256 || strings.ContainsAny(key+value, "\x00\r\n") || strings.Contains(normalized, "password") || strings.Contains(normalized, "token") || strings.Contains(normalized, "secret") || strings.Contains(normalized, "authorization") {
+				return nil, errors.New("investigation route fixed values contain a forbidden field")
+			}
+			values.Set(key, value)
+		}
+		return values, nil
+	}
+	query, err := decode(params["query_json"])
+	if err != nil {
+		return requestSpec{}, err
+	}
+	form, err := decode(params["form_json"])
+	if err != nil {
+		return requestSpec{}, err
+	}
+	if (method == http.MethodGet || method == http.MethodHead) && len(form) != 0 {
+		return requestSpec{}, errors.New("read investigation route cannot contain a form body")
+	}
+	actionID := params["action_id"]
+	if !regexp.MustCompile(`^[a-z][a-z0-9_-]{0,63}$`).MatchString(actionID) {
+		return requestSpec{}, errors.New("investigation route action id is invalid")
+	}
+	return requestSpec{Method: method, Path: route, Query: query, Form: form, Action: "investigation:" + actionID}, nil
 }
 
 func shouldBindAction(action string) bool {

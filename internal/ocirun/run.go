@@ -48,8 +48,9 @@ type RunOutput struct {
 }
 
 type RunOptions struct {
-	MFAProvider     authflow.MFAProvider
-	ProviderFactory ModelProviderFactory
+	MFAProvider         authflow.MFAProvider
+	ProviderFactory     ModelProviderFactory
+	AdditionalScenarios []model.Scenario
 }
 
 type ModelProviderFactory func(context.Context, model.ModelConfig, model.Cell, []byte) (modelprovider.Provider, error)
@@ -138,6 +139,15 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 	}
 	byID := map[string]model.Scenario{}
 	for _, value := range all {
+		byID[value.ID] = value
+	}
+	for _, value := range runOptions.AdditionalScenarios {
+		if value.ID == "" {
+			return output, errors.New("additional scenario id is required")
+		}
+		if _, exists := byID[value.ID]; exists {
+			return output, fmt.Errorf("additional scenario %q collides with the compiled catalog", value.ID)
+		}
 		byID[value.ID] = value
 	}
 	suffix := sanitize(manifest.RunID)

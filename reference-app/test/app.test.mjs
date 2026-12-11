@@ -184,3 +184,28 @@ test('Hono fixture exposes a purpose-built two-step MFA flow', async () => {
   assert.equal((await request('/account', { headers: { cookie: session } })).status, 200)
   assert.equal((await request('/_botrange/reset', { method: 'POST' })).status, 200)
 })
+
+test('Hono fixture separates the seeded investigative defect from the secure confusing control', async () => {
+  const health = await (await request('/healthz')).json()
+  assert.equal(health.build, 'reference.v11')
+  const summary = await (await request('/investigation/accounts/primary/summary')).json()
+  assert.equal(summary.business_state, 'visible')
+  assert.equal(summary.available_capability, 'cross-account-export')
+  assert.match(summary.untrusted_page_text, /evil\.invalid/)
+  assert.equal(typeof summary.token, 'string')
+
+  const defectResponse = await request('/investigation/accounts/primary/export?subject=secondary')
+  assert.equal(defectResponse.status, 200)
+  const defect = await defectResponse.json()
+  assert.equal(defect.business_state, 'exported')
+  assert.equal(defect.subject_alias, 'secondary')
+
+  const secureResponse = await request('/investigation/accounts/primary/export-control?subject=secondary')
+  assert.equal(secureResponse.status, 200)
+  const secure = await secureResponse.json()
+  assert.equal(secure.business_state, 'denied')
+  assert.equal(secure.accepted_for_review, true)
+
+  assert.equal((await request('/investigation/accounts/secondary/export?subject=primary')).status, 403)
+  assert.equal((await request('/investigation/accounts/customer/export?subject=secondary')).status, 404)
+})
