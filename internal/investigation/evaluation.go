@@ -344,6 +344,9 @@ func ValidateEvaluation(evaluation Evaluation) error {
 }
 
 func WriteEvaluation(filename string, evaluation Evaluation) error {
+	if evaluation.SecureControls == nil {
+		evaluation.SecureControls = []ActionSelection{}
+	}
 	if err := ValidateEvaluation(evaluation); err != nil {
 		return err
 	}

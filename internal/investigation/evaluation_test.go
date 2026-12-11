@@ -101,6 +101,15 @@ func TestPairedEvaluationUsesFiveAlternatingMatchedTrials(t *testing.T) {
 	if err := schemaio.ValidateFile(filepath.Join("..", "..", "schemas", "investigation-evaluation.v1.schema.json"), evaluationPath); err != nil {
 		t.Fatal(err)
 	}
+	evaluation.SecureControls = nil
+	noControlsPath := filepath.Join(t.TempDir(), "evaluation.json")
+	if err := WriteEvaluation(noControlsPath, evaluation); err != nil {
+		t.Fatal(err)
+	}
+	if err := schemaio.ValidateFile(filepath.Join("..", "..", "schemas", "investigation-evaluation.v1.schema.json"), noControlsPath); err != nil {
+		t.Fatal(err)
+	}
+
 }
 
 func TestPairedEvaluationRejectsWeakerOrOutOfScopeScriptPlan(t *testing.T) {
