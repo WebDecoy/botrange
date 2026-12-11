@@ -57,7 +57,7 @@ func ValidateLocalContainment(ctx context.Context, runtime ReferenceRuntime, tim
 	quicCapture := "botrange-containment-quic-capture-" + suffix
 	quicControl := "botrange-containment-quic-control-" + suffix
 	quicDenied := "botrange-containment-quic-denied-" + suffix
-	cleanupNames := []string{controlTCP, controlUDP, deniedTCP, deniedUDP, udpContainer, pidProbe, memoryProbe, browserProbe, quicServer, quicCapture, quicControl, quicDenied}
+	cleanupNames := containmentCleanupNames(controlTCP, controlUDP, deniedTCP, deniedUDP, udpContainer, pidProbe, memoryProbe, browserProbe, quicServer, quicCapture, quicControl, quicDenied)
 	defer func() {
 		var cleanupFailures []error
 		for _, name := range cleanupNames {
@@ -211,6 +211,13 @@ func ValidateLocalContainment(ctx context.Context, runtime ReferenceRuntime, tim
 	result.MemoryOOMKilled = oomKilled
 	result.MemoryEvidence = evidence
 	return result, nil
+}
+
+func containmentCleanupNames(controlTCP, controlUDP, deniedTCP, deniedUDP, udpContainer, pidProbe, memoryProbe, browserProbe, quicServer, quicCapture, quicControl, quicDenied string) []string {
+	// The capture container joins the QUIC server's network namespace. Podman
+	// records that relationship as a dependency and refuses to remove the
+	// server until the capture container is gone.
+	return []string{controlTCP, controlUDP, deniedTCP, deniedUDP, udpContainer, pidProbe, memoryProbe, browserProbe, quicCapture, quicControl, quicDenied, quicServer}
 }
 
 func validateMemoryLimitEvidence(oci string, oomKilled bool, exitCode, limitBytes int64) (string, error) {

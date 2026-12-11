@@ -97,6 +97,20 @@ func TestMemoryLimitEvidenceIsRuntimeSpecificAndBounded(t *testing.T) {
 	}
 }
 
+func TestContainmentCleanupRemovesDependentCaptureBeforeQUICServer(t *testing.T) {
+	names := containmentCleanupNames("control-tcp", "control-udp", "denied-tcp", "denied-udp", "udp", "pids", "memory", "browser", "quic-server", "quic-capture", "quic-control", "quic-denied")
+	positions := make(map[string]int, len(names))
+	for index, name := range names {
+		positions[name] = index
+	}
+	if positions["quic-capture"] >= positions["quic-server"] {
+		t.Fatalf("dependent capture must be removed before QUIC server: %v", names)
+	}
+	if len(positions) != len(names) {
+		t.Fatalf("cleanup names must be unique: %v", names)
+	}
+}
+
 func TestReferenceRuntimeMustMatchSelectedOCICommand(t *testing.T) {
 	err := validateReferenceRuntime(ReferenceRuntime{OCICommand: "docker"}, "podman")
 	if err == nil || !strings.Contains(err.Error(), "stop and reinitialize") {
