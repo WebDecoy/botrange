@@ -116,7 +116,13 @@ jobs:
             echo "Podman complete-plan run did not produce report.json" >&2
             exit 1
           fi
+          results_path="${report_path%/report.json}/results.json"
+          if [[ ! -f "$results_path" ]]; then
+            echo "Podman complete-plan run did not produce results.json" >&2
+            exit 1
+          fi
           jq -c '{coverage}' "$report_path"
+          jq -c '{worker_errors: (.errors // [])}' "$results_path"
           jq -c '
             .cell_matrix[] |
             select(.outcome.state != "observed") |
@@ -135,6 +141,27 @@ jobs:
               state_reset_reason: .outcome.state_reset_reason
             }
           ' "$report_path"
+          while IFS= read -r evidence_path; do
+            jq -c '
+              select(.verdict.state != "observed") |
+              {
+                cell_id: .cell.id,
+                scenario_id: .cell.scenario_id,
+                runtime: .cell.runtime,
+                observations: [
+                  .observations[] |
+                  {
+                    sequence,
+                    scenario_action,
+                    response_status,
+                    error,
+                    started_at,
+                    finished_at
+                  }
+                ]
+              }
+            ' "$evidence_path"
+          done < <(find "${report_path%/report.json}/cells" -name shareable.json -type f -print | sort)
           jq -e '
             .coverage.planned == 30 and
             .coverage.executed == 27 and
