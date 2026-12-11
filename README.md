@@ -1,4 +1,10 @@
 <p align="center">
+  <a href="https://webdecoy.com">
+    <img src="docs/assets/webdecoy-logo.png" alt="WebDecoy duck in a pink hoodie and sunglasses" width="112" height="112">
+  </a>
+</p>
+
+<p align="center">
   <img src="docs/assets/botrange-banner.svg" alt="BotRange. Test your bot defenses. Keep the evidence." width="100%">
 </p>
 
