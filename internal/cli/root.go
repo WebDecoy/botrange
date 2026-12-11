@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -138,12 +139,18 @@ func newVersion() *cobra.Command {
 }
 
 func newInit() *cobra.Command {
-	var workspace, listen string
+	var workspace, listen, ociCommand, image string
 	var noStart bool
 	cmd := &cobra.Command{
 		Use: "init", Short: "Create a local configuration and start the reference target",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if ociCommand != "docker" && ociCommand != "podman" {
+				return errors.New("--oci-command must be docker or podman")
+			}
+			if strings.TrimSpace(image) == "" || strings.ContainsAny(image, "\r\n") {
+				return errors.New("--image must be a nonempty single-line OCI image reference")
+			}
 			absolute, err := filepath.Abs(workspace)
 			if err != nil {
 				return err
@@ -189,7 +196,7 @@ func newInit() *cobra.Command {
 				return err
 			}
 			created = append(created, agentPrivatePath, agentJWKSPath)
-			configText := defaultConfig(listen)
+			configText := defaultConfig(listen, ociCommand, image)
 			if err := writeExclusive(configPath, []byte(configText), 0o640); err != nil {
 				cleanup()
 				return err
@@ -199,7 +206,7 @@ func newInit() *cobra.Command {
 				_, err = fmt.Fprintf(cmd.OutOrStdout(), "created %s\nmanifest_signing_key_id=%s\nagent_identity_key_id=%s\nreference target not started (--no-start)\n", configPath, keyID, agentKeyID)
 				return err
 			}
-			runtime, err := ocirun.StartReference(absolute, "docker", "botrange:dev", listen, agentJWKSPath, "https://agent.botrange.invalid/jwks.json")
+			runtime, err := ocirun.StartReference(absolute, ociCommand, image, listen, agentJWKSPath, "https://agent.botrange.invalid/jwks.json")
 			if err != nil {
 				cleanup()
 				return err
@@ -214,6 +221,8 @@ func newInit() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&workspace, "workspace", ".botrange", "BotRange workspace")
 	cmd.Flags().StringVar(&listen, "listen", "127.0.0.1:8787", "reference target listen address")
+	cmd.Flags().StringVar(&ociCommand, "oci-command", "docker", "OCI runtime command (docker or podman)")
+	cmd.Flags().StringVar(&image, "image", "botrange:dev", "BotRange worker and reference image")
 	cmd.Flags().BoolVar(&noStart, "no-start", false, "write files without starting the reference target")
 	return cmd
 }
@@ -231,7 +240,7 @@ func writeExclusive(path string, data []byte, mode os.FileMode) error {
 	return file.Close()
 }
 
-func defaultConfig(listen string) string {
+func defaultConfig(listen, ociCommand, image string) string {
 	return fmt.Sprintf(`schema: config.v1
 target:
   mode: local_reference
@@ -296,10 +305,10 @@ agent_identity:
   agent_url: https://agent.botrange.invalid/jwks.json
 isolation:
   mode: oci
-  oci_command: docker
-  image: botrange:dev
+  oci_command: %s
+  image: %q
 output_dir: runs
-`, listen)
+`, listen, ociCommand, image)
 }
 
 func newReference() *cobra.Command {

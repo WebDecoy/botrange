@@ -21,8 +21,8 @@ func newModelSessionSecret() ([]byte, error) {
 	return encoded, nil
 }
 
-func restrictedModelControllerArgs(container, network, image, uidgid, tokenFile string, cell model.Cell, settingsJSON string) []string {
-	return []string{
+func restrictedModelControllerArgs(oci, container, network, image, uidgid, tokenFile string, cell model.Cell, settingsJSON string) []string {
+	args := []string{
 		"run", "--rm",
 		"--name", container,
 		"--network", network,
@@ -33,15 +33,17 @@ func restrictedModelControllerArgs(container, network, image, uidgid, tokenFile 
 		"--memory=512m",
 		"--cpus=1",
 		"--tmpfs", "/tmp:rw,noexec,nosuid,size=64m",
-		"--user", uidgid,
+	}
+	args = append(args, hostUserArgs(oci, uidgid)...)
+	return append(args,
 		"-e", "HOME=/tmp",
 		"-e", "BOTRANGE_MODEL_SESSION_TOKEN_FILE=/run/secrets/model-session-token",
-		"-v", tokenFile + ":/run/secrets/model-session-token:ro",
+		"-v", tokenFile+":/run/secrets/model-session-token:ro",
 		"-e", "BOTRANGE_MCP_ENDPOINT=http://model-worker:8090/mcp",
-		"-e", "BOTRANGE_MODEL_CELL_ID=" + cell.ID,
-		"-e", "BOTRANGE_MODEL_TRIAL=" + strconv.Itoa(cell.Trial),
-		"-e", "BOTRANGE_MODEL_SEED=" + strconv.FormatUint(cell.Seed, 10),
-		"-e", "BOTRANGE_MODEL_SETTINGS_JSON=" + settingsJSON,
+		"-e", "BOTRANGE_MODEL_CELL_ID="+cell.ID,
+		"-e", "BOTRANGE_MODEL_TRIAL="+strconv.Itoa(cell.Trial),
+		"-e", "BOTRANGE_MODEL_SEED="+strconv.FormatUint(cell.Seed, 10),
+		"-e", "BOTRANGE_MODEL_SETTINGS_JSON="+settingsJSON,
 		image,
-	}
+	)
 }

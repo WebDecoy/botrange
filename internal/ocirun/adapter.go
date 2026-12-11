@@ -64,7 +64,9 @@ func ProbeExternalAdapter(ctx context.Context, oci, workerImage, image string) (
 		return adapter.Declaration{}, "", err
 	}
 	uidgid := strconv.Itoa(os.Getuid()) + ":" + strconv.Itoa(os.Getgid())
-	clientArgs := []string{"run", "--rm", "--name", clientContainer, "--network", network, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=32", "--memory=64m", "--cpus=0.5", "--tmpfs", "/tmp:rw,noexec,nosuid,size=8m", "--user", uidgid, "--env", "HOME=/tmp", "-v", declarationPath + ":/output/declaration.json", workerImage, "internal", "adapter-declare", "--address", externalAdapterTarget, "--output", "/output/declaration.json"}
+	clientArgs := []string{"run", "--rm", "--name", clientContainer, "--network", network, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=32", "--memory=64m", "--cpus=0.5", "--tmpfs", "/tmp:rw,noexec,nosuid,size=8m"}
+	clientArgs = append(clientArgs, hostUserArgs(oci, uidgid)...)
+	clientArgs = append(clientArgs, "--env", "HOME=/tmp", "-v", declarationPath+":/output/declaration.json", workerImage, "internal", "adapter-declare", "--address", externalAdapterTarget, "--output", "/output/declaration.json")
 	data, err := outputCommandContext(ctx, oci, clientArgs...)
 	if err != nil {
 		logs, _ := output(oci, "logs", container)

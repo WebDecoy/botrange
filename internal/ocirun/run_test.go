@@ -101,7 +101,7 @@ func TestTrafficAdapterContainerIsRestrictedAndInternal(t *testing.T) {
 func TestModelControllerContainerIsDigestPinnedRestrictedAndOnlyOnControllerNetwork(t *testing.T) {
 	image := "sha256:" + string(bytes.Repeat([]byte{'a'}, 64))
 	cell := model.Cell{ID: "cell-test", Trial: 3, Seed: 42}
-	args := restrictedModelControllerArgs("botrange-model-controller-cell-test", "botrange-model-test", image, "1000:1000", "/private/model-token", cell, `{"temperature":"0"}`)
+	args := restrictedModelControllerArgs("docker", "botrange-model-controller-cell-test", "botrange-model-test", image, "1000:1000", "/private/model-token", cell, `{"temperature":"0"}`)
 	for _, required := range []string{"--network", "botrange-model-test", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=128", "--memory=512m", "--cpus=1", "--user", "1000:1000", "BOTRANGE_MCP_ENDPOINT=http://model-worker:8090/mcp", "BOTRANGE_MODEL_SESSION_TOKEN_FILE=/run/secrets/model-session-token", "/private/model-token:/run/secrets/model-session-token:ro", "BOTRANGE_MODEL_SEED=42", image} {
 		if !slices.Contains(args, required) {
 			t.Fatalf("restricted controller args missing %q: %v", required, args)

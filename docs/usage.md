@@ -16,6 +16,8 @@ The current alpha runs only against its purpose-built local reference target unl
 
 Podman is represented in the configuration contract but has not been validated in this alpha build. Docker is the supported runtime in the current evidence.
 
+`init` accepts `--oci-command docker|podman` and `--image <reference>`. A Podman-selected workspace records that runtime in both the config and reference-runtime state, applies Podman's documented `keep-id` mapping to host-owned bind mounts, and refuses to mix a Docker-started reference target with Podman workers or the reverse. This is source-level compatibility preparation, not a Podman support claim. A future supported Podman host must still pass the complete containment, resource-limit, bind-mount and cleanup suites.
+
 ## Local quickstart
 
 ```sh

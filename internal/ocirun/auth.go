@@ -50,6 +50,9 @@ func ReplayAuth(ctx context.Context, cfg model.Config, configPath, recordingPath
 		if readErr != nil {
 			return result, fmt.Errorf("local reference runtime unavailable: %w", readErr)
 		}
+		if runtimeErr := validateReferenceRuntime(runtime, cfg.Isolation.OCICommand); runtimeErr != nil {
+			return result, runtimeErr
+		}
 		targetNetwork, target.BaseURL = runtime.Network, cfg.Target.InternalBaseURL
 	} else {
 		targetNetwork = "botrange-auth-target-" + suffix
@@ -101,7 +104,9 @@ func ReplayAuth(ctx context.Context, cfg model.Config, configPath, recordingPath
 		return result, err
 	}
 	uidgid := strconv.Itoa(os.Getuid()) + ":" + strconv.Itoa(os.Getgid())
-	gatewayArgs := []string{"run", "-d", "--name", gatewayContainer, "--network", targetNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=128", "--memory=256m", "--cpus=1", "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m", "--user", uidgid, "-v", gatewayPath + ":/input/gateway.json:ro", "-v", tlsFiles.CACertificatePath + ":/run/secrets/egress-ca.pem:ro", "-v", tlsFiles.CAPrivateKeyPath + ":/run/secrets/egress-ca-key.pem:ro", "-v", tlsFiles.ServerPrivateKeyPath + ":/run/secrets/egress-server-key.pem:ro", cfg.Isolation.Image, "internal", "gateway", "--input", "/input/gateway.json", "--listen", "0.0.0.0:8081"}
+	gatewayArgs := []string{"run", "-d", "--name", gatewayContainer, "--network", targetNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=128", "--memory=256m", "--cpus=1", "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m"}
+	gatewayArgs = append(gatewayArgs, hostUserArgs(cfg.Isolation.OCICommand, uidgid)...)
+	gatewayArgs = append(gatewayArgs, "-v", gatewayPath+":/input/gateway.json:ro", "-v", tlsFiles.CACertificatePath+":/run/secrets/egress-ca.pem:ro", "-v", tlsFiles.CAPrivateKeyPath+":/run/secrets/egress-ca-key.pem:ro", "-v", tlsFiles.ServerPrivateKeyPath+":/run/secrets/egress-server-key.pem:ro", cfg.Isolation.Image, "internal", "gateway", "--input", "/input/gateway.json", "--listen", "0.0.0.0:8081")
 	if err := command(cfg.Isolation.OCICommand, gatewayArgs...); err != nil {
 		return result, err
 	}
@@ -120,7 +125,9 @@ func ReplayAuth(ctx context.Context, cfg model.Config, configPath, recordingPath
 	if err != nil {
 		return result, err
 	}
-	workerArgs := []string{"run", "--rm", "--name", workerContainer, "--network", workerNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=256", "--memory=768m", "--cpus=1", "--tmpfs", "/tmp:rw,nosuid,size=128m", "--tmpfs", "/tmp/.X11-unix:rw,nosuid,size=1m,mode=1777,uid=0,gid=0", "--user", uidgid, "-e", "HOME=/tmp", "-v", outputDir + ":/output", "-v", inputPath + ":/input/auth.json:ro", "-v", absoluteRecording + ":/input/recording.json:ro", "-v", tlsFiles.CACertificatePath + ":/run/secrets/egress-ca.pem:ro"}
+	workerArgs := []string{"run", "--rm", "--name", workerContainer, "--network", workerNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=256", "--memory=768m", "--cpus=1", "--tmpfs", "/tmp:rw,nosuid,size=128m", "--tmpfs", "/tmp/.X11-unix:rw,nosuid,size=1m,mode=1777,uid=0,gid=0"}
+	workerArgs = append(workerArgs, hostUserArgs(cfg.Isolation.OCICommand, uidgid)...)
+	workerArgs = append(workerArgs, "-e", "HOME=/tmp", "-v", outputDir+":/output", "-v", inputPath+":/input/auth.json:ro", "-v", absoluteRecording+":/input/recording.json:ro", "-v", tlsFiles.CACertificatePath+":/run/secrets/egress-ca.pem:ro")
 	for _, name := range validation.SecretNames {
 		workerArgs = append(workerArgs, "-e", name)
 	}

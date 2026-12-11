@@ -63,6 +63,9 @@ func Discover(ctx context.Context, cfg model.Config, configPath, outputDir strin
 		if err != nil {
 			return doc, fmt.Errorf("local reference runtime unavailable: %w", err)
 		}
+		if runtimeErr := validateReferenceRuntime(runtime, cfg.Isolation.OCICommand); runtimeErr != nil {
+			return doc, runtimeErr
+		}
 		targetNetwork, target.BaseURL = runtime.Network, cfg.Target.InternalBaseURL
 	} else {
 		targetNetwork = "botrange-discovery-target-" + suffix
@@ -113,7 +116,9 @@ func Discover(ctx context.Context, cfg model.Config, configPath, outputDir strin
 		return doc, err
 	}
 	uidgid := strconv.Itoa(os.Getuid()) + ":" + strconv.Itoa(os.Getgid())
-	args := []string{"run", "-d", "--name", gatewayContainer, "--network", targetNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=128", "--memory=256m", "--cpus=1", "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m", "--user", uidgid, "-v", gatewayPath + ":/input/gateway.json:ro", "-v", tlsFiles.CACertificatePath + ":/run/secrets/egress-ca.pem:ro", "-v", tlsFiles.CAPrivateKeyPath + ":/run/secrets/egress-ca-key.pem:ro", "-v", tlsFiles.ServerPrivateKeyPath + ":/run/secrets/egress-server-key.pem:ro", cfg.Isolation.Image, "internal", "gateway", "--input", "/input/gateway.json", "--listen", "0.0.0.0:8081"}
+	args := []string{"run", "-d", "--name", gatewayContainer, "--network", targetNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=128", "--memory=256m", "--cpus=1", "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m"}
+	args = append(args, hostUserArgs(cfg.Isolation.OCICommand, uidgid)...)
+	args = append(args, "-v", gatewayPath+":/input/gateway.json:ro", "-v", tlsFiles.CACertificatePath+":/run/secrets/egress-ca.pem:ro", "-v", tlsFiles.CAPrivateKeyPath+":/run/secrets/egress-ca-key.pem:ro", "-v", tlsFiles.ServerPrivateKeyPath+":/run/secrets/egress-server-key.pem:ro", cfg.Isolation.Image, "internal", "gateway", "--input", "/input/gateway.json", "--listen", "0.0.0.0:8081")
 	if err := command(cfg.Isolation.OCICommand, args...); err != nil {
 		return doc, err
 	}
@@ -142,7 +147,9 @@ func Discover(ctx context.Context, cfg model.Config, configPath, outputDir strin
 		return doc, err
 	}
 	outputPath := filepath.Join(outputDir, "discovery.json")
-	workerArgs := []string{"run", "--rm", "--name", workerContainer, "--network", workerNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=256", "--memory=768m", "--cpus=1", "--tmpfs", "/tmp:rw,nosuid,size=128m", "--tmpfs", "/tmp/.X11-unix:rw,nosuid,size=1m,mode=1777,uid=0,gid=0", "--user", uidgid, "-e", "HOME=/tmp", "-v", outputDir + ":/output", "-v", inputPath + ":/input/discovery.json:ro", "-v", tlsFiles.CACertificatePath + ":/run/secrets/egress-ca.pem:ro"}
+	workerArgs := []string{"run", "--rm", "--name", workerContainer, "--network", workerNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=256", "--memory=768m", "--cpus=1", "--tmpfs", "/tmp:rw,nosuid,size=128m", "--tmpfs", "/tmp/.X11-unix:rw,nosuid,size=1m,mode=1777,uid=0,gid=0"}
+	workerArgs = append(workerArgs, hostUserArgs(cfg.Isolation.OCICommand, uidgid)...)
+	workerArgs = append(workerArgs, "-e", "HOME=/tmp", "-v", outputDir+":/output", "-v", inputPath+":/input/discovery.json:ro", "-v", tlsFiles.CACertificatePath+":/run/secrets/egress-ca.pem:ro")
 	if options.Authenticated {
 		absoluteRecording, err := filepath.Abs(authRecordingPath)
 		if err != nil {

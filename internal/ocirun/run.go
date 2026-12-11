@@ -131,6 +131,9 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		if readErr != nil {
 			return output, fmt.Errorf("local reference runtime unavailable; run botrange init: %w", readErr)
 		}
+		if runtimeErr := validateReferenceRuntime(runtime, cfg.Isolation.OCICommand); runtimeErr != nil {
+			return output, runtimeErr
+		}
 		targetNetwork = runtime.Network
 		target.BaseURL = cfg.Target.InternalBaseURL
 	} else {
@@ -203,7 +206,9 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		return output, err
 	}
 	uidgid := strconv.Itoa(os.Getuid()) + ":" + strconv.Itoa(os.Getgid())
-	args := []string{"run", "-d", "--name", gatewayContainer, "--network", targetNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=128", "--memory=256m", "--cpus=1", "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m", "--user", uidgid, "-v", gatewayPath + ":/input/gateway.json:ro", "-v", tlsFiles.CACertificatePath + ":/run/secrets/egress-ca.pem:ro", "-v", tlsFiles.CAPrivateKeyPath + ":/run/secrets/egress-ca-key.pem:ro", "-v", tlsFiles.ServerPrivateKeyPath + ":/run/secrets/egress-server-key.pem:ro", cfg.Isolation.Image, "internal", "gateway", "--input", "/input/gateway.json", "--listen", "0.0.0.0:8081"}
+	args := []string{"run", "-d", "--name", gatewayContainer, "--network", targetNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=128", "--memory=256m", "--cpus=1", "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m"}
+	args = append(args, hostUserArgs(cfg.Isolation.OCICommand, uidgid)...)
+	args = append(args, "-v", gatewayPath+":/input/gateway.json:ro", "-v", tlsFiles.CACertificatePath+":/run/secrets/egress-ca.pem:ro", "-v", tlsFiles.CAPrivateKeyPath+":/run/secrets/egress-ca-key.pem:ro", "-v", tlsFiles.ServerPrivateKeyPath+":/run/secrets/egress-server-key.pem:ro", cfg.Isolation.Image, "internal", "gateway", "--input", "/input/gateway.json", "--listen", "0.0.0.0:8081")
 	if err := command(cfg.Isolation.OCICommand, args...); err != nil {
 		return output, err
 	}
@@ -334,7 +339,9 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		} else {
 			workerArgs = append(workerArgs, "--rm")
 		}
-		workerArgs = append(workerArgs, "--name", containerName, "--network", workerNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=256", "--memory=768m", "--cpus=1", "--tmpfs", "/tmp:rw,nosuid,size=128m", "--tmpfs", "/tmp/.X11-unix:rw,nosuid,size=1m,mode=1777,uid=0,gid=0", "--user", uidgid, "-e", "HOME=/tmp", "-v", cellDir+":/output", "-v", inputPath+":/input/input.json:ro")
+		workerArgs = append(workerArgs, "--name", containerName, "--network", workerNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=256", "--memory=768m", "--cpus=1", "--tmpfs", "/tmp:rw,nosuid,size=128m", "--tmpfs", "/tmp/.X11-unix:rw,nosuid,size=1m,mode=1777,uid=0,gid=0")
+		workerArgs = append(workerArgs, hostUserArgs(cfg.Isolation.OCICommand, uidgid)...)
+		workerArgs = append(workerArgs, "-e", "HOME=/tmp", "-v", cellDir+":/output", "-v", inputPath+":/input/input.json:ro")
 		workerArgs = append(workerArgs, "-e", "BOTRANGE_EVIDENCE_KEY_FILE=/run/secrets/evidence.key", "-v", cellKeyPath+":/run/secrets/evidence.key:ro", "-v", tlsFiles.CACertificatePath+":/run/secrets/egress-ca.pem:ro")
 		if detectorTokenEnv != "" {
 			workerArgs = append(workerArgs, "-e", detectorTokenEnv)
@@ -392,7 +399,7 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 			if runErr == nil {
 				controllerName := "botrange-model-controller-" + cell.ID
 				settingsJSON, _ := json.Marshal(cfg.Model.Settings)
-				controllerArgs := restrictedModelControllerArgs(controllerName, modelNetwork, cfg.Model.ControllerImage, uidgid, modelTokenPath, cell, string(settingsJSON))
+				controllerArgs := restrictedModelControllerArgs(cfg.Isolation.OCICommand, controllerName, modelNetwork, cfg.Model.ControllerImage, uidgid, modelTokenPath, cell, string(settingsJSON))
 				controllerCtx, controllerCancel := context.WithTimeout(ctx, time.Duration(cell.Budget.TimeoutSec)*time.Second)
 				_, controllerErr := outputCommandContext(controllerCtx, cfg.Isolation.OCICommand, controllerArgs...)
 				controllerCancel()

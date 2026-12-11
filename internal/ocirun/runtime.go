@@ -133,6 +133,14 @@ func ReadRuntime(path string) (ReferenceRuntime, error) {
 	}
 	return runtime, nil
 }
+
+func validateReferenceRuntime(runtime ReferenceRuntime, oci string) error {
+	if runtime.OCICommand != oci {
+		return fmt.Errorf("local reference runtime uses %s but config selects %s; stop and reinitialize the workspace", runtime.OCICommand, oci)
+	}
+	return nil
+}
+
 func RuntimePath(workspace string) string { return filepath.Join(workspace, "reference-runtime.json") }
 func command(name string, args ...string) error {
 	value := exec.Command(name, args...)
