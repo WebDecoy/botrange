@@ -1,0 +1,65 @@
+name: Local reference conformance
+
+on:
+  push:
+    branches:
+      - build/botrange-harness
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: local-reference-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  local-reference:
+    name: Isolated local fixture run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out the exact revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run BotRange against its local reference fixture
+        id: botrange
+        uses: ./
+        with:
+          mode: run
+          workspace: .botrange-ci
+      - name: Stage only the explicit redacted artifact allowlist
+        env:
+          BOTRANGE_RUN_DIRECTORY: ${{ steps.botrange.outputs.run-directory }}
+        run: scripts/stage-ci-artifacts.sh "$BOTRANGE_RUN_DIRECTORY" .botrange-ci-upload
+      - name: Verify the known regression path remains nonzero
+        run: |
+          scripts/action-execute_test.sh
+          {
+            echo "### Expected regression fixture"
+            echo
+            echo "The constructed regression returned nonzero and its JSON plus error were preserved."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload redacted local-fixture evidence only
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: botrange-local-reference-${{ github.run_id }}
+          path: .botrange-ci-upload/
+          if-no-files-found: error
+          include-hidden-files: false
+          retention-days: 7
+      - name: Verify scoped cleanup
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          containers=$(docker ps -a --format '{{.Names}}' | grep '^botrange-' || true)
+          networks=$(docker network ls --format '{{.Name}}' | grep '^botrange-' || true)
+          if [[ -n "$containers" || -n "$networks" ]]; then
+            printf 'leftover containers:\n%s\nleftover networks:\n%s\n' "$containers" "$networks" >&2
+            exit 1
+          fi
+          echo "BotRange containers and networks remaining: 0"

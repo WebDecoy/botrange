@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - build/botrange-harness
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core-and-contracts:
+    name: Core, schemas, and adapter contracts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out the exact revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Go from go.mod
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Set up Node.js 24
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Set up locked Python environment tool
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.5"
+          enable-cache: false
+          require-checksums: true
+      - name: Vet Go packages
+        run: go vet ./...
+      - name: Run race-enabled Go and schema tests
+        run: go test -race ./...
+      - name: Test action failure preservation and artifact allowlist
+        run: |
+          scripts/action-execute_test.sh
+          scripts/stage-ci-artifacts_test.sh
+      - name: Test the reference application
+        working-directory: reference-app
+        run: |
+          npm ci --ignore-scripts
+          npm test
+      - name: Test the TypeScript adapter SDK
+        working-directory: sdk/typescript
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+          npm test
+      - name: Test the locked Python adapter SDK
+        working-directory: sdk/python
+        run: uv run --frozen python test_sdk.py

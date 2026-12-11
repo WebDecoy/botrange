@@ -1,6 +1,7 @@
 /.botrange/
 /.DS_Store
 /bin/
+/dist/
 /runs/
 *.test
 node_modules/
