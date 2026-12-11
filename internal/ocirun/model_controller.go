@@ -21,7 +21,7 @@ func newModelSessionSecret() ([]byte, error) {
 	return encoded, nil
 }
 
-func restrictedModelControllerArgs(oci, container, network, image, uidgid, tokenFile string, cell model.Cell, settingsJSON string) []string {
+func restrictedModelControllerArgs(oci, container, network, image, uidgid, tokenFile, endpoint string, cell model.Cell, settingsJSON string) []string {
 	args := []string{
 		"run", "--rm",
 		"--name", container,
@@ -39,7 +39,7 @@ func restrictedModelControllerArgs(oci, container, network, image, uidgid, token
 		"-e", "HOME=/tmp",
 		"-e", "BOTRANGE_MODEL_SESSION_TOKEN_FILE=/run/secrets/model-session-token",
 		"-v", tokenFile+":/run/secrets/model-session-token:ro",
-		"-e", "BOTRANGE_MCP_ENDPOINT=http://model-worker:8090/mcp",
+		"-e", "BOTRANGE_MCP_ENDPOINT="+endpoint,
 		"-e", "BOTRANGE_MODEL_CELL_ID="+cell.ID,
 		"-e", "BOTRANGE_MODEL_TRIAL="+strconv.Itoa(cell.Trial),
 		"-e", "BOTRANGE_MODEL_SEED="+strconv.FormatUint(cell.Seed, 10),

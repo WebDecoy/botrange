@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -16,8 +18,6 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
-
-const externalAdapterAddress = "detector-adapter:8082"
 
 type grpcAdapter struct {
 	connection  *grpc.ClientConn
@@ -31,8 +31,8 @@ func newGRPCAdapter(options map[string]string) (*grpcAdapter, error) {
 	if address == "" {
 		return nil, errors.New("grpc-oci adapter address is injected only by the isolated run orchestrator")
 	}
-	if address != externalAdapterAddress && !strings.HasPrefix(address, "127.0.0.1:") {
-		return nil, errors.New("grpc-oci adapter address must be the isolated service alias or a loopback preflight address")
+	if !allowedGRPCAdapterAddress(address) {
+		return nil, errors.New("grpc-oci adapter address must be an inspected IP on port 8082 or a loopback preflight address")
 	}
 	connection, err := grpc.NewClient(address, grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(1<<20), grpc.MaxCallSendMsgSize(1<<20)))
 	if err != nil {
@@ -87,6 +87,13 @@ func newGRPCAdapter(options map[string]string) (*grpcAdapter, error) {
 		}
 	}
 	return &grpcAdapter{connection: connection, client: client, declaration: declaration, redact: redact}, nil
+}
+
+func allowedGRPCAdapterAddress(address string) bool {
+	host, port, splitErr := net.SplitHostPort(address)
+	parsedIP := net.ParseIP(host)
+	portNumber, portErr := strconv.Atoi(port)
+	return splitErr == nil && parsedIP != nil && portErr == nil && portNumber >= 1 && portNumber <= 65535 && (portNumber == 8082 || parsedIP.IsLoopback())
 }
 
 func (g *grpcAdapter) Declaration() Declaration {

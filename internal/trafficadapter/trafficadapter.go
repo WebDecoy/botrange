@@ -22,7 +22,6 @@ const (
 	DeclarationSchema = "traffic-adapter.v1"
 	RequestSchema     = "challenge-request.v1"
 	ResponseSchema    = "challenge-response.v1"
-	IsolatedAddress   = "traffic-adapter:8084"
 	maxMessageBytes   = 64 << 10
 )
 
@@ -156,15 +155,13 @@ func ValidateSolveResponse(value SolveResponse, now time.Time) error {
 }
 
 func allowedHost(hostport string) bool {
-	if hostport == "traffic-adapter:8084" {
-		return true
-	}
 	host, port, err := net.SplitHostPort(hostport)
-	if err != nil || host != "127.0.0.1" {
+	if err != nil {
 		return false
 	}
 	value, err := strconv.Atoi(port)
-	return err == nil && value >= 1 && value <= 65535
+	parsedIP := net.ParseIP(host)
+	return err == nil && parsedIP != nil && value >= 1 && value <= 65535 && (parsedIP.IsLoopback() || value == 8084)
 }
 
 func visibleToken(value string) bool {

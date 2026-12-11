@@ -3,15 +3,28 @@ package ocirun
 import (
 	"fmt"
 	"net"
+	"strconv"
 	"strings"
 	"time"
 )
 
 func proxyURLForAddress(address string) (string, error) {
-	if net.ParseIP(address) == nil {
-		return "", fmt.Errorf("egress worker network address %q is not an IP address", address)
+	hostport, err := networkHostPort(address, "8081")
+	if err != nil {
+		return "", fmt.Errorf("egress worker network address: %w", err)
 	}
-	return "http://" + net.JoinHostPort(address, "8081"), nil
+	return "http://" + hostport, nil
+}
+
+func networkHostPort(address, port string) (string, error) {
+	if net.ParseIP(address) == nil {
+		return "", fmt.Errorf("network address %q is not an IP address", address)
+	}
+	value, err := strconv.Atoi(port)
+	if err != nil || value < 1 || value > 65535 {
+		return "", fmt.Errorf("network port %q is invalid", port)
+	}
+	return net.JoinHostPort(address, port), nil
 }
 
 func hostUserArgs(oci, uidgid string) []string {

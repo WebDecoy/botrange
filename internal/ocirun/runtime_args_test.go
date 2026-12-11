@@ -59,6 +59,9 @@ func TestProxyURLForAddressUsesExactInspectedIP(t *testing.T) {
 	if _, err := proxyURLForAddress("egress"); err == nil {
 		t.Fatal("hostname alias accepted where an inspected network IP is required")
 	}
+	if _, err := networkHostPort("10.88.0.3", "70000"); err == nil {
+		t.Fatal("invalid service port accepted")
+	}
 }
 
 func TestRemoveNetworkRetriesOnlyPodmanEndpointDetach(t *testing.T) {

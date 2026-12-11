@@ -65,3 +65,16 @@ func TestGRPCAdapterRejectsDeclarationDrift(t *testing.T) {
 		t.Fatal("declaration drift was accepted")
 	}
 }
+
+func TestGRPCAdapterAddressRequiresInspectedIP(t *testing.T) {
+	for _, address := range []string{"10.88.0.3:8082", "[fd00::3]:8082", "127.0.0.1:49152"} {
+		if !allowedGRPCAdapterAddress(address) {
+			t.Fatalf("safe adapter address rejected: %s", address)
+		}
+	}
+	for _, address := range []string{"detector-adapter:8082", "10.88.0.3:8083", "https://10.88.0.3:8082", "127.0.0.1:bad", "127.0.0.1:70000"} {
+		if allowedGRPCAdapterAddress(address) {
+			t.Fatalf("unsafe adapter address accepted: %s", address)
+		}
+	}
+}

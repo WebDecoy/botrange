@@ -16,8 +16,7 @@ import (
 )
 
 const (
-	adapterPort           = "8082"
-	externalAdapterTarget = "detector-adapter:8082"
+	adapterPort = "8082"
 )
 
 func ProbeExternalAdapter(ctx context.Context, oci, workerImage, image string) (declaration adapter.Declaration, imageDigest string, err error) {
@@ -63,10 +62,18 @@ func ProbeExternalAdapter(ctx context.Context, oci, workerImage, image string) (
 	if err := waitContainer(ctx, oci, container); err != nil {
 		return adapter.Declaration{}, "", err
 	}
+	adapterIP, err := inspectNetworkIP(oci, container, network)
+	if err != nil {
+		return adapter.Declaration{}, "", fmt.Errorf("inspect external adapter network address: %w", err)
+	}
+	adapterTarget, err := networkHostPort(adapterIP, adapterPort)
+	if err != nil {
+		return adapter.Declaration{}, "", err
+	}
 	uidgid := strconv.Itoa(os.Getuid()) + ":" + strconv.Itoa(os.Getgid())
 	clientArgs := []string{"run", "--rm", "--name", clientContainer, "--network", network, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=32", "--memory=64m", "--cpus=0.5", "--tmpfs", "/tmp:rw,noexec,nosuid,size=8m"}
 	clientArgs = append(clientArgs, hostUserArgs(oci, uidgid)...)
-	clientArgs = append(clientArgs, "--env", "HOME=/tmp", "-v", declarationPath+":/output/declaration.json", workerImage, "internal", "adapter-declare", "--address", externalAdapterTarget, "--output", "/output/declaration.json")
+	clientArgs = append(clientArgs, "--env", "HOME=/tmp", "-v", declarationPath+":/output/declaration.json", workerImage, "internal", "adapter-declare", "--address", adapterTarget, "--output", "/output/declaration.json")
 	data, err := outputCommandContext(ctx, oci, clientArgs...)
 	if err != nil {
 		logs, _ := output(oci, "logs", container)

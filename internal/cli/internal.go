@@ -100,8 +100,9 @@ func newInternalChallengeAdapterDeclare() *cobra.Command {
 		}
 		return os.WriteFile(outputPath, append(encoded, '\n'), 0o640)
 	}}
-	cmd.Flags().StringVar(&address, "address", trafficadapter.IsolatedAddress, "isolated challenge adapter gRPC address")
+	cmd.Flags().StringVar(&address, "address", "", "inspected challenge adapter gRPC address")
 	cmd.Flags().StringVar(&outputPath, "output", "", "declaration output path")
+	_ = cmd.MarkFlagRequired("address")
 	_ = cmd.MarkFlagRequired("output")
 	return cmd
 }
@@ -128,8 +129,9 @@ func newInternalAdapterDeclare() *cobra.Command {
 		}
 		return os.WriteFile(outputPath, append(encoded, '\n'), 0o640)
 	}}
-	cmd.Flags().StringVar(&address, "address", "detector-adapter:8082", "isolated adapter service address")
+	cmd.Flags().StringVar(&address, "address", "", "inspected adapter service address")
 	cmd.Flags().StringVar(&outputPath, "output", "", "declaration output path")
+	_ = cmd.MarkFlagRequired("address")
 	_ = cmd.MarkFlagRequired("output")
 	return cmd
 }

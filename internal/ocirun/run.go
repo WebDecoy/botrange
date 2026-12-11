@@ -23,7 +23,6 @@ import (
 	"github.com/webdecoy/botrange/internal/scenario"
 	"github.com/webdecoy/botrange/internal/secretprovider"
 	"github.com/webdecoy/botrange/internal/tlsboundary"
-	"github.com/webdecoy/botrange/internal/trafficadapter"
 	"github.com/webdecoy/botrange/internal/worker"
 )
 
@@ -173,6 +172,7 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		}
 		output.EnvironmentFacts = map[string]string{"model_controller_network": "dedicated-internal-no-gateway"}
 	}
+	detectorAdapterAddress := ""
 	if cfg.Detector.Adapter == "grpc-oci" {
 		adapterContainer := "botrange-adapter-" + suffix
 		workerContainers = append(workerContainers, adapterContainer)
@@ -182,7 +182,16 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		if err := waitContainer(ctx, cfg.Isolation.OCICommand, adapterContainer); err != nil {
 			return output, fmt.Errorf("wait for external adapter: %w", err)
 		}
+		adapterIP, inspectErr := inspectNetworkIP(cfg.Isolation.OCICommand, adapterContainer, workerNetwork)
+		if inspectErr != nil {
+			return output, fmt.Errorf("inspect external adapter network address: %w", inspectErr)
+		}
+		detectorAdapterAddress, err = networkHostPort(adapterIP, adapterPort)
+		if err != nil {
+			return output, err
+		}
 	}
+	trafficAdapterAddress := ""
 	if cfg.TrafficAdapter != nil && cfg.TrafficAdapter.Kind == "challenge-token-oci" {
 		trafficAdapterContainer := "botrange-traffic-adapter-" + suffix
 		workerContainers = append(workerContainers, trafficAdapterContainer)
@@ -191,6 +200,14 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		}
 		if err := waitContainer(ctx, cfg.Isolation.OCICommand, trafficAdapterContainer); err != nil {
 			return output, fmt.Errorf("wait for traffic adapter: %w", err)
+		}
+		adapterIP, inspectErr := inspectNetworkIP(cfg.Isolation.OCICommand, trafficAdapterContainer, workerNetwork)
+		if inspectErr != nil {
+			return output, fmt.Errorf("inspect traffic adapter network address: %w", inspectErr)
+		}
+		trafficAdapterAddress, err = networkHostPort(adapterIP, "8084")
+		if err != nil {
+			return output, err
 		}
 	}
 	if err := os.MkdirAll(runDir, 0o750); err != nil {
@@ -291,7 +308,7 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		}
 		if cfg.Detector.Adapter == "grpc-oci" {
 			workerConfig.Detector.Options = cloneStrings(cfg.Detector.Options)
-			workerConfig.Detector.Options["address"] = "detector-adapter:8082"
+			workerConfig.Detector.Options["address"] = detectorAdapterAddress
 			workerConfig.Detector.Options["expected_name"] = manifest.Environment.AdditionalFacts["detector_adapter_name"]
 			workerConfig.Detector.Options["expected_version"] = manifest.Detector.Version
 			redactHeaders, _ := json.Marshal(cfg.Evidence.RedactHeaders)
@@ -316,7 +333,7 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 			input.AuthenticatedSession = &worker.AuthenticatedSessionInput{RecordingPath: "/input/auth-recording.json", RecordingSHA256: cfg.AuthenticatedFlow.RecordingSHA256, SuccessSelector: cfg.AuthenticatedFlow.SuccessSelector, InteractiveMFA: cfg.AuthenticatedFlow.NeedsMFA}
 		}
 		if cfg.TrafficAdapter != nil && cfg.TrafficAdapter.Kind == "challenge-token-oci" {
-			input.TrafficAdapterAddress = trafficadapter.IsolatedAddress
+			input.TrafficAdapterAddress = trafficAdapterAddress
 			input.TrafficAdapterName = manifest.Environment.AdditionalFacts["traffic_adapter_name"]
 			input.TrafficAdapterVersion = manifest.Environment.AdditionalFacts["traffic_adapter_version"]
 		}
@@ -404,22 +421,39 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 				runErr = waitContainer(ctx, cfg.Isolation.OCICommand, containerName)
 			}
 			if runErr == nil {
-				controllerName := "botrange-model-controller-" + cell.ID
-				settingsJSON, _ := json.Marshal(cfg.Model.Settings)
-				controllerArgs := restrictedModelControllerArgs(cfg.Isolation.OCICommand, controllerName, modelNetwork, cfg.Model.ControllerImage, uidgid, modelTokenPath, cell, string(settingsJSON))
-				controllerCtx, controllerCancel := context.WithTimeout(ctx, time.Duration(cell.Budget.TimeoutSec)*time.Second)
-				_, controllerErr := outputCommandContext(controllerCtx, cfg.Isolation.OCICommand, controllerArgs...)
-				controllerCancel()
-				if controllerErr != nil {
-					runErr = fmt.Errorf("interactive model controller failed")
-					_ = command(cfg.Isolation.OCICommand, "rm", "-f", controllerName)
+				modelWorkerIP, inspectErr := inspectNetworkIP(cfg.Isolation.OCICommand, containerName, modelNetwork)
+				if inspectErr != nil {
+					runErr = fmt.Errorf("inspect model worker network address: %w", inspectErr)
+				}
+				modelEndpoint := ""
+				if runErr == nil {
+					modelHostPort, addressErr := networkHostPort(modelWorkerIP, "8090")
+					if addressErr != nil {
+						runErr = addressErr
+					} else {
+						modelEndpoint = "http://" + modelHostPort + "/mcp"
+					}
+				}
+				if runErr != nil {
 					_ = command(cfg.Isolation.OCICommand, "rm", "-f", containerName)
 				} else {
-					exitCode, waitErr := outputCommandContext(ctx, cfg.Isolation.OCICommand, "wait", containerName)
-					if waitErr != nil || strings.TrimSpace(exitCode) != "0" {
-						runErr = fmt.Errorf("interactive worker exited unsuccessfully")
+					controllerName := "botrange-model-controller-" + cell.ID
+					settingsJSON, _ := json.Marshal(cfg.Model.Settings)
+					controllerArgs := restrictedModelControllerArgs(cfg.Isolation.OCICommand, controllerName, modelNetwork, cfg.Model.ControllerImage, uidgid, modelTokenPath, modelEndpoint, cell, string(settingsJSON))
+					controllerCtx, controllerCancel := context.WithTimeout(ctx, time.Duration(cell.Budget.TimeoutSec)*time.Second)
+					_, controllerErr := outputCommandContext(controllerCtx, cfg.Isolation.OCICommand, controllerArgs...)
+					controllerCancel()
+					if controllerErr != nil {
+						runErr = fmt.Errorf("interactive model controller failed")
+						_ = command(cfg.Isolation.OCICommand, "rm", "-f", controllerName)
+						_ = command(cfg.Isolation.OCICommand, "rm", "-f", containerName)
+					} else {
+						exitCode, waitErr := outputCommandContext(ctx, cfg.Isolation.OCICommand, "wait", containerName)
+						if waitErr != nil || strings.TrimSpace(exitCode) != "0" {
+							runErr = fmt.Errorf("interactive worker exited unsuccessfully")
+						}
+						_ = command(cfg.Isolation.OCICommand, "rm", "-f", containerName)
 					}
-					_ = command(cfg.Isolation.OCICommand, "rm", "-f", containerName)
 				}
 			}
 		} else if authenticatedCell && cfg.AuthenticatedFlow.NeedsMFA {

@@ -36,7 +36,10 @@ func TestFixtureAdapterRoundTripAndTokenValidation(t *testing.T) {
 }
 
 func TestTrafficAdapterRejectsUnsafeAddressesAndMetadata(t *testing.T) {
-	for _, address := range []string{"https://traffic-adapter:8084", "example.invalid:8084", "traffic-adapter:8084/path", "127.0.0.1:bad", "127.0.0.1:70000"} {
+	if !allowedHost("10.88.0.4:8084") || !allowedHost("[fd00::4]:8084") {
+		t.Fatal("inspected adapter IP address was rejected")
+	}
+	for _, address := range []string{"https://traffic-adapter:8084", "example.invalid:8084", "traffic-adapter:8084/path", "10.88.0.4:8085", "127.0.0.1:bad", "127.0.0.1:70000"} {
 		if _, err := NewClient(address); err == nil {
 			t.Fatalf("unsafe address accepted: %s", address)
 		}
