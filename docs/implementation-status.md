@@ -1924,6 +1924,18 @@ All 20 final trials completed. Both evaluations passed semantic reconciliation; 
 
 These live runs used the parent acceptance fixes preceding `0b80120`. That subsequent commit tightened terminal-call argument bounds and passed all four hosted workflows, but has not been retested through another live five-pair comparison. None of the final live trial artifacts used normalized repeated-stop reasons. Independent review and the human release gates remain pending.
 
+## Parent-machine Daybreak Medium comparison
+
+The user subsequently requested Daybreak Medium instead of the local model. Implementation checkpoint `dcfd494` adds an opt-in `codex-cli-v1` host adapter for the standard `investigate` command, with explicit reasoning provenance, saved CLI authentication, ephemeral structured decisions and the existing independent target executor. Ordinary `run` and `plan` reject this investigation-only provider. The adapter is not independently audited.
+
+On the parent machine, `gpt-daybreak-blue-latest` at `medium` reasoning through Codex CLI 0.174.0 completed both five-pair comparisons, 20 final trials total. It reproduced the same seeded weakness in 5/5 trials, matched the secure control without false positives, and made the secondary-account corroborating check in 5/5 trials versus Qwen's 2/5. It found no additional weakness. Median full-run time was 51.77 seconds versus the earlier Qwen 43.34 seconds. The fresh fixture script median was 24.29 seconds.
+
+For the pinned local lowering.tax unauthenticated checks, all model and script trials matched the expected denial on all three protected routes, with no weakness found. Daybreak median time was 22.69 seconds versus earlier Qwen 17.32 seconds; the fresh script median was 3.78 seconds. Daybreak reported 185,750 tokens across its five fixture trials and 182,952 across its five lowering trials. These totals include Codex context overhead, not readiness probes or smoke attempts. They are not dollar-cost estimates.
+
+All 22 final JSON artifacts passed schemas, 85 signed manifests and 255 evidence digests verified, and no post-run report repair was required. Full Go tests and focused adapter/configuration/CLI regressions passed. Scoped containers and networks were removed. Local detailed results, exact commands, verification receipts and methodology remain in the operator's `Documents/BotRange/daybreak-medium/` directory; no raw private artifacts are stored here.
+
+The same targets, profile hashes, worker images and traffic caps were used within each comparison. The Codex adapter uses a fresh CLI turn per decision, whereas Qwen used a stateful LM Studio Responses conversation. Cross-model timings and tokens therefore describe the complete setups and do not isolate model quality. These results do not demonstrate better vulnerability discovery, production coverage, or release readiness. The new adapter's independent review and the existing human release gates remain pending. Qwen's live tests still predate its final terminal-bound tightening; the Daybreak run is a separate provider path.
+
 ## Resume checklist
 
 1. All A01 through A11 source-audit findings now have engineering dispositions and regression evidence. Continue independent review and correct any new counterexamples. Do not treat source implementation, local fixtures or hosted fixture workflows as release readiness. A05 through A08 and A10 still require independent review even though their local engineering evidence is recorded.
