@@ -1,7 +1,6 @@
 package investigationrun
 
 import (
-	"github.com/webdecoy/botrange/internal/planner"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -9,6 +8,7 @@ import (
 
 	"github.com/webdecoy/botrange/internal/investigation"
 	"github.com/webdecoy/botrange/internal/model"
+	"github.com/webdecoy/botrange/internal/planner"
 )
 
 func testProfile() investigation.Profile {

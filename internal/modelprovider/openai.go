@@ -286,7 +286,7 @@ func (r *openAIResponse) coalesceTerminalCalls(tools []openAITool) {
 		if json.Unmarshal([]byte(item.Arguments), &args) != nil {
 			return
 		}
-		if item.Name == "stop" && (len(args) != 1 || !safePublicText(args["reason"], maxProviderResponseBytes)) {
+		if item.Name == "stop" && (len(args) != 1 || !safePublicText(args["reason"], maxInvestigationToolTextLength)) {
 			return
 		}
 		if item.Name == "finish" && len(args) != 0 {

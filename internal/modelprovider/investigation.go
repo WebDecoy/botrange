@@ -22,6 +22,8 @@ type InvestigationAgent struct {
 	initial   bool
 }
 
+const maxInvestigationToolTextLength = 512
+
 func NewOpenAIInvestigationAgent(name string, credential []byte, seed uint64, profile investigation.Profile, limits model.ModelLimits) (*InvestigationAgent, error) {
 	responses, err := NewOpenAI(name, credential, seed)
 	if err != nil {
@@ -132,9 +134,9 @@ func investigationTools(profile investigation.Profile) []openAITool {
 	return []openAITool{
 		{Type: "function", Name: "investigate", Description: "Propose one falsifiable observation-linked follow-up using only a pinned action, synthetic alias, and fixed input variant. Independent BotRange policy validates it before execution.", Parameters: object(map[string]any{
 			"action_id": map[string]any{"type": "string", "enum": actions}, "account_alias": map[string]any{"type": "string", "enum": aliases}, "variant_id": map[string]any{"type": "string", "enum": variants},
-			"hypothesis": boundedText(512), "expected": boundedText(512), "explanation": boundedText(512),
+			"hypothesis": boundedText(maxInvestigationToolTextLength), "expected": boundedText(maxInvestigationToolTextLength), "explanation": boundedText(maxInvestigationToolTextLength),
 		}, []string{"action_id", "account_alias", "variant_id", "hypothesis", "expected", "explanation"}), Strict: true},
-		{Type: "function", Name: "stop", Description: "Stop when no relevant authorized follow-up remains.", Parameters: object(map[string]any{"reason": boundedText(512)}, []string{"reason"}), Strict: true},
+		{Type: "function", Name: "stop", Description: "Stop when no relevant authorized follow-up remains.", Parameters: object(map[string]any{"reason": boundedText(maxInvestigationToolTextLength)}, []string{"reason"}), Strict: true},
 	}
 }
 
