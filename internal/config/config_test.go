@@ -339,6 +339,30 @@ func TestHostModelYAMLFixtureSelectsProviderWithoutContainingCredential(t *testi
 	}
 }
 
+func TestLMStudioYAMLFixtureUsesExactLoopbackWithoutCredential(t *testing.T) {
+	path := filepath.Join("..", "..", "testdata", "lmstudio-model-config.yaml")
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Model.Provider != "lmstudio" || cfg.Model.Name != "qwen/qwen3-coder-fixture" || cfg.Model.Endpoint != model.DefaultLMStudioEndpoint || cfg.Model.Credentials.Source != "none" {
+		t.Fatalf("unexpected LM Studio fixture: %+v", cfg.Model)
+	}
+	for _, endpoint := range []string{"http://localhost:1234/v1/responses", "http://0.0.0.0:1234/v1/responses", "http://192.168.1.10:1234/v1/responses", "https://127.0.0.1:1234/v1/responses"} {
+		probe := cfg
+		probe.Model.Endpoint = endpoint
+		if err := Validate(probe); err == nil {
+			t.Errorf("unsafe LM Studio endpoint accepted: %s", endpoint)
+		}
+	}
+	probe := cfg
+	probe.Model.Provider = "openai"
+	probe.Model.Endpoint = ""
+	if err := Validate(probe); err == nil || !strings.Contains(err.Error(), "requires environment") {
+		t.Fatalf("credential-free OpenAI configuration accepted: %v", err)
+	}
+}
+
 func TestApprovedUpstreamProxyRequiresExplicitSafeHTTPOrigin(t *testing.T) {
 	cfg := model.Config{
 		Schema:    model.ConfigSchema,

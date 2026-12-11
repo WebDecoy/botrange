@@ -201,3 +201,20 @@ func TestHostBrokerRejectsInvalidProvenanceBeforeCallingProvider(t *testing.T) {
 		t.Fatalf("invalid broker provenance reached provider or worker: err=%v provider_calls=%d actions=%+v", err, provider.index, actions.actions)
 	}
 }
+
+func TestHostBrokerRecordsLMStudioProvenanceWithoutCredential(t *testing.T) {
+	provider := &scriptedProvider{decisions: []Decision{{ResponseID: "local-response", Action: modelaction.Action{Name: "finish"}, Usage: Usage{InputTokens: 2, OutputTokens: 1, TotalTokens: 3}}}}
+	actions := &recordingActions{}
+	input := SessionInput{CellID: "cell-local-provider", Trial: 1, Seed: 11, Provider: "lmstudio", Model: "publisher/local-model", Endpoint: model.DefaultLMStudioEndpoint, CredentialSource: "none", Limits: model.ModelLimits{MaxTurns: 2, MaxInputTokens: 32, MaxOutputTokens: 8, TimeoutSeconds: 5}}
+	session, err := Run(context.Background(), provider, actions, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if session.ProviderAdapter != model.LMStudioResponsesAdapter || session.Endpoint != model.DefaultLMStudioEndpoint || session.CredentialSource != "none" || session.Outcome != "completed" {
+		t.Fatalf("unexpected LM Studio session provenance: %+v", session)
+	}
+	input.Endpoint = "http://0.0.0.0:1234/v1/responses"
+	if _, err := Run(context.Background(), provider, actions, input); err == nil {
+		t.Fatal("unsafe LM Studio session endpoint accepted")
+	}
+}

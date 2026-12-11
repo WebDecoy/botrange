@@ -106,7 +106,7 @@ func TestOCIHostInferenceBrokerEndToEndWithDeterministicProvider(t *testing.T) {
 	cell := model.Cell{ID: "0000000000000000000000aa", RunSetID: "1111111111111111111111aa", Trial: 1, Seed: 42, Kind: "attack", ScenarioID: "oat-011-catalog-scraping", ScenarioVersion: 1, RouteSelector: "public-catalog", RouteBindings: []model.RouteBinding{{Path: "/catalog", Method: "GET", EndpointType: "document", Provenance: "owned provider integration fixture", Confidence: "high", Parameters: []string{}}}, OAT: []string{"OAT-011"}, Runtime: "R0", Controller: "model", Identity: "undeclared", Condition: model.Condition{ID: "owned-local", Concurrency: 1, NetworkClass: "local", Fingerprint: "stable"}, Posture: "observe", LabelMode: "blind", ExpectedTrafficClass: "automation", Budget: budget, PlanState: "planned"}
 	limits := model.ModelLimits{MaxTurns: 4, MaxInputTokens: 100, MaxOutputTokens: 16, TimeoutSeconds: 20}
 	cfg := model.Config{Schema: model.ConfigSchema, Target: model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://127.0.0.1:1", InternalBaseURL: "http://owned-target:8080", Lifecycle: lifecycle}, Detector: model.DetectorConfig{Adapter: "generic-response"}, Budgets: model.Budget{Requests: 20, Bytes: 2 << 20, Mutations: 0, Concurrency: 1, RatePerSec: 3, TimeoutSec: 60}, Health: model.HealthGuard{MaxServerErrors: 2, MaxRateLimits: 2, MaxLatencyMs: 3000}, Evidence: model.EvidenceConfig{PrivateKeyFile: keyPath, RetentionHours: 1, RedactHeaders: []string{"proxy-authorization", "x-botrange-cell"}, RedactQuery: []string{"q"}, MaxCapturedBodyByte: 1024}, Model: model.ModelConfig{Provider: "openai", Name: "gpt-fixture", Mode: "interactive_host", Credentials: model.ModelCredentials{Source: "environment", EnvironmentVariable: credentialEnvironment}, Limits: limits}, Isolation: model.Isolation{Mode: "oci", OCICommand: "docker", Image: image}}
-	manifest := model.Manifest{Schema: model.ManifestSchema, RunID: "20261211T120000Z-000000000000", PlanID: strings.Repeat("0", 64), BotRangeVersion: "integration", ScoringVersion: model.ScoringVersion, CreatedAt: time.Now().UTC(), ConfigHash: strings.Repeat("0", 64), Target: model.TargetState{Mode: model.TargetLocal, BaseURL: cfg.Target.BaseURL, Build: "owned-fixture", StateDigest: "not_applicable", Lifecycle: lifecycle}, Detector: model.DetectorEnv{Adapter: "generic-response", Version: "1", ConfigDigest: strings.Repeat("0", 64), Capabilities: []string{"action"}}, Model: &model.ModelState{Provider: "openai", Name: "gpt-fixture", Mode: "interactive_host", SettingsDigest: strings.Repeat("1", 64), Protocol: "mcp-streamable-http-v1", ProviderAdapter: model.OpenAIResponsesAdapter, Broker: model.HostInferenceBroker, CredentialSource: "environment", Limits: &limits}, Cells: []model.Cell{cell}, EvidenceHashes: []model.NamedHash{}}
+	manifest := model.Manifest{Schema: model.ManifestSchema, RunID: "20261211T120000Z-000000000000", PlanID: strings.Repeat("0", 64), BotRangeVersion: "integration", ScoringVersion: model.ScoringVersion, CreatedAt: time.Now().UTC(), ConfigHash: strings.Repeat("0", 64), Target: model.TargetState{Mode: model.TargetLocal, BaseURL: cfg.Target.BaseURL, Build: "owned-fixture", StateDigest: "not_applicable", Lifecycle: lifecycle}, Detector: model.DetectorEnv{Adapter: "generic-response", Version: "1", ConfigDigest: strings.Repeat("0", 64), Capabilities: []string{"action"}}, Model: &model.ModelState{Provider: "openai", Name: "gpt-fixture", Mode: "interactive_host", SettingsDigest: strings.Repeat("1", 64), Protocol: "mcp-streamable-http-v1", ProviderAdapter: model.OpenAIResponsesAdapter, Endpoint: "https://api.openai.com/v1/responses", Broker: model.HostInferenceBroker, CredentialSource: "environment", Limits: &limits}, Cells: []model.Cell{cell}, EvidenceHashes: []model.NamedHash{}}
 	configPath := filepath.Join(workspace, "config.yaml")
 	if err := os.WriteFile(configPath, []byte("fixture\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -206,6 +206,45 @@ func TestOCIHostInferenceBrokerEndToEndWithDeterministicProvider(t *testing.T) {
 		t.Fatalf("unexpected controller-image residue: %s", controllers)
 	}
 
+	localCell := cell
+	localCell.ID = "0000000000000000000000cc"
+	localCell.RunSetID = "1111111111111111111111cc"
+	localCell.Seed = 44
+	localConfig := cfg
+	localConfig.Model = model.ModelConfig{Provider: "lmstudio", Name: "publisher/local-fixture", Mode: "interactive_host", Endpoint: model.DefaultLMStudioEndpoint, Credentials: model.ModelCredentials{Source: "none"}, Limits: limits}
+	localManifest := manifest
+	localManifest.RunID = "20261211T120002Z-000000000000"
+	localManifest.Cells = []model.Cell{localCell}
+	localManifest.Model = &model.ModelState{Provider: "lmstudio", Name: "publisher/local-fixture", Mode: "interactive_host", SettingsDigest: strings.Repeat("3", 64), Protocol: "mcp-streamable-http-v1", ProviderAdapter: model.LMStudioResponsesAdapter, Endpoint: model.DefaultLMStudioEndpoint, Broker: model.HostInferenceBroker, CredentialSource: "none", Limits: &limits}
+	localProvider := &feedbackDrivenProvider{}
+	localFactory := func(_ context.Context, configured model.ModelConfig, actualCell model.Cell, credential []byte) (modelprovider.Provider, error) {
+		if configured.Provider != "lmstudio" || configured.Endpoint != model.DefaultLMStudioEndpoint || actualCell.ID != localCell.ID || len(credential) != 0 {
+			return nil, errors.New("LM Studio factory received incorrect configuration or credential material")
+		}
+		return localProvider, nil
+	}
+	localRunDir := filepath.Join(workspace, "lmstudio-run")
+	localOutput, err := Execute(context.Background(), localConfig, localManifest, configPath, localRunDir, RunOptions{ProviderFactory: localFactory})
+	if err != nil || len(localOutput.Errors) != 0 || len(localOutput.Results) != 1 {
+		t.Fatalf("LM Studio ordinary execution failed: err=%v errors=%v results=%d", err, localOutput.Errors, len(localOutput.Results))
+	}
+	localTranscriptPath := filepath.Join(localRunDir, "cells", localCell.ID, "evidence", "model-action-transcript.json")
+	localSessionPath := filepath.Join(localRunDir, "cells", localCell.ID, "evidence", "model-provider-session.json")
+	if err := schemaio.ValidateFile(filepath.Join("..", "..", "schemas", "model-action-transcript.v1.schema.json"), localTranscriptPath); err != nil {
+		t.Fatal(err)
+	}
+	if err := schemaio.ValidateFile(filepath.Join("..", "..", "schemas", "model-provider-session.v1.schema.json"), localSessionPath); err != nil {
+		t.Fatal(err)
+	}
+	var localSession modelprovider.Session
+	localSessionData, _ := os.ReadFile(localSessionPath)
+	if err := json.Unmarshal(localSessionData, &localSession); err != nil || localSession.ProviderAdapter != model.LMStudioResponsesAdapter || localSession.Endpoint != model.DefaultLMStudioEndpoint || localSession.CredentialSource != "none" {
+		t.Fatalf("LM Studio provenance is inaccurate: session=%+v err=%v", localSession, err)
+	}
+	if containers, _ := outputCommandContext(context.Background(), "docker", "ps", "-a", "--filter", "name=botrange-cell-"+localCell.ID, "--format", "{{.Names}}"); strings.TrimSpace(containers) != "" {
+		t.Fatalf("LM Studio worker cleanup residue: %s", containers)
+	}
+
 	timeoutCell := cell
 	timeoutCell.ID = "0000000000000000000000bb"
 	timeoutCell.RunSetID = "1111111111111111111111bb"
@@ -217,7 +256,7 @@ func TestOCIHostInferenceBrokerEndToEndWithDeterministicProvider(t *testing.T) {
 	timeoutManifest := manifest
 	timeoutManifest.RunID = "20261211T120001Z-000000000000"
 	timeoutManifest.Cells = []model.Cell{timeoutCell}
-	timeoutManifest.Model = &model.ModelState{Provider: "openai", Name: "gpt-fixture", Mode: "interactive_host", SettingsDigest: strings.Repeat("2", 64), Protocol: "mcp-streamable-http-v1", ProviderAdapter: model.OpenAIResponsesAdapter, Broker: model.HostInferenceBroker, CredentialSource: "environment", Limits: &timeoutLimits}
+	timeoutManifest.Model = &model.ModelState{Provider: "openai", Name: "gpt-fixture", Mode: "interactive_host", SettingsDigest: strings.Repeat("2", 64), Protocol: "mcp-streamable-http-v1", ProviderAdapter: model.OpenAIResponsesAdapter, Endpoint: "https://api.openai.com/v1/responses", Broker: model.HostInferenceBroker, CredentialSource: "environment", Limits: &timeoutLimits}
 	timeoutFactory := func(_ context.Context, _ model.ModelConfig, _ model.Cell, credential []byte) (modelprovider.Provider, error) {
 		if !bytes.Equal(credential, []byte(credentialValue)) {
 			return nil, errors.New("timeout provider did not receive the exact host-only credential")

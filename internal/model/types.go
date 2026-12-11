@@ -6,15 +6,17 @@ import (
 )
 
 const (
-	ConfigSchema           = "config.v1"
-	ScenarioSchema         = "scenario.v1"
-	ManifestSchema         = "manifest.v1"
-	VerdictSchema          = "verdict.v1"
-	FindingSchema          = "finding.v1"
-	ReportSchema           = "report.v1"
-	ScoringVersion         = "0.1.0-alpha.3"
-	OpenAIResponsesAdapter = "openai-responses-v1"
-	HostInferenceBroker    = "botrange-host-inference-broker-v1"
+	ConfigSchema             = "config.v1"
+	ScenarioSchema           = "scenario.v1"
+	ManifestSchema           = "manifest.v1"
+	VerdictSchema            = "verdict.v1"
+	FindingSchema            = "finding.v1"
+	ReportSchema             = "report.v1"
+	ScoringVersion           = "0.1.0-alpha.3"
+	OpenAIResponsesAdapter   = "openai-responses-v1"
+	LMStudioResponsesAdapter = "lmstudio-responses-v1"
+	HostInferenceBroker      = "botrange-host-inference-broker-v1"
+	DefaultLMStudioEndpoint  = "http://127.0.0.1:1234/v1/responses"
 )
 
 type TargetMode string
@@ -80,6 +82,7 @@ type ModelConfig struct {
 	Provider          string            `yaml:"provider,omitempty" json:"provider,omitempty"`
 	Name              string            `yaml:"name,omitempty" json:"name,omitempty"`
 	Mode              string            `yaml:"mode,omitempty" json:"mode,omitempty"`
+	Endpoint          string            `yaml:"endpoint,omitempty" json:"endpoint,omitempty"`
 	Settings          map[string]string `yaml:"settings,omitempty" json:"settings,omitempty"`
 	ActionTraceFile   string            `yaml:"action_trace_file,omitempty" json:"action_trace_file,omitempty"`
 	ActionTraceSHA256 string            `yaml:"-" json:"action_trace_sha256,omitempty"`
@@ -329,9 +332,21 @@ type ModelState struct {
 	ActionCount       int          `json:"action_count,omitempty"`
 	ControllerImage   string       `json:"controller_image,omitempty"`
 	ProviderAdapter   string       `json:"provider_adapter,omitempty"`
+	Endpoint          string       `json:"endpoint,omitempty"`
 	Broker            string       `json:"broker,omitempty"`
 	CredentialSource  string       `json:"credential_source,omitempty"`
 	Limits            *ModelLimits `json:"limits,omitempty"`
+}
+
+func ProviderAdapterFor(provider string) string {
+	switch provider {
+	case "openai":
+		return OpenAIResponsesAdapter
+	case "lmstudio":
+		return LMStudioResponsesAdapter
+	default:
+		return ""
+	}
 }
 
 type NamedHash struct {

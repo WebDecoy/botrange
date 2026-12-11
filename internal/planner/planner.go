@@ -118,7 +118,11 @@ func Build(cfg model.Config, scenarios []model.Scenario, version string, now tim
 			modelState.ControllerImage = cfg.Model.ControllerImage
 		} else {
 			limits := cfg.Model.Limits
-			modelState.ProviderAdapter = model.OpenAIResponsesAdapter
+			modelState.ProviderAdapter = model.ProviderAdapterFor(cfg.Model.Provider)
+			modelState.Endpoint = cfg.Model.Endpoint
+			if cfg.Model.Provider == "openai" {
+				modelState.Endpoint = "https://api.openai.com/v1/responses"
+			}
 			modelState.Broker = model.HostInferenceBroker
 			modelState.CredentialSource = cfg.Model.Credentials.Source
 			modelState.Limits = &limits

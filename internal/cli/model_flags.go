@@ -10,7 +10,7 @@ import (
 )
 
 type modelFlags struct {
-	mode, provider, name                      string
+	mode, provider, name, endpoint            string
 	credentialEnv, keychainService            string
 	keychainAccount, keychain                 string
 	maxTurns, maxInputTokens, maxOutputTokens int
@@ -19,8 +19,9 @@ type modelFlags struct {
 
 func (f *modelFlags) bind(cmd *cobra.Command) {
 	cmd.Flags().StringVar(&f.mode, "model-mode", "", "override model mode (interactive_host uses the controlled host broker)")
-	cmd.Flags().StringVar(&f.provider, "model-provider", "", "override model provider (interactive_host supports openai)")
+	cmd.Flags().StringVar(&f.provider, "model-provider", "", "override model provider (interactive_host supports openai or lmstudio)")
 	cmd.Flags().StringVar(&f.name, "model", "", "override provider model identifier")
+	cmd.Flags().StringVar(&f.endpoint, "model-endpoint", "", "LM Studio loopback Responses endpoint")
 	cmd.Flags().StringVar(&f.credentialEnv, "model-credential-env", "", "environment variable containing the provider credential")
 	cmd.Flags().StringVar(&f.keychainService, "model-keychain-service", "", "macOS Keychain generic-password service")
 	cmd.Flags().StringVar(&f.keychainAccount, "model-keychain-account", "", "macOS Keychain generic-password account")
@@ -32,7 +33,7 @@ func (f *modelFlags) bind(cmd *cobra.Command) {
 }
 
 func (f *modelFlags) any(cmd *cobra.Command) bool {
-	for _, name := range []string{"model-mode", "model-provider", "model", "model-credential-env", "model-keychain-service", "model-keychain-account", "model-keychain", "model-max-turns", "model-max-input-tokens", "model-max-output-tokens", "model-timeout-seconds"} {
+	for _, name := range []string{"model-mode", "model-provider", "model", "model-endpoint", "model-credential-env", "model-keychain-service", "model-keychain-account", "model-keychain", "model-max-turns", "model-max-input-tokens", "model-max-output-tokens", "model-timeout-seconds"} {
 		if cmd.Flags().Changed(name) {
 			return true
 		}
@@ -61,9 +62,22 @@ func (f *modelFlags) apply(cmd *cobra.Command, cfg *model.Config) error {
 	}
 	if changed("model-provider") {
 		cfg.Model.Provider = strings.TrimSpace(f.provider)
+		if cfg.Model.Provider == "lmstudio" {
+			if !envChanged && !keychainChanged {
+				cfg.Model.Credentials = model.ModelCredentials{Source: "none"}
+			}
+			if cfg.Model.Endpoint == "" && !changed("model-endpoint") {
+				cfg.Model.Endpoint = model.DefaultLMStudioEndpoint
+			}
+		} else if cfg.Model.Provider == "openai" {
+			cfg.Model.Endpoint = ""
+		}
 	}
 	if changed("model") {
 		cfg.Model.Name = strings.TrimSpace(f.name)
+	}
+	if changed("model-endpoint") {
+		cfg.Model.Endpoint = strings.TrimSpace(f.endpoint)
 	}
 	if envChanged {
 		cfg.Model.Credentials = model.ModelCredentials{Source: "environment", EnvironmentVariable: strings.TrimSpace(f.credentialEnv)}

@@ -3,17 +3,18 @@
   "$id": "https://botrange.dev/schemas/model-provider-session.v1.schema.json",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema","cell_id","trial","seed","provider","model","provider_adapter","broker","credential_source","limits","started_at","finished_at","outcome","usage","turns"],
+  "required": ["schema","cell_id","trial","seed","provider","model","provider_adapter","endpoint","broker","credential_source","limits","started_at","finished_at","outcome","usage","turns"],
   "properties": {
     "schema": {"const":"model-provider-session.v1"},
     "cell_id": {"type":"string","minLength":1},
     "trial": {"type":"integer","minimum":1,"maximum":5},
     "seed": {"type":"integer","minimum":1},
-    "provider": {"const":"openai"},
-    "model": {"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$"},
-    "provider_adapter": {"const":"openai-responses-v1"},
+    "provider": {"enum":["openai","lmstudio"]},
+    "model": {"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}$"},
+    "provider_adapter": {"enum":["openai-responses-v1","lmstudio-responses-v1"]},
+    "endpoint": {"type":"string","format":"uri"},
     "broker": {"const":"botrange-host-inference-broker-v1"},
-    "credential_source": {"enum":["environment","macos-keychain"]},
+    "credential_source": {"enum":["none","environment","macos-keychain"]},
     "limits": {"$ref":"manifest.v1.schema.json#/$defs/model_limits"},
     "started_at": {"type":"string","format":"date-time"},
     "finished_at": {"type":"string","format":"date-time"},
@@ -22,6 +23,10 @@
     "usage": {"$ref":"#/$defs/usage"},
     "turns": {"type":"array","maxItems":19,"items":{"$ref":"#/$defs/turn"}}
   },
+  "oneOf": [
+    {"properties":{"provider":{"const":"openai"},"provider_adapter":{"const":"openai-responses-v1"},"endpoint":{"const":"https://api.openai.com/v1/responses"},"credential_source":{"enum":["environment","macos-keychain"]}}},
+    {"properties":{"provider":{"const":"lmstudio"},"provider_adapter":{"const":"lmstudio-responses-v1"},"endpoint":{"type":"string","pattern":"^http://127\\.0\\.0\\.1:[0-9]{1,5}/v1/responses$"},"credential_source":{"enum":["none","environment","macos-keychain"]}}}
+  ],
   "$defs": {
     "usage": {"type":"object","additionalProperties":false,"required":["input_tokens","output_tokens","total_tokens"],"properties":{"input_tokens":{"type":"integer","minimum":0,"maximum":1100000},"output_tokens":{"type":"integer","minimum":0,"maximum":116000},"total_tokens":{"type":"integer","minimum":0,"maximum":1216000}}},
     "turn": {"type":"object","additionalProperties":false,"required":["sequence","response_id_sha256","action","usage","started_at","finished_at"],"properties":{"sequence":{"type":"integer","minimum":1,"maximum":19},"response_id_sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"},"action":{"enum":["catalog","search","open_product","finish"]},"usage":{"$ref":"#/$defs/usage"},"started_at":{"type":"string","format":"date-time"},"finished_at":{"type":"string","format":"date-time"}}}

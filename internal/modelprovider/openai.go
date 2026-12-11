@@ -22,6 +22,7 @@ const openAIResponsesEndpoint = "https://api.openai.com/v1/responses"
 const maxProviderResponseBytes = 1 << 20
 
 type OpenAI struct {
+	provider   string
 	model      string
 	credential []byte
 	endpoint   string
@@ -40,23 +41,27 @@ func NewOpenAI(model string, credential []byte, seed uint64) (*OpenAI, error) {
 			return errors.New("model provider redirects are forbidden")
 		},
 	}
-	return newOpenAI(model, credential, seed, openAIResponsesEndpoint, client)
+	return newResponses("OpenAI", model, credential, seed, openAIResponsesEndpoint, client, true)
 }
 
 func newOpenAI(model string, credential []byte, seed uint64, endpoint string, client *http.Client) (*OpenAI, error) {
+	return newResponses("OpenAI", model, credential, seed, endpoint, client, true)
+}
+
+func newResponses(provider, model string, credential []byte, seed uint64, endpoint string, client *http.Client, requireCredential bool) (*OpenAI, error) {
 	parsed, err := url.Parse(endpoint)
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" || client == nil {
-		return nil, errors.New("OpenAI provider endpoint or HTTP client is invalid")
+		return nil, errors.New("Responses provider endpoint or HTTP client is invalid")
 	}
-	if !validOpenAIModelName(model) || len(credential) == 0 || len(credential) > 8<<10 || seed == 0 {
-		return nil, errors.New("OpenAI provider requires a model and bounded credential")
+	if !validProviderModelName(provider, model) || (requireCredential && len(credential) == 0) || len(credential) > 8<<10 || seed == 0 {
+		return nil, errors.New("Responses provider requires a valid model, seed, and bounded credential policy")
 	}
 	prompt := fmt.Sprintf("Select one bounded BotRange action at a time. Use only the supplied tools. Use finish when the run is complete. The deterministic trial seed is %d.", seed)
 	initial, _ := json.Marshal(map[string]any{
 		"role":    "user",
 		"content": []map[string]string{{"type": "input_text", "text": prompt}},
 	})
-	return &OpenAI{model: model, credential: slices.Clone(credential), endpoint: endpoint, client: client, history: []json.RawMessage{initial}}, nil
+	return &OpenAI{provider: provider, model: model, credential: slices.Clone(credential), endpoint: endpoint, client: client, history: []json.RawMessage{initial}}, nil
 }
 
 func (o *OpenAI) Close() {
@@ -71,7 +76,7 @@ func (o *OpenAI) Close() {
 func (o *OpenAI) Next(ctx context.Context, feedback *modelaction.Feedback, maxOutputTokens int) (Decision, error) {
 	if feedback != nil {
 		if o.pendingID == "" {
-			return Decision{}, errors.New("OpenAI provider received feedback without a pending function call")
+			return Decision{}, errors.New("Responses provider received feedback without a pending function call")
 		}
 		feedbackJSON, err := json.Marshal(feedback)
 		if err != nil {
@@ -81,10 +86,10 @@ func (o *OpenAI) Next(ctx context.Context, feedback *modelaction.Feedback, maxOu
 		o.history = append(o.history, output)
 		o.pendingID = ""
 	} else if o.pendingID != "" {
-		return Decision{}, errors.New("OpenAI provider function call feedback is missing")
+		return Decision{}, errors.New("Responses provider function call feedback is missing")
 	}
 	if maxOutputTokens < 1 {
-		return Decision{}, errors.New("OpenAI provider output token allowance is exhausted")
+		return Decision{}, errors.New("Responses provider output token allowance is exhausted")
 	}
 	requestBody := struct {
 		Model             string            `json:"model"`
@@ -109,30 +114,32 @@ func (o *OpenAI) Next(ctx context.Context, feedback *modelaction.Feedback, maxOu
 	if err != nil {
 		return Decision{}, err
 	}
-	request.Header.Set("Authorization", "Bearer "+string(o.credential))
+	if len(o.credential) != 0 {
+		request.Header.Set("Authorization", "Bearer "+string(o.credential))
+	}
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("User-Agent", "botrange-host-inference-broker/1")
 	started := time.Now()
 	response, err := o.client.Do(request)
 	if err != nil {
-		return Decision{}, fmt.Errorf("OpenAI Responses request failed after %s", time.Since(started).Round(time.Millisecond))
+		return Decision{}, fmt.Errorf("%s Responses request failed after %s", o.provider, time.Since(started).Round(time.Millisecond))
 	}
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode > 299 {
 		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 4096))
-		return Decision{}, fmt.Errorf("OpenAI Responses request returned HTTP %d", response.StatusCode)
+		return Decision{}, fmt.Errorf("%s Responses request returned HTTP %d", o.provider, response.StatusCode)
 	}
 	limited := io.LimitReader(response.Body, maxProviderResponseBytes+1)
 	data, err := io.ReadAll(limited)
 	if err != nil {
-		return Decision{}, errors.New("read OpenAI Responses result")
+		return Decision{}, errors.New("read Responses result")
 	}
 	if len(data) > maxProviderResponseBytes {
-		return Decision{}, errors.New("OpenAI Responses result exceeds the compiled body limit")
+		return Decision{}, errors.New("Responses result exceeds the compiled body limit")
 	}
 	var value openAIResponse
 	if err := json.Unmarshal(data, &value); err != nil {
-		return Decision{}, errors.New("decode OpenAI Responses result")
+		return Decision{}, errors.New("decode Responses result")
 	}
 	decision, call, err := value.decision()
 	if err != nil {

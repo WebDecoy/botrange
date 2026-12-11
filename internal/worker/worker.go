@@ -467,7 +467,11 @@ func runInteractiveModel(ctx context.Context, input Input, execute mcpserver.Act
 	if input.Config.Model.Mode == "interactive_host" {
 		controller.Provider = input.Config.Model.Provider
 		controller.Model = input.Config.Model.Name
-		controller.ProviderAdapter = model.OpenAIResponsesAdapter
+		controller.ProviderAdapter = model.ProviderAdapterFor(input.Config.Model.Provider)
+		controller.Endpoint = input.Config.Model.Endpoint
+		if input.Config.Model.Provider == "openai" {
+			controller.Endpoint = "https://api.openai.com/v1/responses"
+		}
 		controller.Broker = model.HostInferenceBroker
 	}
 	store, err := mcpserver.NewInteractiveStore(transcriptPath, input.Cell.ID, controller, input.Cell.Trial, input.Cell.Seed, execute)

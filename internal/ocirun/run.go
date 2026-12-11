@@ -89,19 +89,28 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 	providerFactory := runOptions.ProviderFactory
 	if providerFactory == nil {
 		providerFactory = func(_ context.Context, configured model.ModelConfig, cell model.Cell, credential []byte) (modelprovider.Provider, error) {
-			return modelprovider.NewOpenAI(configured.Name, credential, cell.Seed)
+			switch configured.Provider {
+			case "openai":
+				return modelprovider.NewOpenAI(configured.Name, credential, cell.Seed)
+			case "lmstudio":
+				return modelprovider.NewLMStudio(configured.Name, credential, cell.Seed, configured.Endpoint)
+			default:
+				return nil, errors.New("unsupported host model provider")
+			}
 		}
 	}
 	var providerCredential []byte
 	var providerCredentialValues map[string][]byte
 	if cfg.Model.Mode == "interactive_host" {
-		credentialName, sources := modelCredentialSources(cfg.Model.Credentials)
-		providerCredentialValues, err = secretprovider.Resolve(ctx, []string{credentialName}, sources)
-		if err != nil {
-			return output, fmt.Errorf("resolve model provider credential: %w", err)
+		if cfg.Model.Credentials.Source != "none" {
+			credentialName, sources := modelCredentialSources(cfg.Model.Credentials)
+			providerCredentialValues, err = secretprovider.Resolve(ctx, []string{credentialName}, sources)
+			if err != nil {
+				return output, fmt.Errorf("resolve model provider credential: %w", err)
+			}
+			defer secretprovider.Zero(providerCredentialValues)
+			providerCredential = providerCredentialValues[credentialName]
 		}
-		defer secretprovider.Zero(providerCredentialValues)
-		providerCredential = providerCredentialValues[credentialName]
 	}
 	masterEvidenceKey, err := evidence.LoadKey(cfg.Evidence)
 	if err != nil {
@@ -291,7 +300,11 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		output.EnvironmentFacts["interactive_model_parameter_evidence"] = "transcript-digests-only; search query redacted before durable evidence"
 	}
 	if cfg.Model.Mode == "interactive_host" {
-		output.EnvironmentFacts["model_provider_adapter"] = model.OpenAIResponsesAdapter
+		output.EnvironmentFacts["model_provider_adapter"] = model.ProviderAdapterFor(cfg.Model.Provider)
+		output.EnvironmentFacts["model_provider_endpoint"] = cfg.Model.Endpoint
+		if cfg.Model.Provider == "openai" {
+			output.EnvironmentFacts["model_provider_endpoint"] = "https://api.openai.com/v1/responses"
+		}
 		output.EnvironmentFacts["model_inference_broker"] = model.HostInferenceBroker
 		output.EnvironmentFacts["model_host_broker_transport"] = "oci-exec-stdio-to-worker-loopback"
 		output.EnvironmentFacts["model_provider_credential_source"] = cfg.Model.Credentials.Source
@@ -518,7 +531,7 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 						runErr = providerErr
 						_, _ = actionSession.Call(brokerCtx, modelaction.Action{Name: "finish", Params: map[string]string{"reason": "provider initialization failed"}})
 					} else {
-						providerSession, runBrokerErr := modelprovider.Run(brokerCtx, provider, actionSession, modelprovider.SessionInput{CellID: cell.ID, Trial: cell.Trial, Seed: cell.Seed, Provider: cfg.Model.Provider, Model: cfg.Model.Name, CredentialSource: cfg.Model.Credentials.Source, Limits: cfg.Model.Limits})
+						providerSession, runBrokerErr := modelprovider.Run(brokerCtx, provider, actionSession, modelprovider.SessionInput{CellID: cell.ID, Trial: cell.Trial, Seed: cell.Seed, Provider: cfg.Model.Provider, Model: cfg.Model.Name, Endpoint: cfg.Model.Endpoint, CredentialSource: cfg.Model.Credentials.Source, Limits: cfg.Model.Limits})
 						brokerErr = runBrokerErr
 						if closer, ok := provider.(interface{ Close() }); ok {
 							closer.Close()

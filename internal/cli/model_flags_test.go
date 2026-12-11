@@ -96,3 +96,28 @@ func TestModelFlagsRejectMixedCredentialSources(t *testing.T) {
 		t.Fatalf("mixed credential sources accepted: %v", err)
 	}
 }
+
+func TestPlanCLISelectsCredentialFreeLMStudioWithExactProvenance(t *testing.T) {
+	outputPath := filepath.Join(t.TempDir(), "manifest.json")
+	cmd := newPlan()
+	cmd.SetArgs([]string{
+		"--config", filepath.Join("..", "..", "testdata", "host-model-config.yaml"),
+		"--model-provider", "lmstudio",
+		"--model", "publisher/local-fixture",
+		"--model-endpoint", "http://127.0.0.1:1234/v1/responses",
+		"--output", outputPath,
+	})
+	if err := cmd.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	manifest, err := manifestio.Read(outputPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if manifest.Model == nil || manifest.Model.Provider != "lmstudio" || manifest.Model.ProviderAdapter != model.LMStudioResponsesAdapter || manifest.Model.Endpoint != model.DefaultLMStudioEndpoint || manifest.Model.CredentialSource != "none" {
+		t.Fatalf("LM Studio provenance missing from manifest: %+v", manifest.Model)
+	}
+	if err := schemaio.ValidateFile(filepath.Join("..", "..", "schemas", "manifest.v1.schema.json"), outputPath); err != nil {
+		t.Fatal(err)
+	}
+}

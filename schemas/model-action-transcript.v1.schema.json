@@ -11,9 +11,10 @@
     "seed": {"type": "integer"},
     "controller_mode": {"enum": ["interactive_oci", "interactive_host"]},
     "controller_image": {"type": "string", "pattern": "^(sha256:[a-f0-9]{64}|[^@\\s]+@sha256:[a-f0-9]{64})$"},
-    "provider": {"const": "openai"},
-    "model": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$"},
-    "provider_adapter": {"const": "openai-responses-v1"},
+    "provider": {"enum": ["openai", "lmstudio"]},
+    "model": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}$"},
+    "provider_adapter": {"enum": ["openai-responses-v1", "lmstudio-responses-v1"]},
+    "endpoint": {"type":"string","format":"uri"},
     "broker": {"const": "botrange-host-inference-broker-v1"},
     "protocol": {"const": "mcp-streamable-http-v1"},
     "started_at": {"type": "string", "format": "date-time"},
@@ -48,7 +49,8 @@
     }
   },
   "oneOf": [
-    {"properties":{"controller_mode":{"const":"interactive_oci"}},"required":["controller_image"],"not":{"anyOf":[{"required":["provider"]},{"required":["model"]},{"required":["provider_adapter"]},{"required":["broker"]}]}},
-    {"properties":{"controller_mode":{"const":"interactive_host"}},"required":["provider","model","provider_adapter","broker"],"not":{"required":["controller_image"]}}
+    {"properties":{"controller_mode":{"const":"interactive_oci"}},"required":["controller_image"],"not":{"anyOf":[{"required":["provider"]},{"required":["model"]},{"required":["provider_adapter"]},{"required":["endpoint"]},{"required":["broker"]}]}},
+    {"properties":{"controller_mode":{"const":"interactive_host"},"provider":{"const":"openai"},"provider_adapter":{"const":"openai-responses-v1"},"endpoint":{"const":"https://api.openai.com/v1/responses"}},"required":["provider","model","provider_adapter","endpoint","broker"],"not":{"required":["controller_image"]}},
+    {"properties":{"controller_mode":{"const":"interactive_host"},"provider":{"const":"lmstudio"},"provider_adapter":{"const":"lmstudio-responses-v1"},"endpoint":{"type":"string","pattern":"^http://127\\.0\\.0\\.1:[0-9]{1,5}/v1/responses$"}},"required":["provider","model","provider_adapter","endpoint","broker"],"not":{"required":["controller_image"]}}
   ]
 }

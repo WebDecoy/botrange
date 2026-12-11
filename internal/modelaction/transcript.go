@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -40,6 +42,7 @@ type Transcript struct {
 	Provider        string            `json:"provider,omitempty"`
 	Model           string            `json:"model,omitempty"`
 	ProviderAdapter string            `json:"provider_adapter,omitempty"`
+	Endpoint        string            `json:"endpoint,omitempty"`
 	Broker          string            `json:"broker,omitempty"`
 	Protocol        string            `json:"protocol"`
 	StartedAt       time.Time         `json:"started_at"`
@@ -53,6 +56,7 @@ type Controller struct {
 	Provider        string
 	Model           string
 	ProviderAdapter string
+	Endpoint        string
 	Broker          string
 }
 
@@ -91,7 +95,7 @@ func ValidateTranscript(transcript Transcript) error {
 	}
 	switch transcript.ControllerMode {
 	case "interactive_oci":
-		if transcript.Provider != "" || transcript.Model != "" || transcript.ProviderAdapter != "" || transcript.Broker != "" {
+		if transcript.Provider != "" || transcript.Model != "" || transcript.ProviderAdapter != "" || transcript.Endpoint != "" || transcript.Broker != "" {
 			return errors.New("OCI model transcript must not claim host provider provenance")
 		}
 		digest := transcript.ControllerImage
@@ -108,7 +112,7 @@ func ValidateTranscript(transcript Transcript) error {
 			return errors.New("model controller image digest is invalid")
 		}
 	case "interactive_host":
-		if transcript.ControllerImage != "" || transcript.Provider != "openai" || transcript.Model == "" || transcript.ProviderAdapter != "openai-responses-v1" || transcript.Broker != "botrange-host-inference-broker-v1" {
+		if transcript.ControllerImage != "" || !validHostController(transcript) || transcript.Broker != "botrange-host-inference-broker-v1" {
 			return errors.New("host model transcript lacks exact provider and broker provenance")
 		}
 	default:
@@ -158,4 +162,27 @@ func ValidateTranscript(transcript Transcript) error {
 		}
 	}
 	return nil
+}
+
+func validHostController(transcript Transcript) bool {
+	if transcript.Model == "" {
+		return false
+	}
+	switch transcript.Provider {
+	case "openai":
+		return transcript.ProviderAdapter == "openai-responses-v1" && transcript.Endpoint == "https://api.openai.com/v1/responses"
+	case "lmstudio":
+		return transcript.ProviderAdapter == "lmstudio-responses-v1" && validLoopbackResponsesEndpoint(transcript.Endpoint)
+	default:
+		return false
+	}
+}
+
+func validLoopbackResponsesEndpoint(value string) bool {
+	parsed, err := url.Parse(value)
+	if err != nil || parsed.Scheme != "http" || parsed.Hostname() != "127.0.0.1" || parsed.Port() == "" || parsed.Path != "/v1/responses" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return false
+	}
+	port, err := strconv.Atoi(parsed.Port())
+	return err == nil && port >= 1 && port <= 65535
 }

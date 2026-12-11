@@ -49,6 +49,7 @@ type SessionInput struct {
 	Seed             uint64
 	Provider         string
 	Model            string
+	Endpoint         string
 	CredentialSource string
 	Limits           model.ModelLimits
 }
@@ -70,6 +71,7 @@ type Session struct {
 	Provider         string            `json:"provider"`
 	Model            string            `json:"model"`
 	ProviderAdapter  string            `json:"provider_adapter"`
+	Endpoint         string            `json:"endpoint"`
 	Broker           string            `json:"broker"`
 	CredentialSource string            `json:"credential_source"`
 	Limits           model.ModelLimits `json:"limits"`
@@ -84,7 +86,7 @@ type Session struct {
 func Run(ctx context.Context, provider Provider, actions ActionClient, input SessionInput) (Session, error) {
 	session := Session{
 		Schema: SessionSchema, CellID: input.CellID, Trial: input.Trial, Seed: input.Seed,
-		Provider: input.Provider, Model: input.Model, ProviderAdapter: model.OpenAIResponsesAdapter,
+		Provider: input.Provider, Model: input.Model, ProviderAdapter: model.ProviderAdapterFor(input.Provider), Endpoint: providerEndpoint(input.Provider, input.Endpoint),
 		Broker: model.HostInferenceBroker, CredentialSource: input.CredentialSource, Limits: input.Limits,
 		StartedAt: time.Now().UTC(), Turns: []Turn{},
 	}
@@ -212,11 +214,8 @@ func validateDecision(decision Decision) error {
 }
 
 func ValidateSession(session Session) error {
-	if session.Schema != SessionSchema || session.CellID == "" || session.Trial < 1 || session.Trial > 5 || session.Seed == 0 || session.Provider != "openai" || session.Model == "" || session.ProviderAdapter != model.OpenAIResponsesAdapter || session.Broker != model.HostInferenceBroker || session.StartedAt.IsZero() || session.FinishedAt.Before(session.StartedAt) || session.Outcome == "" {
+	if session.Schema != SessionSchema || session.CellID == "" || session.Trial < 1 || session.Trial > 5 || session.Seed == 0 || !validProviderSession(session.Provider, session.Model, session.ProviderAdapter, session.Endpoint, session.CredentialSource) || session.Broker != model.HostInferenceBroker || session.StartedAt.IsZero() || session.FinishedAt.Before(session.StartedAt) || session.Outcome == "" {
 		return errors.New("incomplete model provider session")
-	}
-	if session.CredentialSource != "environment" && session.CredentialSource != "macos-keychain" {
-		return errors.New("model provider session has invalid credential provenance")
 	}
 	if err := validateLimits(session.Limits); err != nil {
 		return err
@@ -261,11 +260,8 @@ func ValidateSession(session Session) error {
 }
 
 func validateSessionInput(input SessionInput) error {
-	if input.CellID == "" || input.Trial < 1 || input.Trial > 5 || input.Seed == 0 || input.Provider != "openai" || !validOpenAIModelName(input.Model) {
+	if input.CellID == "" || input.Trial < 1 || input.Trial > 5 || input.Seed == 0 || !validProviderSession(input.Provider, input.Model, model.ProviderAdapterFor(input.Provider), providerEndpoint(input.Provider, input.Endpoint), input.CredentialSource) {
 		return errors.New("host inference broker input is invalid")
-	}
-	if input.CredentialSource != "environment" && input.CredentialSource != "macos-keychain" {
-		return errors.New("host inference broker credential provenance is invalid")
 	}
 	return validateLimits(input.Limits)
 }
@@ -292,8 +288,39 @@ func safePublicText(value string, limit int) bool {
 
 var openAIModelNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$`)
 
+var localModelNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}$`)
+
 func validOpenAIModelName(value string) bool {
 	return openAIModelNamePattern.MatchString(value) && !strings.HasPrefix(strings.ToLower(value), "sk-")
+}
+
+func validProviderModelName(provider, value string) bool {
+	switch provider {
+	case "OpenAI":
+		return validOpenAIModelName(value)
+	case "LM Studio":
+		return localModelNamePattern.MatchString(value) && !strings.HasPrefix(strings.ToLower(value), "sk-")
+	default:
+		return false
+	}
+}
+
+func providerEndpoint(provider, endpoint string) string {
+	if provider == "openai" && endpoint == "" {
+		return openAIResponsesEndpoint
+	}
+	return endpoint
+}
+
+func validProviderSession(provider, name, adapter, endpoint, credentialSource string) bool {
+	switch provider {
+	case "openai":
+		return validOpenAIModelName(name) && adapter == model.OpenAIResponsesAdapter && endpoint == openAIResponsesEndpoint && (credentialSource == "environment" || credentialSource == "macos-keychain")
+	case "lmstudio":
+		return validProviderModelName("LM Studio", name) && adapter == model.LMStudioResponsesAdapter && validLMStudioEndpoint(endpoint) && (credentialSource == "none" || credentialSource == "environment" || credentialSource == "macos-keychain")
+	default:
+		return false
+	}
 }
 
 func WriteSession(path string, session Session) ([]byte, error) {

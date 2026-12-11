@@ -258,22 +258,37 @@ func Validate(cfg model.Config) error {
 		}
 		switch cfg.Model.Mode {
 		case "prerecorded":
-			if cfg.Model.ActionTraceFile == "" || cfg.Model.ControllerImage != "" || modelCredentialsConfigured(cfg.Model.Credentials) || modelLimitsConfigured(cfg.Model.Limits) {
+			if cfg.Model.ActionTraceFile == "" || cfg.Model.ControllerImage != "" || cfg.Model.Endpoint != "" || modelCredentialsConfigured(cfg.Model.Credentials) || modelLimitsConfigured(cfg.Model.Limits) {
 				problems = append(problems, errors.New("prerecorded model mode requires action_trace_file and forbids controller_image"))
 			}
 		case "interactive_oci":
-			if cfg.Model.ActionTraceFile != "" || modelCredentialsConfigured(cfg.Model.Credentials) || modelLimitsConfigured(cfg.Model.Limits) {
+			if cfg.Model.ActionTraceFile != "" || cfg.Model.Endpoint != "" || modelCredentialsConfigured(cfg.Model.Credentials) || modelLimitsConfigured(cfg.Model.Limits) {
 				problems = append(problems, errors.New("interactive_oci model mode forbids action_trace_file"))
 			}
 			if !pinnedImagePattern.MatchString(cfg.Model.ControllerImage) {
 				problems = append(problems, errors.New("interactive_oci model mode requires controller_image pinned by sha256 image ID or repository digest"))
 			}
 		case "interactive_host":
-			if cfg.Model.Provider != "openai" {
-				problems = append(problems, errors.New("interactive_host currently supports model.provider=openai"))
-			}
-			if !openAIModelNamePattern.MatchString(cfg.Model.Name) || strings.HasPrefix(strings.ToLower(cfg.Model.Name), "sk-") {
-				problems = append(problems, errors.New("interactive_host model.name must be a public OpenAI model identifier, never a credential"))
+			switch cfg.Model.Provider {
+			case "openai":
+				if cfg.Model.Credentials.Source == "none" {
+					problems = append(problems, errors.New("OpenAI host inference requires environment or macos-keychain credentials"))
+				}
+				if cfg.Model.Endpoint != "" {
+					problems = append(problems, errors.New("OpenAI host inference uses its compiled HTTPS endpoint"))
+				}
+				if !openAIModelNamePattern.MatchString(cfg.Model.Name) || strings.HasPrefix(strings.ToLower(cfg.Model.Name), "sk-") {
+					problems = append(problems, errors.New("interactive_host model.name must be a public OpenAI model identifier, never a credential"))
+				}
+			case "lmstudio":
+				if !localModelNamePattern.MatchString(cfg.Model.Name) || strings.HasPrefix(strings.ToLower(cfg.Model.Name), "sk-") {
+					problems = append(problems, errors.New("interactive_host model.name must be a public LM Studio model identifier, never a credential"))
+				}
+				if !validLMStudioEndpoint(cfg.Model.Endpoint) {
+					problems = append(problems, errors.New("LM Studio endpoint must be an exact http://127.0.0.1:<port>/v1/responses URL"))
+				}
+			default:
+				problems = append(problems, errors.New("interactive_host supports model.provider=openai or lmstudio"))
 			}
 			if cfg.Model.ActionTraceFile != "" || cfg.Model.ControllerImage != "" {
 				problems = append(problems, errors.New("interactive_host model mode forbids action_trace_file and controller_image"))
@@ -286,7 +301,7 @@ func Validate(cfg model.Config) error {
 		default:
 			problems = append(problems, errors.New("model.mode must be prerecorded, interactive_oci, or interactive_host"))
 		}
-	} else if cfg.Model.Provider != "" || cfg.Model.Name != "" || cfg.Model.Mode != "" || cfg.Model.ActionTraceFile != "" || cfg.Model.ControllerImage != "" || len(cfg.Model.Settings) != 0 || modelCredentialsConfigured(cfg.Model.Credentials) || modelLimitsConfigured(cfg.Model.Limits) {
+	} else if cfg.Model.Provider != "" || cfg.Model.Name != "" || cfg.Model.Mode != "" || cfg.Model.Endpoint != "" || cfg.Model.ActionTraceFile != "" || cfg.Model.ControllerImage != "" || len(cfg.Model.Settings) != 0 || modelCredentialsConfigured(cfg.Model.Credentials) || modelLimitsConfigured(cfg.Model.Limits) {
 		problems = append(problems, errors.New("model configuration requires the model controller dimension"))
 	}
 	if !slices.Contains([]string{"observe", "standard", "aggressive"}, cfg.Posture) {
@@ -490,6 +505,7 @@ func safeBoundedText(value string, limit int) bool {
 var pinnedImagePattern = regexp.MustCompile(`^(?:sha256:[a-f0-9]{64}|[^@[:space:]]+@sha256:[a-f0-9]{64})$`)
 var modelSettingNamePattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_.-]{0,63}$`)
 var openAIModelNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$`)
+var localModelNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}$`)
 
 func modelCredentialsConfigured(credentials model.ModelCredentials) bool {
 	return credentials.Source != "" || credentials.EnvironmentVariable != "" || credentials.Service != "" || credentials.Account != "" || credentials.Keychain != ""
@@ -502,6 +518,10 @@ func modelLimitsConfigured(limits model.ModelLimits) bool {
 func validateModelCredentials(credentials model.ModelCredentials) []error {
 	var problems []error
 	switch credentials.Source {
+	case "none":
+		if credentials.EnvironmentVariable != "" || credentials.Service != "" || credentials.Account != "" || credentials.Keychain != "" {
+			problems = append(problems, errors.New("credential source none must not include credential lookup metadata"))
+		}
 	case "environment":
 		if !environmentNamePattern.MatchString(credentials.EnvironmentVariable) {
 			problems = append(problems, errors.New("interactive_host environment credentials require an uppercase environment_variable name"))
@@ -520,9 +540,18 @@ func validateModelCredentials(credentials model.ModelCredentials) []error {
 			problems = append(problems, errors.New("interactive_host model credential keychain path is invalid"))
 		}
 	default:
-		problems = append(problems, errors.New("interactive_host model credentials.source must be environment or macos-keychain"))
+		problems = append(problems, errors.New("interactive_host model credentials.source must be none, environment, or macos-keychain"))
 	}
 	return problems
+}
+
+func validLMStudioEndpoint(value string) bool {
+	parsed, err := url.Parse(value)
+	if err != nil || parsed.Scheme != "http" || parsed.Hostname() != "127.0.0.1" || parsed.Port() == "" || parsed.Path != "/v1/responses" || parsed.RawQuery != "" || parsed.Fragment != "" || parsed.User != nil {
+		return false
+	}
+	port, err := strconv.Atoi(parsed.Port())
+	return err == nil && port >= 1 && port <= 65535
 }
 
 func validateModelLimits(limits model.ModelLimits) []error {
