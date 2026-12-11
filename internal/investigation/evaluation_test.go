@@ -141,3 +141,15 @@ func TestPairedEvaluationEnforcesEachTrialTimeout(t *testing.T) {
 		t.Fatalf("trial timeout elapsed outside its bound: %s", elapsed)
 	}
 }
+
+func TestCoverageUsesTheSameRouteSetForNumeratorAndDenominator(t *testing.T) {
+	trial := EvaluationTrial{Arm: "model", Artifact: Artifact{Plan: []PlanEntry{
+		{Kind: "follow_up", Selection: ActionSelection{ActionID: "initial-summary", AccountAlias: "secondary"}},
+		{Kind: "follow_up", Selection: ActionSelection{ActionID: "export"}},
+		{Kind: "follow_up", Selection: ActionSelection{ActionID: "control"}},
+	}}}
+	metrics := calculateEvaluationMetrics([]EvaluationTrial{trial}, "model", map[string]bool{"export": true, "control": true}, nil)
+	if metrics.RelevantRoutesCovered != 2 || metrics.RelevantRoutesAvailable != 2 {
+		t.Fatalf("coverage=%+v", metrics)
+	}
+}

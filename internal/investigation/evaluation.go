@@ -183,8 +183,8 @@ func RunPairedEvaluation(ctx context.Context, input EvaluationInput) (Evaluation
 			}
 		}
 	}
-	evaluation.ScriptMetrics = calculateEvaluationMetrics(evaluation.Trials, "script", len(requiredRoutes), secure)
-	evaluation.ModelMetrics = calculateEvaluationMetrics(evaluation.Trials, "model", len(requiredRoutes), secure)
+	evaluation.ScriptMetrics = calculateEvaluationMetrics(evaluation.Trials, "script", requiredRoutes, secure)
+	evaluation.ModelMetrics = calculateEvaluationMetrics(evaluation.Trials, "model", requiredRoutes, secure)
 	for pair := 1; pair <= RequiredPairedTrials; pair++ {
 		entry := PairedTiming{Pair: pair}
 		for _, trial := range evaluation.Trials {
@@ -206,11 +206,11 @@ func RunPairedEvaluation(ctx context.Context, input EvaluationInput) (Evaluation
 	return evaluation, nil
 }
 
-func calculateEvaluationMetrics(trials []EvaluationTrial, arm string, relevantRoutes int, secure map[string]bool) EvaluationMetrics {
+func calculateEvaluationMetrics(trials []EvaluationTrial, arm string, relevantRoutes map[string]bool, secure map[string]bool) EvaluationMetrics {
 	findings := map[string]bool{}
 	covered := map[string]bool{}
 	qualityFields, qualityTotal := 0, 0
-	metrics := EvaluationMetrics{RelevantRoutesAvailable: relevantRoutes}
+	metrics := EvaluationMetrics{RelevantRoutesAvailable: len(relevantRoutes)}
 	for _, trial := range trials {
 		if trial.Arm != arm {
 			continue
@@ -220,7 +220,7 @@ func calculateEvaluationMetrics(trials []EvaluationTrial, arm string, relevantRo
 		metrics.InputTokens += trial.Artifact.Costs.InputTokens
 		metrics.OutputTokens += trial.Artifact.Costs.OutputTokens
 		for _, plan := range trial.Artifact.Plan {
-			if plan.Kind == "follow_up" {
+			if plan.Kind == "follow_up" && relevantRoutes[plan.Selection.ActionID] {
 				covered[plan.Selection.ActionID] = true
 			}
 		}
@@ -339,7 +339,7 @@ func ValidateEvaluation(evaluation Evaluation) error {
 			}
 		}
 	}
-	if evaluation.ScriptMetrics != calculateEvaluationMetrics(evaluation.Trials, "script", len(planRoutes), secure) || evaluation.ModelMetrics != calculateEvaluationMetrics(evaluation.Trials, "model", len(planRoutes), secure) {
+	if evaluation.ScriptMetrics != calculateEvaluationMetrics(evaluation.Trials, "script", planRoutes, secure) || evaluation.ModelMetrics != calculateEvaluationMetrics(evaluation.Trials, "model", planRoutes, secure) {
 		return errors.New("investigation evaluation metrics did not reconcile to trial artifacts")
 	}
 	return nil
