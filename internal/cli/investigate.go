@@ -38,6 +38,12 @@ func defaultInvestigateDependencies() investigateDependencies {
 			var agent *modelprovider.InvestigationAgent
 			var err error
 			switch configured.Provider {
+			case "codex":
+				codexAgent, codexErr := modelprovider.NewCodexInvestigationAgent(configured.Name, configured.ReasoningEffort, seed, profile, configured.Limits)
+				if codexErr != nil {
+					return nil, func() {}, codexErr
+				}
+				return codexAgent, codexAgent.Close, nil
 			case "openai":
 				agent, err = modelprovider.NewOpenAIInvestigationAgent(configured.Name, credential, seed, profile, configured.Limits)
 			case "lmstudio":
@@ -83,8 +89,8 @@ func newInvestigateWith(dependencies investigateDependencies) *cobra.Command {
 					return err
 				}
 			}
-			if cfg.Model.Mode != "interactive_host" || (cfg.Model.Provider != "openai" && cfg.Model.Provider != "lmstudio") {
-				return errors.New("investigate requires model.mode=interactive_host with provider openai or lmstudio")
+			if cfg.Model.Mode != "interactive_host" || (cfg.Model.Provider != "openai" && cfg.Model.Provider != "lmstudio" && cfg.Model.Provider != "codex") {
+				return errors.New("investigate requires model.mode=interactive_host with provider openai, lmstudio or codex")
 			}
 			if err := requirePostureConfirmation(cmd.InOrStdin(), cmd.ErrOrStderr(), cfg.Posture, confirmation, "investigate"); err != nil {
 				return err
@@ -129,7 +135,7 @@ func newInvestigateWith(dependencies investigateDependencies) *cobra.Command {
 			if seed == 0 {
 				seed = 1
 			}
-			provider := investigation.ProviderProvenance{Provider: cfg.Model.Provider, Model: cfg.Model.Name, Adapter: model.ProviderAdapterFor(cfg.Model.Provider), Mode: cfg.Model.Mode}
+			provider := investigation.ProviderProvenance{Provider: cfg.Model.Provider, Model: cfg.Model.Name, Adapter: model.ProviderAdapterFor(cfg.Model.Provider), Mode: cfg.Model.Mode, ReasoningEffort: cfg.Model.ReasoningEffort}
 			if pairedEvaluation {
 				proposals, controls, err := competentEvaluationPlan(profile)
 				if err != nil {

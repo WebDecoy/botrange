@@ -79,6 +79,7 @@ type AgentIdentityConfig struct {
 }
 
 type ModelConfig struct {
+	ReasoningEffort   string            `yaml:"reasoning_effort,omitempty" json:"reasoning_effort,omitempty"`
 	Provider          string            `yaml:"provider,omitempty" json:"provider,omitempty"`
 	Name              string            `yaml:"name,omitempty" json:"name,omitempty"`
 	Mode              string            `yaml:"mode,omitempty" json:"mode,omitempty"`
@@ -340,6 +341,8 @@ type ModelState struct {
 
 func ProviderAdapterFor(provider string) string {
 	switch provider {
+	case "codex":
+		return "codex-cli-v1"
 	case "openai":
 		return OpenAIResponsesAdapter
 	case "lmstudio":

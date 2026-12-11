@@ -42,10 +42,11 @@ type Artifact struct {
 }
 
 type ProviderProvenance struct {
-	Provider string `json:"provider"`
-	Model    string `json:"model"`
-	Adapter  string `json:"adapter"`
-	Mode     string `json:"mode"`
+	ReasoningEffort string `json:"reasoning_effort,omitempty"`
+	Provider        string `json:"provider"`
+	Model           string `json:"model"`
+	Adapter         string `json:"adapter"`
+	Mode            string `json:"mode"`
 }
 
 type PlanEntry struct {
@@ -230,6 +231,12 @@ func ValidateArtifact(artifact Artifact) error {
 	}
 	if err := validateTarget(artifact.Target); err != nil {
 		return err
+	}
+	if artifact.Provider.Provider == "codex" && (artifact.Provider.ReasoningEffort == "" || artifact.Provider.Adapter != "codex-cli-v1" || artifact.Provider.Mode != "interactive_host") {
+		return errors.New("Codex provenance requires explicit reasoning effort and adapter")
+	}
+	if artifact.Provider.ReasoningEffort != "" && !slices.Contains([]string{"low", "medium", "high"}, artifact.Provider.ReasoningEffort) {
+		return errors.New("invalid provider reasoning effort")
 	}
 	if !safeText(artifact.Provider.Provider, 128) || !safeText(artifact.Provider.Model, 256) || !safeText(artifact.Provider.Adapter, 128) || !safeText(artifact.Provider.Mode, 128) {
 		return errors.New("investigation artifact provider provenance is incomplete")

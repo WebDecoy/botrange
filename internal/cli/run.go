@@ -33,6 +33,9 @@ func newRun() *cobra.Command {
 		if err != nil {
 			return err
 		}
+		if cfg.Model.Provider == "codex" {
+			return errors.New("codex provider currently supports investigate only")
+		}
 		cfg.CI = ci
 		if modelOverrides.any(cmd) {
 			if err := modelOverrides.apply(cmd, &cfg); err != nil {

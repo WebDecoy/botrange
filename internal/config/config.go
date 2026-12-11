@@ -256,6 +256,9 @@ func Validate(cfg model.Config) error {
 				}
 			}
 		}
+		if cfg.Model.ReasoningEffort != "" && cfg.Model.Mode != "interactive_host" {
+			problems = append(problems, errors.New("reasoning_effort requires interactive_host"))
+		}
 		switch cfg.Model.Mode {
 		case "prerecorded":
 			if cfg.Model.ActionTraceFile == "" || cfg.Model.ControllerImage != "" || cfg.Model.Endpoint != "" || modelCredentialsConfigured(cfg.Model.Credentials) || modelLimitsConfigured(cfg.Model.Limits) {
@@ -269,7 +272,14 @@ func Validate(cfg model.Config) error {
 				problems = append(problems, errors.New("interactive_oci model mode requires controller_image pinned by sha256 image ID or repository digest"))
 			}
 		case "interactive_host":
+			if cfg.Model.ReasoningEffort != "" && cfg.Model.Provider != "codex" {
+				problems = append(problems, errors.New("reasoning_effort currently requires the codex investigation provider"))
+			}
 			switch cfg.Model.Provider {
+			case "codex":
+				if !openAIModelNamePattern.MatchString(cfg.Model.Name) || strings.HasPrefix(strings.ToLower(cfg.Model.Name), "sk-") || cfg.Model.Endpoint != "" || cfg.Model.Credentials.Source != "none" || !slices.Contains([]string{"low", "medium", "high"}, cfg.Model.ReasoningEffort) {
+					problems = append(problems, errors.New("codex requires a public model, low/medium/high reasoning_effort, no endpoint and credentials.source=none; authentication stays in Codex"))
+				}
 			case "openai":
 				if cfg.Model.Credentials.Source == "none" {
 					problems = append(problems, errors.New("OpenAI host inference requires environment or macos-keychain credentials"))
@@ -288,7 +298,7 @@ func Validate(cfg model.Config) error {
 					problems = append(problems, errors.New("LM Studio endpoint must be an exact http://127.0.0.1:<port>/v1/responses URL"))
 				}
 			default:
-				problems = append(problems, errors.New("interactive_host supports model.provider=openai or lmstudio"))
+				problems = append(problems, errors.New("interactive_host supports model.provider=openai, lmstudio or codex"))
 			}
 			if cfg.Model.ActionTraceFile != "" || cfg.Model.ControllerImage != "" {
 				problems = append(problems, errors.New("interactive_host model mode forbids action_trace_file and controller_image"))
@@ -301,7 +311,7 @@ func Validate(cfg model.Config) error {
 		default:
 			problems = append(problems, errors.New("model.mode must be prerecorded, interactive_oci, or interactive_host"))
 		}
-	} else if cfg.Model.Provider != "" || cfg.Model.Name != "" || cfg.Model.Mode != "" || cfg.Model.Endpoint != "" || cfg.Model.ActionTraceFile != "" || cfg.Model.ControllerImage != "" || len(cfg.Model.Settings) != 0 || modelCredentialsConfigured(cfg.Model.Credentials) || modelLimitsConfigured(cfg.Model.Limits) {
+	} else if cfg.Model.ReasoningEffort != "" || cfg.Model.Provider != "" || cfg.Model.Name != "" || cfg.Model.Mode != "" || cfg.Model.Endpoint != "" || cfg.Model.ActionTraceFile != "" || cfg.Model.ControllerImage != "" || len(cfg.Model.Settings) != 0 || modelCredentialsConfigured(cfg.Model.Credentials) || modelLimitsConfigured(cfg.Model.Limits) {
 		problems = append(problems, errors.New("model configuration requires the model controller dimension"))
 	}
 	if !slices.Contains([]string{"observe", "standard", "aggressive"}, cfg.Posture) {

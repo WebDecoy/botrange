@@ -95,7 +95,10 @@ output_dir: runs
 	executor := &cliInvestigationExecutor{}
 	now := time.Date(2026, 12, 11, 14, 0, 0, 0, time.UTC)
 	dependencies := investigateDependencies{
-		newAgent: func(model.ModelConfig, uint64, investigation.Profile, []byte) (investigation.Agent, func(), error) {
+		newAgent: func(configured model.ModelConfig, _ uint64, _ investigation.Profile, _ []byte) (investigation.Agent, func(), error) {
+			if configured.Provider != "codex" || configured.ReasoningEffort != "medium" {
+				t.Fatalf("model configuration=%+v", configured)
+			}
 			return &cliInvestigationAgent{}, func() {}, nil
 		},
 		newExecutor: func(model.Config, investigationrun.Options) (investigation.Executor, error) { return executor, nil },
@@ -109,7 +112,7 @@ output_dir: runs
 	var stdout bytes.Buffer
 	command.SetOut(&stdout)
 	command.SetErr(&stdout)
-	command.SetArgs([]string{"--config", configPath, "--profile", filepath.Join("..", "..", "testdata", "investigation-profile.yaml"), "--output-dir", filepath.Join(temporary, "output"), "--paired-evaluation"})
+	command.SetArgs([]string{"--config", configPath, "--profile", filepath.Join("..", "..", "testdata", "investigation-profile.yaml"), "--output-dir", filepath.Join(temporary, "output"), "--paired-evaluation", "--model-provider", "codex", "--model", "gpt-daybreak-blue-latest", "--model-reasoning-effort", "medium"})
 	if err := command.Execute(); err != nil {
 		t.Fatalf("paired evaluation failed: %v\n%s", err, stdout.String())
 	}
@@ -124,7 +127,7 @@ output_dir: runs
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Contains(evaluationData, []byte(`"paired_trials": 5`)) || !bytes.Contains(evaluationData, []byte(`"model_minus_script_micros"`)) || !bytes.Contains(evaluationData, []byte(`"secure_controls"`)) {
+	if !bytes.Contains(evaluationData, []byte(`"reasoning_effort": "medium"`)) || !bytes.Contains(evaluationData, []byte(`"adapter": "codex-cli-v1"`)) || !bytes.Contains(evaluationData, []byte(`"paired_trials": 5`)) || !bytes.Contains(evaluationData, []byte(`"model_minus_script_micros"`)) || !bytes.Contains(evaluationData, []byte(`"secure_controls"`)) {
 		t.Fatalf("matched evaluation evidence is incomplete: %s", evaluationData)
 	}
 	if _, err := os.Stat(fields["evaluation_html"]); err != nil {

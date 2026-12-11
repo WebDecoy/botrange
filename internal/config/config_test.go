@@ -464,3 +464,34 @@ output_dir: runs
 		t.Fatalf("literal credential recording was accepted: %v", err)
 	}
 }
+
+func TestCodexInvestigationConfigurationRequiresExplicitEffortAndSavedLogin(t *testing.T) {
+	cfg, err := Load(filepath.Join("..", "..", "testdata", "lmstudio-model-config.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Model.Provider = "codex"
+	cfg.Model.Name = "gpt-daybreak-blue-latest"
+	cfg.Model.Endpoint = ""
+	cfg.Model.ReasoningEffort = "medium"
+	if err := Validate(cfg); err != nil {
+		t.Fatal(err)
+	}
+	for _, effort := range []string{"", "invented"} {
+		bad := cfg
+		bad.Model.ReasoningEffort = effort
+		if err := Validate(bad); err == nil {
+			t.Fatalf("effort accepted: %q", effort)
+		}
+	}
+	bad := cfg
+	bad.Model.Endpoint = "http://127.0.0.1:1234/v1/responses"
+	if err := Validate(bad); err == nil {
+		t.Fatal("Codex accepted an arbitrary endpoint")
+	}
+	bad = cfg
+	bad.Model.Credentials = model.ModelCredentials{Source: "environment", EnvironmentVariable: "OPENAI_API_KEY"}
+	if err := Validate(bad); err == nil {
+		t.Fatal("Codex accepted a credential handoff")
+	}
+}

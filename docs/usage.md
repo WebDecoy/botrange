@@ -408,6 +408,25 @@ bin/botrange investigate \
   --output-dir /absolute/private/path/botrange-investigations
 ```
 
+For an operator-installed Codex CLI with an existing login and access to the requested model, `investigate` also supports the opt-in `codex` host adapter:
+
+```sh
+bin/botrange investigate \
+  --config .botrange/config.yaml \
+  --profile testdata/investigation-profile.yaml \
+  --model-mode interactive_host \
+  --model-provider codex \
+  --model gpt-daybreak-blue-latest \
+  --model-reasoning-effort medium \
+  --model-max-input-tokens 64000 \
+  --model-max-output-tokens 4000 \
+  --paired-evaluation
+```
+
+This adapter is available only for `investigate`. Its config requires `reasoning_effort: low|medium|high`, `credentials: {source: none}`, no endpoint, and the existing typed limits. Authentication remains in the installed Codex CLI; BotRange never reads or copies its login tokens. The CLI runs ephemerally in a temporary directory with a read-only sandbox, user configuration ignored, web search disabled, and shell, Apps, plugins, browser, computer use, image and delegation features disabled. Unexpected action events are rejected. The model returns one schema-constrained decision; only the ordinary BotRange executor can carry out an authorized target action.
+
+Artifacts record the actual model, `codex-cli-v1` adapter and requested reasoning effort. Each decision uses a fresh CLI turn with the current bounded observations rather than a persistent Responses conversation. Reported input/output usage is checked before accepting the decision; the CLI can consume tokens before returning its usage, so these checks are not a server-side billing ceiling. The local process also has a deadline and a response-size cap. Record the installed CLI version and transport difference when comparing with LM Studio. This new adapter is not independently audited and does not change the release gates.
+
 A generic read-only local target requires zero mutations and no reset hook. A managed target requires configured reset and state-assertion hooks, and BotRange fails closed if they fail or the final state is dirty. The command must never target production, use real accounts or credentials, or exercise payments, filings, email or customer data. Record the exact local target revision, LM Studio and model versions, commands, results, cleanup and limitations. Negative results are valid. The earlier lowering.tax rate-limit experiment used a separate experimental runner and found no model advantage; it is not evidence for this standard workflow.
 
 The versioned detector-adapter contract is [adapter.proto](../proto/botrange/adapter/v1/adapter.proto). Go, Python, and TypeScript SDKs and loopback conformance tests live under [sdk](../sdk). A first-party pass does not satisfy the independent-adapter gate.

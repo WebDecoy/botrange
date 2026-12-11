@@ -492,6 +492,9 @@ func newPlan() *cobra.Command {
 			return err
 		}
 		cfg.CI = ci
+		if cfg.Model.Provider == "codex" {
+			return errors.New("codex provider currently supports investigate only")
+		}
 		if modelOverrides.any(cmd) {
 			if err := modelOverrides.apply(cmd, &cfg); err != nil {
 				return err
