@@ -81,45 +81,44 @@ func outputMFACommandContextWithEnv(ctx context.Context, provider authflow.MFAPr
 	go scan(stderr)
 	waited := make(chan error, 1)
 	go func() {
-		err := command.Wait()
 		scanGroup.Wait()
-		waited <- err
+		waited <- command.Wait()
 	}()
+	bufferText := func() string {
+		bufferMu.Lock()
+		defer bufferMu.Unlock()
+		return buffer.String()
+	}
+	killAndWait := func() {
+		_ = stdin.Close()
+		if command.Process != nil {
+			_ = command.Process.Kill()
+		}
+		<-waited
+	}
 
 	for {
 		select {
 		case <-ctx.Done():
-			_ = stdin.Close()
-			return buffer.String(), ctx.Err()
+			killAndWait()
+			return bufferText(), ctx.Err()
 		case line := <-lines:
 			if line.text != "" {
-				_ = stdin.Close()
-				if command.Process != nil {
-					_ = command.Process.Kill()
-				}
-				<-waited
-				return buffer.String(), errors.New(line.text)
+				killAndWait()
+				return bufferText(), errors.New(line.text)
 			}
 			if !line.ready {
 				continue
 			}
 			code, provideErr := provider(ctx, line.step)
 			if provideErr != nil {
-				_ = stdin.Close()
-				if command.Process != nil {
-					_ = command.Process.Kill()
-				}
-				<-waited
-				return buffer.String(), fmt.Errorf("obtain one-time MFA code: %w", provideErr)
+				killAndWait()
+				return bufferText(), fmt.Errorf("obtain one-time MFA code: %w", provideErr)
 			}
 			if len(code) == 0 || len(code) > 128 || bytes.ContainsAny(code, "\r\n") {
 				zeroBytes(code)
-				_ = stdin.Close()
-				if command.Process != nil {
-					_ = command.Process.Kill()
-				}
-				<-waited
-				return buffer.String(), errors.New("one-time MFA code must be 1..128 bytes without line breaks")
+				killAndWait()
+				return bufferText(), errors.New("one-time MFA code must be 1..128 bytes without line breaks")
 			}
 			payload := make([]byte, len(code)+1)
 			copy(payload, code)
@@ -128,11 +127,12 @@ func outputMFACommandContextWithEnv(ctx context.Context, provider authflow.MFAPr
 			zeroBytes(payload)
 			zeroBytes(code)
 			if writeErr != nil {
-				return buffer.String(), fmt.Errorf("send one-time MFA code: %w", writeErr)
+				killAndWait()
+				return bufferText(), fmt.Errorf("send one-time MFA code: %w", writeErr)
 			}
 		case waitErr := <-waited:
 			_ = stdin.Close()
-			return buffer.String(), waitErr
+			return bufferText(), waitErr
 		}
 	}
 }
