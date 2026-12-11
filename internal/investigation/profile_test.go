@@ -134,6 +134,7 @@ func TestProfileRejectsAuthorityExpansionAndSecretBearingInputs(t *testing.T) {
 		want   string
 	}{
 		{"external path", func(p *Profile) { p.Routes[0].Path = "https://example.invalid/escape" }, "path"},
+		{"non-http origin", func(p *Profile) { p.Target.Origin = "ftp://127.0.0.1:8787" }, "HTTP or HTTPS"},
 		{"traversal", func(p *Profile) { p.Routes[0].Path = "/investigation/../escape" }, "path"},
 		{"secret variant", func(p *Profile) { p.Routes[0].Variants[0].Query = map[string]string{"token": "literal"} }, "variant"},
 		{"mutation in readonly", func(p *Profile) { p.Routes[0].Effect, p.Routes[0].Method = "mutation", "POST" }, "read_only"},

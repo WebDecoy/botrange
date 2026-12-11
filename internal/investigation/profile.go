@@ -131,12 +131,8 @@ func ValidateProfile(profile Profile) error {
 	if !safeText(profile.Objective, 1024) {
 		problems = append(problems, errors.New("investigation objective must be bounded public text"))
 	}
-	parsed, err := url.Parse(profile.Target.Origin)
-	if err != nil || parsed.Scheme == "" || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" || (parsed.Path != "" && parsed.Path != "/") {
-		problems = append(problems, errors.New("investigation target origin must be an absolute HTTP origin"))
-	}
-	if !revisionPattern.MatchString(profile.Target.Revision) || !safeText(profile.Target.Source, 512) {
-		problems = append(problems, errors.New("investigation target requires a pinned revision and source"))
+	if err := validateTarget(profile.Target); err != nil {
+		problems = append(problems, err)
 	}
 	if len(profile.SyntheticAccounts) == 0 || len(profile.SyntheticAccounts) > maxAliases {
 		problems = append(problems, fmt.Errorf("investigation profile requires 1..%d synthetic account aliases", maxAliases))
@@ -193,6 +189,17 @@ func ValidateProfile(profile Profile) error {
 		problems = append(problems, err)
 	}
 	return errors.Join(problems...)
+}
+
+func validateTarget(target Target) error {
+	parsed, err := url.Parse(target.Origin)
+	if err != nil || !slices.Contains([]string{"http", "https"}, parsed.Scheme) || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" || (parsed.Path != "" && parsed.Path != "/") {
+		return errors.New("investigation target origin must be an absolute HTTP or HTTPS origin")
+	}
+	if !revisionPattern.MatchString(target.Revision) || !safeText(target.Source, 512) {
+		return errors.New("investigation target requires a pinned revision and source")
+	}
+	return nil
 }
 
 func validateRoute(route Route, aliases map[string]bool) error {

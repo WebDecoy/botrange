@@ -83,6 +83,17 @@ func TestPairedEvaluationUsesFiveAlternatingMatchedTrials(t *testing.T) {
 			t.Fatalf("timing difference is not an actual paired measurement: %+v", timing)
 		}
 	}
+	tampered := evaluation
+	tampered.ModelMetrics.Requests++
+	if err := ValidateEvaluation(tampered); err == nil || !strings.Contains(err.Error(), "metrics") {
+		t.Fatalf("tampered evaluation metrics were accepted: %v", err)
+	}
+	tampered = evaluation
+	tampered.PairedTiming = append([]PairedTiming(nil), evaluation.PairedTiming...)
+	tampered.PairedTiming[0].ModelMinusScript++
+	if err := ValidateEvaluation(tampered); err == nil || !strings.Contains(err.Error(), "timing") {
+		t.Fatalf("tampered paired timing was accepted: %v", err)
+	}
 	evaluationPath := filepath.Join(t.TempDir(), "evaluation.json")
 	if err := WriteEvaluation(evaluationPath, evaluation); err != nil {
 		t.Fatal(err)

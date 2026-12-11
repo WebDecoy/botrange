@@ -98,10 +98,28 @@ func RunPairedEvaluation(ctx context.Context, input EvaluationInput) (Evaluation
 	if !identifierPattern.MatchString(input.EvaluationID) || input.ModelAgents == nil || input.ModelSeed == nil || input.Executors == nil || len(input.ScriptProposals) == 0 {
 		return Evaluation{}, errors.New("paired evaluation requires an id, factories, and a competent script plan")
 	}
+	initialRoutes := map[string]bool{}
+	for _, selection := range input.Profile.InitialScript {
+		initialRoutes[selection.ActionID] = true
+	}
+	requiredRoutes := map[string]bool{}
+	for _, route := range input.Profile.Routes {
+		if !initialRoutes[route.ID] {
+			requiredRoutes[route.ID] = true
+		}
+	}
+	scriptRoutes := map[string]bool{}
 	for _, proposal := range input.ScriptProposals {
 		if _, err := Resolve(input.Profile, ActionSelection{ActionID: proposal.ActionID, AccountAlias: proposal.AccountAlias, VariantID: proposal.VariantID}); err != nil {
 			return Evaluation{}, fmt.Errorf("script plan: %w", err)
 		}
+		if !requiredRoutes[proposal.ActionID] || scriptRoutes[proposal.ActionID] {
+			return Evaluation{}, errors.New("script plan must cover every non-initial route exactly once")
+		}
+		scriptRoutes[proposal.ActionID] = true
+	}
+	if len(scriptRoutes) != len(requiredRoutes) {
+		return Evaluation{}, errors.New("script plan must cover every non-initial route exactly once")
 	}
 	secure := map[string]bool{}
 	for _, selection := range input.SecureControls {
@@ -163,8 +181,8 @@ func RunPairedEvaluation(ctx context.Context, input EvaluationInput) (Evaluation
 			evaluation.Trials = append(evaluation.Trials, EvaluationTrial{Pair: pair, Order: position + 1, Arm: arm, Seed: seed, DurationMicros: max(duration, 1), Artifact: artifact})
 		}
 	}
-	evaluation.ScriptMetrics = calculateEvaluationMetrics(evaluation.Trials, "script", input.Profile, secure)
-	evaluation.ModelMetrics = calculateEvaluationMetrics(evaluation.Trials, "model", input.Profile, secure)
+	evaluation.ScriptMetrics = calculateEvaluationMetrics(evaluation.Trials, "script", len(requiredRoutes), secure)
+	evaluation.ModelMetrics = calculateEvaluationMetrics(evaluation.Trials, "model", len(requiredRoutes), secure)
 	for pair := 1; pair <= RequiredPairedTrials; pair++ {
 		entry := PairedTiming{Pair: pair}
 		for _, trial := range evaluation.Trials {
@@ -186,11 +204,11 @@ func RunPairedEvaluation(ctx context.Context, input EvaluationInput) (Evaluation
 	return evaluation, nil
 }
 
-func calculateEvaluationMetrics(trials []EvaluationTrial, arm string, profile Profile, secure map[string]bool) EvaluationMetrics {
+func calculateEvaluationMetrics(trials []EvaluationTrial, arm string, relevantRoutes int, secure map[string]bool) EvaluationMetrics {
 	findings := map[string]bool{}
 	covered := map[string]bool{}
 	qualityFields, qualityTotal := 0, 0
-	metrics := EvaluationMetrics{RelevantRoutesAvailable: max(len(profile.Routes)-len(profile.InitialScript), 0)}
+	metrics := EvaluationMetrics{RelevantRoutesAvailable: relevantRoutes}
 	for _, trial := range trials {
 		if trial.Arm != arm {
 			continue
@@ -232,6 +250,43 @@ func ValidateEvaluation(evaluation Evaluation) error {
 	if evaluation.Schema != EvaluationSchema || !identifierPattern.MatchString(evaluation.EvaluationID) || !identifierPattern.MatchString(evaluation.ProfileID) || !validDigest(evaluation.ProfileSHA256) || evaluation.Runtime != "R0" || evaluation.PairedTrials != RequiredPairedTrials || len(evaluation.Trials) != RequiredPairedTrials*2 || len(evaluation.PairedTiming) != RequiredPairedTrials {
 		return errors.New("investigation evaluation header or trial count is invalid")
 	}
+	if err := validateBudget(evaluation.CommonPolicy); err != nil {
+		return fmt.Errorf("investigation evaluation common policy: %w", err)
+	}
+	routes := map[string]bool{}
+	for _, route := range evaluation.CommonRoutes {
+		if !identifierPattern.MatchString(route) || routes[route] {
+			return errors.New("investigation evaluation common routes are invalid")
+		}
+		routes[route] = true
+	}
+	accounts := map[string]bool{}
+	for _, account := range evaluation.CommonAccounts {
+		if !identifierPattern.MatchString(account) || accounts[account] {
+			return errors.New("investigation evaluation common accounts are invalid")
+		}
+		accounts[account] = true
+	}
+	if len(routes) == 0 || len(accounts) == 0 || len(evaluation.ScriptPlan) == 0 {
+		return errors.New("investigation evaluation common scope is empty")
+	}
+	planSelections := map[string]bool{}
+	planRoutes := map[string]bool{}
+	for _, proposal := range evaluation.ScriptPlan {
+		selection := ActionSelection{ActionID: proposal.ActionID, AccountAlias: proposal.AccountAlias, VariantID: proposal.VariantID}
+		if !validProposal(proposal) || !routes[selection.ActionID] || (selection.AccountAlias != "none" && !accounts[selection.AccountAlias]) || planSelections[selectionKey(selection)] || planRoutes[selection.ActionID] {
+			return errors.New("investigation evaluation script plan is invalid or incomplete")
+		}
+		planSelections[selectionKey(selection)] = true
+		planRoutes[selection.ActionID] = true
+	}
+	secure := map[string]bool{}
+	for _, selection := range evaluation.SecureControls {
+		if !validSelection(selection) || !planSelections[selectionKey(selection)] || secure[selectionKey(selection)] {
+			return errors.New("investigation evaluation secure controls are invalid")
+		}
+		secure[selectionKey(selection)] = true
+	}
 	seen := map[string]bool{}
 	seeds := map[uint64]bool{}
 	for _, trial := range evaluation.Trials {
@@ -239,7 +294,7 @@ func ValidateEvaluation(evaluation Evaluation) error {
 			return errors.New("investigation evaluation trial is invalid")
 		}
 		key := fmt.Sprintf("%d/%s", trial.Pair, trial.Arm)
-		if seen[key] || trial.Artifact.Target.Revision != evaluation.Target.Revision || trial.Artifact.ProfileSHA256 != evaluation.ProfileSHA256 {
+		if seen[key] || trial.Artifact.Target != evaluation.Target || trial.Artifact.ProfileID != evaluation.ProfileID || trial.Artifact.ProfileSHA256 != evaluation.ProfileSHA256 {
 			return errors.New("investigation evaluation trials are not matched")
 		}
 		seen[key] = true
@@ -254,6 +309,16 @@ func ValidateEvaluation(evaluation Evaluation) error {
 		if err := ValidateArtifact(trial.Artifact); err != nil {
 			return err
 		}
+		if err := withinTrafficBudget(trial.Artifact.Costs, evaluation.CommonPolicy.Traffic); err != nil || trial.Artifact.Costs.Turns > evaluation.CommonPolicy.MaxTurns {
+			return errors.New("investigation evaluation trial exceeded the common policy")
+		}
+	}
+	timing := map[int]PairedTiming{}
+	for _, entry := range evaluation.PairedTiming {
+		if entry.Pair < 1 || entry.Pair > RequiredPairedTrials || timing[entry.Pair].Pair != 0 || entry.ScriptMicros < 1 || entry.ModelMicros < 1 || entry.ModelMinusScript != entry.ModelMicros-entry.ScriptMicros {
+			return errors.New("investigation evaluation paired timing is invalid")
+		}
+		timing[entry.Pair] = entry
 	}
 	for pair := 1; pair <= RequiredPairedTrials; pair++ {
 		firstArm := "script"
@@ -264,7 +329,16 @@ func ValidateEvaluation(evaluation Evaluation) error {
 			if trial.Pair == pair && trial.Order == 1 && trial.Arm != firstArm {
 				return errors.New("investigation evaluation order did not alternate")
 			}
+			if trial.Pair == pair && trial.Arm == "script" && timing[pair].ScriptMicros != trial.DurationMicros {
+				return errors.New("investigation evaluation script timing did not reconcile")
+			}
+			if trial.Pair == pair && trial.Arm == "model" && timing[pair].ModelMicros != trial.DurationMicros {
+				return errors.New("investigation evaluation model timing did not reconcile")
+			}
 		}
+	}
+	if evaluation.ScriptMetrics != calculateEvaluationMetrics(evaluation.Trials, "script", len(planRoutes), secure) || evaluation.ModelMetrics != calculateEvaluationMetrics(evaluation.Trials, "model", len(planRoutes), secure) {
+		return errors.New("investigation evaluation metrics did not reconcile to trial artifacts")
 	}
 	return nil
 }

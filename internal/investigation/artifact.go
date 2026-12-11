@@ -228,7 +228,10 @@ func ValidateArtifact(artifact Artifact) error {
 	if artifact.Schema != ArtifactSchema || !identifierPattern.MatchString(artifact.InvestigationID) || !identifierPattern.MatchString(artifact.ProfileID) || !validDigest(artifact.ProfileSHA256) || !safeText(artifact.Objective, 1024) || artifact.StartedAt.IsZero() || artifact.FinishedAt.Before(artifact.StartedAt) || !slices.Contains([]string{"completed", "cancelled", "timeout", "provider_error", "policy_stopped", "reset_failed", "health_stopped", "crashed"}, artifact.State) {
 		return errors.New("investigation artifact header is invalid")
 	}
-	if artifact.Provider.Provider == "" || artifact.Provider.Model == "" || artifact.Provider.Adapter == "" || artifact.Provider.Mode == "" {
+	if err := validateTarget(artifact.Target); err != nil {
+		return err
+	}
+	if !safeText(artifact.Provider.Provider, 128) || !safeText(artifact.Provider.Model, 256) || !safeText(artifact.Provider.Adapter, 128) || !safeText(artifact.Provider.Mode, 128) {
 		return errors.New("investigation artifact provider provenance is incomplete")
 	}
 	plans := map[int]PlanEntry{}
@@ -277,6 +280,20 @@ func ValidateArtifact(artifact Artifact) error {
 	}
 	if len(plans) != len(activity) || len(plans) != len(policy) {
 		return errors.New("investigation plan, policy, and tool activity do not reconcile")
+	}
+	for sequence, plan := range plans {
+		record := policy[sequence]
+		tool := activity[sequence]
+		selection := ActionSelection{ActionID: record.Proposal.ActionID, AccountAlias: record.Proposal.AccountAlias, VariantID: record.Proposal.VariantID}
+		if plan.Selection != selection || tool.Selection != selection || plan.Explanation != record.Proposal.Explanation {
+			return errors.New("investigation plan, policy, and tool selections do not reconcile")
+		}
+		if record.Allowed != (tool.PolicyState == "allowed") || (!record.Allowed && tool.Execution != "not_executed") || (record.Allowed && tool.Execution == "not_executed") {
+			return errors.New("investigation policy decision and tool execution do not reconcile")
+		}
+		if tool.Execution == "executed" && observations[tool.Observation].Selection != tool.Selection {
+			return errors.New("investigation tool activity and observation selection do not reconcile")
+		}
 	}
 	for _, hypothesis := range artifact.Hypotheses {
 		if !identifierPattern.MatchString(hypothesis.ID) || !validSelection(hypothesis.ProposedFollowup) || !safeText(hypothesis.Statement, 512) || !safeText(hypothesis.Expected, 512) || !safeText(hypothesis.Explanation, 512) || len(hypothesis.BasedOn) == 0 || !slices.Contains([]string{"proposed", "tested", "ruled_out", "inconclusive", "out_of_scope"}, hypothesis.State) {
@@ -350,18 +367,31 @@ func validateFinding(finding Finding, evidence map[string]EvidenceReference, obs
 	if len(finding.EvidenceRefs) == 0 || !refsExist(finding.EvidenceRefs, evidence) {
 		return errors.New("investigation finding has an unknown evidence reference")
 	}
+	var initial *Observation
+	for _, observation := range observations {
+		candidate := observation
+		if candidate.Selection == finding.Action && intersects(candidate.EvidenceRefs, finding.EvidenceRefs) {
+			initial = &candidate
+			break
+		}
+	}
+	if initial == nil || finding.ObservedBehavior != initial.ObservedBehavior {
+		return errors.New("investigation finding does not match its referenced observation")
+	}
 	if finding.State == "confirmed_weakness" {
 		if !finding.ReproductionVerified || len(finding.ReproductionRefs) == 0 || !refsExist(finding.ReproductionRefs, evidence) || overlaps(finding.EvidenceRefs, finding.ReproductionRefs) || len(finding.MinimalReproduction) == 0 {
 			return errors.New("confirmed weakness lacks an independent trusted reproduction")
 		}
-		deviation := false
+		var reproduction *Observation
 		for _, observation := range observations {
-			if observation.Evaluation == "deviated" && intersects(observation.EvidenceRefs, finding.EvidenceRefs) {
-				deviation = true
+			candidate := observation
+			if candidate.Selection == finding.Action && intersects(candidate.EvidenceRefs, finding.ReproductionRefs) {
+				reproduction = &candidate
+				break
 			}
 		}
-		if !deviation {
-			return errors.New("confirmed weakness lacks a referenced deviating observation")
+		if initial.Evaluation != "deviated" || reproduction == nil || reproduction.Evaluation != "deviated" || reproduction.Status != initial.Status || reproduction.ObservedBehavior != initial.ObservedBehavior {
+			return errors.New("confirmed weakness lacks a matching referenced deviating reproduction")
 		}
 	} else if finding.ReproductionVerified {
 		return errors.New("only a confirmed weakness may claim verified reproduction")

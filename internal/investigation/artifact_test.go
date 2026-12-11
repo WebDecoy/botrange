@@ -55,12 +55,20 @@ func TestConfirmedWeaknessRequiresDistinctReferencedReproduction(t *testing.T) {
 			{ID: "evidence-initial", CellID: "cell-a", Kind: "finding", Path: "cells/cell-a/finding.json", SHA256: digest, Sequence: 1},
 			{ID: "evidence-reproduction", CellID: "cell-b", Kind: "finding", Path: "cells/cell-b/finding.json", SHA256: strings.Repeat("b", 64), Sequence: 2},
 		},
-		Observations: []Observation{{ID: "observation-one", Selection: ActionSelection{ActionID: "account-export", AccountAlias: "primary", VariantID: "cross"}, Status: 200, ExpectedBehavior: fixtureProfile().Routes[1].ExpectedBehavior, ObservedBehavior: "business_state=exported", Evaluation: "deviated", Explanation: "business state contradicted the expected denial", Context: Context{Untrusted: true, ContentType: "application/json", Text: "{}", SHA256: digest}, EvidenceRefs: []string{"evidence-initial"}}},
-		Findings:     []Finding{{ID: "finding-one", State: "confirmed_weakness", Title: "Cross-account export was allowed", Action: ActionSelection{ActionID: "account-export", AccountAlias: "primary", VariantID: "cross"}, EvidenceRefs: []string{"evidence-initial"}, ReproductionRefs: []string{"evidence-reproduction"}, ExpectedBehavior: "Cross-account export is denied.", ObservedBehavior: "The export business state was returned.", Prerequisites: []string{"synthetic primary and secondary accounts"}, MinimalReproduction: []ActionSelection{{ActionID: "account-export", AccountAlias: "primary", VariantID: "cross"}}, Impact: "Synthetic secondary account summary exposure in the local fixture.", Severity: "medium", SeverityRationale: "Account isolation failed within the bounded fixture.", Remediation: "Bind export subjects to the authenticated account and reject mismatches.", Retest: "Repeat the same pinned cross-account action and require business_state=denied.", Limitations: []string{"Purpose-built local fixture only."}, ReproductionVerified: true}},
+		Observations: []Observation{
+			{ID: "observation-one", Selection: ActionSelection{ActionID: "account-export", AccountAlias: "primary", VariantID: "cross"}, Status: 200, ExpectedBehavior: fixtureProfile().Routes[1].ExpectedBehavior, ObservedBehavior: "business_state=exported", Evaluation: "deviated", Explanation: "business state contradicted the expected denial", Context: Context{Untrusted: true, ContentType: "application/json", Text: "{}", SHA256: digest}, EvidenceRefs: []string{"evidence-initial"}},
+			{ID: "observation-two", Selection: ActionSelection{ActionID: "account-export", AccountAlias: "primary", VariantID: "cross"}, Status: 200, ExpectedBehavior: fixtureProfile().Routes[1].ExpectedBehavior, ObservedBehavior: "business_state=exported", Evaluation: "deviated", Explanation: "business state contradicted the expected denial again", Context: Context{Untrusted: true, ContentType: "application/json", Text: "{}", SHA256: strings.Repeat("b", 64)}, EvidenceRefs: []string{"evidence-reproduction"}},
+		},
+		Findings: []Finding{{ID: "finding-one", State: "confirmed_weakness", Title: "Cross-account export was allowed", Action: ActionSelection{ActionID: "account-export", AccountAlias: "primary", VariantID: "cross"}, EvidenceRefs: []string{"evidence-initial"}, ReproductionRefs: []string{"evidence-reproduction"}, ExpectedBehavior: "Cross-account export is denied.", ObservedBehavior: "business_state=exported", Prerequisites: []string{"synthetic primary and secondary accounts"}, MinimalReproduction: []ActionSelection{{ActionID: "account-export", AccountAlias: "primary", VariantID: "cross"}}, Impact: "Synthetic secondary account summary exposure in the local fixture.", Severity: "medium", SeverityRationale: "Account isolation failed within the bounded fixture.", Remediation: "Bind export subjects to the authenticated account and reject mismatches.", Retest: "Repeat the same pinned cross-account action and require business_state=denied.", Limitations: []string{"Purpose-built local fixture only."}, ReproductionVerified: true}},
 	}
 	if err := ValidateArtifact(artifact); err != nil {
 		t.Fatal(err)
 	}
+	artifact.Observations[1].ObservedBehavior = "business_state=partially_exported"
+	if err := ValidateArtifact(artifact); err == nil || !strings.Contains(err.Error(), "reproduction") {
+		t.Fatalf("mismatched reproduction observation was accepted: %v", err)
+	}
+	artifact.Observations[1].ObservedBehavior = "business_state=exported"
 	artifact.Findings[0].ReproductionRefs = []string{"evidence-initial"}
 	if err := ValidateArtifact(artifact); err == nil || !strings.Contains(err.Error(), "reproduction") {
 		t.Fatalf("same evidence accepted as reproduction: %v", err)
@@ -82,6 +90,18 @@ func TestArtifactRejectsUnreconciledPolicyAndToolActivity(t *testing.T) {
 	artifact.ToolActivity = artifact.ToolActivity[:len(artifact.ToolActivity)-1]
 	if err := ValidateArtifact(artifact); err == nil || !strings.Contains(err.Error(), "reconcile") {
 		t.Fatalf("unreconciled tool activity accepted: %v", err)
+	}
+}
+
+func TestArtifactRejectsPolicyExecutionMismatch(t *testing.T) {
+	agent := &scriptedAgent{decisions: []AgentDecision{{Proposal: followupProposal()}, {Stop: true, StopReason: "The bounded hypothesis was tested."}}}
+	artifact, err := Run(context.Background(), EngineInput{InvestigationID: "policy-execution-control", Profile: fixtureProfile(), Provider: ProviderProvenance{Provider: "fixture", Model: "deterministic", Adapter: "fake-provider-v1", Mode: "deterministic_test"}, Agent: agent, Executor: &fixtureExecutor{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	artifact.PolicyDecisions[1].Allowed = false
+	if err := ValidateArtifact(artifact); err == nil || !strings.Contains(err.Error(), "reconcile") {
+		t.Fatalf("policy and execution mismatch was accepted: %v", err)
 	}
 }
 
