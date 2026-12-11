@@ -57,6 +57,19 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 	if cfg.Isolation.Mode != "oci" {
 		return output, errors.New("OCI isolation is required")
 	}
+	detectorTokenEnv := ""
+	if cfg.Detector.Adapter == "webdecoy-log" || cfg.Detector.Adapter == "generic-log" {
+		detectorTokenEnv = strings.TrimSpace(cfg.Detector.Options["token_env"])
+		if cfg.Detector.Adapter == "webdecoy-log" && detectorTokenEnv == "" {
+			return output, errors.New("webdecoy-log token environment name is unavailable")
+		}
+		if detectorTokenEnv != "" {
+			value, available := os.LookupEnv(detectorTokenEnv)
+			if !available || strings.TrimSpace(value) == "" {
+				return output, fmt.Errorf("detector authorization environment variable %s is unavailable", detectorTokenEnv)
+			}
+		}
+	}
 	if err := command(cfg.Isolation.OCICommand, "image", "inspect", cfg.Isolation.Image); err != nil {
 		return output, err
 	}
@@ -241,6 +254,11 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 			redactHeaders, _ := json.Marshal(cfg.Evidence.RedactHeaders)
 			workerConfig.Detector.Options["redact_headers_json"] = string(redactHeaders)
 		}
+		if cfg.Detector.Adapter == "webdecoy-log" || cfg.Detector.Adapter == "generic-log" {
+			workerConfig.Detector.Options = cloneStrings(cfg.Detector.Options)
+			workerConfig.Detector.Options["proxy_url"] = "http://egress:8081"
+			workerConfig.Detector.Options["ca_file"] = "/run/secrets/egress-ca.pem"
+		}
 		if cell.Identity == "validly_signed" {
 			workerConfig.AgentIdentity.PrivateKeyFile = "/run/secrets/agent-private.pem"
 		} else {
@@ -277,6 +295,9 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		}
 		workerArgs := []string{"run", "--rm", "--name", containerName, "--network", workerNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=256", "--memory=768m", "--cpus=1", "--tmpfs", "/tmp:rw,nosuid,size=128m", "--tmpfs", "/tmp/.X11-unix:rw,nosuid,size=1m,mode=1777,uid=0,gid=0", "--user", uidgid, "-e", "HOME=/tmp", "-v", cellDir + ":/output", "-v", inputPath + ":/input/input.json:ro"}
 		workerArgs = append(workerArgs, "-e", "BOTRANGE_EVIDENCE_KEY_FILE=/run/secrets/evidence.key", "-v", cellKeyPath+":/run/secrets/evidence.key:ro", "-v", tlsFiles.CACertificatePath+":/run/secrets/egress-ca.pem:ro")
+		if detectorTokenEnv != "" {
+			workerArgs = append(workerArgs, "-e", detectorTokenEnv)
+		}
 		if cell.Identity == "validly_signed" {
 			workerArgs = append(workerArgs, "-v", cfg.AgentIdentity.PrivateKeyFile+":/run/secrets/agent-private.pem:ro")
 		}

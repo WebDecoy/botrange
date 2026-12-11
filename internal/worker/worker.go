@@ -360,6 +360,11 @@ func Run(ctx context.Context, input Input) Output {
 		} else {
 			result.Verdict = adapt.Evaluate(input.Cell, observations)
 		}
+		if usage, ok := adapt.(interface{ Usage() (int, int64) }); ok {
+			adapterRequests, adapterBytes := usage.Usage()
+			result.Requests += adapterRequests
+			result.Bytes += adapterBytes
+		}
 	}
 	if setupErr != nil || runErr != nil {
 		failure := firstError(setupErr, runErr)

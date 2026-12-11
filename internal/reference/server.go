@@ -21,21 +21,40 @@ import (
 	"github.com/corazawaf/coraza/v3"
 )
 
-const BuildVersion = "reference.v7"
+const BuildVersion = "reference.v8"
 const BotDVersion = "2.0.0"
 const CaddyVersion = "2.11.9"
 const CorazaCaddyVersion = "2.6.2"
 const CaddyCRSVersion = "4.25.0"
 
 type Server struct {
-	mu       sync.Mutex
-	requests map[string][]time.Time
-	accounts map[string]string
-	orders   int
-	log      *slog.Logger
-	waf      coraza.WAF
-	botD     []byte
-	topology string
+	mu            sync.Mutex
+	requests      map[string][]time.Time
+	detections    []referenceDetection
+	nextDetection int
+	accounts      map[string]string
+	orders        int
+	log           *slog.Logger
+	waf           coraza.WAF
+	botD          []byte
+	topology      string
+}
+
+const webDecoyFixtureOrganization = "00000000-0000-0000-0000-000000000001"
+const webDecoyFixtureToken = "local-contract-fixture"
+
+type referenceDetection struct {
+	ID                   string         `json:"id"`
+	Timestamp            time.Time      `json:"timestamp"`
+	UserAgent            string         `json:"user_agent"`
+	RequestedPath        string         `json:"requested_path"`
+	UnifiedScore         float64        `json:"unified_score"`
+	ThreatCategory       string         `json:"threat_category"`
+	ThreatLevel          string         `json:"threat_level"`
+	ActionTaken          string         `json:"action_taken"`
+	ScorerVersion        string         `json:"scorer_version"`
+	EvidenceCompleteness float64        `json:"evidence_completeness"`
+	Metadata             map[string]any `json:"metadata"`
 }
 
 func New(log *slog.Logger) (*Server, error) {
@@ -79,6 +98,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /catalog", s.catalog)
 	mux.HandleFunc("GET /products/{id}", s.product)
 	mux.HandleFunc("GET /api/products/{id}", s.apiProduct)
+	mux.HandleFunc("GET /api/organizations/{organization_id}/detections", s.webDecoyDetections)
 	mux.HandleFunc("GET /assets/botd.esm.js", s.botDAsset)
 	mux.HandleFunc("POST /_botrange/reset", s.reset)
 	mux.HandleFunc("GET /_botrange/state", s.state)
@@ -130,7 +150,7 @@ func (s *Server) instrument(next http.Handler) http.Handler {
 }
 
 func isControlPath(path string) bool {
-	return strings.HasPrefix(path, "/_botrange/") || strings.HasPrefix(path, "/assets/") || path == "/healthz"
+	return strings.HasPrefix(path, "/_botrange/") || strings.HasPrefix(path, "/assets/") || strings.HasPrefix(path, "/api/organizations/") || path == "/healthz"
 }
 
 func (s *Server) observe(r *http.Request) (classification, action string, score float64, signal string) {
@@ -162,7 +182,58 @@ func (s *Server) observe(r *http.Request) (classification, action string, score 
 	if count >= 5 {
 		classification, action, score, signal = "automation", "throttle", 0.97, "bounded-request-burst"
 	}
+	category, level, recordedAction := "unknown", "LOW", "log"
+	if classification == "automation" {
+		category = "scraper"
+	}
+	if score >= 0.9 {
+		level = "HIGH"
+	} else if score >= 0.7 {
+		level = "MEDIUM"
+	}
+	if action == "throttle" {
+		recordedAction = "rate_limit"
+	}
+	s.mu.Lock()
+	s.nextDetection++
+	s.detections = append(s.detections, referenceDetection{ID: fmt.Sprintf("local-detection-%06d", s.nextDetection), Timestamp: now.UTC(), UserAgent: r.UserAgent(), RequestedPath: r.URL.RequestURI(), UnifiedScore: score * 100, ThreatCategory: category, ThreatLevel: level, ActionTaken: recordedAction, ScorerVersion: "fixture-unified-v1", EvidenceCompleteness: 1, Metadata: map[string]any{"page_url": r.URL.RequestURI()}})
+	s.mu.Unlock()
 	return
+}
+
+func (s *Server) webDecoyDetections(w http.ResponseWriter, r *http.Request) {
+	if r.PathValue("organization_id") != webDecoyFixtureOrganization {
+		http.NotFound(w, r)
+		return
+	}
+	if r.Header.Get("Authorization") != "Bearer "+webDecoyFixtureToken {
+		http.Error(w, "local contract fixture authorization required", http.StatusUnauthorized)
+		return
+	}
+	start, startErr := time.Parse(time.RFC3339Nano, r.URL.Query().Get("start_date"))
+	end, endErr := time.Parse(time.RFC3339Nano, r.URL.Query().Get("end_date"))
+	if startErr != nil || endErr != nil || end.Before(start) {
+		http.Error(w, "bounded start_date and end_date are required", http.StatusBadRequest)
+		return
+	}
+	pageSize, err := strconv.Atoi(r.URL.Query().Get("page_size"))
+	if err != nil || pageSize < 1 || pageSize > 100 || r.URL.Query().Get("page") != "1" {
+		http.Error(w, "bounded first page is required", http.StatusBadRequest)
+		return
+	}
+	s.mu.Lock()
+	items := make([]referenceDetection, 0, pageSize)
+	for _, detection := range s.detections {
+		if detection.Timestamp.Before(start) || detection.Timestamp.After(end) {
+			continue
+		}
+		items = append(items, detection)
+		if len(items) == pageSize {
+			break
+		}
+	}
+	s.mu.Unlock()
+	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items), "total_capped": false, "page": 1, "page_size": pageSize, "has_more": false})
 }
 
 func (s *Server) health(w http.ResponseWriter, _ *http.Request) {
@@ -257,6 +328,8 @@ func (s *Server) reset(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Lock()
 	s.requests = map[string][]time.Time{}
+	s.detections = nil
+	s.nextDetection = 0
 	s.accounts = map[string]string{}
 	s.orders = 0
 	s.mu.Unlock()

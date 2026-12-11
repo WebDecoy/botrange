@@ -58,6 +58,30 @@ test('Hono fixture rejects non-synthetic accounts and reports versions', async (
   assert.match(health.sqlite_version, /^3\./)
 })
 
+test('Hono fixture exposes the bounded authenticated WebDecoy detections contract', async () => {
+  assert.equal((await request('/_botrange/reset', { method: 'POST' })).status, 200)
+  const observed = await request('/catalog?page=1', { headers: { 'user-agent': 'BotRange-Contract-Fixture/1' } })
+  assert.equal(observed.status, 200)
+  const query = new URLSearchParams({
+    page: '1', page_size: '100', sort_by: 'timestamp', sort_order: 'asc',
+    start_date: new Date(Date.now() - 60_000).toISOString(), end_date: new Date(Date.now() + 60_000).toISOString(),
+  })
+  const endpoint = `/api/organizations/00000000-0000-0000-0000-000000000001/detections?${query}`
+  assert.equal((await request(endpoint)).status, 401)
+  const response = await request(endpoint, { headers: { authorization: 'Bearer local-contract-fixture' } })
+  assert.equal(response.status, 200)
+  const page = await response.json()
+  assert.equal(page.items.length, 1)
+  assert.equal(page.items[0].requested_path, '/catalog?page=1')
+  assert.equal(page.items[0].user_agent, 'BotRange-Contract-Fixture/1')
+  assert.equal(page.items[0].threat_category, 'scraper')
+  assert.equal(page.items[0].action_taken, 'log')
+  assert.equal(page.items[0].scorer_version, 'fixture-unified-v1')
+  assert.equal((await request('/_botrange/reset', { method: 'POST' })).status, 200)
+  const empty = await (await request(endpoint, { headers: { authorization: 'Bearer local-contract-fixture' } })).json()
+  assert.equal(empty.items.length, 0)
+})
+
 test('Hono fixture verifies signed identity without changing policy', async () => {
   const headers = signedHeaders('GET', '/catalog')
   const verified = await request('/catalog', { headers })

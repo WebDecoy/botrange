@@ -159,6 +159,41 @@ func TestGRPCOCIAdapterRequiresImmutableImageAndRejectsRuntimeOptions(t *testing
 	}
 }
 
+func TestLogAdaptersRequireBoundedScopedContractsAndSecretNames(t *testing.T) {
+	cfg := model.Config{
+		Schema: model.ConfigSchema,
+		Target: model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://127.0.0.1:8787", InternalBaseURL: "http://reference:8080", Lifecycle: testManagedLifecycle()},
+		Detector: model.DetectorConfig{Adapter: "webdecoy-log", Options: map[string]string{
+			"endpoint": "http://reference:8080/api/organizations/00000000-0000-0000-0000-000000000001/detections", "token_env": "BOTRANGE_WEBDECOY_TOKEN", "max_polls": "3", "poll_interval_ms": "100",
+		}},
+		Selection:  model.Selection{Scenarios: []string{"oat-011-catalog-scraping"}},
+		Dimensions: model.Dimensions{Runtimes: []string{"R0"}, Controllers: []string{"script"}, Identities: []string{"undeclared"}, Conditions: []model.Condition{{ID: "local", Concurrency: 1}}},
+		Posture:    "observe", LabelMode: "blind", Budgets: model.Budget{Requests: 20, Bytes: 1 << 20, Mutations: 2, Concurrency: 1, RatePerSec: 2, TimeoutSec: 30},
+		Health: model.HealthGuard{MaxServerErrors: 1, MaxRateLimits: 1, MaxLatencyMs: 1000}, Evidence: model.EvidenceConfig{PrivateKeyFile: "key", RetentionHours: 1, MaxCapturedBodyByte: 1024}, Isolation: model.Isolation{Mode: "oci", OCICommand: "docker", Image: "botrange:dev"},
+	}
+	if err := Validate(cfg); err != nil {
+		t.Fatalf("valid local WebDecoy contract rejected: %v", err)
+	}
+	cfg.Detector.Options["proxy_url"] = "http://operator-controlled.invalid"
+	if err := Validate(cfg); err == nil || !strings.Contains(err.Error(), "not operator-configurable") {
+		t.Fatalf("runtime-only proxy option accepted: %v", err)
+	}
+	delete(cfg.Detector.Options, "proxy_url")
+	cfg.Detector.Options["endpoint"] = "http://api.example.invalid/api/organizations/00000000-0000-0000-0000-000000000001/detections"
+	if err := Validate(cfg); err == nil || !strings.Contains(err.Error(), "must use HTTPS") {
+		t.Fatalf("external cleartext detector endpoint accepted: %v", err)
+	}
+	cfg.Detector.Options["endpoint"] = "https://api.example.invalid/api/organizations/00000000-0000-0000-0000-000000000001/detections"
+	delete(cfg.Detector.Options, "token_env")
+	if err := Validate(cfg); err == nil || !strings.Contains(err.Error(), "token_env") {
+		t.Fatalf("WebDecoy contract without a secret name accepted: %v", err)
+	}
+	cfg.Detector.Adapter = "generic-log"
+	if err := Validate(cfg); err != nil {
+		t.Fatalf("generic log contract should permit an unauthenticated endpoint: %v", err)
+	}
+}
+
 func TestChallengeTrafficAdapterRequiresKnownKindAndImmutableImage(t *testing.T) {
 	cfg := model.Config{
 		Schema:         model.ConfigSchema,

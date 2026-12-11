@@ -85,7 +85,7 @@ bin/botrange stop
 | --- | --- |
 | **OWASP-tagged scenarios** | A catalog of automated behaviors, including scraping, footprinting, synthetic account abuse, and checkout flows. |
 | **Isolated execution** | Short-lived container workers, explicit target scope, budgets, and recorded cleanup outcomes. |
-| **Detector adapters** | Local BotD and Coraza/OWASP CRS integrations, a reference fixture, generic HTTP response handling, and a gRPC adapter interface. |
+| **Detector adapters** | Local BotD and Coraza/OWASP CRS integrations, bounded WebDecoy and generic log polling, a reference fixture, generic HTTP response handling, and a gRPC adapter interface. |
 | **Evidence you can inspect** | Redacted findings, encrypted private bundles, HAR captures, screenshots, signed manifests, and a local SQLite run index. |
 | **Replay and comparison** | Reconstruct a plan, rerun a finding, and compare results against an explicitly pinned baseline. |
 | **Portable outputs** | Offline HTML, JSON, SARIF, ZAP alerts, and Parquet traces. |
@@ -111,7 +111,7 @@ bin/botrange runs list --limit 20
 
 BotD supplies classification, not a mitigation action. Reports retain that distinction. The reference-response fixture is deterministic test infrastructure, not an independent detector benchmark.
 
-For discovery, authenticated flows, signed agents, replay, redaction, and exports, see the [usage guide](docs/usage.md).
+For discovery, authenticated flows, signed agents, replay, redaction, exports, and the exact asynchronous detector contracts, see the [usage guide](docs/usage.md) and [adapter guide](docs/adapters.md).
 
 ## How it works
 

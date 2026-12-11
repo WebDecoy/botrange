@@ -358,14 +358,21 @@ type ComponentIdentity struct {
 }
 
 type DetectorEnv struct {
-	Adapter            string            `json:"adapter"`
-	Version            string            `json:"version"`
-	ConfigDigest       string            `json:"config_digest"`
-	Capabilities       []string          `json:"capabilities"`
-	EvidencePlanes     []string          `json:"evidence_planes,omitempty"`
-	ApplicableRuntimes []string          `json:"applicable_runtimes,omitempty"`
-	ApplicableOAT      []string          `json:"applicable_oat,omitempty"`
-	Options            map[string]string `json:"options,omitempty"`
+	Adapter                     string            `json:"adapter"`
+	Version                     string            `json:"version"`
+	ConfigDigest                string            `json:"config_digest"`
+	Capabilities                []string          `json:"capabilities"`
+	EvidencePlanes              []string          `json:"evidence_planes,omitempty"`
+	ApplicableRuntimes          []string          `json:"applicable_runtimes,omitempty"`
+	ApplicableOAT               []string          `json:"applicable_oat,omitempty"`
+	ClassificationVocabulary    []string          `json:"classification_vocabulary,omitempty"`
+	ActionVocabulary            []string          `json:"action_vocabulary,omitempty"`
+	RawScoreSemantics           string            `json:"raw_score_semantics,omitempty"`
+	VerdictWindowMillis         int64             `json:"verdict_window_millis,omitempty"`
+	PollIntervalMillis          int64             `json:"poll_interval_millis,omitempty"`
+	MaxPolls                    int               `json:"max_polls,omitempty"`
+	InstrumentationRequirements []string          `json:"instrumentation_requirements,omitempty"`
+	Options                     map[string]string `json:"options,omitempty"`
 }
 
 type Cell struct {

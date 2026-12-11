@@ -3,11 +3,13 @@ package reference
 import (
 	"bytes"
 	"compress/gzip"
+	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 func TestReferenceDetectorProducesObservedTargetVerdict(t *testing.T) {
@@ -37,6 +39,52 @@ func TestReferenceDetectorProducesObservedTargetVerdict(t *testing.T) {
 				t.Fatal("wrong observation plane")
 			}
 		}
+	}
+}
+
+func TestWebDecoyContractFixtureRequiresAuthAndReturnsRecordedDetection(t *testing.T) {
+	target, err := NewBackend(slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(target.Handler())
+	defer server.Close()
+	request, _ := http.NewRequest(http.MethodGet, server.URL+"/catalog?page=1", nil)
+	request.Header.Set("User-Agent", "BotRange-Contract-Fixture/1")
+	response, err := server.Client().Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+
+	endpoint := server.URL + "/api/organizations/" + webDecoyFixtureOrganization + "/detections?page=1&page_size=100&sort_by=timestamp&sort_order=asc&start_date=" + time.Now().Add(-time.Minute).UTC().Format(time.RFC3339Nano) + "&end_date=" + time.Now().Add(time.Minute).UTC().Format(time.RFC3339Nano)
+	unauthorized, err := server.Client().Get(endpoint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	unauthorized.Body.Close()
+	if unauthorized.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("unauthorized fixture status=%d", unauthorized.StatusCode)
+	}
+	poll, _ := http.NewRequest(http.MethodGet, endpoint, nil)
+	poll.Header.Set("Authorization", "Bearer "+webDecoyFixtureToken)
+	response, err = server.Client().Do(poll)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	var page struct {
+		Items []referenceDetection `json:"items"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&page); err != nil {
+		t.Fatal(err)
+	}
+	if response.StatusCode != http.StatusOK || len(page.Items) != 1 {
+		t.Fatalf("contract fixture status=%d items=%+v", response.StatusCode, page.Items)
+	}
+	item := page.Items[0]
+	if item.RequestedPath != "/catalog?page=1" || item.UserAgent != "BotRange-Contract-Fixture/1" || item.ThreatCategory != "scraper" || item.ActionTaken != "log" || item.ScorerVersion != "fixture-unified-v1" {
+		t.Fatalf("contract fixture lost source-backed fields: %+v", item)
 	}
 }
 

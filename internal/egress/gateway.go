@@ -26,12 +26,15 @@ const AuthScheme = "BotRange"
 
 type Gateway struct {
 	policy           *scope.Policy
+	detectorPolicy   *scope.Policy
+	detectorEndpoint *url.URL
 	upstreamProxyURL *url.URL
 	upstreamPolicy   *scope.Policy
 	tracker          *Tracker
 	health           model.HealthGuard
 	log              *slog.Logger
 	client           *http.Client
+	detectorClient   *http.Client
 	r1Client         *r1TransportClient
 	tlsBoundary      *tlsboundary.Authority
 	labelModes       map[string]string
@@ -45,6 +48,21 @@ type Gateway struct {
 type gatewayOptions struct {
 	tlsBoundary    *tlsboundary.Authority
 	targetTLSRoots *x509.CertPool
+	detectorURL    string
+}
+
+// WithDetectorEndpoint adds one exact detector polling endpoint to the scoped
+// gateway. It does not widen target scope: only this origin and path may be
+// reached, and requests still consume the calling cell and aggregate budgets.
+func WithDetectorEndpoint(endpoint string) Option {
+	return func(options *gatewayOptions) error {
+		parsed, err := url.Parse(endpoint)
+		if err != nil || parsed.Hostname() == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
+			return errors.New("detector endpoint must be an absolute HTTP or HTTPS URL without user info, query, or fragment")
+		}
+		options.detectorURL = parsed.String()
+		return nil
+	}
 }
 
 type Option func(*gatewayOptions) error
@@ -106,6 +124,23 @@ func New(target model.TargetConfig, aggregate model.Budget, cells []model.Cell, 
 		return nil, err
 	}
 	gateway := &Gateway{policy: policy, tracker: NewTracker(aggregate, cells), health: health, log: log, tlsBoundary: options.tlsBoundary, labelModes: labelModes, runtimes: runtimes, targetScheme: targetURL.Scheme}
+	if options.detectorURL != "" {
+		detectorURL, parseErr := url.Parse(options.detectorURL)
+		if parseErr != nil {
+			return nil, parseErr
+		}
+		detectorPolicy, policyErr := scope.New(model.TargetConfig{Mode: model.TargetLocal, BaseURL: detectorURL.String()})
+		if policyErr != nil {
+			return nil, fmt.Errorf("detector endpoint scope: %w", policyErr)
+		}
+		detectorTransport := &http.Transport{Proxy: nil, DialContext: detectorPolicy.DialContext, DisableCompression: true, ForceAttemptHTTP2: true}
+		if options.targetTLSRoots != nil {
+			detectorTransport.TLSClientConfig = &tls.Config{RootCAs: options.targetTLSRoots, MinVersion: tls.VersionTLS12}
+		}
+		gateway.detectorPolicy = detectorPolicy
+		gateway.detectorEndpoint = detectorURL
+		gateway.detectorClient = &http.Client{Transport: detectorTransport, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
+	}
 	var roundTripper http.RoundTripper = transport
 	if upstream != nil {
 		proxyURL, parseErr := url.Parse(upstream.URL)
@@ -173,7 +208,16 @@ func (g *Gateway) forward(w http.ResponseWriter, r *http.Request, cellID string,
 		g.deny(w, fmt.Errorf("%w: chunked or indeterminate request bodies are not accepted", ErrUnsupportedFraming))
 		return
 	}
-	if _, err := g.policy.ValidateURL(r.Context(), r.URL); err != nil {
+	isDetector := g.matchesDetectorEndpoint(r.URL)
+	selectedPolicy := g.policy
+	if isDetector {
+		selectedPolicy = g.detectorPolicy
+	}
+	if selectedPolicy == nil {
+		g.deny(w, errors.New("request is outside configured target and detector scope"))
+		return
+	}
+	if _, err := selectedPolicy.ValidateURL(r.Context(), r.URL); err != nil {
 		g.deny(w, err)
 		return
 	}
@@ -196,7 +240,7 @@ func (g *Gateway) forward(w http.ResponseWriter, r *http.Request, cellID string,
 		}
 	}
 	removeHopByHop(out.Header)
-	if g.upstreamProxyURL != nil {
+	if g.upstreamProxyURL != nil && !isDetector {
 		pinned, err := g.pinnedTargetURL(r.Context(), r.URL)
 		if err != nil {
 			g.deny(w, err)
@@ -207,24 +251,30 @@ func (g *Gateway) forward(w http.ResponseWriter, r *http.Request, cellID string,
 	}
 	started := time.Now()
 	var response *http.Response
-	if g.runtimes[cellID] == "R1" {
+	if g.runtimes[cellID] == "R1" && !isDetector {
 		if g.r1Client == nil {
 			g.deny(w, errors.New("R1 transport profile unavailable"))
 			return
 		}
 		response, err = g.r1Client.Do(out)
+	} else if isDetector {
+		response, err = g.detectorClient.Do(out)
 	} else {
 		response, err = g.client.Do(out)
 	}
 	latency := time.Since(started)
 	if err != nil {
-		g.recordHealth(0, latency)
+		if !isDetector {
+			g.recordHealth(0, latency)
+		}
 		http.Error(w, "scoped upstream request failed", http.StatusBadGateway)
 		g.log.Warn("upstream request failed", "cell_id", cellID, "error", err)
 		return
 	}
 	defer response.Body.Close()
-	g.recordHealth(response.StatusCode, latency)
+	if !isDetector {
+		g.recordHealth(response.StatusCode, latency)
+	}
 	responseBytesPrecharged := false
 	if response.ContentLength > 0 {
 		if err := reservation.SpendBytes(response.ContentLength); err != nil {
@@ -240,13 +290,16 @@ func (g *Gateway) forward(w http.ResponseWriter, r *http.Request, cellID string,
 		}
 	}
 	provenance := "observer=egress;connection_altered=true"
+	if isDetector {
+		provenance += ";detector_request=true;target_transport_attribution=none"
+	}
 	if tlsTerminated {
 		provenance += ";worker_tls_terminated_by=egress-boundary;target_connection_origin=egress-boundary;worker_transport_fingerprint=unavailable"
 	}
-	if g.upstreamProxyURL != nil {
+	if g.upstreamProxyURL != nil && !isDetector {
 		provenance += ";upstream_proxy=true"
 	}
-	if g.runtimes[cellID] == "R1" {
+	if g.runtimes[cellID] == "R1" && !isDetector {
 		provenance += ";target_connection_subject=egress-r1-transport-driver;target_connection_profile=" + r1TransportProfile + ";target_connection_implementation=" + r1TransportImplementation + "@" + r1TransportVersion + ";worker_transport_fingerprint=unavailable"
 		w.Header().Set("X-BotRange-Egress-Transport-Subject", "egress-r1-transport-driver")
 		w.Header().Set("X-BotRange-Egress-Transport-Profile", r1TransportProfile)
@@ -287,7 +340,8 @@ func (g *Gateway) connect(w http.ResponseWriter, r *http.Request, initialCellID 
 		host = r.Host
 	}
 	u := &url.URL{Scheme: "https", Host: host}
-	if _, err := g.policy.ValidateURL(r.Context(), u); err != nil {
+	if !g.authorityAllowed(r.Context(), u) {
+		err := errors.New("CONNECT authority is outside configured target and detector scope")
 		g.deny(w, err)
 		return
 	}
@@ -349,6 +403,26 @@ func (g *Gateway) connect(w http.ResponseWriter, r *http.Request, initialCellID 
 		}
 	}
 	g.log.Info("HTTPS inspection connection closed", "cell_id", binding.value(), "target", host, "protocol", tlsConnection.ConnectionState().NegotiatedProtocol)
+}
+
+func (g *Gateway) matchesDetectorEndpoint(candidate *url.URL) bool {
+	if g.detectorEndpoint == nil || candidate == nil {
+		return false
+	}
+	return strings.EqualFold(candidate.Scheme, g.detectorEndpoint.Scheme) &&
+		strings.EqualFold(candidate.Host, g.detectorEndpoint.Host) &&
+		candidate.EscapedPath() == g.detectorEndpoint.EscapedPath()
+}
+
+func (g *Gateway) authorityAllowed(ctx context.Context, candidate *url.URL) bool {
+	if _, err := g.policy.ValidateURL(ctx, candidate); err == nil {
+		return true
+	}
+	if g.detectorPolicy == nil || g.detectorEndpoint == nil || !strings.EqualFold(candidate.Scheme, g.detectorEndpoint.Scheme) || !strings.EqualFold(candidate.Host, g.detectorEndpoint.Host) {
+		return false
+	}
+	_, err := g.detectorPolicy.ValidateURL(ctx, candidate)
+	return err == nil
 }
 
 type connectionIdentity struct {

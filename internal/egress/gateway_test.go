@@ -983,3 +983,80 @@ func TestGatewayHealthGuardKillsSubsequentTraffic(t *testing.T) {
 		t.Fatalf("second status=%d denial=%q", second.StatusCode, second.Header.Get("X-BotRange-Egress-Denial"))
 	}
 }
+
+func TestGatewayScopesDetectorPollingSeparatelyAndChargesBudgets(t *testing.T) {
+	targetCalls := 0
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		targetCalls++
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer target.Close()
+	detectorCalls := 0
+	detector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		detectorCalls++
+		if r.URL.Path != "/api/organizations/00000000-0000-0000-0000-000000000001/detections" {
+			t.Errorf("unexpected detector path %s", r.URL.Path)
+		}
+		if r.Header.Get("Authorization") != "Bearer fixture-token" {
+			t.Errorf("detector authorization was not forwarded")
+		}
+		if r.Header.Get("Proxy-Authorization") != "" || r.Header.Get("X-BotRange-Cell") != "" {
+			t.Errorf("gateway control identity leaked to detector endpoint")
+		}
+		http.Error(w, "fixture failure", http.StatusServiceUnavailable)
+	}))
+	defer detector.Close()
+	budget := model.Budget{Requests: 3, Bytes: 10000, Mutations: 0, Concurrency: 1, RatePerSec: 10, TimeoutSec: 10}
+	cell := model.Cell{ID: "cell", Runtime: "R1", LabelMode: "blind", Budget: budget}
+	endpoint := detector.URL + "/api/organizations/00000000-0000-0000-0000-000000000001/detections"
+	gateway, err := New(model.TargetConfig{Mode: model.TargetLocal, BaseURL: target.URL}, budget, []model.Cell{cell}, model.HealthGuard{MaxServerErrors: 1, MaxRateLimits: 1, MaxLatencyMs: 1000}, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), WithDetectorEndpoint(endpoint))
+	if err != nil {
+		t.Fatal(err)
+	}
+	proxy := httptest.NewServer(gateway)
+	defer proxy.Close()
+	proxyURL, _ := url.Parse(proxy.URL)
+	client := &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(proxyURL)}}
+
+	poll, _ := http.NewRequest(http.MethodGet, endpoint+"?page=1", nil)
+	poll.Header.Set("Proxy-Authorization", "BotRange cell")
+	poll.Header.Set("X-BotRange-Cell", "cell")
+	poll.Header.Set("Authorization", "Bearer fixture-token")
+	response, err := client.Do(poll)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusServiceUnavailable || !strings.Contains(response.Header.Get("X-BotRange-Egress-Provenance"), "detector_request=true") {
+		t.Fatalf("detector response status=%d provenance=%q", response.StatusCode, response.Header.Get("X-BotRange-Egress-Provenance"))
+	}
+
+	request, _ := http.NewRequest(http.MethodGet, target.URL+"/", nil)
+	request.Header.Set("Proxy-Authorization", "BotRange cell")
+	response, err = client.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("detector 503 incorrectly tripped target health guard: %d", response.StatusCode)
+	}
+
+	escape, _ := http.NewRequest(http.MethodGet, detector.URL+"/not-the-configured-endpoint", nil)
+	escape.Header.Set("Proxy-Authorization", "BotRange cell")
+	response, err = client.Do(escape)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusForbidden || response.Header.Get("X-BotRange-Egress-Denial") != "scope" {
+		t.Fatalf("detector path escape status=%d denial=%q", response.StatusCode, response.Header.Get("X-BotRange-Egress-Denial"))
+	}
+	if detectorCalls != 1 || targetCalls != 1 {
+		t.Fatalf("scope escape reached a fixture: detector=%d target=%d", detectorCalls, targetCalls)
+	}
+	requests, _, _, _, _ := gateway.tracker.Snapshot("cell")
+	if requests != 3 {
+		t.Fatalf("detector polls and rejected path must spend request budget, got %d", requests)
+	}
+}

@@ -136,9 +136,12 @@ func newRun() *cobra.Command {
 			m.Target.StateDigest = state
 			m.Target.Topology = topology
 		}
-		if detector, adapterErr := adapter.New(cfg.Detector.Adapter, cfg.Detector.Options); adapterErr == nil {
-			declaration := detector.Declaration()
-			applyDetectorDeclaration(&m, declaration)
+		if cfg.Detector.Adapter != "grpc-oci" {
+			detector, adapterErr := adapter.New(cfg.Detector.Adapter, cfg.Detector.Options)
+			if adapterErr != nil {
+				return fmt.Errorf("detector adapter preflight: %w", adapterErr)
+			}
+			applyDetectorDeclaration(&m, detector.Declaration())
 		}
 		if digest, digestErr := ocirun.InspectImage(cfg.Isolation.OCICommand, cfg.Isolation.Image); digestErr == nil {
 			m.Environment.WorkerDigest = digest
@@ -230,6 +233,13 @@ func applyDetectorDeclaration(manifest *model.Manifest, declaration adapter.Decl
 	manifest.Detector.EvidencePlanes = declaration.EvidencePlanes
 	manifest.Detector.ApplicableRuntimes = declaration.ApplicableRuntimes
 	manifest.Detector.ApplicableOAT = declaration.ApplicableOAT
+	manifest.Detector.ClassificationVocabulary = declaration.ClassificationVocabulary
+	manifest.Detector.ActionVocabulary = declaration.ActionVocabulary
+	manifest.Detector.RawScoreSemantics = declaration.RawScoreSemantics
+	manifest.Detector.VerdictWindowMillis = declaration.VerdictWindowMillis
+	manifest.Detector.PollIntervalMillis = declaration.PollIntervalMillis
+	manifest.Detector.MaxPolls = declaration.MaxPolls
+	manifest.Detector.InstrumentationRequirements = declaration.InstrumentationRequirements
 }
 
 func observeReference(base string) (build, state string, topology *model.TargetTopology) {

@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import initSqlJs from 'sql.js/dist/sql-wasm-inline.js'
 
-const BUILD_VERSION = 'reference.v9'
+const BUILD_VERSION = 'reference.v10'
 const BOTD_VERSION = '2.0.0'
 const CADDY_VERSION = '2.11.9'
 const CORAZA_CADDY_VERSION = '2.6.2'
@@ -22,7 +22,22 @@ db.run(`
   CREATE TABLE accounts (username TEXT PRIMARY KEY, password TEXT NOT NULL);
   CREATE TABLE orders (id INTEGER PRIMARY KEY AUTOINCREMENT);
   CREATE TABLE requests (client TEXT NOT NULL, user_agent TEXT NOT NULL, observed_at INTEGER NOT NULL);
+  CREATE TABLE detections (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    observed_at INTEGER NOT NULL,
+    user_agent TEXT NOT NULL,
+    requested_path TEXT NOT NULL,
+    unified_score REAL NOT NULL,
+    threat_category TEXT NOT NULL,
+    threat_level TEXT NOT NULL,
+    action_taken TEXT NOT NULL,
+    scorer_version TEXT NOT NULL,
+    identity TEXT NOT NULL
+  );
 `)
+
+const WEBDECOY_FIXTURE_ORGANIZATION = '00000000-0000-0000-0000-000000000001'
+const WEBDECOY_FIXTURE_TOKEN = 'local-contract-fixture'
 
 const botdPath = process.env.BOTRANGE_BOTD_ASSET || '/usr/share/botrange/botd.esm.js'
 let botd = new Uint8Array()
@@ -68,7 +83,7 @@ function isFixtureCredential(username: string, password: string): boolean {
 }
 
 function isControlPath(path: string): boolean {
-  return path === '/healthz' || path.startsWith('/assets/') || path.startsWith('/_botrange/')
+  return path === '/healthz' || path.startsWith('/assets/') || path.startsWith('/_botrange/') || path.startsWith('/api/organizations/')
 }
 
 function isLoopback(remote: string | undefined): boolean {
@@ -127,6 +142,46 @@ function classify(path: string, userAgent: string, client: string): { classifica
   return result
 }
 
+function recordDetection(requestedPath: string, userAgent: string, identity: string, result: { classification: string, action: string, score: number }): void {
+  const category = result.classification === 'automation' ? 'scraper' : 'unknown'
+  const level = result.score >= 0.9 ? 'HIGH' : result.score >= 0.7 ? 'MEDIUM' : 'LOW'
+  const action = result.action === 'throttle' ? 'rate_limit' : result.action === 'block' ? 'block' : 'log'
+  db.run(`INSERT INTO detections(observed_at,user_agent,requested_path,unified_score,threat_category,threat_level,action_taken,scorer_version,identity)
+          VALUES (?,?,?,?,?,?,?,?,?)`, [Date.now(), userAgent, requestedPath, result.score * 100, category, level, action, 'fixture-unified-v1', identity])
+}
+
+function detectionRows(start: number, end: number, limit: number): Array<Record<string, unknown>> {
+  const statement = db.prepare(`SELECT id,observed_at,user_agent,requested_path,unified_score,threat_category,threat_level,action_taken,scorer_version,identity
+                                FROM detections WHERE observed_at >= ? AND observed_at <= ? ORDER BY observed_at ASC, id ASC LIMIT ?`)
+  const rows: Array<Record<string, unknown>> = []
+  try {
+    statement.bind([start, end, limit])
+    while (statement.step()) {
+      const row = statement.getAsObject() as Record<string, unknown>
+      const identity = String(row.identity || 'not_presented')
+      const metadata: Record<string, unknown> = { page_url: String(row.requested_path) }
+      if (identity === 'verified') metadata.cryptographic_verification = { signature: { verified: true } }
+      if (identity === 'invalid') metadata.cryptographic_verification = { signature: { verified: false } }
+      rows.push({
+        id: `local-detection-${String(row.id).padStart(6, '0')}`,
+        timestamp: new Date(Number(row.observed_at)).toISOString(),
+        user_agent: String(row.user_agent),
+        requested_path: String(row.requested_path),
+        unified_score: Number(row.unified_score),
+        threat_category: String(row.threat_category),
+        threat_level: String(row.threat_level),
+        action_taken: String(row.action_taken),
+        scorer_version: String(row.scorer_version),
+        evidence_completeness: 1,
+        metadata,
+      })
+    }
+  } finally {
+    statement.free()
+  }
+  return rows
+}
+
 app.use('*', async (c, next) => {
   const parsedURL = new URL(c.req.url)
   const path = parsedURL.pathname
@@ -135,6 +190,7 @@ app.use('*', async (c, next) => {
   const result = isControlPath(path)
     ? { classification: 'unknown', action: 'allow', score: 0, signal: 'control-plane' }
     : classify(path, c.req.header('user-agent') || '', client)
+  if (!isControlPath(path)) recordDetection(`${parsedURL.pathname}${parsedURL.search}`, c.req.header('user-agent') || '', identity.outcome, result)
   c.header('X-BotRange-Reference-Classification', result.classification)
   c.header('X-BotRange-Reference-Action', result.action)
   c.header('X-BotRange-Reference-Score', result.score.toFixed(3))
@@ -160,6 +216,20 @@ app.get('/healthz', (c) => c.json({
   coraza_caddy_version: CORAZA_CADDY_VERSION, coraza_version: CORAZA_VERSION, crs_version: CRS_VERSION,
   node_version: process.version, hono_version: '5.0.0', sqlite_version: String(scalar('SELECT sqlite_version()')),
 }))
+
+app.get('/api/organizations/:organization_id/detections', (c) => {
+  if (c.req.param('organization_id') !== WEBDECOY_FIXTURE_ORGANIZATION) return c.notFound()
+  if (c.req.header('authorization') !== `Bearer ${WEBDECOY_FIXTURE_TOKEN}`) return c.json({ error: 'local contract fixture authorization required' }, 401)
+  const start = Date.parse(c.req.query('start_date') || '')
+  const end = Date.parse(c.req.query('end_date') || '')
+  const page = Number(c.req.query('page'))
+  const pageSize = Number(c.req.query('page_size'))
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start || page !== 1 || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) {
+    return c.json({ error: 'bounded start_date, end_date, page=1, and page_size are required' }, 400)
+  }
+  const items = detectionRows(start, end, pageSize)
+  return c.json({ items, total: items.length, total_capped: false, page: 1, page_size: pageSize, has_more: false })
+})
 
 app.get('/', (c) => c.html('<!doctype html><html><head><link rel="icon" href="data:,"></head><body><h1>BotRange reference target</h1><nav><a href="/catalog">Catalog</a><a href="/search?q=fixture">Search</a><a href="/spa-fixture">SPA state fixture</a><a href="/graphql-fixture">GraphQL query fixture</a></nav></body></html>'))
 
@@ -352,7 +422,7 @@ app.get('/assets/botd.esm.js', (c) => {
 
 app.post('/_botrange/reset', (c) => {
   if (!isLoopback(c.env.incoming?.socket?.remoteAddress)) return c.text('loopback only\n', 403)
-  db.run('DELETE FROM requests; DELETE FROM accounts; DELETE FROM orders; DELETE FROM sqlite_sequence WHERE name = \'orders\';')
+  db.run('DELETE FROM requests; DELETE FROM detections; DELETE FROM accounts; DELETE FROM orders; DELETE FROM sqlite_sequence WHERE name IN (\'orders\', \'detections\');')
   graphqlRequests = 0
   syntheticChallenges.clear()
   acceptedChallengeReplays = 0

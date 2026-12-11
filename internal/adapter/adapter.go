@@ -12,13 +12,20 @@ import (
 )
 
 type Declaration struct {
-	Schema             string   `json:"schema"`
-	ID                 string   `json:"id"`
-	Version            string   `json:"version"`
-	Capabilities       []string `json:"capabilities"`
-	EvidencePlanes     []string `json:"evidence_planes"`
-	ApplicableRuntimes []string `json:"applicable_runtimes"`
-	ApplicableOAT      []string `json:"applicable_oat"`
+	Schema                      string   `json:"schema"`
+	ID                          string   `json:"id"`
+	Version                     string   `json:"version"`
+	Capabilities                []string `json:"capabilities"`
+	EvidencePlanes              []string `json:"evidence_planes"`
+	ApplicableRuntimes          []string `json:"applicable_runtimes"`
+	ApplicableOAT               []string `json:"applicable_oat"`
+	ClassificationVocabulary    []string `json:"classification_vocabulary,omitempty"`
+	ActionVocabulary            []string `json:"action_vocabulary,omitempty"`
+	RawScoreSemantics           string   `json:"raw_score_semantics,omitempty"`
+	VerdictWindowMillis         int64    `json:"verdict_window_millis,omitempty"`
+	PollIntervalMillis          int64    `json:"poll_interval_millis,omitempty"`
+	MaxPolls                    int      `json:"max_polls,omitempty"`
+	InstrumentationRequirements []string `json:"instrumentation_requirements,omitempty"`
 }
 
 type Adapter interface {
@@ -36,6 +43,10 @@ func New(name string, options map[string]string) (Adapter, error) {
 		return botDResponse{}, nil
 	case "generic-response":
 		return genericResponse{options: options}, nil
+	case "webdecoy-log":
+		return newWebDecoyLog(options)
+	case "generic-log":
+		return newGenericLog(options)
 	case "grpc-oci":
 		return newGRPCAdapter(options)
 	default:

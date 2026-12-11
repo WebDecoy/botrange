@@ -106,6 +106,8 @@ bin/botrange run --adapter coraza-crs-response --oat OAT-018 --runtime R2
 
 BotD 2.0.0 runs in the browser with monitoring disabled and emits classification only. BotRange therefore reports mitigation as unavailable for BotD. The reference stack runs Caddy 2.11.9 with Coraza-Caddy 2.6.2, Coraza 3.8.1, and OWASP CRS 4.25.0 in front of a TypeScript Hono 5 application backed by in-memory SQLite through sql.js. Caddy interruption evidence is reported without inventing a rule ID that the response integration did not expose.
 
+Asynchronous `webdecoy-log` and `generic-log` adapters use bounded polling and blind local correlation through an exact detector endpoint. Their bearer values come from a named environment variable and are not written to config, manifests or evidence. See [detector adapters](adapters.md) for the source-backed WebDecoy mapping, generic contract, unavailable and error semantics, and remaining live-validation limits.
+
 Run the local-only containment suite while the reference target is running:
 
 ```sh
@@ -361,7 +363,7 @@ HTTPS workers trust only a per-run CA shared by the enforcement boundary. TLS te
 
 ## Honest alpha limitations
 
-- The local reference-response, BotD, and Coraza CRS integrations are implemented and exercised against the purpose-built fixture. Adapters still return `unavailable` or `not_applicable` when their real evidence or declared capability is absent. The generic-response adapter can infer actions from HTTP status; this is not evidence of a vendor classification.
+- The local reference-response, BotD, Coraza CRS, WebDecoy contract and generic-log integrations are implemented against purpose-built fixtures. The WebDecoy adapter has not contacted a production WebDecoy endpoint, and the generic-log adapter has not been adopted by a third party. Adapters still return `unavailable`, `not_applicable` or `adapter_error` when their real evidence, unique correlation or declared capability is absent. The generic-response adapter can infer actions from target HTTP status; this is not evidence of a vendor classification.
 - R0 uses Go HTTP automation. R1 uses the pinned `chrome-150-non-psk` profile from `github.com/bogdanfinn/tls-client` 1.18.1 for the gateway-owned target connection, with HTTP/3 disabled. Local TLS instrumentation verifies the ClientHello, HTTP/2 SETTINGS, pseudo-header order, and target-visible absence of control labels. Evidence names the subject `egress-r1-transport-driver`; it never attributes that fingerprint to the worker. The profile is browser-like, not proof of exact Chrome equivalence, and JA4 remains unavailable unless a real target or detector supplies it.
 - R2 uses headed stock Chromium and records the installed Chromium version plus worker-observed browser state. R3 uses the documented `hardened-browser-automation-v1` profile, removes the standard automation switch, makes `navigator.webdriver` consistently unavailable before page scripts, and records behavior and session-history state. This is a bounded test profile, not a promise of stealth or detector evasion. Every R3 stratum expands to five independently seeded trials and remains below the scoring minimum if fewer than five produce measurable evidence.
 - The default baseline is automated fixture traffic. It is not a production-human false-positive estimate. Human-corpus reporting support exists, but the actual consented corpus and its review remain outstanding.

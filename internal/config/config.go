@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/webdecoy/botrange/internal/authflow"
@@ -120,8 +121,11 @@ func Validate(cfg model.Config) error {
 		}
 	}
 	problems = append(problems, validateTargetLifecycle(cfg.Target.Lifecycle)...)
-	if !slices.Contains([]string{"reference-response", "coraza-crs-response", "botd-response", "generic-response", "grpc-oci"}, cfg.Detector.Adapter) {
+	if !slices.Contains([]string{"reference-response", "coraza-crs-response", "botd-response", "generic-response", "webdecoy-log", "generic-log", "grpc-oci"}, cfg.Detector.Adapter) {
 		problems = append(problems, errors.New("detector.adapter is unsupported"))
+	}
+	if cfg.Detector.Adapter == "webdecoy-log" || cfg.Detector.Adapter == "generic-log" {
+		problems = append(problems, validateLogAdapter(cfg)...)
 	}
 	if cfg.Detector.Adapter == "grpc-oci" {
 		image := cfg.Detector.Options["image"]
@@ -294,6 +298,64 @@ func Validate(cfg model.Config) error {
 		problems = append(problems, errors.New("health thresholds must be positive"))
 	}
 	return errors.Join(problems...)
+}
+
+var environmentNamePattern = regexp.MustCompile(`^[A-Z_][A-Z0-9_]{0,127}$`)
+var webDecoyDetectionsPath = regexp.MustCompile(`^/api/organizations/[0-9a-fA-F-]{36}/detections/?$`)
+
+func validateLogAdapter(cfg model.Config) []error {
+	var problems []error
+	options := cfg.Detector.Options
+	endpoint, err := url.Parse(strings.TrimSpace(options["endpoint"]))
+	if err != nil || endpoint.Hostname() == "" || (endpoint.Scheme != "http" && endpoint.Scheme != "https") || endpoint.User != nil || endpoint.RawQuery != "" || endpoint.Fragment != "" {
+		problems = append(problems, errors.New("log detector options.endpoint must be an absolute HTTP or HTTPS URL without user info, query, or fragment"))
+	} else {
+		if endpoint.Scheme != "https" {
+			internal, _ := url.Parse(cfg.Target.InternalBaseURL)
+			if cfg.Target.Mode != model.TargetLocal || internal == nil || canonicalOrigin(endpoint.String()) != canonicalOrigin(internal.String()) {
+				problems = append(problems, errors.New("log detector endpoint must use HTTPS except when it exactly matches the local reference target origin"))
+			}
+		}
+		if cfg.Detector.Adapter == "webdecoy-log" && !webDecoyDetectionsPath.MatchString(endpoint.Path) {
+			problems = append(problems, errors.New("webdecoy-log endpoint path must match the owned /api/organizations/{uuid}/detections contract"))
+		}
+	}
+	tokenEnv := strings.TrimSpace(options["token_env"])
+	if cfg.Detector.Adapter == "webdecoy-log" && tokenEnv == "" {
+		problems = append(problems, errors.New("webdecoy-log requires options.token_env"))
+	}
+	if tokenEnv != "" && !environmentNamePattern.MatchString(tokenEnv) {
+		problems = append(problems, errors.New("log detector options.token_env must name an uppercase environment variable"))
+	}
+	if propertyID := strings.TrimSpace(options["property_id"]); propertyID != "" && !regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`).MatchString(propertyID) {
+		problems = append(problems, errors.New("log detector options.property_id must be a UUID"))
+	}
+	allowed := map[string]bool{"endpoint": true, "token_env": true, "property_id": true, "poll_interval_ms": true, "max_polls": true, "max_response_bytes": true, "clock_skew_ms": true}
+	for key := range options {
+		if !allowed[key] {
+			problems = append(problems, fmt.Errorf("log detector option %q is not operator-configurable", key))
+		}
+	}
+	for _, spec := range []struct {
+		name    string
+		minimum int
+		maximum int
+	}{
+		{"poll_interval_ms", 25, 5000},
+		{"max_polls", 1, 20},
+		{"max_response_bytes", 1024, 4 << 20},
+		{"clock_skew_ms", 0, 30000},
+	} {
+		raw := strings.TrimSpace(options[spec.name])
+		if raw == "" {
+			continue
+		}
+		value, parseErr := strconv.Atoi(raw)
+		if parseErr != nil || value < spec.minimum || value > spec.maximum {
+			problems = append(problems, fmt.Errorf("log detector option %s must be an integer from %d through %d", spec.name, spec.minimum, spec.maximum))
+		}
+	}
+	return problems
 }
 
 func safeSecretMetadata(value string) bool {
