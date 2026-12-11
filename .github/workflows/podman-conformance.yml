@@ -70,6 +70,12 @@ jobs:
           podman image inspect localhost/botrange:podman >/dev/null
       - name: Build the runner-owned BotRange binary
         run: make build
+      - name: Exercise the host-provider stdio bridge under rootless Podman
+        env:
+          BOTRANGE_OCI_INTEGRATION: "1"
+          BOTRANGE_TEST_OCI_COMMAND: podman
+          BOTRANGE_TEST_IMAGE: localhost/botrange:podman
+        run: go test ./internal/ocirun -run '^TestOCIHostInferenceBrokerEndToEndWithDeterministicProvider$' -count=1 -v
       - name: Run the local fixture, containment, cleanup, and complete plan
         env:
           BOTRANGE_PODMAN_WORKSPACE: ${{ runner.temp }}/botrange-podman-workspace

@@ -62,36 +62,43 @@ func (p *feedbackDrivenProvider) Next(_ context.Context, feedback *modelaction.F
 
 func TestOCIHostInferenceBrokerEndToEndWithDeterministicProvider(t *testing.T) {
 	if os.Getenv("BOTRANGE_OCI_INTEGRATION") != "1" {
-		t.Skip("set BOTRANGE_OCI_INTEGRATION=1 to run the local Docker fixture")
+		t.Skip("set BOTRANGE_OCI_INTEGRATION=1 to run the local OCI fixture")
+	}
+	ociCommand := os.Getenv("BOTRANGE_TEST_OCI_COMMAND")
+	if ociCommand == "" {
+		ociCommand = "docker"
+	}
+	if ociCommand != "docker" && ociCommand != "podman" {
+		t.Fatalf("BOTRANGE_TEST_OCI_COMMAND must be docker or podman, got %q", ociCommand)
 	}
 	image := os.Getenv("BOTRANGE_TEST_IMAGE")
 	if image == "" {
 		image = "botrange:dev"
 	}
-	if err := command("docker", "image", "inspect", image); err != nil {
+	if err := command(ociCommand, "image", "inspect", image); err != nil {
 		t.Fatal(err)
 	}
 	suffix := strings.ToLower(time.Now().UTC().Format("150405"))
 	targetNetwork := "botrange-target-provider-" + suffix
 	targetContainer := "botrange-provider-target-" + suffix
-	_ = command("docker", "rm", "-f", targetContainer)
-	_ = command("docker", "network", "rm", targetNetwork)
-	if err := command("docker", "network", "create", targetNetwork); err != nil {
+	_ = command(ociCommand, "rm", "-f", targetContainer)
+	_ = command(ociCommand, "network", "rm", targetNetwork)
+	if err := command(ociCommand, "network", "create", targetNetwork); err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
-		_ = command("docker", "rm", "-f", targetContainer)
-		_ = command("docker", "network", "rm", targetNetwork)
+		_ = command(ociCommand, "rm", "-f", targetContainer)
+		_ = command(ociCommand, "network", "rm", targetNetwork)
 	}()
-	if err := command("docker", "run", "-d", "--name", targetContainer, "--network", targetNetwork, "--network-alias", "owned-target", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=32", "--memory=128m", "--cpus=0.5", "--user", "65532:65532", image, "internal", "owned-target-fixture", "--listen", "0.0.0.0:8080"); err != nil {
+	if err := command(ociCommand, "run", "-d", "--name", targetContainer, "--network", targetNetwork, "--network-alias", "owned-target", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=32", "--memory=128m", "--cpus=0.5", "--user", "65532:65532", image, "internal", "owned-target-fixture", "--listen", "0.0.0.0:8080"); err != nil {
 		t.Fatal(err)
 	}
-	if err := waitContainer(context.Background(), "docker", targetContainer); err != nil {
+	if err := waitContainer(context.Background(), ociCommand, targetContainer); err != nil {
 		t.Fatal(err)
 	}
 
 	workspace := t.TempDir()
-	if err := WriteRuntime(RuntimePath(workspace), ReferenceRuntime{Schema: "reference-runtime.v1", OCICommand: "docker", Image: image, Container: targetContainer, Network: targetNetwork, HostURL: "http://127.0.0.1:1", InternalURL: "http://owned-target:8080"}); err != nil {
+	if err := WriteRuntime(RuntimePath(workspace), ReferenceRuntime{Schema: "reference-runtime.v1", OCICommand: ociCommand, Image: image, Container: targetContainer, Network: targetNetwork, HostURL: "http://127.0.0.1:1", InternalURL: "http://owned-target:8080"}); err != nil {
 		t.Fatal(err)
 	}
 	keyPath := filepath.Join(workspace, "evidence.key")
@@ -105,7 +112,7 @@ func TestOCIHostInferenceBrokerEndToEndWithDeterministicProvider(t *testing.T) {
 	budget := model.Budget{Requests: 12, Bytes: 1 << 20, Mutations: 0, Concurrency: 1, RatePerSec: 3, TimeoutSec: 30}
 	cell := model.Cell{ID: "0000000000000000000000aa", RunSetID: "1111111111111111111111aa", Trial: 1, Seed: 42, Kind: "attack", ScenarioID: "oat-011-catalog-scraping", ScenarioVersion: 1, RouteSelector: "public-catalog", RouteBindings: []model.RouteBinding{{Path: "/catalog", Method: "GET", EndpointType: "document", Provenance: "owned provider integration fixture", Confidence: "high", Parameters: []string{}}}, OAT: []string{"OAT-011"}, Runtime: "R0", Controller: "model", Identity: "undeclared", Condition: model.Condition{ID: "owned-local", Concurrency: 1, NetworkClass: "local", Fingerprint: "stable"}, Posture: "observe", LabelMode: "blind", ExpectedTrafficClass: "automation", Budget: budget, PlanState: "planned"}
 	limits := model.ModelLimits{MaxTurns: 4, MaxInputTokens: 100, MaxOutputTokens: 16, TimeoutSeconds: 20}
-	cfg := model.Config{Schema: model.ConfigSchema, Target: model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://127.0.0.1:1", InternalBaseURL: "http://owned-target:8080", Lifecycle: lifecycle}, Detector: model.DetectorConfig{Adapter: "generic-response"}, Budgets: model.Budget{Requests: 20, Bytes: 2 << 20, Mutations: 0, Concurrency: 1, RatePerSec: 3, TimeoutSec: 60}, Health: model.HealthGuard{MaxServerErrors: 2, MaxRateLimits: 2, MaxLatencyMs: 3000}, Evidence: model.EvidenceConfig{PrivateKeyFile: keyPath, RetentionHours: 1, RedactHeaders: []string{"proxy-authorization", "x-botrange-cell"}, RedactQuery: []string{"q"}, MaxCapturedBodyByte: 1024}, Model: model.ModelConfig{Provider: "openai", Name: "gpt-fixture", Mode: "interactive_host", Credentials: model.ModelCredentials{Source: "environment", EnvironmentVariable: credentialEnvironment}, Limits: limits}, Isolation: model.Isolation{Mode: "oci", OCICommand: "docker", Image: image}}
+	cfg := model.Config{Schema: model.ConfigSchema, Target: model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://127.0.0.1:1", InternalBaseURL: "http://owned-target:8080", Lifecycle: lifecycle}, Detector: model.DetectorConfig{Adapter: "generic-response"}, Budgets: model.Budget{Requests: 20, Bytes: 2 << 20, Mutations: 0, Concurrency: 1, RatePerSec: 3, TimeoutSec: 60}, Health: model.HealthGuard{MaxServerErrors: 2, MaxRateLimits: 2, MaxLatencyMs: 3000}, Evidence: model.EvidenceConfig{PrivateKeyFile: keyPath, RetentionHours: 1, RedactHeaders: []string{"proxy-authorization", "x-botrange-cell"}, RedactQuery: []string{"q"}, MaxCapturedBodyByte: 1024}, Model: model.ModelConfig{Provider: "openai", Name: "gpt-fixture", Mode: "interactive_host", Credentials: model.ModelCredentials{Source: "environment", EnvironmentVariable: credentialEnvironment}, Limits: limits}, Isolation: model.Isolation{Mode: "oci", OCICommand: ociCommand, Image: image}}
 	manifest := model.Manifest{Schema: model.ManifestSchema, RunID: "20261211T120000Z-000000000000", PlanID: strings.Repeat("0", 64), BotRangeVersion: "integration", ScoringVersion: model.ScoringVersion, CreatedAt: time.Now().UTC(), ConfigHash: strings.Repeat("0", 64), Target: model.TargetState{Mode: model.TargetLocal, BaseURL: cfg.Target.BaseURL, Build: "owned-fixture", StateDigest: "not_applicable", Lifecycle: lifecycle}, Detector: model.DetectorEnv{Adapter: "generic-response", Version: "1", ConfigDigest: strings.Repeat("0", 64), Capabilities: []string{"action"}}, Model: &model.ModelState{Provider: "openai", Name: "gpt-fixture", Mode: "interactive_host", SettingsDigest: strings.Repeat("1", 64), Protocol: "mcp-streamable-http-v1", ProviderAdapter: model.OpenAIResponsesAdapter, Endpoint: "https://api.openai.com/v1/responses", Broker: model.HostInferenceBroker, CredentialSource: "environment", Limits: &limits}, Cells: []model.Cell{cell}, EvidenceHashes: []model.NamedHash{}}
 	configPath := filepath.Join(workspace, "config.yaml")
 	if err := os.WriteFile(configPath, []byte("fixture\n"), 0o600); err != nil {
@@ -116,7 +123,7 @@ func TestOCIHostInferenceBrokerEndToEndWithDeterministicProvider(t *testing.T) {
 		if configured.Provider != "openai" || configured.Name != "gpt-fixture" || actualCell.ID != cell.ID || !bytes.Equal(credential, []byte(credentialValue)) {
 			return nil, errors.New("provider factory did not receive exact host-only configuration and credential")
 		}
-		inspectData, inspectErr := outputCommandContext(context.Background(), "docker", "inspect", "botrange-cell-"+cell.ID)
+		inspectData, inspectErr := outputCommandContext(context.Background(), ociCommand, "inspect", "botrange-cell-"+cell.ID)
 		if inspectErr != nil {
 			return nil, inspectErr
 		}
@@ -135,7 +142,7 @@ func TestOCIHostInferenceBrokerEndToEndWithDeterministicProvider(t *testing.T) {
 			return nil, errors.New("worker isolation inspection was unexpected")
 		}
 		for network := range inspected[0].NetworkSettings.Networks {
-			internal, err := outputCommandContext(context.Background(), "docker", "network", "inspect", "--format", "{{.Internal}}", network)
+			internal, err := outputCommandContext(context.Background(), ociCommand, "network", "inspect", "--format", "{{.Internal}}", network)
 			if err != nil || strings.TrimSpace(internal) != "true" {
 				return nil, errors.New("worker network was not internal")
 			}
@@ -199,10 +206,10 @@ func TestOCIHostInferenceBrokerEndToEndWithDeterministicProvider(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if containers, _ := outputCommandContext(context.Background(), "docker", "ps", "-a", "--filter", "name=botrange-cell-"+cell.ID, "--format", "{{.Names}}"); strings.TrimSpace(containers) != "" {
+	if containers, _ := outputCommandContext(context.Background(), ociCommand, "ps", "-a", "--filter", "name=botrange-cell-"+cell.ID, "--format", "{{.Names}}"); strings.TrimSpace(containers) != "" {
 		t.Fatalf("worker cleanup residue: %s", containers)
 	}
-	if controllers, _ := outputCommandContext(context.Background(), "docker", "ps", "-a", "--filter", "name=botrange-model-controller-"+cell.ID, "--format", "{{.Names}}"); strings.TrimSpace(controllers) != "" {
+	if controllers, _ := outputCommandContext(context.Background(), ociCommand, "ps", "-a", "--filter", "name=botrange-model-controller-"+cell.ID, "--format", "{{.Names}}"); strings.TrimSpace(controllers) != "" {
 		t.Fatalf("unexpected controller-image residue: %s", controllers)
 	}
 
@@ -241,7 +248,7 @@ func TestOCIHostInferenceBrokerEndToEndWithDeterministicProvider(t *testing.T) {
 	if err := json.Unmarshal(localSessionData, &localSession); err != nil || localSession.ProviderAdapter != model.LMStudioResponsesAdapter || localSession.Endpoint != model.DefaultLMStudioEndpoint || localSession.CredentialSource != "none" {
 		t.Fatalf("LM Studio provenance is inaccurate: session=%+v err=%v", localSession, err)
 	}
-	if containers, _ := outputCommandContext(context.Background(), "docker", "ps", "-a", "--filter", "name=botrange-cell-"+localCell.ID, "--format", "{{.Names}}"); strings.TrimSpace(containers) != "" {
+	if containers, _ := outputCommandContext(context.Background(), ociCommand, "ps", "-a", "--filter", "name=botrange-cell-"+localCell.ID, "--format", "{{.Names}}"); strings.TrimSpace(containers) != "" {
 		t.Fatalf("LM Studio worker cleanup residue: %s", containers)
 	}
 
@@ -298,7 +305,7 @@ func TestOCIHostInferenceBrokerEndToEndWithDeterministicProvider(t *testing.T) {
 	if err := schemaio.ValidateFile(filepath.Join("..", "..", "schemas", "model-action-transcript.v1.schema.json"), timeoutTranscript); err != nil {
 		t.Fatal(err)
 	}
-	if containers, _ := outputCommandContext(context.Background(), "docker", "ps", "-a", "--filter", "name=botrange-cell-"+timeoutCell.ID, "--format", "{{.Names}}"); strings.TrimSpace(containers) != "" {
+	if containers, _ := outputCommandContext(context.Background(), ociCommand, "ps", "-a", "--filter", "name=botrange-cell-"+timeoutCell.ID, "--format", "{{.Names}}"); strings.TrimSpace(containers) != "" {
 		t.Fatalf("timeout worker cleanup residue: %s", containers)
 	}
 }
