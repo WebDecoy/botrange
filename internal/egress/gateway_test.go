@@ -1060,3 +1060,19 @@ func TestGatewayScopesDetectorPollingSeparatelyAndChargesBudgets(t *testing.T) {
 		t.Fatalf("detector polls and rejected path must spend request budget, got %d", requests)
 	}
 }
+
+func TestDetectorEndpointModeKeepsLocalFixturePrivateAndDistinctVendorPublic(t *testing.T) {
+	localTarget, _ := url.Parse("http://reference:8080")
+	localDetector, _ := url.Parse("http://reference:8080/api/organizations/id/detections")
+	if got := detectorEndpointMode(localTarget, localDetector, model.TargetLocal); got != model.TargetLocal {
+		t.Fatalf("same-host local detector mode=%q", got)
+	}
+	publicDetector, _ := url.Parse("https://api.webdecoy.example/api/organizations/id/detections")
+	if got := detectorEndpointMode(localTarget, publicDetector, model.TargetLocal); got != model.TargetExternal {
+		t.Fatalf("distinct vendor detector mode=%q", got)
+	}
+	externalTarget, _ := url.Parse("https://owned.example")
+	if got := detectorEndpointMode(externalTarget, externalTarget, model.TargetExternal); got != model.TargetExternal {
+		t.Fatalf("external detector mode=%q", got)
+	}
+}

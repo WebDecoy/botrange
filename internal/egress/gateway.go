@@ -129,7 +129,8 @@ func New(target model.TargetConfig, aggregate model.Budget, cells []model.Cell, 
 		if parseErr != nil {
 			return nil, parseErr
 		}
-		detectorPolicy, policyErr := scope.New(model.TargetConfig{Mode: model.TargetLocal, BaseURL: detectorURL.String()})
+		detectorMode := detectorEndpointMode(targetURL, detectorURL, target.Mode)
+		detectorPolicy, policyErr := scope.New(model.TargetConfig{Mode: detectorMode, BaseURL: detectorURL.String()})
 		if policyErr != nil {
 			return nil, fmt.Errorf("detector endpoint scope: %w", policyErr)
 		}
@@ -171,6 +172,13 @@ func New(target model.TargetConfig, aggregate model.Budget, cells []model.Cell, 
 		}
 	}
 	return gateway, nil
+}
+
+func detectorEndpointMode(target, detector *url.URL, targetMode model.TargetMode) model.TargetMode {
+	if target != nil && detector != nil && strings.EqualFold(strings.TrimSuffix(target.Hostname(), "."), strings.TrimSuffix(detector.Hostname(), ".")) {
+		return targetMode
+	}
+	return model.TargetExternal
 }
 
 func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
