@@ -175,10 +175,12 @@ func RunPairedEvaluation(ctx context.Context, input EvaluationInput) (Evaluation
 			duration := time.Since(started).Microseconds()
 			cancelTrial()
 			cleanup()
+			if artifact.Schema != "" {
+				evaluation.Trials = append(evaluation.Trials, EvaluationTrial{Pair: pair, Order: position + 1, Arm: arm, Seed: seed, DurationMicros: max(duration, 1), Artifact: artifact})
+			}
 			if runErr != nil {
 				return evaluation, fmt.Errorf("paired trial %d %s: %w", pair, arm, runErr)
 			}
-			evaluation.Trials = append(evaluation.Trials, EvaluationTrial{Pair: pair, Order: position + 1, Arm: arm, Seed: seed, DurationMicros: max(duration, 1), Artifact: artifact})
 		}
 	}
 	evaluation.ScriptMetrics = calculateEvaluationMetrics(evaluation.Trials, "script", len(requiredRoutes), secure)

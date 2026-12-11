@@ -19,9 +19,13 @@ import (
 
 type cliInvestigationAgent struct {
 	called bool
+	fail   bool
 }
 
 func (a *cliInvestigationAgent) Next(_ context.Context, current investigation.AgentContext) (investigation.AgentDecision, error) {
+	if a.fail {
+		return investigation.AgentDecision{}, fmt.Errorf("synthetic provider failure")
+	}
 	if !a.called {
 		a.called = true
 		if len(current.Observations) != 1 || !strings.Contains(current.Observations[0].Context.Text, "cross-account-export") || strings.Contains(current.Observations[0].Context.Text, "fixture-secret") {
@@ -134,6 +138,41 @@ output_dir: runs
 			}
 		}
 	}
+	dependencies.newAgent = func(model.ModelConfig, uint64, investigation.Profile, []byte) (investigation.Agent, func(), error) {
+		return &cliInvestigationAgent{fail: true}, func() {}, nil
+	}
+	failed := newInvestigateWith(dependencies)
+	stdout.Reset()
+	failed.SetOut(&stdout)
+	failed.SetErr(&stdout)
+	failed.SetArgs([]string{"--config", configPath, "--profile", filepath.Join("..", "..", "testdata", "investigation-profile.yaml"), "--output-dir", filepath.Join(temporary, "failed"), "--paired-evaluation"})
+	if err := failed.Execute(); err == nil || !strings.Contains(err.Error(), "synthetic provider failure") {
+		t.Fatalf("failure=%v", err)
+	}
+	if !strings.Contains(stdout.String(), "partial_trials_dir=") {
+		t.Fatal("partial report location omitted")
+	}
+	partials, err := filepath.Glob(filepath.Join(temporary, "failed", "*", "pairs", "pair-01", "*", "investigation.json"))
+	if err != nil || len(partials) != 2 {
+		t.Fatalf("partial reports=%v err=%v", partials, err)
+	}
+	for _, filename := range partials {
+		data, err := os.ReadFile(filename)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(filename, string(filepath.Separator)+"model"+string(filepath.Separator)) && !bytes.Contains(data, []byte(`"state": "provider_error"`)) {
+			t.Fatalf("failed model report=%s", data)
+		}
+		if _, err := os.Stat(filepath.Join(filepath.Dir(filename), "investigation.html")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	evaluations, _ := filepath.Glob(filepath.Join(temporary, "failed", "*", "evaluation.json"))
+	if len(evaluations) != 0 {
+		t.Fatal("failed comparison emitted a complete evaluation")
+	}
+
 }
 
 func TestInvestigateCLIProducesSecretFreeEvidenceLinkedArtifacts(t *testing.T) {

@@ -375,7 +375,7 @@ Each ordinary investigation writes:
 └── executions/              # Ordinary manifests, reports and evidence
 ```
 
-A paired evaluation also writes `evaluation.json`, `evaluation.html`, and ten ordinary trial directories below `pairs/`. Keep private evidence and provider credentials local. Provider values are resolved only from a named environment variable or macOS Keychain item when authentication is enabled; never put a credential value in YAML, CLI arguments, model settings or artifacts.
+A completed paired evaluation also writes `evaluation.json`, `evaluation.html`, and ten ordinary trial directories below `pairs/`. If a trial fails, completed and failed trial reports remain under `pairs/`, the command prints `partial_trials_dir`, and no complete evaluation is emitted. Keep private evidence and provider credentials local. Provider values are resolved only from a named environment variable or macOS Keychain item when authentication is enabled; never put a credential value in YAML, CLI arguments, model settings or artifacts.
 
 Validate the machine-readable outputs and cleanup after the run:
 

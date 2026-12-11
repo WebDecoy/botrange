@@ -150,17 +150,18 @@ func newInvestigateWith(dependencies investigateDependencies) *cobra.Command {
 					},
 					ScriptProposals: proposals, SecureControls: controls, InvestigationNow: dependencies.now,
 				})
-				if runErr != nil {
-					return runErr
-				}
 				for _, trial := range evaluation.Trials {
 					trialRoot := filepath.Join(root, "pairs", fmt.Sprintf("pair-%02d", trial.Pair), trial.Arm)
 					if err := investigation.WriteArtifact(filepath.Join(trialRoot, "investigation.json"), trial.Artifact); err != nil {
-						return err
+						return errors.Join(runErr, err)
 					}
 					if err := investigation.WriteHTML(filepath.Join(trialRoot, "investigation.html"), trial.Artifact); err != nil {
-						return err
+						return errors.Join(runErr, err)
 					}
+				}
+				if runErr != nil {
+					_, _ = fmt.Fprintf(cmd.OutOrStdout(), "partial_trials_dir=%s\n", filepath.Join(root, "pairs"))
+					return runErr
 				}
 				evaluationPath := filepath.Join(root, "evaluation.json")
 				evaluationHTML := filepath.Join(root, "evaluation.html")
