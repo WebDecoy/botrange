@@ -258,6 +258,10 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 	output.EnvironmentFacts["worker_tls_terminated_by"] = "egress-boundary"
 	output.EnvironmentFacts["target_connection_origin"] = "egress-boundary"
 	output.EnvironmentFacts["worker_transport_fingerprint_attribution"] = "unavailable-after-egress-termination"
+	if len(targetPinnedAddresses) == 1 {
+		output.EnvironmentFacts["local_target_network_ip"] = targetPinnedAddresses[0]
+		output.EnvironmentFacts["local_target_address_source"] = "oci-runtime-inspection"
+	}
 	if cfg.Model.Mode == "interactive_oci" {
 		output.EnvironmentFacts["interactive_model_parameter_evidence"] = "transcript-digests-only; search query redacted before durable evidence"
 	}
