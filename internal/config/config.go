@@ -227,8 +227,39 @@ func Validate(cfg model.Config) error {
 		}
 		usesModel = usesModel || controller == "model"
 	}
-	if usesModel && (cfg.Model.Provider == "" || cfg.Model.Name == "" || cfg.Model.ActionTraceFile == "") {
-		problems = append(problems, errors.New("model controller requires model.provider, model.name, and model.action_trace_file"))
+	if usesModel {
+		if cfg.Model.Provider == "" || cfg.Model.Name == "" {
+			problems = append(problems, errors.New("model controller requires model.provider and model.name"))
+		}
+		for key, value := range cfg.Model.Settings {
+			if !modelSettingNamePattern.MatchString(key) || len(value) > 512 || strings.ContainsAny(value, "\x00\r\n") {
+				problems = append(problems, fmt.Errorf("model setting %q must be a bounded single-line non-secret value", key))
+			}
+			normalizedKey := strings.ToLower(strings.ReplaceAll(key, "-", "_"))
+			for _, forbidden := range []string{"api_key", "apikey", "password", "secret", "credential", "authorization", "access_token", "refresh_token", "private_key"} {
+				if strings.Contains(normalizedKey, forbidden) {
+					problems = append(problems, fmt.Errorf("model setting %q looks secret-bearing; controller settings are public manifest inputs", key))
+					break
+				}
+			}
+		}
+		switch cfg.Model.Mode {
+		case "prerecorded":
+			if cfg.Model.ActionTraceFile == "" || cfg.Model.ControllerImage != "" {
+				problems = append(problems, errors.New("prerecorded model mode requires action_trace_file and forbids controller_image"))
+			}
+		case "interactive_oci":
+			if cfg.Model.ActionTraceFile != "" {
+				problems = append(problems, errors.New("interactive_oci model mode forbids action_trace_file"))
+			}
+			if !pinnedImagePattern.MatchString(cfg.Model.ControllerImage) {
+				problems = append(problems, errors.New("interactive_oci model mode requires controller_image pinned by sha256 image ID or repository digest"))
+			}
+		default:
+			problems = append(problems, errors.New("model.mode must be prerecorded or interactive_oci"))
+		}
+	} else if cfg.Model.Provider != "" || cfg.Model.Name != "" || cfg.Model.Mode != "" || cfg.Model.ActionTraceFile != "" || cfg.Model.ControllerImage != "" || len(cfg.Model.Settings) != 0 {
+		problems = append(problems, errors.New("model configuration requires the model controller dimension"))
 	}
 	if !slices.Contains([]string{"observe", "standard", "aggressive"}, cfg.Posture) {
 		problems = append(problems, errors.New("posture must be observe, standard, or aggressive"))
@@ -429,6 +460,7 @@ func safeBoundedText(value string, limit int) bool {
 }
 
 var pinnedImagePattern = regexp.MustCompile(`^(?:sha256:[a-f0-9]{64}|[^@[:space:]]+@sha256:[a-f0-9]{64})$`)
+var modelSettingNamePattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_.-]{0,63}$`)
 
 func UpstreamProxyFacts(cfg model.Config) map[string]string {
 	if cfg.Egress == nil || cfg.Egress.UpstreamProxy == nil {

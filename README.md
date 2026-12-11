@@ -89,7 +89,7 @@ bin/botrange stop
 | **Evidence you can inspect** | Redacted findings, encrypted private bundles, HAR captures, screenshots, signed manifests, and a local SQLite run index. |
 | **Replay and comparison** | Reconstruct a plan, rerun a finding, and compare results against an explicitly pinned baseline. |
 | **Portable outputs** | Offline HTML, JSON, SARIF, ZAP alerts, and Parquet traces. |
-| **Extension points** | Go, Python, and TypeScript adapter SDKs; scenario schemas; bounded MCP action traces. |
+| **Extension points** | Go, Python, and TypeScript adapter SDKs; scenario schemas; bounded prerecorded and interactive MCP action control. |
 
 Feature presence is not the same as completed validation. The [status ledger](docs/implementation-status.md) tracks implementation evidence and remaining work.
 
@@ -143,11 +143,11 @@ The repository includes a [composite Action](action.yml) with `compare`, local `
 | Area | Current boundary |
 | --- | --- |
 | Local reference workflow | Implemented and exercised with purpose-built local fixtures. |
-| External targets and HTTPS | Ownership checks exist; execution and enforcement gaps remain under remediation. |
+| External targets and HTTPS | Ownership checks and inspected HTTPS enforcement exist. External targets remain deliberately unexercised in this build. |
 | Runtime coverage | R0 HTTP, pinned R1 target-connection mimicry, stock Chromium R2, and an explicitly bounded R3 profile exist. Local target fixtures verify R1 TLS and HTTP/2 characteristics, while worker transport fingerprints remain unavailable after trusted egress termination. |
-| Baselines and model control | Automated fixtures and recorded MCP action traces exist. R3 and model strata expand to five independently seeded trials, but live feedback-driven model control and richer legitimate journeys still need work. |
+| Baselines and model control | Automated baselines, five-trial R3 and model strata, prerecorded traces, and isolated feedback-driven OCI model control are implemented. The bundled controller is a deterministic conformance fixture, not a model-quality claim. |
 | Integrations | Source-backed WebDecoy and generic-log adapters have local contract coverage. Live credentials and third-party adoption remain unvalidated. |
-| Release readiness | Nonpublishing hosted CI, platform coverage, independent reviews, and design-partner validation remain open. |
+| Release readiness | Nonpublishing hosted CI and four-platform snapshot archives are validated. Publication, license resolution, independent reviews, and design-partner validation remain open. |
 
 The [PRD](docs/product/PRD.md) describes the destination. The [audit](docs/audits/2026-12-10-prd-audit.md) and [implementation ledger](docs/implementation-status.md) describe the work still needed to get there.
 

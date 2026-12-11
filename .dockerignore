@@ -1,6 +1,7 @@
 .git
 .botrange
 bin
+dist
 runs
 docs/product
 *.log

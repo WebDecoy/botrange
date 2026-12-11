@@ -284,7 +284,25 @@ bin/botrange agent-check resolve agent-check.json --output agent-directory-resol
 
 The local reference target verifies fresh signatures from its mounted public JWKS and reports identity independently from classification and policy action. The report keeps verified-agent recognition separate from legitimate-browser false positives. Signed R2 cells intercept only exact-target Chromium requests, replace any stale signature fields with a fresh per-request signature, and fail the request closed if signing or continuation fails. The signing key remains scoped to signed workers. This path has been exercised only against the purpose-built local fixture, not an external directory or target.
 
-The model controller consumes only a bounded, completed MCP action trace and gives the model no direct target network access. `botrange mcp serve` exposes the fixed catalog, search, open-product, and finish actions over stdio.
+Model control has two explicit modes. `prerecorded` replays a completed action trace and makes no claim that a model received live feedback. `botrange mcp serve` creates that fixed catalog, search, open-product, and finish trace over stdio.
+
+`interactive_oci` runs a user-supplied controller image pinned by immutable image ID or repository digest. The controller has only a dedicated internal network shared with its worker. It has no target, gateway, detector, host, or Internet network path and receives no mounts except a read-only per-cell session-token file. The worker exposes only the four fixed MCP tools. Each non-finish call executes immediately through the trusted worker and returns request count, response byte count, response statuses, execution state, and a bounded error category. It never returns response bodies, URLs, headers, detector signals, credentials, or target internals.
+
+```yaml
+dimensions:
+  controllers: [model]
+model:
+  provider: local-offline
+  name: owned-controller
+  mode: interactive_oci
+  settings:
+    temperature: "0"
+  controller_image: sha256:<64 lowercase hexadecimal characters>
+```
+
+The controller entry point receives `BOTRANGE_MCP_ENDPOINT`, `BOTRANGE_MODEL_SESSION_TOKEN_FILE`, `BOTRANGE_MODEL_CELL_ID`, `BOTRANGE_MODEL_TRIAL`, `BOTRANGE_MODEL_SEED`, and `BOTRANGE_MODEL_SETTINGS_JSON`. It must call `finish` within the cell timeout. Settings are non-secret manifest inputs; bounded validation rejects secret-bearing setting names and multiline values. Controller parameters are stored only as SHA-256 digests in `model-action-transcript.v1`; the interactive search query is also redacted before durable HTTP evidence. The signed manifest pins mode, provider, name, settings digest, protocol, and controller image. Model strata still require five independently seeded trials.
+
+`testdata/model-controller.Dockerfile` and `testdata/interactive-model-config.yaml` are deterministic local conformance fixtures. They prove feedback, isolation, provenance, transcript, timeout, and cleanup behavior. They are not a language model, a detector benchmark, or evidence of model quality. A controller that needs a remote API is incompatible with the no-egress interactive architecture.
 
 The versioned detector-adapter contract is [adapter.proto](../proto/botrange/adapter/v1/adapter.proto). Go, Python, and TypeScript SDKs and loopback conformance tests live under [sdk](../sdk). A first-party pass does not satisfy the independent-adapter gate.
 
@@ -372,7 +390,7 @@ HTTPS workers trust only a per-run CA shared by the enforcement boundary. TLS te
 - R2 uses headed stock Chromium and records the installed Chromium version plus worker-observed browser state. R3 uses the documented `hardened-browser-automation-v1` profile, removes the standard automation switch, makes `navigator.webdriver` consistently unavailable before page scripts, and records behavior and session-history state. This is a bounded test profile, not a promise of stealth or detector evasion. Every R3 stratum expands to five independently seeded trials and remains below the scoring minimum if fewer than five produce measurable evidence.
 - The default baseline is automated fixture traffic. It is not a production-human false-positive estimate. Human-corpus reporting support exists, but the actual consented corpus and its review remain outstanding.
 - Docker and the local Caddy topology are validated. Podman is not installed on the validation host and remains unvalidated.
-- Finding replay, signed manifests, bounded Web Bot Auth verification and directory resolution, signed HTTP-worker and headed-browser traffic, model traces, authenticated discovery without MFA, Recorder replay with local terminal MFA, authenticated R2 attack-cell session handoff, macOS Keychain secret lookup, release diff, regression gates, SARIF, ZAP, three detector-adapter SDKs, and the synthetic OAT-009 traffic-adapter path are implemented and locally exercised. No real external Web Bot Auth directory or target was contacted. Non-Keychain pluggable secret providers, production-human collection, human-operated challenge solving, third-party adapters, and public scorecards remain unavailable or gated.
+- Finding replay, signed manifests, bounded Web Bot Auth verification and directory resolution, signed HTTP-worker and headed-browser traffic, prerecorded and isolated interactive model control, authenticated discovery without MFA, Recorder replay with local terminal MFA, authenticated R2 attack-cell session handoff, macOS Keychain secret lookup, release diff, regression gates, SARIF, ZAP, three detector-adapter SDKs, and the synthetic OAT-009 traffic-adapter path are implemented and locally exercised. No real external Web Bot Auth directory or target was contacted. Non-Keychain pluggable secret providers, production-human collection, human-operated challenge solving, third-party adapters, and public scorecards remain unavailable or gated.
 - Counsel review, design-partner completion, independent conformance, statistical review, and public benchmark gates remain outstanding.
 
 See [implementation status](../docs/implementation-status.md), [scoring](../SCORING.md), [security policy](../SECURITY.md), [acceptable use](../ACCEPTABLE_USE.md), and [contribution requirements](../CONTRIBUTING.md).

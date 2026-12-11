@@ -12,6 +12,8 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -22,6 +24,7 @@ import (
 	"github.com/webdecoy/botrange/internal/discovery"
 	"github.com/webdecoy/botrange/internal/egress"
 	"github.com/webdecoy/botrange/internal/model"
+	"github.com/webdecoy/botrange/internal/modelcontroller"
 	"github.com/webdecoy/botrange/internal/ocirun"
 	"github.com/webdecoy/botrange/internal/proxyfixture"
 	"github.com/webdecoy/botrange/internal/schemaio"
@@ -32,8 +35,27 @@ import (
 
 func newInternal() *cobra.Command {
 	root := &cobra.Command{Use: "internal", Hidden: true}
-	root.AddCommand(newInternalGateway(), newInternalWorker(), newInternalAdapterFixture(), newInternalAdapterDeclare(), newInternalChallengeAdapterFixture(), newInternalChallengeAdapterDeclare(), newInternalDiscovery(), newInternalAuthReplay(), newInternalContainmentProbe(), newInternalUDPFixture(), newInternalResourceProbe(), newInternalBrowserDecompressionProbe(), newInternalUpstreamProxyFixture(), newInternalOwnedTargetFixture(), newInternalValidateArtifact())
+	root.AddCommand(newInternalGateway(), newInternalWorker(), newInternalModelControllerFixture(), newInternalAdapterFixture(), newInternalAdapterDeclare(), newInternalChallengeAdapterFixture(), newInternalChallengeAdapterDeclare(), newInternalDiscovery(), newInternalAuthReplay(), newInternalContainmentProbe(), newInternalUDPFixture(), newInternalResourceProbe(), newInternalBrowserDecompressionProbe(), newInternalUpstreamProxyFixture(), newInternalOwnedTargetFixture(), newInternalValidateArtifact())
 	return root
+}
+
+func newInternalModelControllerFixture() *cobra.Command {
+	cmd := &cobra.Command{Use: "model-controller-fixture", Hidden: true, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		seed, err := strconv.ParseUint(os.Getenv("BOTRANGE_MODEL_SEED"), 10, 64)
+		if err != nil {
+			return errors.New("BOTRANGE_MODEL_SEED is invalid")
+		}
+		tokenData, err := os.ReadFile(os.Getenv("BOTRANGE_MODEL_SESSION_TOKEN_FILE"))
+		if err != nil {
+			return errors.New("BOTRANGE_MODEL_SESSION_TOKEN_FILE is unavailable")
+		}
+		settings := map[string]string{}
+		if err := json.Unmarshal([]byte(os.Getenv("BOTRANGE_MODEL_SETTINGS_JSON")), &settings); err != nil {
+			return errors.New("BOTRANGE_MODEL_SETTINGS_JSON is invalid")
+		}
+		return modelcontroller.RunFixture(cmd.Context(), os.Getenv("BOTRANGE_MCP_ENDPOINT"), strings.TrimSpace(string(tokenData)), seed, settings["probe_blocked_feedback"] == "true")
+	}}
+	return cmd
 }
 
 func newInternalOwnedTargetFixture() *cobra.Command {

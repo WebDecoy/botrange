@@ -97,12 +97,18 @@ func Build(cfg model.Config, scenarios []model.Scenario, version string, now tim
 	}
 	var modelState *model.ModelState
 	if slices.Contains(controllers, "model") {
-		trace, data, traceErr := modelaction.Read(cfg.Model.ActionTraceFile)
-		if traceErr != nil {
-			return model.Manifest{}, fmt.Errorf("model action trace: %w", traceErr)
+		modelState = &model.ModelState{Provider: cfg.Model.Provider, Name: cfg.Model.Name, Mode: cfg.Model.Mode, SettingsDigest: digestMustJSON(cfg.Model.Settings), Protocol: "mcp-streamable-http-v1"}
+		if cfg.Model.Mode == "prerecorded" {
+			trace, data, traceErr := modelaction.Read(cfg.Model.ActionTraceFile)
+			if traceErr != nil {
+				return model.Manifest{}, fmt.Errorf("model action trace: %w", traceErr)
+			}
+			normalized.Model.ActionTraceSHA256 = modelaction.Hash(data)
+			modelState.ActionTraceSHA256 = normalized.Model.ActionTraceSHA256
+			modelState.ActionCount = len(trace.Actions)
+		} else {
+			modelState.ControllerImage = cfg.Model.ControllerImage
 		}
-		normalized.Model.ActionTraceSHA256 = modelaction.Hash(data)
-		modelState = &model.ModelState{Provider: cfg.Model.Provider, Name: cfg.Model.Name, SettingsDigest: digestMustJSON(cfg.Model.Settings), ActionTraceSHA256: normalized.Model.ActionTraceSHA256, ActionCount: len(trace.Actions)}
 	}
 	configBytes, err := json.Marshal(normalized)
 	if err != nil {

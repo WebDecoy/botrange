@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/webdecoy/botrange/internal/evidence"
+	"github.com/webdecoy/botrange/internal/model"
 )
 
 func TestCellEvidenceKeysAreDeterministicAndSeparated(t *testing.T) {
@@ -94,6 +95,36 @@ func TestTrafficAdapterContainerIsRestrictedAndInternal(t *testing.T) {
 		if slices.Contains(args, forbidden) {
 			t.Fatalf("restricted traffic adapter args contain %q", forbidden)
 		}
+	}
+}
+
+func TestModelControllerContainerIsDigestPinnedRestrictedAndOnlyOnControllerNetwork(t *testing.T) {
+	image := "sha256:" + string(bytes.Repeat([]byte{'a'}, 64))
+	cell := model.Cell{ID: "cell-test", Trial: 3, Seed: 42}
+	args := restrictedModelControllerArgs("botrange-model-controller-cell-test", "botrange-model-test", image, "1000:1000", "/private/model-token", cell, `{"temperature":"0"}`)
+	for _, required := range []string{"--network", "botrange-model-test", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=128", "--memory=512m", "--cpus=1", "--user", "1000:1000", "BOTRANGE_MCP_ENDPOINT=http://model-worker:8090/mcp", "BOTRANGE_MODEL_SESSION_TOKEN_FILE=/run/secrets/model-session-token", "/private/model-token:/run/secrets/model-session-token:ro", "BOTRANGE_MODEL_SEED=42", image} {
+		if !slices.Contains(args, required) {
+			t.Fatalf("restricted controller args missing %q: %v", required, args)
+		}
+	}
+	for _, forbidden := range []string{"botrange-workers-test", "--privileged", "--network=host", "/var/run/docker.sock", "-p", "--publish", "BOTRANGE_MODEL_SESSION_TOKEN="} {
+		if slices.Contains(args, forbidden) {
+			t.Fatalf("restricted controller args contain %q", forbidden)
+		}
+	}
+}
+
+func TestModelSessionSecretIsStrongAndFresh(t *testing.T) {
+	first, err := newModelSessionSecret()
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := newModelSessionSecret()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(first) < 40 || bytes.Equal(first, second) {
+		t.Fatalf("model session secrets are short or repeated: %q %q", first, second)
 	}
 }
 

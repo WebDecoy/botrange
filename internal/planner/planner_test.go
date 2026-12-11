@@ -95,8 +95,23 @@ func TestR3AndModelStrataExpandToFiveDistinctDeterministicTrials(t *testing.T) {
 		cfg.Dimensions.Runtimes = []string{"R0"}
 		cfg.Dimensions.Controllers = []string{"model"}
 		cfg.Dimensions.Identities = []string{"undeclared"}
-		cfg.Model = model.ModelConfig{Provider: "fixture", Name: "local-mcp-fixture", ActionTraceFile: filepath.Join("..", "..", "testdata", "model-actions-oat011.json")}
+		cfg.Model = model.ModelConfig{Provider: "fixture", Name: "local-mcp-fixture", Mode: "prerecorded", ActionTraceFile: filepath.Join("..", "..", "testdata", "model-actions-oat011.json")}
 		assertFive(t, cfg)
+	})
+	t.Run("interactive-model", func(t *testing.T) {
+		cfg := testConfig()
+		cfg.Dimensions.Runtimes = []string{"R0"}
+		cfg.Dimensions.Controllers = []string{"model"}
+		cfg.Dimensions.Identities = []string{"undeclared"}
+		cfg.Model = model.ModelConfig{Provider: "fixture", Name: "feedback-controller", Mode: "interactive_oci", ControllerImage: "sha256:" + strings.Repeat("a", 64)}
+		assertFive(t, cfg)
+		manifest, err := Build(cfg, selected, "test", time.Unix(100, 0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if manifest.Model == nil || manifest.Model.Mode != "interactive_oci" || manifest.Model.ControllerImage != cfg.Model.ControllerImage || manifest.Model.Protocol != "mcp-streamable-http-v1" || manifest.Model.ActionTraceSHA256 != "" || manifest.Model.ActionCount != 0 {
+			t.Fatalf("interactive model provenance is incomplete or misleading: %+v", manifest.Model)
+		}
 	})
 }
 

@@ -3,6 +3,8 @@ package worker
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"crypto/subtle"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
@@ -13,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"path"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -20,8 +23,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/webdecoy/botrange/internal/adapter"
 	"github.com/webdecoy/botrange/internal/evidence"
+	"github.com/webdecoy/botrange/internal/mcpserver"
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/modelaction"
 	scenariopkg "github.com/webdecoy/botrange/internal/scenario"
@@ -322,10 +327,27 @@ func Run(ctx context.Context, input Input) Output {
 		}
 	}
 	var runErr error
+	var modelTranscriptSummary *model.EvidenceSummary
 	if setupErr == nil {
 		scenarioTrafficStarted = true
 		if input.Cell.Controller == "model" {
-			runErr = appendSteps(modelSteps(input.ModelActions))
+			if input.Config.Model.Mode == "interactive_oci" {
+				var actionErr error
+				modelTranscriptSummary, runErr = runInteractiveModel(ctx, input, func(_ context.Context, action modelaction.Action) modelaction.Feedback {
+					before := len(observations)
+					err := appendSteps(modelSteps([]modelaction.Action{action}))
+					feedback := actionFeedback(observations[before:], err)
+					if err != nil && actionErr == nil {
+						actionErr = err
+					}
+					return feedback
+				})
+				if runErr == nil {
+					runErr = actionErr
+				}
+			} else {
+				runErr = appendSteps(modelSteps(input.ModelActions))
+			}
 		} else {
 			runErr = appendSteps(input.Scenario.Steps)
 		}
@@ -419,11 +441,111 @@ func Run(ctx context.Context, input Input) Output {
 		return Output{Result: result, Error: evidenceErr.Error()}
 	}
 	result.Evidence = summaries
+	if modelTranscriptSummary != nil {
+		result.Evidence = append(result.Evidence, *modelTranscriptSummary)
+	}
 	result.FinishedAt = time.Now().UTC()
 	if screenshotErr != nil {
 		return Output{Result: result, Error: screenshotErr.Error()}
 	}
 	return Output{Result: result}
+}
+
+func runInteractiveModel(ctx context.Context, input Input, execute mcpserver.ActionExecutor) (*model.EvidenceSummary, error) {
+	tokenFile := os.Getenv("BOTRANGE_MODEL_SESSION_TOKEN_FILE")
+	tokenData, err := os.ReadFile(tokenFile)
+	if err != nil {
+		return nil, errors.New("interactive model session token file is unavailable")
+	}
+	token := strings.TrimSpace(string(tokenData))
+	if len(token) < 32 {
+		return nil, errors.New("interactive model session token is unavailable")
+	}
+	transcriptPath := filepath.Join(input.OutputDir, "model-action-transcript.json")
+	store, err := mcpserver.NewInteractiveStore(transcriptPath, input.Cell.ID, input.Config.Model.ControllerImage, input.Cell.Trial, input.Cell.Seed, execute)
+	if err != nil {
+		return nil, err
+	}
+	server := mcpserver.NewInteractive(store, model.ScoringVersion)
+	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{Stateless: true})
+	authorized := authorizedModelHandler(token, handler)
+	httpServer := &http.Server{Addr: "0.0.0.0:8090", Handler: authorized, ReadHeaderTimeout: 2 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 15 * time.Second}
+	serveErr := make(chan error, 1)
+	go func() {
+		err := httpServer.ListenAndServe()
+		if !errors.Is(err, http.ErrServerClosed) {
+			serveErr <- err
+		}
+		close(serveErr)
+	}()
+	waitErr := store.Wait(ctx)
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	shutdownErr := httpServer.Shutdown(shutdownCtx)
+	if serverErr := <-serveErr; serverErr != nil {
+		return nil, serverErr
+	}
+	if waitErr != nil {
+		return nil, waitErr
+	}
+	if shutdownErr != nil {
+		return nil, shutdownErr
+	}
+	data, err := os.ReadFile(transcriptPath)
+	if err != nil {
+		return nil, err
+	}
+	sum := sha256.Sum256(data)
+	now := time.Now().UTC()
+	return &model.EvidenceSummary{
+		Kind:      "model-action-transcript",
+		Path:      transcriptPath,
+		SHA256:    fmt.Sprintf("%x", sum),
+		Shareable: true,
+		Encrypted: false,
+		Provenance: model.Provenance{
+			Observer:             model.PlaneWorker,
+			Implementation:       "botrange interactive MCP worker",
+			ImplementationVer:    "1",
+			CapturedAt:           now,
+			ConnectionAltered:    true,
+			ConnectionAlteredBy:  "BotRange egress boundary",
+			TransportAttribution: "privacy-bounded target response metadata observed after each trusted worker action",
+		},
+	}, nil
+}
+
+func authorizedModelHandler(token string, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+		if request.URL.Path != "/mcp" || subtle.ConstantTimeCompare([]byte(request.Header.Get("Authorization")), []byte("Bearer "+token)) != 1 {
+			http.Error(w, "not found", http.StatusNotFound)
+			return
+		}
+		next.ServeHTTP(w, request)
+	})
+}
+
+func actionFeedback(observations []model.HTTPObservation, actionErr error) modelaction.Feedback {
+	feedback := modelaction.Feedback{State: "executed", ResponseStatuses: []int{}}
+	for _, observation := range observations {
+		feedback.RequestCount++
+		feedback.ResponseBytes += observation.ResponseBytes
+		feedback.ResponseStatuses = append(feedback.ResponseStatuses, observation.ResponseStatus)
+	}
+	if actionErr != nil {
+		feedback.State = "failed"
+		switch {
+		case errors.Is(actionErr, context.DeadlineExceeded), errors.Is(actionErr, context.Canceled):
+			feedback.ErrorCategory = "timeout"
+		case strings.Contains(strings.ToLower(actionErr.Error()), "budget"):
+			feedback.ErrorCategory = "budget"
+		case strings.Contains(strings.ToLower(actionErr.Error()), "unavailable"):
+			feedback.ErrorCategory = "unavailable"
+		default:
+			feedback.ErrorCategory = "target"
+		}
+	}
+	return feedback
 }
 
 func lifecycleControlInput(input Input) Input {

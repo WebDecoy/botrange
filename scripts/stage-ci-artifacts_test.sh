@@ -13,13 +13,15 @@ for file in manifest.json manifest.jws report.json report.html events.jsonl; do
   printf 'fixture\n' > "$run/$file"
 done
 printf '{"schema":"finding.v1"}\n' > "$run/cells/$cell/evidence/shareable.json"
+printf '{"schema":"model-action-transcript.v1"}\n' > "$run/cells/$cell/evidence/model-action-transcript.json"
 printf 'private\n' > "$run/cells/$cell/evidence/private.enc.json"
 printf 'secret\n' > "$run/cells/$cell/input.json"
 printf 'key\n' > "$run/keys/evidence.key"
 
 "$repository/scripts/stage-ci-artifacts.sh" "$run" "$destination" >/dev/null
-[[ $(find "$destination" -type f | wc -l | tr -d ' ') == 6 ]]
+[[ $(find "$destination" -type f | wc -l | tr -d ' ') == 7 ]]
 [[ -f "$destination/cells/$cell/evidence/shareable.json" ]]
+[[ -f "$destination/cells/$cell/evidence/model-action-transcript.json" ]]
 [[ ! -e "$destination/cells/$cell/evidence/private.enc.json" ]]
 [[ ! -e "$destination/cells/$cell/input.json" ]]
 [[ ! -e "$destination/keys/evidence.key" ]]

@@ -73,6 +73,11 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 	if err := command(cfg.Isolation.OCICommand, "image", "inspect", cfg.Isolation.Image); err != nil {
 		return output, err
 	}
+	if cfg.Model.Mode == "interactive_oci" {
+		if err := command(cfg.Isolation.OCICommand, "image", "inspect", cfg.Model.ControllerImage); err != nil {
+			return output, fmt.Errorf("interactive model controller image unavailable: %w", err)
+		}
+	}
 	masterEvidenceKey, err := evidence.LoadKey(cfg.Evidence)
 	if err != nil {
 		return output, fmt.Errorf("load master evidence key: %w", err)
@@ -106,10 +111,17 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		suffix = suffix[len(suffix)-32:]
 	}
 	workerNetwork := "botrange-workers-" + suffix
+	modelNetwork := ""
+	if cfg.Model.Mode == "interactive_oci" {
+		modelNetwork = "botrange-model-" + suffix
+	}
 	gatewayContainer := "botrange-egress-" + suffix
 	workerContainers := make([]string, 0, len(manifest.Cells))
 	for _, cell := range manifest.Cells {
 		workerContainers = append(workerContainers, "botrange-cell-"+cell.ID)
+		if cell.Controller == "model" && cfg.Model.Mode == "interactive_oci" {
+			workerContainers = append(workerContainers, "botrange-model-controller-"+cell.ID)
+		}
 	}
 	var targetNetwork string
 	removeTargetNetwork := false
@@ -145,10 +157,19 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 			}
 			return ""
 		}())
+		if modelNetwork != "" {
+			cleanupErr = errors.Join(cleanupErr, command(cfg.Isolation.OCICommand, "network", "rm", modelNetwork))
+		}
 		if err == nil && cleanupErr != nil {
 			err = cleanupErr
 		}
 	}()
+	if modelNetwork != "" {
+		if err := command(cfg.Isolation.OCICommand, "network", "create", "--internal", modelNetwork); err != nil {
+			return output, fmt.Errorf("create interactive model network: %w", err)
+		}
+		output.EnvironmentFacts = map[string]string{"model_controller_network": "dedicated-internal-no-gateway"}
+	}
 	if cfg.Detector.Adapter == "grpc-oci" {
 		adapterContainer := "botrange-adapter-" + suffix
 		workerContainers = append(workerContainers, adapterContainer)
@@ -192,11 +213,16 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 	if err := waitContainer(ctx, cfg.Isolation.OCICommand, gatewayContainer); err != nil {
 		return output, err
 	}
-	output.EnvironmentFacts = map[string]string{}
+	if output.EnvironmentFacts == nil {
+		output.EnvironmentFacts = map[string]string{}
+	}
 	output.EnvironmentFacts["https_inspection"] = "ephemeral-target-scoped-ca"
 	output.EnvironmentFacts["worker_tls_terminated_by"] = "egress-boundary"
 	output.EnvironmentFacts["target_connection_origin"] = "egress-boundary"
 	output.EnvironmentFacts["worker_transport_fingerprint_attribution"] = "unavailable-after-egress-termination"
+	if cfg.Model.Mode == "interactive_oci" {
+		output.EnvironmentFacts["interactive_model_parameter_evidence"] = "transcript-digests-only; search query redacted before durable evidence"
+	}
 	for _, cell := range manifest.Cells {
 		switch cell.Runtime {
 		case "R1":
@@ -246,6 +272,12 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		workerConfig.AgentIdentity.JWKSFile = ""
 		workerConfig.AuthenticatedFlow = nil
 		workerConfig.CI = false
+		if cell.Controller == "model" && cfg.Model.Mode == "interactive_oci" {
+			workerConfig.Evidence.RedactQuery = append([]string(nil), cfg.Evidence.RedactQuery...)
+			if !slices.Contains(workerConfig.Evidence.RedactQuery, "q") {
+				workerConfig.Evidence.RedactQuery = append(workerConfig.Evidence.RedactQuery, "q")
+			}
+		}
 		if cfg.Detector.Adapter == "grpc-oci" {
 			workerConfig.Detector.Options = cloneStrings(cfg.Detector.Options)
 			workerConfig.Detector.Options["address"] = "detector-adapter:8082"
@@ -278,10 +310,12 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 			input.TrafficAdapterVersion = manifest.Environment.AdditionalFacts["traffic_adapter_version"]
 		}
 		if cell.Controller == "model" {
-			if modelTrace.ScenarioID != cell.ScenarioID || modelTrace.Model != cfg.Model.Name {
-				return output, fmt.Errorf("model trace identity does not match cell %s", cell.ID)
+			if cfg.Model.Mode == "prerecorded" {
+				if modelTrace.ScenarioID != cell.ScenarioID || modelTrace.Model != cfg.Model.Name {
+					return output, fmt.Errorf("model trace identity does not match cell %s", cell.ID)
+				}
+				input.ModelActions = modelTrace.Actions
 			}
-			input.ModelActions = modelTrace.Actions
 		}
 		inputPath := filepath.Join(cellDir, "input.json")
 		if err := writeJSON(inputPath, input, 0o640); err != nil {
@@ -293,7 +327,14 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 		if err := os.WriteFile(cellKeyPath, []byte(base64.StdEncoding.EncodeToString(cellKey)+"\n"), 0o600); err != nil {
 			return output, err
 		}
-		workerArgs := []string{"run", "--rm", "--name", containerName, "--network", workerNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=256", "--memory=768m", "--cpus=1", "--tmpfs", "/tmp:rw,nosuid,size=128m", "--tmpfs", "/tmp/.X11-unix:rw,nosuid,size=1m,mode=1777,uid=0,gid=0", "--user", uidgid, "-e", "HOME=/tmp", "-v", cellDir + ":/output", "-v", inputPath + ":/input/input.json:ro"}
+		interactiveCell := cell.Controller == "model" && cfg.Model.Mode == "interactive_oci"
+		workerArgs := []string{"run"}
+		if interactiveCell {
+			workerArgs = append(workerArgs, "-d")
+		} else {
+			workerArgs = append(workerArgs, "--rm")
+		}
+		workerArgs = append(workerArgs, "--name", containerName, "--network", workerNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=256", "--memory=768m", "--cpus=1", "--tmpfs", "/tmp:rw,nosuid,size=128m", "--tmpfs", "/tmp/.X11-unix:rw,nosuid,size=1m,mode=1777,uid=0,gid=0", "--user", uidgid, "-e", "HOME=/tmp", "-v", cellDir+":/output", "-v", inputPath+":/input/input.json:ro")
 		workerArgs = append(workerArgs, "-e", "BOTRANGE_EVIDENCE_KEY_FILE=/run/secrets/evidence.key", "-v", cellKeyPath+":/run/secrets/evidence.key:ro", "-v", tlsFiles.CACertificatePath+":/run/secrets/egress-ca.pem:ro")
 		if detectorTokenEnv != "" {
 			workerArgs = append(workerArgs, "-e", detectorTokenEnv)
@@ -310,6 +351,7 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 				workerArgs = append(workerArgs, "-i")
 			}
 		}
+		workerImageIndex := len(workerArgs)
 		workerArgs = append(workerArgs, cfg.Isolation.Image, "internal", "worker", "--input", "/input/input.json", "--output", "/output/result.json")
 		var data string
 		var runErr error
@@ -320,12 +362,63 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 				return output, fmt.Errorf("resolve authenticated cell %s secrets: %w", cell.ID, runErr)
 			}
 		}
-		if authenticatedCell && cfg.AuthenticatedFlow.NeedsMFA {
+		modelTokenPath := ""
+		if interactiveCell {
+			modelSessionSecret, secretErr := newModelSessionSecret()
+			runErr = secretErr
+			if runErr != nil {
+				return output, runErr
+			}
+			modelTokenPath = filepath.Join(secretDir, cell.ID+".model-token")
+			if runErr = os.WriteFile(modelTokenPath, append(modelSessionSecret, '\n'), 0o600); runErr != nil {
+				secretprovider.Zero(map[string][]byte{"token": modelSessionSecret})
+				return output, runErr
+			}
+			secretprovider.Zero(map[string][]byte{"token": modelSessionSecret})
+			injected := []string{"--sysctl", "net.ipv4.ip_forward=0", "--sysctl", "net.ipv6.conf.all.forwarding=0", "-e", "BOTRANGE_MODEL_SESSION_TOKEN_FILE=/run/secrets/model-session-token", "-v", modelTokenPath + ":/run/secrets/model-session-token:ro"}
+			workerArgs = append(workerArgs[:workerImageIndex], append(injected, workerArgs[workerImageIndex:]...)...)
+		}
+		if interactiveCell {
+			data, runErr = outputCommandContextWithEnv(ctx, secretValues, cfg.Isolation.OCICommand, workerArgs...)
+			if runErr == nil {
+				data = ""
+			}
+			if runErr == nil {
+				runErr = command(cfg.Isolation.OCICommand, "network", "connect", "--alias", "model-worker", modelNetwork, containerName)
+			}
+			if runErr == nil {
+				runErr = waitContainer(ctx, cfg.Isolation.OCICommand, containerName)
+			}
+			if runErr == nil {
+				controllerName := "botrange-model-controller-" + cell.ID
+				settingsJSON, _ := json.Marshal(cfg.Model.Settings)
+				controllerArgs := restrictedModelControllerArgs(controllerName, modelNetwork, cfg.Model.ControllerImage, uidgid, modelTokenPath, cell, string(settingsJSON))
+				controllerCtx, controllerCancel := context.WithTimeout(ctx, time.Duration(cell.Budget.TimeoutSec)*time.Second)
+				_, controllerErr := outputCommandContext(controllerCtx, cfg.Isolation.OCICommand, controllerArgs...)
+				controllerCancel()
+				if controllerErr != nil {
+					runErr = fmt.Errorf("interactive model controller failed")
+					_ = command(cfg.Isolation.OCICommand, "rm", "-f", controllerName)
+					_ = command(cfg.Isolation.OCICommand, "rm", "-f", containerName)
+				} else {
+					exitCode, waitErr := outputCommandContext(ctx, cfg.Isolation.OCICommand, "wait", containerName)
+					if waitErr != nil || strings.TrimSpace(exitCode) != "0" {
+						runErr = fmt.Errorf("interactive worker exited unsuccessfully")
+					}
+					_ = command(cfg.Isolation.OCICommand, "rm", "-f", containerName)
+				}
+			}
+		} else if authenticatedCell && cfg.AuthenticatedFlow.NeedsMFA {
 			data, runErr = outputMFACommandContextWithEnv(ctx, runOptions.MFAProvider, secretValues, cfg.Isolation.OCICommand, workerArgs...)
 		} else {
 			data, runErr = outputCommandContextWithEnv(ctx, secretValues, cfg.Isolation.OCICommand, workerArgs...)
 		}
 		secretprovider.Zero(secretValues)
+		if modelTokenPath != "" {
+			if removeErr := os.Remove(modelTokenPath); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
+				output.Errors = append(output.Errors, fmt.Sprintf("cell %s model token cleanup failed: %v", cell.ID, removeErr))
+			}
+		}
 		if removeErr := os.Remove(cellKeyPath); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
 			output.Errors = append(output.Errors, fmt.Sprintf("cell %s secret cleanup failed: %v", cell.ID, removeErr))
 		}

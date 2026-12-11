@@ -39,21 +39,27 @@ for relative in manifest.json manifest.jws report.json report.html events.jsonl;
 done
 
 shareable_count=0
+transcript_count=0
 if [[ -d "$run_directory/cells" && ! -L "$run_directory/cells" ]]; then
+	cell_symlink=$(find "$run_directory/cells" -type l -print -quit)
+	if [[ -n "$cell_symlink" ]]; then
+		echo "cell artifacts must not contain symlinks: $cell_symlink" >&2
+		exit 1
+	fi
   while IFS= read -r -d '' source; do
-    if [[ -L "$source" ]]; then
-      echo "shareable evidence must not be a symlink: $source" >&2
-      exit 1
-    fi
     relative=${source#"$run_directory"/}
-    if [[ ! "$relative" =~ ^cells/[a-f0-9]{24}/evidence/shareable\.json$ ]]; then
-      echo "unexpected shareable evidence path: $relative" >&2
+		if [[ ! "$relative" =~ ^cells/[a-f0-9]{24}/evidence/(shareable|model-action-transcript)\.json$ ]]; then
+			echo "unexpected redacted evidence path: $relative" >&2
       exit 1
     fi
     mkdir -p "$destination/$(dirname "$relative")"
     install -m 0640 "$source" "$destination/$relative"
-    shareable_count=$((shareable_count + 1))
-  done < <(find "$run_directory/cells" -mindepth 3 -maxdepth 3 -type f -path '*/evidence/shareable.json' -print0)
+		if [[ "$relative" == */shareable.json ]]; then
+			shareable_count=$((shareable_count + 1))
+		else
+			transcript_count=$((transcript_count + 1))
+		fi
+	done < <(find "$run_directory/cells" -mindepth 3 -maxdepth 3 -type f \( -path '*/evidence/shareable.json' -o -path '*/evidence/model-action-transcript.json' \) -print0)
 fi
 
 if [[ $shareable_count -eq 0 ]]; then
@@ -68,3 +74,4 @@ if [[ -n "$staged_symlink" ]]; then
 fi
 
 printf 'staged_redacted_files=%s\n' "$(find "$destination" -type f | wc -l | tr -d ' ')"
+printf 'staged_model_transcripts=%s\n' "$transcript_count"

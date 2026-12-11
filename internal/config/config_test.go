@@ -222,6 +222,53 @@ func TestChallengeTrafficAdapterRequiresKnownKindAndImmutableImage(t *testing.T)
 	}
 }
 
+func TestModelModesSeparatePrerecordedReplayFromDigestPinnedInteractiveExecution(t *testing.T) {
+	cfg := model.Config{
+		Schema:    model.ConfigSchema,
+		Target:    model.TargetConfig{Mode: model.TargetLocal, BaseURL: "http://127.0.0.1:8787", InternalBaseURL: "http://reference:8080", Lifecycle: testManagedLifecycle()},
+		Detector:  model.DetectorConfig{Adapter: "reference-response"},
+		Selection: model.Selection{Scenarios: []string{"oat-011-catalog-scraping"}},
+		Dimensions: model.Dimensions{Runtimes: []string{"R0"}, Controllers: []string{"model"}, Identities: []string{"undeclared"}, Conditions: []model.Condition{{
+			ID: "local", Concurrency: 1, NetworkClass: "local", Fingerprint: "stable",
+		}}},
+		Posture: "observe", LabelMode: "blind",
+		Budgets:   model.Budget{Requests: 20, Bytes: 1 << 20, Mutations: 2, Concurrency: 1, RatePerSec: 2, TimeoutSec: 30},
+		Health:    model.HealthGuard{MaxServerErrors: 1, MaxRateLimits: 1, MaxLatencyMs: 1000},
+		Evidence:  model.EvidenceConfig{PrivateKeyFile: "key", RetentionHours: 1, MaxCapturedBodyByte: 1024},
+		Isolation: model.Isolation{Mode: "oci", OCICommand: "docker", Image: "botrange:dev"},
+		Model:     model.ModelConfig{Provider: "fixture", Name: "feedback-controller", Mode: "interactive_oci", ControllerImage: "sha256:" + strings.Repeat("a", 64)},
+	}
+	if err := Validate(cfg); err != nil {
+		t.Fatalf("digest-pinned interactive model rejected: %v", err)
+	}
+	cfg.Model.Settings = map[string]string{"max_tokens": "128", "api_key": "must-not-be-here"}
+	if err := Validate(cfg); err == nil || !strings.Contains(err.Error(), "public manifest inputs") {
+		t.Fatalf("secret-bearing model setting accepted: %v", err)
+	}
+	cfg.Model.Settings = map[string]string{"max_tokens": "128"}
+	cfg.Model.ControllerImage = "controller:latest"
+	if err := Validate(cfg); err == nil || !strings.Contains(err.Error(), "pinned") {
+		t.Fatalf("mutable controller image accepted: %v", err)
+	}
+	cfg.Model.ControllerImage = "sha256:" + strings.Repeat("b", 64)
+	cfg.Model.ActionTraceFile = "trace.json"
+	if err := Validate(cfg); err == nil || !strings.Contains(err.Error(), "forbids action_trace_file") {
+		t.Fatalf("interactive model accepted prerecorded trace: %v", err)
+	}
+	cfg.Model = model.ModelConfig{Provider: "fixture", Name: "replay", Mode: "prerecorded", ActionTraceFile: "trace.json"}
+	if err := Validate(cfg); err != nil {
+		t.Fatalf("prerecorded mode rejected: %v", err)
+	}
+	cfg.Model.Mode = ""
+	if err := Validate(cfg); err == nil || !strings.Contains(err.Error(), "model.mode") {
+		t.Fatalf("ambiguous model mode accepted: %v", err)
+	}
+	cfg.Dimensions.Controllers = []string{"script"}
+	if err := Validate(cfg); err == nil || !strings.Contains(err.Error(), "requires the model controller dimension") {
+		t.Fatalf("unused model configuration accepted: %v", err)
+	}
+}
+
 func TestApprovedUpstreamProxyRequiresExplicitSafeHTTPOrigin(t *testing.T) {
 	cfg := model.Config{
 		Schema:    model.ConfigSchema,

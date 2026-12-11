@@ -77,9 +77,11 @@ type AgentIdentityConfig struct {
 type ModelConfig struct {
 	Provider          string            `yaml:"provider,omitempty" json:"provider,omitempty"`
 	Name              string            `yaml:"name,omitempty" json:"name,omitempty"`
+	Mode              string            `yaml:"mode,omitempty" json:"mode,omitempty"`
 	Settings          map[string]string `yaml:"settings,omitempty" json:"settings,omitempty"`
 	ActionTraceFile   string            `yaml:"action_trace_file,omitempty" json:"action_trace_file,omitempty"`
 	ActionTraceSHA256 string            `yaml:"-" json:"action_trace_sha256,omitempty"`
+	ControllerImage   string            `yaml:"controller_image,omitempty" json:"controller_image,omitempty"`
 }
 
 type TargetConfig struct {
@@ -301,9 +303,12 @@ type DiscoveryPlan struct {
 type ModelState struct {
 	Provider          string `json:"provider"`
 	Name              string `json:"name"`
+	Mode              string `json:"mode"`
 	SettingsDigest    string `json:"settings_digest"`
-	ActionTraceSHA256 string `json:"action_trace_sha256"`
-	ActionCount       int    `json:"action_count"`
+	Protocol          string `json:"protocol"`
+	ActionTraceSHA256 string `json:"action_trace_sha256,omitempty"`
+	ActionCount       int    `json:"action_count,omitempty"`
+	ControllerImage   string `json:"controller_image,omitempty"`
 }
 
 type NamedHash struct {
