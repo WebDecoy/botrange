@@ -21,6 +21,6 @@ Files:
 - `caddy-go-modules.json`: complete `go list -m -json all` stream for the isolated Caddy module.
 - `quic-probe-go-modules.json`: complete `go list -m -json all` stream for the isolated local QUIC conformance probe.
 - `reference-app.cdx.json`: npm CycloneDX 1.6 runtime dependency inventory generated from the lockfile.
-- `docs-site.cdx.json`: npm CycloneDX 1.5 build dependency inventory generated from the pinned documentation lockfile.
+- `docs-site.cdx.json`: npm CycloneDX 1.5 host-resolved build dependency inventory generated after `npm ci` from the pinned documentation lockfile on macOS arm64. Platform-specific optional packages differ on Linux, so this is not a universal release SBOM.
 
 The image was built locally, not pushed or published. A temporary two-platform OCI layout with unsigned SLSA v1 and SPDX attestations has separate local verification, but it is not a signed or published release chain. Counsel review, resolution of all `NOASSERTION` entries, base-image package terms review, identity-backed release signing, independent provenance verification, and release attachment remain outstanding gates.
