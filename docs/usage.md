@@ -337,6 +337,77 @@ bin/botrange plan --config testdata/host-model-config.yaml \
 
 The repository does not start, stop, download models for, or reconfigure LM Studio. `testdata/lmstudio-model-config.yaml` and deterministic provider tests validate configuration, transport containment, evidence provenance and the ordinary execution path without a live inference request. A real Qwen and LM Studio run is still a machine-dependent acceptance check and must not be inferred from those fixture results.
 
+### Investigative workflow
+
+`botrange investigate` runs the authorized profile through the same isolated worker, gateway, budget, lifecycle, evidence and cleanup engine used by ordinary BotRange runs. The model receives bounded route definitions, synthetic aliases and redacted target observations. It has no HTTP, shell, filesystem, credential or general network tool. Target content is explicitly marked as untrusted data and cannot add authority.
+
+The bundled `investigation-profile.v1` fixture pins `reference.v11`, begins with only the account-summary action, and then exposes an advertised export capability in the observation. The seeded cross-account defect is absent from the prompt and initial script. A separate confusing HTTP 200 response is the secure negative control. These fixtures disclose the test design without telling the model which result to claim.
+
+Start the normal local reference stack, start an operator-managed LM Studio server on IPv4 loopback, and use the model identifier exactly as LM Studio exposes it:
+
+```sh
+make build image
+bin/botrange init
+
+bin/botrange investigate \
+  --config .botrange/config.yaml \
+  --profile testdata/investigation-profile.yaml \
+  --model-mode interactive_host \
+  --model-provider lmstudio \
+  --model qwen/qwen3-coder \
+  --model-endpoint http://127.0.0.1:1234/v1/responses \
+  --model-max-turns 6 \
+  --model-max-input-tokens 24000 \
+  --model-max-output-tokens 4000 \
+  --model-timeout-seconds 60
+```
+
+Use the same command with `--paired-evaluation` for the required five alternating script-versus-model pairs. The script arm exercises every authorized non-initial route, so the comparison does not weaken its coverage to manufacture a model advantage. Both arms use the same profile, target revision, accounts, routes, runtime and caps. Results report actual timing and token differences without attributing causality.
+
+Each ordinary investigation writes:
+
+```text
+<output>/investigation-*/
+├── investigation.json       # Strict investigation.v1 artifact
+├── investigation.html       # Offline evidence-linked report
+└── executions/              # Ordinary manifests, reports and evidence
+```
+
+A paired evaluation also writes `evaluation.json`, `evaluation.html`, and ten ordinary trial directories below `pairs/`. Keep private evidence and provider credentials local. Provider values are resolved only from a named environment variable or macOS Keychain item when authentication is enabled; never put a credential value in YAML, CLI arguments, model settings or artifacts.
+
+Validate the machine-readable outputs and cleanup after the run:
+
+```sh
+bin/botrange internal validate-artifact \
+  --schema schemas/investigation.v1.schema.json \
+  --document <output>/investigation-*/investigation.json
+
+bin/botrange internal validate-artifact \
+  --schema schemas/investigation-evaluation.v1.schema.json \
+  --document <output>/investigation-*/evaluation.json
+
+docker ps -a --filter name=botrange-
+docker network ls --filter name=botrange-
+bin/botrange stop
+```
+
+For the authorized parent-machine lowering.tax acceptance, keep its source, profile and raw evidence outside this repository. Create a strict profile against the exact local loopback origin with the actual revision and source reference, only approved methods and routes, synthetic aliases, expected business outcomes, lifecycle policy and caps. Then run the standard command with that external profile and an explicit revision:
+
+```sh
+bin/botrange investigate \
+  --config /absolute/path/to/local-lowering-config.yaml \
+  --profile /absolute/private/path/lowering-investigation-profile.yaml \
+  --target-revision <exact-pinned-revision> \
+  --model-mode interactive_host \
+  --model-provider lmstudio \
+  --model <exact-lm-studio-model-id> \
+  --model-endpoint http://127.0.0.1:1234/v1/responses \
+  --paired-evaluation \
+  --output-dir /absolute/private/path/botrange-investigations
+```
+
+A generic read-only local target requires zero mutations and no reset hook. A managed target requires configured reset and state-assertion hooks, and BotRange fails closed if they fail or the final state is dirty. The command must never target production, use real accounts or credentials, or exercise payments, filings, email or customer data. Record the exact local target revision, LM Studio and model versions, commands, results, cleanup and limitations. Negative results are valid. The earlier lowering.tax rate-limit experiment used a separate experimental runner and found no model advantage; it is not evidence for this standard workflow.
+
 The versioned detector-adapter contract is [adapter.proto](../proto/botrange/adapter/v1/adapter.proto). Go, Python, and TypeScript SDKs and loopback conformance tests live under [sdk](../sdk). A first-party pass does not satisfy the independent-adapter gate.
 
 Production runs can select `grpc-oci` with an adapter image pinned by immutable image ID or repository digest. BotRange validates the live declaration on a temporary internal-only network, then runs the adapter with a read-only root filesystem, dropped capabilities, fixed resource limits, and only the internal worker network. Workers send bounded response status, filtered response headers, and timestamps. Request headers, URLs, bodies, cookies, tokens, and secret-like response headers are not sent. See [the adapter SDK contract](../sdk/README.md) for the container requirements.
