@@ -93,6 +93,10 @@ for (const [source, destination, title, order] of pages) {
 }
 
 await cp(
+  path.join(repositoryRoot, 'docs', 'assets', 'botrange-banner.png'),
+  path.join(assetRoot, 'botrange-banner.png'),
+);
+await cp(
   path.join(repositoryRoot, 'docs', 'assets', 'botrange-banner.svg'),
   path.join(assetRoot, 'botrange-banner.svg'),
 );
