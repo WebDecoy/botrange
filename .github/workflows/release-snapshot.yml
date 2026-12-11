@@ -17,9 +17,9 @@ concurrency:
 
 jobs:
   snapshot:
-    name: Four-platform snapshot and SBOMs
+    name: Binary and image snapshots with SBOMs
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - name: Check out the exact revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -33,6 +33,14 @@ jobs:
           cache: false
       - name: Install the checksum-verified Syft binary
         uses: anchore/sbom-action/download-syft@fffec3d851af758d56fee099cf3fbf8aa8779843 # v0.24.3
+      - name: Install QEMU emulation for the nonpublishing arm64 image build
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
+      - name: Create an isolated Buildx builder
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver: docker-container
       - name: Validate the release configuration
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
@@ -60,6 +68,22 @@ jobs:
           scripts/verify-release-snapshot.sh dist
           find dist -maxdepth 1 -type f -name '*.tar.gz' -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/archive-digests-second.txt"
           diff -u "$RUNNER_TEMP/archive-digests.txt" "$RUNNER_TEMP/archive-digests-second.txt"
+      - name: Build and verify a nonpublished multi-platform OCI layout
+        run: |
+          snapshot_dir=$(mktemp -d "$RUNNER_TEMP/botrange-image-snapshot.XXXXXX")
+          cleanup() {
+            find "$snapshot_dir" -depth -delete
+          }
+          trap cleanup EXIT
+          docker buildx build \
+            --platform linux/amd64,linux/arm64 \
+            --sbom=generator=docker.io/docker/buildkit-syft-scanner@sha256:a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430 \
+            --provenance=mode=max,version=v1 \
+            --output "type=oci,dest=$snapshot_dir/botrange.oci.tar" \
+            --metadata-file "$snapshot_dir/metadata.json" \
+            .
+          scripts/verify-image-snapshot.sh "$snapshot_dir/botrange.oci.tar" "$snapshot_dir/metadata.json"
+          echo "The OCI layout was verified locally and deleted without registry or artifact upload."
       - name: Upload workflow artifact without publishing a release
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:

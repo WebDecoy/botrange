@@ -14,9 +14,11 @@ The scheduled local-reference job is conformance evidence for the bundled fixtur
 
 `.goreleaser.yaml` builds CGO-disabled binaries and deterministic `tar.gz` archives for Darwin and Linux on amd64 and arm64. Every archive includes the license, notice, support policy and third-party inventory. GoReleaser creates checksums and one Syft SPDX SBOM per archive. The snapshot workflow validates all four platform records, archive contents and SBOM documents, then rebuilds and compares archive hashes.
 
+The same nonpublishing workflow builds a temporary OCI layout for `linux/amd64` and `linux/arm64`. BuildKit attaches one SPDX SBOM and one SLSA v1 provenance statement to each platform manifest. `scripts/verify-image-snapshot.sh` checks every OCI blob digest, both platform descriptors, subject binding and both attestation types. The workflow deletes the layout after verification and does not upload it as an artifact or push it to a registry. The pinned SBOM generator digest and max-level provenance contain no build arguments or secrets in the current Dockerfile.
+
 The release pipe is disabled in the checked-in configuration and the workflow also passes `--snapshot --skip=publish`. Its token has `contents: read`, so it cannot create or upload a GitHub Release. The uploaded `dist/` directory is a short-lived workflow artifact, not a public release.
 
-Public binary or container publication, package registries, Marketplace listing, SLSA provenance and cosign signing remain disabled. Enabling them requires explicit publication approval, resolved license uncertainty, counsel review and a separately reviewed workflow with `id-token: write` and narrowly scoped release permissions. A successful snapshot must not be described as release readiness.
+Public binary or container publication, package registries, Marketplace listing and cosign signing remain disabled. The temporary image layout proves that unsigned SLSA provenance and SPDX attestations can be generated, but they are not a published or independently verified release chain. Enabling publication and signing requires explicit publication approval, resolved license uncertainty, counsel review and a separately reviewed workflow with `id-token: write` and narrowly scoped release permissions. A successful snapshot must not be described as release readiness.
 
 ## Local validation
 
@@ -25,6 +27,7 @@ make ci
 goreleaser check
 goreleaser release --snapshot --clean --skip=publish
 scripts/verify-release-snapshot.sh dist
+make image-snapshot
 actionlint
 ```
 

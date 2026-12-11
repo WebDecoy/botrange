@@ -1,4 +1,4 @@
-.PHONY: build test ci image sbom release-check quickstart clean-local
+.PHONY: build test ci image sbom release-check image-snapshot quickstart clean-local
 
 build:
 	mkdir -p bin
@@ -26,6 +26,17 @@ sbom:
 
 release-check:
 	goreleaser check
+
+image-snapshot:
+	@snapshot_dir=$$(mktemp -d "$${TMPDIR:-/tmp}/botrange-image-snapshot.XXXXXX"); \
+	cleanup() { find "$$snapshot_dir" -depth -delete; }; \
+	trap cleanup EXIT; \
+	docker buildx build --platform linux/amd64,linux/arm64 \
+		--sbom=generator=docker.io/docker/buildkit-syft-scanner@sha256:a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430 \
+		--provenance=mode=max,version=v1 \
+		--output "type=oci,dest=$$snapshot_dir/botrange.oci.tar" \
+		--metadata-file "$$snapshot_dir/metadata.json" .; \
+	scripts/verify-image-snapshot.sh "$$snapshot_dir/botrange.oci.tar" "$$snapshot_dir/metadata.json"
 
 quickstart: build image
 	bin/botrange init

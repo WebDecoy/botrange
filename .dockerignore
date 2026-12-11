@@ -3,7 +3,7 @@
 bin
 dist
 runs
-docs/product
+docs
 *.log
 node_modules
 **/node_modules
