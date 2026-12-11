@@ -44,7 +44,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends podman uidmap slirp4netns fuse-overlayfs
           podman --version
-          podman info --format 'rootless={{.Host.Security.Rootless}} graph_driver={{.Store.GraphDriverName}} network_backend={{.Host.NetworkBackend}} cgroup_version={{.Host.CgroupVersion}}'
+          podman info --format 'rootless={{.Host.Security.Rootless}} graph_driver={{.Store.GraphDriverName}} network_backend={{.Host.NetworkBackend}}'
           test "$(podman info --format '{{.Host.Security.Rootless}}')" = "true"
       - name: Build the exact fixture image with rootless Podman
         run: |
