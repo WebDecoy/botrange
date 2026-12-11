@@ -1090,7 +1090,7 @@ func resetTarget(ctx context.Context, runner executor, lifecycle model.TargetLif
 		return []model.HTTPObservation{observation}, lifecycleUnavailableError{reason: "target lifecycle reset hook failed: " + observation.Error}
 	}
 	if !slices.Contains(request.ExpectedStatuses, observation.ResponseStatus) {
-		return []model.HTTPObservation{observation}, lifecycleUnavailableError{reason: fmt.Sprintf("target lifecycle reset hook returned status %d, expected one of %v", observation.ResponseStatus, request.ExpectedStatuses)}
+		return []model.HTTPObservation{observation}, lifecycleUnavailableError{reason: fmt.Sprintf("target lifecycle reset hook returned status %d, expected one of %v%s", observation.ResponseStatus, request.ExpectedStatuses, lifecycleStatusEvidence(observation))}
 	}
 	return []model.HTTPObservation{observation}, nil
 }
@@ -1105,13 +1105,32 @@ func observeTargetState(ctx context.Context, runner executor, lifecycle model.Ta
 		return "", []model.HTTPObservation{observation}, lifecycleUnavailableError{reason: "target lifecycle state assertion failed: " + observation.Error}
 	}
 	if !slices.Contains(assertion.ExpectedStatuses, observation.ResponseStatus) {
-		return "", []model.HTTPObservation{observation}, lifecycleUnavailableError{reason: fmt.Sprintf("target lifecycle state assertion returned status %d, expected one of %v", observation.ResponseStatus, assertion.ExpectedStatuses)}
+		return "", []model.HTTPObservation{observation}, lifecycleUnavailableError{reason: fmt.Sprintf("target lifecycle state assertion returned status %d, expected one of %v%s", observation.ResponseStatus, assertion.ExpectedStatuses, lifecycleStatusEvidence(observation))}
 	}
 	digest := strings.TrimSpace(observation.ResponseHeaders.Get(assertion.DigestHeader))
 	if digest == "" {
 		return "", []model.HTTPObservation{observation}, lifecycleUnavailableError{reason: "target lifecycle state assertion omitted digest header " + assertion.DigestHeader}
 	}
 	return digest, []model.HTTPObservation{observation}, nil
+}
+
+func lifecycleStatusEvidence(observation model.HTTPObservation) string {
+	if denial := observation.ResponseHeaders.Get("X-BotRange-Egress-Denial"); slices.Contains([]string{"scope", "budget", "health-kill", "https-inspection-unavailable"}, denial) {
+		return "; egress denial=" + denial
+	}
+	if action := observation.ResponseHeaders.Get("X-Coraza-Action"); slices.Contains([]string{"deny", "block"}, action) {
+		detail := "; Coraza action=" + action
+		if ruleID := observation.ResponseHeaders.Get("X-Coraza-Rule-ID"); ruleID != "" {
+			if _, err := strconv.ParseUint(ruleID, 10, 32); err == nil {
+				detail += " rule=" + ruleID
+			}
+		}
+		return detail
+	}
+	if observation.ResponseHeaders.Get("X-BotRange-Reference-Signal") == "control-plane" {
+		return "; reference control endpoint denied the request"
+	}
+	return ""
 }
 func userAgent(runtime, labelMode string) string {
 	if labelMode == "declared" {

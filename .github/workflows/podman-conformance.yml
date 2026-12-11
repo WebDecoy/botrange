@@ -135,6 +135,18 @@ jobs:
               state_reset_reason: .outcome.state_reset_reason
             }
           ' "$report_path"
+          jq -e '
+            .coverage.planned == 30 and
+            .coverage.executed == 27 and
+            .coverage.observed == 27 and
+            .coverage.skipped == 3 and
+            .coverage.unavailable == 0 and
+            .coverage.not_applicable == 0 and
+            .coverage.adapter_error == 0 and
+            .coverage.target_error == 0 and
+            .coverage.invalid_run == 0 and
+            .coverage.missing == 0
+          ' "$report_path"
           exit "$run_status"
       - name: Stop the fixture and verify scoped cleanup
         if: always()

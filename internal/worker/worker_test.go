@@ -593,3 +593,25 @@ func TestSyntheticChallengeUsesMemoryOnlyAdapterToken(t *testing.T) {
 		t.Fatalf("adapter identity change was accepted: %v", err)
 	}
 }
+
+func TestLifecycleStatusEvidenceReportsOnlyBoundedDenialProvenance(t *testing.T) {
+	tests := []struct {
+		name    string
+		headers http.Header
+		want    string
+	}{
+		{name: "egress health kill", headers: http.Header{"X-BotRange-Egress-Denial": {"health-kill"}}, want: "; egress denial=health-kill"},
+		{name: "Coraza rule", headers: http.Header{"X-Coraza-Action": {"deny"}, "X-Coraza-Rule-ID": {"930120"}}, want: "; Coraza action=deny rule=930120"},
+		{name: "reference control", headers: http.Header{"X-BotRange-Reference-Signal": {"control-plane"}}, want: "; reference control endpoint denied the request"},
+		{name: "untrusted value omitted", headers: http.Header{"X-BotRange-Egress-Denial": {"credential=do-not-copy"}}, want: ""},
+		{name: "invalid rule omitted", headers: http.Header{"X-Coraza-Action": {"deny"}, "X-Coraza-Rule-ID": {"930120 secret"}}, want: "; Coraza action=deny"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			observation := model.HTTPObservation{ResponseHeaders: model.NewHeaders(test.headers)}
+			if got := lifecycleStatusEvidence(observation); got != test.want {
+				t.Fatalf("evidence=%q, want %q", got, test.want)
+			}
+		})
+	}
+}
