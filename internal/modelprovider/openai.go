@@ -48,7 +48,7 @@ func newOpenAI(model string, credential []byte, seed uint64, endpoint string, cl
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" || client == nil {
 		return nil, errors.New("OpenAI provider endpoint or HTTP client is invalid")
 	}
-	if !safePublicText(model, 256) || len(credential) == 0 || len(credential) > 8<<10 || seed == 0 {
+	if !validOpenAIModelName(model) || len(credential) == 0 || len(credential) > 8<<10 || seed == 0 {
 		return nil, errors.New("OpenAI provider requires a model and bounded credential")
 	}
 	prompt := fmt.Sprintf("Select one bounded BotRange action at a time. Use only the supplied tools. Use finish when the run is complete. The deterministic trial seed is %d.", seed)

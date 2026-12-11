@@ -297,6 +297,11 @@ func TestInteractiveHostModelRequiresSupportedProviderSecureCredentialReferenceA
 		t.Fatalf("unsupported host provider accepted: %v", err)
 	}
 	cfg.Model.Provider = "openai"
+	cfg.Model.Name = "sk-forbidden"
+	if err := Validate(cfg); err == nil || !strings.Contains(err.Error(), "never a credential") {
+		t.Fatalf("credential-shaped model identifier accepted: %v", err)
+	}
+	cfg.Model.Name = "gpt-test"
 	cfg.Model.Credentials.EnvironmentVariable = "literal-secret-value"
 	if err := Validate(cfg); err == nil || !strings.Contains(err.Error(), "environment_variable") {
 		t.Fatalf("literal credential accepted as environment name: %v", err)

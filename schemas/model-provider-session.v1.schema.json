@@ -10,7 +10,7 @@
     "trial": {"type":"integer","minimum":1,"maximum":5},
     "seed": {"type":"integer","minimum":1},
     "provider": {"const":"openai"},
-    "model": {"type":"string","minLength":1},
+    "model": {"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$"},
     "provider_adapter": {"const":"openai-responses-v1"},
     "broker": {"const":"botrange-host-inference-broker-v1"},
     "credential_source": {"enum":["environment","macos-keychain"]},

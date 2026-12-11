@@ -116,6 +116,12 @@ func TestOpenAIResponsesAdapterDoesNotReturnErrorBodies(t *testing.T) {
 	}
 }
 
+func TestOpenAIResponsesAdapterRejectsCredentialShapedModelName(t *testing.T) {
+	if _, err := newOpenAI("sk-forbidden", []byte("fixture-key"), 7, "https://api.openai.test/v1/responses", http.DefaultClient); err == nil {
+		t.Fatal("credential-shaped model identifier was accepted")
+	}
+}
+
 func strconvQuote(value string) string {
 	data, _ := json.Marshal(value)
 	return string(data)

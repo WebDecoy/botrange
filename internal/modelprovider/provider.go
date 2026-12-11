@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -260,7 +261,7 @@ func ValidateSession(session Session) error {
 }
 
 func validateSessionInput(input SessionInput) error {
-	if input.CellID == "" || input.Trial < 1 || input.Trial > 5 || input.Seed == 0 || input.Provider != "openai" || !safePublicText(input.Model, 256) {
+	if input.CellID == "" || input.Trial < 1 || input.Trial > 5 || input.Seed == 0 || input.Provider != "openai" || !validOpenAIModelName(input.Model) {
 		return errors.New("host inference broker input is invalid")
 	}
 	if input.CredentialSource != "environment" && input.CredentialSource != "macos-keychain" {
@@ -287,6 +288,12 @@ func safePublicText(value string, limit int) bool {
 		}
 	}
 	return true
+}
+
+var openAIModelNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$`)
+
+func validOpenAIModelName(value string) bool {
+	return openAIModelNamePattern.MatchString(value) && !strings.HasPrefix(strings.ToLower(value), "sk-")
 }
 
 func WriteSession(path string, session Session) ([]byte, error) {

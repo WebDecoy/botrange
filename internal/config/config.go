@@ -272,6 +272,9 @@ func Validate(cfg model.Config) error {
 			if cfg.Model.Provider != "openai" {
 				problems = append(problems, errors.New("interactive_host currently supports model.provider=openai"))
 			}
+			if !openAIModelNamePattern.MatchString(cfg.Model.Name) || strings.HasPrefix(strings.ToLower(cfg.Model.Name), "sk-") {
+				problems = append(problems, errors.New("interactive_host model.name must be a public OpenAI model identifier, never a credential"))
+			}
 			if cfg.Model.ActionTraceFile != "" || cfg.Model.ControllerImage != "" {
 				problems = append(problems, errors.New("interactive_host model mode forbids action_trace_file and controller_image"))
 			}
@@ -486,6 +489,7 @@ func safeBoundedText(value string, limit int) bool {
 
 var pinnedImagePattern = regexp.MustCompile(`^(?:sha256:[a-f0-9]{64}|[^@[:space:]]+@sha256:[a-f0-9]{64})$`)
 var modelSettingNamePattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_.-]{0,63}$`)
+var openAIModelNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$`)
 
 func modelCredentialsConfigured(credentials model.ModelCredentials) bool {
 	return credentials.Source != "" || credentials.EnvironmentVariable != "" || credentials.Service != "" || credentials.Account != "" || credentials.Keychain != ""
