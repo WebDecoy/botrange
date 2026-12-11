@@ -45,6 +45,22 @@ inputs:
     description: Minimum practical automated-baseline false-positive rise
     required: false
     default: "0.05"
+  new-finding-severity:
+    description: Optional new-finding threshold, one of none, low, medium, or high
+    required: false
+    default: none
+  change-axis:
+    description: Controlled comparison axis, one of none, target-build, or detector-policy
+    required: false
+    default: none
+  baseline-change-value:
+    description: Exact baseline value required by a controlled comparison axis
+    required: false
+    default: ""
+  current-change-value:
+    description: Exact current value required by a controlled comparison axis
+    required: false
+    default: ""
 outputs:
   current-manifest:
     description: Repository-relative current manifest path created or evaluated by the action
@@ -100,6 +116,10 @@ runs:
         BOTRANGE_CLASSIFICATION_DROP: ${{ inputs.classification-drop }}
         BOTRANGE_MITIGATION_DROP: ${{ inputs.mitigation-drop }}
         BOTRANGE_FALSE_POSITIVE_RISE: ${{ inputs.false-positive-rise }}
+        BOTRANGE_NEW_FINDING_SEVERITY: ${{ inputs.new-finding-severity }}
+        BOTRANGE_CHANGE_AXIS: ${{ inputs.change-axis }}
+        BOTRANGE_BASELINE_CHANGE_VALUE: ${{ inputs.baseline-change-value }}
+        BOTRANGE_CURRENT_CHANGE_VALUE: ${{ inputs.current-change-value }}
       run: "$GITHUB_ACTION_PATH/scripts/action-execute.sh"
     - name: Clean local reference resources
       if: always()

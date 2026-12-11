@@ -60,6 +60,12 @@ An observed attack cell produces a finding only for a known failing component: a
 
 Composite scores are not emitted in v0.1. Component metrics, uncertainty, coverage, and the worst finding lead every report.
 
+## Controlled regression comparisons
+
+The default comparison axis is `none`, which requires exact target build, detector policy, planned cells and material environment compatibility. An operator can declare exactly one intended axis as `target-build` or `detector-policy`, with exact baseline and current values that must match the pinned manifests. A target-build declaration permits only the target build and its derived cell IDs, run-set IDs and seeds to differ. A detector-policy declaration permits only the detector configuration digest and those derived cell identities to differ. Scenario hashes, scoring version, cell dimensions, target identity, detector adapter and version, worker environment and reported OAT set remain mandatory compatibility checks. A simultaneous undeclared difference makes the comparison inconclusive.
+
+The CI gate outcome is `pass`, `fail` or `inconclusive`. Incompatible runs are inconclusive and return nonzero after emitting the complete gate result. A metric without observed values and intervals is labeled unavailable with its baseline and current states; it is never displayed as a measured zero and never fails the gate. Rate regressions still require both the configured practical threshold and non-overlapping Wilson intervals. An optional new-finding severity threshold uses the pinned comparable fingerprint diff. Only a new finding at or above that threshold fails. Unchanged, fixed and lower-severity findings do not.
+
 ## OWASP evidence mapping
 
 The separately versioned `owasp-mapping-registry.v1` maps all 21 OAT identifiers to ASVS 5.0.0, API Security Top 10 2023, and related references. Its exact content digest and source versions are part of deterministic plan identity and report provenance. Scenario files cannot carry ASVS or API Security mappings, which prevents stale embedded references from silently overriding the registry.

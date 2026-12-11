@@ -185,15 +185,16 @@ type DiffEntry struct {
 }
 
 type ReleaseDiff struct {
-	BaselineRunID string      `json:"baseline_run_id"`
-	CurrentRunID  string      `json:"current_run_id"`
-	Comparable    bool        `json:"comparable"`
-	Reasons       []string    `json:"reasons"`
-	New           int         `json:"new"`
-	Fixed         int         `json:"fixed"`
-	Unchanged     int         `json:"unchanged"`
-	Unavailable   int         `json:"unavailable"`
-	Entries       []DiffEntry `json:"entries"`
+	BaselineRunID string                      `json:"baseline_run_id"`
+	CurrentRunID  string                      `json:"current_run_id"`
+	Comparison    model.ComparisonDeclaration `json:"comparison"`
+	Comparable    bool                        `json:"comparable"`
+	Reasons       []string                    `json:"reasons"`
+	New           int                         `json:"new"`
+	Fixed         int                         `json:"fixed"`
+	Unchanged     int                         `json:"unchanged"`
+	Unavailable   int                         `json:"unavailable"`
+	Entries       []DiffEntry                 `json:"entries"`
 }
 type Report struct {
 	Schema             string                 `json:"schema"`

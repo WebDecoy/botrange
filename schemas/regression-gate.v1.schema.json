@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://botrange.dev/schemas/regression-gate.v1.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "outcome", "comparison", "comparable", "reasons", "baseline_run_id", "current_run_id", "baseline_manifest_sha256", "new_finding_severity_threshold", "finding_changes", "changes", "failed"],
+  "properties": {
+    "schema": {"const": "regression-gate.v1"},
+    "outcome": {"enum": ["pass", "fail", "inconclusive"]},
+    "comparison": {"$ref": "#/$defs/comparison"},
+    "comparable": {"type": "boolean"},
+    "reasons": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "baseline_run_id": {"type": "string", "minLength": 1},
+    "current_run_id": {"type": "string", "minLength": 1},
+    "baseline_manifest_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "new_finding_severity_threshold": {"enum": ["none", "low", "medium", "high"]},
+    "finding_changes": {"type": "array", "items": {"$ref": "#/$defs/finding_change"}},
+    "changes": {"type": "array", "items": {"$ref": "#/$defs/metric_change"}},
+    "failed": {"type": "boolean"}
+  },
+  "allOf": [
+    {"if": {"properties": {"outcome": {"const": "pass"}}}, "then": {"properties": {"comparable": {"const": true}, "failed": {"const": false}}}},
+    {"if": {"properties": {"outcome": {"const": "fail"}}}, "then": {"properties": {"comparable": {"const": true}, "failed": {"const": true}}}},
+    {"if": {"properties": {"outcome": {"const": "inconclusive"}}}, "then": {"properties": {"comparable": {"const": false}, "failed": {"const": false}}, "required": ["reasons"]}}
+  ],
+  "$defs": {
+    "comparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["axis"],
+      "properties": {
+        "axis": {"enum": ["none", "target-build", "detector-policy"]},
+        "baseline_value": {"type": "string", "minLength": 1},
+        "current_value": {"type": "string", "minLength": 1}
+      },
+      "allOf": [
+        {"if": {"properties": {"axis": {"const": "none"}}}, "then": {"not": {"anyOf": [{"required": ["baseline_value"]}, {"required": ["current_value"]}]}}, "else": {"required": ["baseline_value", "current_value"]}}
+      ]
+    },
+    "finding_change": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "fingerprint", "severity", "summary", "regression"],
+      "properties": {
+        "state": {"enum": ["new", "fixed", "unchanged", "unavailable"]},
+        "fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "severity": {"enum": ["low", "medium", "high"]},
+        "summary": {"type": "string", "minLength": 1},
+        "regression": {"type": "boolean"},
+        "reason": {"type": "string", "minLength": 1}
+      }
+    },
+    "metric_change": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["metric", "state", "baseline", "current", "delta", "practical_threshold", "statistically_supported", "regression"],
+      "properties": {
+        "metric": {"enum": ["classification_rate", "mitigation_rate", "legitimate_baseline_false_positive_rate"]},
+        "oat": {"type": "string", "pattern": "^OAT-[0-9]{3}$"},
+        "state": {"enum": ["observed", "unavailable"]},
+        "reason": {"type": "string", "minLength": 1},
+        "baseline": {"type": "number", "minimum": 0, "maximum": 1},
+        "current": {"type": "number", "minimum": 0, "maximum": 1},
+        "delta": {"type": "number", "minimum": -1, "maximum": 1},
+        "practical_threshold": {"type": "number", "minimum": 0, "maximum": 1},
+        "statistically_supported": {"type": "boolean"},
+        "regression": {"type": "boolean"}
+      }
+    }
+  }
+}

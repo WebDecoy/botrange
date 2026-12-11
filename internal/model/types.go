@@ -375,6 +375,12 @@ type DetectorEnv struct {
 	Options                     map[string]string `json:"options,omitempty"`
 }
 
+type ComparisonDeclaration struct {
+	Axis          string `json:"axis"`
+	BaselineValue string `json:"baseline_value,omitempty"`
+	CurrentValue  string `json:"current_value,omitempty"`
+}
+
 type Cell struct {
 	ID                   string         `json:"id"`
 	RunSetID             string         `json:"run_set_id,omitempty"`

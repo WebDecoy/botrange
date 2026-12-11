@@ -121,7 +121,11 @@ if [[ "$mode" == "compare" || "$mode" == "run-and-compare" ]]; then
     --current-report "$current_report_path" \
     --classification-drop "${BOTRANGE_CLASSIFICATION_DROP:-0.10}" \
     --mitigation-drop "${BOTRANGE_MITIGATION_DROP:-0.10}" \
-    --false-positive-rise "${BOTRANGE_FALSE_POSITIVE_RISE:-0.05}" 2>&1 | tee "$compare_log"
+    --false-positive-rise "${BOTRANGE_FALSE_POSITIVE_RISE:-0.05}" \
+    --new-finding-severity "${BOTRANGE_NEW_FINDING_SEVERITY:-none}" \
+    --change-axis "${BOTRANGE_CHANGE_AXIS:-none}" \
+    --baseline-change-value "${BOTRANGE_BASELINE_CHANGE_VALUE:-}" \
+    --current-change-value "${BOTRANGE_CURRENT_CHANGE_VALUE:-}" 2>&1 | tee "$compare_log"
   compare_status=${PIPESTATUS[0]}
   set -e
   append_summary "BotRange regression gate" "$compare_log"

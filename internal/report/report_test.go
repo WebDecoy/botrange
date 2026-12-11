@@ -92,6 +92,28 @@ func TestOfflineHTMLShowsOWASPRegistryAndPendingReview(t *testing.T) {
 	}
 }
 
+func TestOfflineHTMLShowsControlledComparisonDeclaration(t *testing.T) {
+	path := t.TempDir() + "/report.html"
+	value := scoring.Report{RunID: "current", Findings: []scoring.Finding{}, Diff: &scoring.ReleaseDiff{
+		BaselineRunID: "baseline", CurrentRunID: "current", Comparable: true,
+		Comparison: model.ComparisonDeclaration{Axis: "target-build", BaselineValue: "release-a", CurrentValue: "release-b"},
+		Reasons:    []string{}, Entries: []scoring.DiffEntry{},
+	}}
+	if err := WriteHTML(path, value); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	for _, expected := range []string{"Comparison axis", "target-build", "release-a", "release-b", "Comparable"} {
+		if !strings.Contains(text, expected) {
+			t.Fatalf("missing controlled comparison evidence %q", expected)
+		}
+	}
+}
+
 func TestOfflineHTMLProminentlyShowsDimensionsCountsIntervalsAndMissingCoverage(t *testing.T) {
 	path := t.TempDir() + "/report.html"
 	rate := 2.0 / 3.0

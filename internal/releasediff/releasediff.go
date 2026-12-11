@@ -16,7 +16,10 @@ import (
 	"github.com/webdecoy/botrange/internal/scoring"
 )
 
-func Compare(baselineManifestPath, baselineReportPath, currentManifestPath, currentReportPath, baselinePin string) (scoring.Report, error) {
+func Compare(baselineManifestPath, baselineReportPath, currentManifestPath, currentReportPath, baselinePin string, declaration model.ComparisonDeclaration) (scoring.Report, error) {
+	if err := regression.ValidateComparisonDeclaration(declaration); err != nil {
+		return scoring.Report{}, err
+	}
 	baselineRaw, err := os.ReadFile(baselineManifestPath)
 	if err != nil {
 		return scoring.Report{}, err
@@ -41,7 +44,7 @@ func Compare(baselineManifestPath, baselineReportPath, currentManifestPath, curr
 	if err != nil {
 		return scoring.Report{}, fmt.Errorf("current report: %w", err)
 	}
-	currentReport.Diff = Build(baselineManifest, baselineReport, currentManifest, currentReport)
+	currentReport.Diff = BuildDeclared(baselineManifest, baselineReport, currentManifest, currentReport, declaration)
 	for index := range currentReport.OWASPEvidence {
 		if currentReport.OWASPEvidence[index].ASVS == nil {
 			currentReport.OWASPEvidence[index].ASVS = []string{}
@@ -57,7 +60,14 @@ func Compare(baselineManifestPath, baselineReportPath, currentManifestPath, curr
 }
 
 func Build(baselineManifest model.Manifest, baselineReport scoring.Report, currentManifest model.Manifest, currentReport scoring.Report) *scoring.ReleaseDiff {
-	diff := &scoring.ReleaseDiff{BaselineRunID: baselineManifest.RunID, CurrentRunID: currentManifest.RunID, Reasons: regression.ComparabilityReasons(baselineManifest, baselineReport, currentManifest, currentReport), Entries: []scoring.DiffEntry{}}
+	return BuildDeclared(baselineManifest, baselineReport, currentManifest, currentReport, model.ComparisonDeclaration{Axis: "none"})
+}
+
+func BuildDeclared(baselineManifest model.Manifest, baselineReport scoring.Report, currentManifest model.Manifest, currentReport scoring.Report, declaration model.ComparisonDeclaration) *scoring.ReleaseDiff {
+	if declaration.Axis == "" {
+		declaration.Axis = "none"
+	}
+	diff := &scoring.ReleaseDiff{BaselineRunID: baselineManifest.RunID, CurrentRunID: currentManifest.RunID, Comparison: declaration, Reasons: regression.ComparabilityReasonsDeclared(baselineManifest, baselineReport, currentManifest, currentReport, declaration), Entries: []scoring.DiffEntry{}}
 	if diff.Reasons == nil {
 		diff.Reasons = []string{}
 	}

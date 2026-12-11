@@ -52,6 +52,7 @@ func Current() Document {
 			{Name: "manifest", Kind: "schema", Readable: []string{"manifest.v1"}, Writable: []string{"manifest.v1"}, ExactForComparison: true, Policy: "reconstruction and replay require exact scenario, detector, and image pins"},
 			schema("owasp-mapping-registry", "owasp-mapping-registry.v1", "source versions and hashes are pinned and independent review status remains explicit"),
 			schema("ownership-proof", "ownership-proof.v1", "proofs bind exact scope and expire within 30 days"),
+			schema("regression-gate", "regression-gate.v1", "controlled axes and unavailable metrics remain explicit"),
 			schema("report", "report.v1", "derived reports retain the source scoring version"),
 			schema("run-event", "run-event.v1", "privacy-bounded JSONL events omit URLs, payloads, signals, secrets and evidence content"),
 			schema("run-index", "run-index.v1", "the local SQLite projection binds entries to hashed file artifacts and preserves failure coverage"),
