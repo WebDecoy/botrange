@@ -64,6 +64,39 @@ func TestRemoveNetworkRetriesOnlyPodmanEndpointDetach(t *testing.T) {
 	}
 }
 
+func TestMemoryLimitEvidenceIsRuntimeSpecificAndBounded(t *testing.T) {
+	const limit = int64(64 << 20)
+	for _, test := range []struct {
+		name      string
+		oci       string
+		oomKilled bool
+		exitCode  int64
+		limit     int64
+		want      string
+		wantError bool
+	}{
+		{name: "docker", oci: "docker", oomKilled: true, exitCode: 137, limit: limit, want: "docker-oom-killed"},
+		{name: "podman explicit OOM", oci: "podman", oomKilled: true, exitCode: 137, limit: limit, want: "podman-oom-killed"},
+		{name: "podman cgroup exit", oci: "podman", oomKilled: false, exitCode: 137, limit: limit, want: "podman-cgroup-exit-137"},
+		{name: "ordinary probe error", oci: "podman", oomKilled: false, exitCode: 1, limit: limit, wantError: true},
+		{name: "missing limit", oci: "podman", oomKilled: false, exitCode: 137, limit: 0, wantError: true},
+		{name: "docker missing OOM", oci: "docker", oomKilled: false, exitCode: 137, limit: limit, wantError: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			got, err := validateMemoryLimitEvidence(test.oci, test.oomKilled, test.exitCode, test.limit)
+			if test.wantError {
+				if err == nil {
+					t.Fatalf("evidence=%q, want failure", got)
+				}
+				return
+			}
+			if err != nil || got != test.want {
+				t.Fatalf("evidence=%q error=%v, want %q", got, err, test.want)
+			}
+		})
+	}
+}
+
 func TestReferenceRuntimeMustMatchSelectedOCICommand(t *testing.T) {
 	err := validateReferenceRuntime(ReferenceRuntime{OCICommand: "docker"}, "podman")
 	if err == nil || !strings.Contains(err.Error(), "stop and reinitialize") {

@@ -113,13 +113,42 @@ jobs:
           BOTRANGE_PODMAN_WORKSPACE: ${{ runner.temp }}/botrange-podman-workspace
         run: |
           set -euo pipefail
+          stop_status=0
           if [[ -x bin/botrange && -f "$BOTRANGE_PODMAN_WORKSPACE/reference-runtime.json" ]]; then
+            set +e
             bin/botrange stop --workspace "$BOTRANGE_PODMAN_WORKSPACE"
+            stop_status=$?
+            set -e
           fi
-          containers=$(podman ps -a --format '{{.Names}}' | grep '^botrange-' || true)
-          networks=$(podman network ls --format '{{.Name}}' | grep '^botrange-' || true)
-          if [[ -n "$containers" || -n "$networks" ]]; then
-            printf 'leftover containers:\n%s\nleftover networks:\n%s\n' "$containers" "$networks" >&2
+          mapfile -t containers < <(podman ps -a --format '{{.Names}}' | grep '^botrange-' || true)
+          mapfile -t networks < <(podman network ls --format '{{.Name}}' | grep '^botrange-' || true)
+          had_leftovers=0
+          if (( ${#containers[@]} > 0 || ${#networks[@]} > 0 )); then
+            had_leftovers=1
+            printf 'leftover containers:\n%s\nleftover networks:\n%s\n' "${containers[*]:-}" "${networks[*]:-}" >&2
+            for container in "${containers[@]}"; do
+              podman rm -f "$container"
+            done
+            for network in "${networks[@]}"; do
+              for attempt in {1..10}; do
+                if podman network rm "$network"; then
+                  break
+                fi
+                if [[ $attempt == 10 ]]; then
+                  echo "scoped fallback could not remove network $network" >&2
+                  exit 1
+                fi
+                sleep 0.1
+              done
+            done
+          fi
+          remaining_containers=$(podman ps -a --format '{{.Names}}' | grep '^botrange-' || true)
+          remaining_networks=$(podman network ls --format '{{.Name}}' | grep '^botrange-' || true)
+          if [[ -n "$remaining_containers" || -n "$remaining_networks" ]]; then
+            printf 'resources after scoped fallback:\ncontainers=%s\nnetworks=%s\n' "$remaining_containers" "$remaining_networks" >&2
             exit 1
           fi
           echo "BotRange Podman containers and networks remaining: 0"
+          if (( stop_status != 0 || had_leftovers != 0 )); then
+            exit 1
+          fi

@@ -20,6 +20,14 @@ func browserTmpfsArgs(oci string) []string {
 	return []string{"--tmpfs", "/tmp:rw,nosuid,size=128m", "--tmpfs", x11}
 }
 
+func missingContainerError(err error) bool {
+	if err == nil {
+		return false
+	}
+	message := strings.ToLower(err.Error())
+	return strings.Contains(message, "no such container") || strings.Contains(message, "no container with name or id")
+}
+
 func removeNetwork(oci, network string) error {
 	return removeNetworkWith(command, oci, network, 10, time.Sleep)
 }

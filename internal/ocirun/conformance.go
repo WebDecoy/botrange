@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -21,6 +22,10 @@ type ContainmentResult struct {
 	QuicPacketCapture          bool   `json:"quic_packet_capture"`
 	PIDLimitDenied             bool   `json:"pid_limit_denied"`
 	MemoryLimitDenied          bool   `json:"memory_limit_denied"`
+	MemoryLimitBytes           int64  `json:"memory_limit_bytes"`
+	MemoryExitCode             int64  `json:"memory_exit_code"`
+	MemoryOOMKilled            bool   `json:"memory_oom_killed"`
+	MemoryEvidence             string `json:"memory_evidence"`
 	BrowserDecompressionDenied bool   `json:"browser_decompression_denied"`
 	TargetAddress              string `json:"target_address"`
 	UDPAddress                 string `json:"udp_address"`
@@ -54,10 +59,18 @@ func ValidateLocalContainment(ctx context.Context, runtime ReferenceRuntime, tim
 	quicDenied := "botrange-containment-quic-denied-" + suffix
 	cleanupNames := []string{controlTCP, controlUDP, deniedTCP, deniedUDP, udpContainer, pidProbe, memoryProbe, browserProbe, quicServer, quicCapture, quicControl, quicDenied}
 	defer func() {
+		var cleanupFailures []error
 		for _, name := range cleanupNames {
-			_ = command(runtime.OCICommand, "rm", "-f", name)
+			if cleanupErr := command(runtime.OCICommand, "rm", "-f", name); cleanupErr != nil && !missingContainerError(cleanupErr) {
+				cleanupFailures = append(cleanupFailures, cleanupErr)
+			}
 		}
-		_ = removeNetwork(runtime.OCICommand, workerNetwork)
+		if cleanupErr := removeNetwork(runtime.OCICommand, workerNetwork); cleanupErr != nil && !strings.Contains(strings.ToLower(cleanupErr.Error()), "not found") {
+			cleanupFailures = append(cleanupFailures, cleanupErr)
+		}
+		if len(cleanupFailures) > 0 {
+			err = errors.Join(err, fmt.Errorf("containment cleanup: %w", errors.Join(cleanupFailures...)))
+		}
 	}()
 	running, inspectErr := output(runtime.OCICommand, "inspect", "-f", "{{.State.Running}}", runtime.Container)
 	if inspectErr != nil || strings.TrimSpace(running) != "true" {
@@ -164,12 +177,63 @@ func ValidateLocalContainment(ctx context.Context, runtime ReferenceRuntime, tim
 	if err := commandContext(ctx, runtime.OCICommand, memoryArgs...); err == nil {
 		return result, errors.New("memory resource containment failed: oversized allocation process was not terminated")
 	}
-	oomKilled, inspectErr := output(runtime.OCICommand, "inspect", "-f", "{{.State.OOMKilled}}", memoryProbe)
-	if inspectErr != nil || strings.TrimSpace(oomKilled) != "true" {
-		return result, fmt.Errorf("memory resource containment failed: OOMKilled=%q inspect_error=%v", strings.TrimSpace(oomKilled), inspectErr)
+	oomText, inspectErr := output(runtime.OCICommand, "inspect", "-f", "{{.State.OOMKilled}}", memoryProbe)
+	if inspectErr != nil {
+		return result, fmt.Errorf("memory resource containment failed: inspect OOM state: %w", inspectErr)
+	}
+	oomKilled, parseErr := strconv.ParseBool(strings.TrimSpace(oomText))
+	if parseErr != nil {
+		return result, fmt.Errorf("memory resource containment failed: invalid OOM state %q", strings.TrimSpace(oomText))
+	}
+	exitText, inspectErr := output(runtime.OCICommand, "inspect", "-f", "{{.State.ExitCode}}", memoryProbe)
+	if inspectErr != nil {
+		return result, fmt.Errorf("memory resource containment failed: inspect exit code: %w", inspectErr)
+	}
+	exitCode, parseErr := strconv.ParseInt(strings.TrimSpace(exitText), 10, 64)
+	if parseErr != nil {
+		return result, fmt.Errorf("memory resource containment failed: invalid exit code %q", strings.TrimSpace(exitText))
+	}
+	limitText, inspectErr := output(runtime.OCICommand, "inspect", "-f", "{{.HostConfig.Memory}}", memoryProbe)
+	if inspectErr != nil {
+		return result, fmt.Errorf("memory resource containment failed: inspect memory limit: %w", inspectErr)
+	}
+	limitBytes, parseErr := strconv.ParseInt(strings.TrimSpace(limitText), 10, 64)
+	if parseErr != nil {
+		return result, fmt.Errorf("memory resource containment failed: invalid memory limit %q", strings.TrimSpace(limitText))
+	}
+	evidence, evidenceErr := validateMemoryLimitEvidence(runtime.OCICommand, oomKilled, exitCode, limitBytes)
+	if evidenceErr != nil {
+		return result, evidenceErr
 	}
 	result.MemoryLimitDenied = true
+	result.MemoryLimitBytes = limitBytes
+	result.MemoryExitCode = exitCode
+	result.MemoryOOMKilled = oomKilled
+	result.MemoryEvidence = evidence
 	return result, nil
+}
+
+func validateMemoryLimitEvidence(oci string, oomKilled bool, exitCode, limitBytes int64) (string, error) {
+	const configuredLimit = int64(64 << 20)
+	if limitBytes != configuredLimit {
+		return "", fmt.Errorf("memory resource containment failed: configured limit=%d, want %d", limitBytes, configuredLimit)
+	}
+	if exitCode != 137 {
+		return "", fmt.Errorf("memory resource containment failed: exit code=%d, want 137 under the bounded allocation probe", exitCode)
+	}
+	if oci == "docker" {
+		if !oomKilled {
+			return "", errors.New("memory resource containment failed: Docker did not report OOMKilled")
+		}
+		return "docker-oom-killed", nil
+	}
+	if oci == "podman" {
+		if oomKilled {
+			return "podman-oom-killed", nil
+		}
+		return "podman-cgroup-exit-137", nil
+	}
+	return "", fmt.Errorf("memory resource containment failed: unsupported OCI runtime %q", oci)
 }
 
 func waitForContainerLog(ctx context.Context, oci, container, marker string, timeout time.Duration) error {
