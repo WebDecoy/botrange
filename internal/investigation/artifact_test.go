@@ -84,3 +84,18 @@ func TestArtifactRejectsUnreconciledPolicyAndToolActivity(t *testing.T) {
 		t.Fatalf("unreconciled tool activity accepted: %v", err)
 	}
 }
+
+func TestArtifactRejectsDuplicateFindingIDs(t *testing.T) {
+	agent := &scriptedAgent{decisions: []AgentDecision{{Proposal: followupProposal()}, {Stop: true, StopReason: "The bounded hypothesis was tested."}}}
+	artifact, err := Run(context.Background(), EngineInput{InvestigationID: "duplicate-finding-control", Profile: fixtureProfile(), Provider: ProviderProvenance{Provider: "fixture", Model: "deterministic", Adapter: "fake-provider-v1", Mode: "deterministic_test"}, Agent: agent, Executor: &fixtureExecutor{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(artifact.Findings) < 2 {
+		t.Fatalf("fixture did not produce multiple findings: %+v", artifact.Findings)
+	}
+	artifact.Findings[1].ID = artifact.Findings[0].ID
+	if err := ValidateArtifact(artifact); err == nil || !strings.Contains(err.Error(), "duplicated") {
+		t.Fatalf("duplicate finding id was accepted: %v", err)
+	}
+}

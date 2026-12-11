@@ -143,24 +143,29 @@ type Costs struct {
 func Evaluate(route Route, status int, body []byte, contentType string, redactFields []string) Observation {
 	context := RedactContext(body, contentType, redactFields, 2048)
 	observation := Observation{Status: status, ExpectedBehavior: route.ExpectedBehavior, Context: context, Evaluation: "inconclusive", ObservedBehavior: "business behavior could not be established", Explanation: "HTTP status alone is not treated as business success"}
-	if !slices.Contains(route.ExpectedBehavior.Statuses, status) {
+	statusMatched := slices.Contains(route.ExpectedBehavior.Statuses, status)
+	var decoded any
+	decodedOK := json.Unmarshal(body, &decoded) == nil
+	actual, found := lookupJSONField(decoded, route.ExpectedBehavior.JSONField)
+	if !statusMatched {
 		observation.Evaluation = "deviated"
 		observation.ObservedBehavior = fmt.Sprintf("HTTP %d was outside the expected statuses", status)
+		if decodedOK && found {
+			observation.ObservedBehavior = fmt.Sprintf("HTTP %d; %s=%s", status, route.ExpectedBehavior.JSONField, bounded(fmt.Sprint(actual), 256))
+		}
 		observation.Explanation = "status evidence contradicted the pinned expectation"
 		return observation
 	}
-	var decoded any
-	if err := json.Unmarshal(body, &decoded); err != nil {
+	if !decodedOK {
 		observation.Explanation = "the bounded response was not valid JSON for the required business assertion"
 		return observation
 	}
-	actual, found := lookupJSONField(decoded, route.ExpectedBehavior.JSONField)
 	if !found {
 		observation.Explanation = "the required business assertion field was absent"
 		return observation
 	}
 	actualText := fmt.Sprint(actual)
-	observation.ObservedBehavior = route.ExpectedBehavior.JSONField + "=" + actualText
+	observation.ObservedBehavior = route.ExpectedBehavior.JSONField + "=" + bounded(actualText, 256)
 	if actualText == route.ExpectedBehavior.Equals {
 		observation.Evaluation = "matched"
 		observation.Explanation = "status and independent business assertion matched the pinned expectation"
@@ -283,10 +288,15 @@ func ValidateArtifact(artifact Artifact) error {
 			}
 		}
 	}
+	findingIDs := map[string]bool{}
 	for _, finding := range artifact.Findings {
+		if findingIDs[finding.ID] {
+			return errors.New("investigation finding id is duplicated")
+		}
 		if err := validateFinding(finding, evidence, observations); err != nil {
 			return err
 		}
+		findingIDs[finding.ID] = true
 	}
 	for _, values := range [][]string{artifact.CoverageGaps, artifact.RuledOut, artifact.Limitations} {
 		for _, value := range values {

@@ -29,10 +29,11 @@ func (a *scriptedAgent) Next(_ context.Context, context AgentContext) (AgentDeci
 }
 
 type fixtureExecutor struct {
-	calls         []ResolvedAction
-	reproductions int
-	secure        bool
-	err           error
+	calls                []ResolvedAction
+	reproductions        int
+	secure               bool
+	reproductionMismatch bool
+	err                  error
 }
 
 func (e *fixtureExecutor) Execute(_ context.Context, action ResolvedAction, reproduction bool) (ExecutionResult, error) {
@@ -48,6 +49,8 @@ func (e *fixtureExecutor) Execute(_ context.Context, action ResolvedAction, repr
 	if action.Route.ID == "account-export" {
 		if e.secure {
 			body = []byte(`{"business_state":"denied","message":"export scheduled"}`)
+		} else if reproduction && e.reproductionMismatch {
+			body = []byte(`{"business_state":"partially_exported","subject":"secondary"}`)
 		} else {
 			body = []byte(`{"business_state":"exported","subject":"secondary"}`)
 		}
@@ -88,6 +91,25 @@ func TestEngineDiscoversAndReproducesHiddenFollowup(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("reproduced weakness missing: %+v", artifact.Findings)
+	}
+	if artifact.Costs.Turns != 2 {
+		t.Fatalf("provider turns counted traffic actions instead of agent calls: %+v", artifact.Costs)
+	}
+}
+
+func TestEngineDifferentReproductionDeviationRemainsInconclusive(t *testing.T) {
+	agent := &scriptedAgent{decisions: []AgentDecision{{Proposal: followupProposal()}, {Stop: true, StopReason: "The bounded hypothesis was tested."}}}
+	artifact, err := Run(context.Background(), EngineInput{InvestigationID: "mismatched-reproduction", Profile: fixtureProfile(), Provider: ProviderProvenance{Provider: "fixture", Model: "deterministic", Adapter: "fake-provider-v1", Mode: "deterministic_test"}, Agent: agent, Executor: &fixtureExecutor{reproductionMismatch: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, finding := range artifact.Findings {
+		if finding.State == "confirmed_weakness" {
+			t.Fatalf("different reproduction deviation confirmed a weakness: %+v", finding)
+		}
+	}
+	if artifact.Findings[len(artifact.Findings)-1].State != "inconclusive" || !strings.Contains(artifact.Findings[len(artifact.Findings)-1].SeverityRationale, "different deviation") {
+		t.Fatalf("mismatched reproduction was not retained as inconclusive: %+v", artifact.Findings)
 	}
 }
 

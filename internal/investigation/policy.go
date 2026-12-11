@@ -45,7 +45,20 @@ func NewPolicy(profile Profile) (*Policy, error) {
 }
 
 func (p *Policy) Validate(proposal Proposal) (Decision, error) {
-	p.turns++
+	return p.validate(proposal, true, false)
+}
+
+// ValidateInitial applies the same resolution, mutation, and deduplication
+// boundary without charging an agent turn or follow-up. Initial actions are
+// profile-authored, not provider-authored.
+func (p *Policy) ValidateInitial(proposal Proposal) (Decision, error) {
+	return p.validate(proposal, false, true)
+}
+
+func (p *Policy) validate(proposal Proposal, chargeTurn, requireInitial bool) (Decision, error) {
+	if chargeTurn {
+		p.turns++
+	}
 	decision := Decision{Turn: p.turns, Reason: "policy denied the proposal"}
 	if p.turns > p.profile.Budget.MaxTurns {
 		decision.Reason = "investigation turn budget exhausted"
@@ -62,12 +75,16 @@ func (p *Policy) Validate(proposal Proposal) (Decision, error) {
 		return decision, err
 	}
 	key := selectionKey(selection)
+	if requireInitial && !p.initial[key] {
+		decision.Reason = "initial action is outside the pinned initial script"
+		return decision, errors.New(decision.Reason)
+	}
 	if p.seen[key] {
 		decision.Reason = "duplicate trial was suppressed"
 		decision.Deduplicated = true
 		return decision, errors.New(decision.Reason)
 	}
-	isInitial := p.initial[key]
+	isInitial := requireInitial || p.initial[key]
 	if !isInitial {
 		if p.followups >= p.profile.Budget.MaxFollowups {
 			decision.Reason = "investigation follow-up budget exhausted"

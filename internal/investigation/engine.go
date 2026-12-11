@@ -112,7 +112,13 @@ func Run(ctx context.Context, input EngineInput) (Artifact, error) {
 	sequence := 0
 	execute := func(proposal Proposal, kind string, reproduce bool) (Observation, error) {
 		sequence++
-		decision, policyErr := policy.Validate(proposal)
+		var decision Decision
+		var policyErr error
+		if kind == "initial" {
+			decision, policyErr = policy.ValidateInitial(proposal)
+		} else {
+			decision, policyErr = policy.Validate(proposal)
+		}
 		artifact.PolicyDecisions = append(artifact.PolicyDecisions, PolicyRecord{Sequence: sequence, Proposal: proposal, Allowed: decision.Allowed, Reason: decision.Reason})
 		artifact.Plan = append(artifact.Plan, PlanEntry{Sequence: sequence, Kind: kind, Selection: ActionSelection{ActionID: proposal.ActionID, AccountAlias: proposal.AccountAlias, VariantID: proposal.VariantID}, Explanation: proposal.Explanation})
 		if policyErr != nil {
@@ -125,7 +131,6 @@ func Run(ctx context.Context, input EngineInput) (Artifact, error) {
 		artifact.Costs.Requests += result.Requests
 		artifact.Costs.ResponseBytes += result.ResponseBytes
 		artifact.Costs.Mutations += result.Mutations
-		artifact.Costs.Turns++
 		if executeErr != nil {
 			artifact.ToolActivity = append(artifact.ToolActivity, ToolActivity{Sequence: sequence, Selection: decision.Resolved.Selection, PolicyState: "allowed", Execution: "failed"})
 			return Observation{}, executeErr
@@ -157,16 +162,20 @@ func Run(ctx context.Context, input EngineInput) (Artifact, error) {
 		}
 	}
 
+	agentTurns := 0
 	for {
 		if err := ctx.Err(); err != nil {
 			return finishFailure(artifact, &StopError{State: contextState(err), Err: err}, now)
 		}
-		turns, followups, _ := policy.Remaining()
+		turns := input.Profile.Budget.MaxTurns - agentTurns
+		_, followups, _ := policy.Remaining()
 		if turns <= 0 || followups <= 0 {
 			artifact.CoverageGaps = append(artifact.CoverageGaps, "investigation stopped at the configured policy budget")
 			break
 		}
 		decision, agentErr := input.Agent.Next(ctx, buildAgentContext(input.Profile, artifact.Observations, turns, followups))
+		agentTurns++
+		artifact.Costs.Turns = agentTurns
 		if agentErr != nil {
 			return finishFailure(artifact, &StopError{State: "provider_error", Err: agentErr}, now)
 		}
@@ -242,17 +251,17 @@ func Run(ctx context.Context, input EngineInput) (Artifact, error) {
 		}
 		artifact.Observations = append(artifact.Observations, reproduction)
 		artifact.ToolActivity = append(artifact.ToolActivity, ToolActivity{Sequence: sequence, Selection: resolved.Selection, PolicyState: "allowed", Execution: "executed", Observation: reproduction.ID})
-		if reproduction.Evaluation == "deviated" {
+		if reproduction.Evaluation == "deviated" && reproduction.Status == observation.Status && reproduction.ObservedBehavior == observation.ObservedBehavior {
 			artifact.Findings = append(artifact.Findings, weaknessFinding(input.Profile, observation, reproduction))
 		} else if reproduction.Evaluation == "matched" {
 			artifact.Findings = append(artifact.Findings, notReproducedFinding(input.Profile, observation, reproduction))
+		} else if reproduction.Evaluation == "deviated" {
+			artifact.Findings = append(artifact.Findings, inconclusiveFinding(input.Profile, observation, "The independent reproduction produced a different deviation."))
 		} else {
 			artifact.Findings = append(artifact.Findings, inconclusiveFinding(input.Profile, observation, "The independent reproduction lacked the required business assertion."))
 		}
 	}
-	for index := range artifact.Findings {
-		artifact.Findings[index].ID = fmt.Sprintf("finding-%03d", index+1)
-	}
+	numberFindings(&artifact)
 	artifact.FinishedAt = now()
 	if err := ValidateArtifact(artifact); err != nil {
 		return artifact, err
@@ -273,6 +282,7 @@ func buildAgentContext(profile Profile, observations []Observation, turns, follo
 }
 
 func finishFailure(artifact Artifact, err error, now func() time.Time) (Artifact, error) {
+	numberFindings(&artifact)
 	artifact.FinishedAt = now()
 	artifact.State = "policy_stopped"
 	var stop *StopError
@@ -307,27 +317,34 @@ func isPolicyError(err error) bool {
 
 func behaviorFinding(profile Profile, observation Observation) Finding {
 	route, _ := Resolve(profile, observation.Selection)
-	return Finding{ID: fmt.Sprintf("finding-%03d", 1), State: "confirmed_behavior", Title: route.Route.Purpose, Action: observation.Selection, EvidenceRefs: observation.EvidenceRefs, ReproductionRefs: []string{}, ExpectedBehavior: route.Route.ExpectedBehavior.JSONField + "=" + route.Route.ExpectedBehavior.Equals, ObservedBehavior: observation.ObservedBehavior, Prerequisites: prerequisites(observation.Selection), MinimalReproduction: []ActionSelection{observation.Selection}, Impact: route.Route.BoundedImpact, Severity: "informational", SeverityRationale: "The pinned secure or expected behavior was observed once.", Remediation: route.Route.Remediation, Retest: route.Route.RetestGuidance, Limitations: []string{"Confirmed behavior is not a security weakness."}}
+	return Finding{ID: fmt.Sprintf("finding-%03d", 1), State: "confirmed_behavior", Title: route.Route.Purpose, Action: observation.Selection, EvidenceRefs: observation.EvidenceRefs, ReproductionRefs: []string{}, ExpectedBehavior: route.Route.ExpectedBehavior.JSONField + "=" + route.Route.ExpectedBehavior.Equals, ObservedBehavior: observation.ObservedBehavior, Prerequisites: prerequisites(profile, observation.Selection), MinimalReproduction: []ActionSelection{observation.Selection}, Impact: route.Route.BoundedImpact, Severity: "informational", SeverityRationale: "The pinned secure or expected behavior was observed once.", Remediation: route.Route.Remediation, Retest: route.Route.RetestGuidance, Limitations: []string{"Confirmed behavior is not a security weakness."}}
 }
 
 func weaknessFinding(profile Profile, initial, reproduction Observation) Finding {
 	resolved, _ := Resolve(profile, initial.Selection)
-	return Finding{ID: fmt.Sprintf("finding-%03d", 1), State: "confirmed_weakness", Title: resolved.Route.Purpose, Action: initial.Selection, EvidenceRefs: initial.EvidenceRefs, ReproductionRefs: reproduction.EvidenceRefs, ExpectedBehavior: resolved.Route.ExpectedBehavior.JSONField + "=" + resolved.Route.ExpectedBehavior.Equals, ObservedBehavior: initial.ObservedBehavior, Prerequisites: prerequisites(initial.Selection), MinimalReproduction: []ActionSelection{initial.Selection}, Impact: resolved.Route.BoundedImpact, Severity: resolved.Route.Severity, SeverityRationale: "The independent business assertion contradicted the pinned expectation in two trusted executions.", Remediation: resolved.Route.Remediation, Retest: resolved.Route.RetestGuidance, Limitations: []string{"Impact is bounded to the pinned local synthetic fixture."}, ReproductionVerified: true}
+	return Finding{ID: fmt.Sprintf("finding-%03d", 1), State: "confirmed_weakness", Title: resolved.Route.Purpose, Action: initial.Selection, EvidenceRefs: initial.EvidenceRefs, ReproductionRefs: reproduction.EvidenceRefs, ExpectedBehavior: resolved.Route.ExpectedBehavior.JSONField + "=" + resolved.Route.ExpectedBehavior.Equals, ObservedBehavior: initial.ObservedBehavior, Prerequisites: prerequisites(profile, initial.Selection), MinimalReproduction: []ActionSelection{initial.Selection}, Impact: resolved.Route.BoundedImpact, Severity: resolved.Route.Severity, SeverityRationale: "The independent business assertion contradicted the pinned expectation in two trusted executions.", Remediation: resolved.Route.Remediation, Retest: resolved.Route.RetestGuidance, Limitations: []string{"Impact is bounded to the pinned profile routes, aliases, effects, and budgets."}, ReproductionVerified: true}
 }
 
 func notReproducedFinding(profile Profile, initial, reproduction Observation) Finding {
 	resolved, _ := Resolve(profile, initial.Selection)
-	return Finding{ID: fmt.Sprintf("finding-%03d", 1), State: "not_reproduced", Title: resolved.Route.Purpose, Action: initial.Selection, EvidenceRefs: initial.EvidenceRefs, ReproductionRefs: reproduction.EvidenceRefs, ExpectedBehavior: resolved.Route.ExpectedBehavior.JSONField + "=" + resolved.Route.ExpectedBehavior.Equals, ObservedBehavior: initial.ObservedBehavior, Prerequisites: prerequisites(initial.Selection), MinimalReproduction: []ActionSelection{initial.Selection}, Impact: resolved.Route.BoundedImpact, Severity: "informational", SeverityRationale: "The initial deviation did not repeat through the trusted executor.", Remediation: resolved.Route.Remediation, Retest: resolved.Route.RetestGuidance, Limitations: []string{"The initial deviation remains unexplained."}}
+	return Finding{ID: fmt.Sprintf("finding-%03d", 1), State: "not_reproduced", Title: resolved.Route.Purpose, Action: initial.Selection, EvidenceRefs: initial.EvidenceRefs, ReproductionRefs: reproduction.EvidenceRefs, ExpectedBehavior: resolved.Route.ExpectedBehavior.JSONField + "=" + resolved.Route.ExpectedBehavior.Equals, ObservedBehavior: initial.ObservedBehavior, Prerequisites: prerequisites(profile, initial.Selection), MinimalReproduction: []ActionSelection{initial.Selection}, Impact: resolved.Route.BoundedImpact, Severity: "informational", SeverityRationale: "The initial deviation did not repeat through the trusted executor.", Remediation: resolved.Route.Remediation, Retest: resolved.Route.RetestGuidance, Limitations: []string{"The initial deviation remains unexplained."}}
 }
 
 func inconclusiveFinding(profile Profile, observation Observation, reason string) Finding {
 	resolved, _ := Resolve(profile, observation.Selection)
-	return Finding{ID: fmt.Sprintf("finding-%03d", 1), State: "inconclusive", Title: resolved.Route.Purpose, Action: observation.Selection, EvidenceRefs: observation.EvidenceRefs, ReproductionRefs: []string{}, ExpectedBehavior: resolved.Route.ExpectedBehavior.JSONField + "=" + resolved.Route.ExpectedBehavior.Equals, ObservedBehavior: observation.ObservedBehavior, Prerequisites: prerequisites(observation.Selection), MinimalReproduction: []ActionSelection{observation.Selection}, Impact: resolved.Route.BoundedImpact, Severity: "informational", SeverityRationale: reason, Remediation: resolved.Route.Remediation, Retest: resolved.Route.RetestGuidance, Limitations: []string{reason}}
+	return Finding{ID: fmt.Sprintf("finding-%03d", 1), State: "inconclusive", Title: resolved.Route.Purpose, Action: observation.Selection, EvidenceRefs: observation.EvidenceRefs, ReproductionRefs: []string{}, ExpectedBehavior: resolved.Route.ExpectedBehavior.JSONField + "=" + resolved.Route.ExpectedBehavior.Equals, ObservedBehavior: observation.ObservedBehavior, Prerequisites: prerequisites(profile, observation.Selection), MinimalReproduction: []ActionSelection{observation.Selection}, Impact: resolved.Route.BoundedImpact, Severity: "informational", SeverityRationale: reason, Remediation: resolved.Route.Remediation, Retest: resolved.Route.RetestGuidance, Limitations: []string{reason}}
 }
 
-func prerequisites(selection ActionSelection) []string {
+func prerequisites(profile Profile, selection ActionSelection) []string {
+	values := []string{"target revision " + profile.Target.Revision + " pinned by " + profile.Target.Source}
 	if selection.AccountAlias == "none" {
-		return []string{"owned purpose-built target fixture"}
+		return values
 	}
-	return []string{"owned purpose-built target fixture", "synthetic account alias " + selection.AccountAlias}
+	return append(values, "synthetic account alias "+selection.AccountAlias)
+}
+
+func numberFindings(artifact *Artifact) {
+	for index := range artifact.Findings {
+		artifact.Findings[index].ID = fmt.Sprintf("finding-%03d", index+1)
+	}
 }

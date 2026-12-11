@@ -164,10 +164,16 @@ func ValidateProfile(profile Profile) error {
 	if len(profile.InitialScript) == 0 || len(profile.InitialScript) > profile.Budget.MaxTurns {
 		problems = append(problems, errors.New("initial script must be nonempty and fit within the investigation turn budget"))
 	}
+	seenInitial := map[string]bool{}
 	for _, selection := range profile.InitialScript {
 		if _, err := Resolve(profile, selection); err != nil {
 			problems = append(problems, fmt.Errorf("initial script: %w", err))
 		}
+		key := selectionKey(selection)
+		if seenInitial[key] {
+			problems = append(problems, errors.New("initial script contains a duplicate action selection"))
+		}
+		seenInitial[key] = true
 	}
 	if profile.Lifecycle.Mode != "read_only" && profile.Lifecycle.Mode != "managed" {
 		problems = append(problems, errors.New("investigation lifecycle mode must be read_only or managed"))

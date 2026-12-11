@@ -86,6 +86,26 @@ func TestPolicyDeduplicatesAndCannotEscalateBudgets(t *testing.T) {
 	}
 }
 
+func TestPolicyInitialActionDoesNotConsumeProviderTurnOrFollowup(t *testing.T) {
+	profile := fixtureProfile()
+	policy, _ := NewPolicy(profile)
+	selection := profile.InitialScript[0]
+	proposal := Proposal{ActionID: selection.ActionID, AccountAlias: selection.AccountAlias, VariantID: selection.VariantID, Hypothesis: "Establish the pinned initial observation.", Expected: "Observe the declared business state.", Explanation: "Execute the profile-authored initial script."}
+	decision, err := policy.ValidateInitial(proposal)
+	if err != nil || !decision.Allowed {
+		t.Fatalf("initial action was not accepted: %+v err=%v", decision, err)
+	}
+	turns, followups, _ := policy.Remaining()
+	if turns != profile.Budget.MaxTurns || followups != profile.Budget.MaxFollowups {
+		t.Fatalf("initial action consumed provider authority: turns=%d followups=%d", turns, followups)
+	}
+	proposal.ActionID = "account-export"
+	proposal.VariantID = "cross"
+	if decision, err := policy.ValidateInitial(proposal); err == nil || decision.Allowed {
+		t.Fatalf("non-initial action crossed initial policy path: %+v err=%v", decision, err)
+	}
+}
+
 func TestPolicyReproductionMustMatchPreviouslyAllowedExactAction(t *testing.T) {
 	profile := fixtureProfile()
 	policy, _ := NewPolicy(profile)
@@ -119,6 +139,7 @@ func TestProfileRejectsAuthorityExpansionAndSecretBearingInputs(t *testing.T) {
 		{"mutation in readonly", func(p *Profile) { p.Routes[0].Effect, p.Routes[0].Method = "mutation", "POST" }, "read_only"},
 		{"automatic resume", func(p *Profile) { p.Lifecycle.ResumeMutation = true }, "resume"},
 		{"budget escalation", func(p *Profile) { p.Budget.Traffic.Requests = 101 }, "budget"},
+		{"duplicate initial action", func(p *Profile) { p.InitialScript = append(p.InitialScript, p.InitialScript[0]) }, "duplicate"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			profile := fixtureProfile()
