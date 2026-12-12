@@ -4,12 +4,14 @@ The Angular workbench runs locally and reads saved results. Start with the bundl
 
 ## Build and start
 
-From the repository root, use Go 1.27 and Node 24 with npm. The build downloads pinned dependencies. The viewer embeds its assets in the resulting binary.
+From the repository root, use Go 1.27 and Node 24.15 or newer in the 24.x series with npm. The viewer was also tested locally on Node 26.5. The build downloads pinned dependencies. The viewer embeds its assets in the resulting binary.
 
 ```sh
 make ui
 bin/botrange ui --read-only
 ```
+
+If an older Node version is on your path, you can run `npm exec --yes --package=node@24.16.0 --call="make ui"` for this build without replacing the system installation.
 
 Open the private one-time link from the terminal within five minutes. Only one browser session can redeem it. Reloading that tab keeps the original library. Stop the process with Ctrl+C. It also stops after eight hours. Run the command again for a fresh session.
 
