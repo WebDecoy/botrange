@@ -309,7 +309,9 @@ func newInternalGateway() *cobra.Command {
 		}
 		ctx, cancel := signal.NotifyContext(cmd.Context(), syscall.SIGTERM, syscall.SIGINT)
 		defer cancel()
-		return egress.Serve(ctx, listen, gateway)
+		err = egress.Serve(ctx, listen, gateway)
+		gateway.LogUsage(input.Manifest.Cells)
+		return err
 	}}
 	cmd.Flags().StringVar(&inputPath, "input", "", "gateway input JSON")
 	cmd.Flags().StringVar(&listen, "listen", "0.0.0.0:8081", "listen address")

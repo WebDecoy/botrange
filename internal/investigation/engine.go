@@ -29,6 +29,7 @@ type AgentContext struct {
 }
 
 type RouteView struct {
+	Browser          *BrowserWorkflow `json:"browser,omitempty"`
 	ID               string           `json:"id"`
 	Method           string           `json:"method"`
 	Path             string           `json:"path"`
@@ -272,7 +273,7 @@ func Run(ctx context.Context, input EngineInput) (Artifact, error) {
 func buildAgentContext(profile Profile, observations []Observation, turns, followups int) AgentContext {
 	routes := make([]RouteView, 0, len(profile.Routes))
 	for _, route := range profile.Routes {
-		view := RouteView{ID: route.ID, Method: route.Method, Path: route.Path, Effect: route.Effect, Purpose: route.Purpose, Source: route.Source, Accounts: append([]string(nil), route.Accounts...), ExpectedBehavior: route.ExpectedBehavior}
+		view := RouteView{Browser: route.Browser, ID: route.ID, Method: route.Method, Path: route.Path, Effect: route.Effect, Purpose: route.Purpose, Source: route.Source, Accounts: append([]string(nil), route.Accounts...), ExpectedBehavior: route.ExpectedBehavior}
 		for _, variant := range route.Variants {
 			view.VariantIDs = append(view.VariantIDs, variant.ID)
 		}

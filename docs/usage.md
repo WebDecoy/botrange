@@ -462,6 +462,10 @@ bin/botrange plan --from-manifest .botrange/runs/<run-id>/manifest.json
 
 The plan ID, cell IDs, and seeds are deterministic. The run ID and environment clocks are execution facts and are not expected to be identical across runs.
 
+## Browser-backed investigations
+
+Investigation profiles can now select bounded R2 browser workflows and capture explicit FCaptcha verification decisions. See [browser investigations](browser-investigations.md) for the profile contract, evidence semantics, local acceptance results, and current same-origin limitation.
+
 ## External ownership verification
 
 Ownership verification gates target scope, but a successful proof alone does not establish that a target can be tested correctly. Configure `target.mode: verified_external`, an exact scheme, host, and port, and a random nonce. Publish either:

@@ -155,3 +155,31 @@ func TestReadOnlyInvestigationCompilesToPlannedCell(t *testing.T) {
 		})
 	}
 }
+
+func TestBrowserScenarioUsesIsolatedR2AndFCaptchaAdapter(t *testing.T) {
+	profile := testProfile()
+	profile.Lifecycle = investigation.Lifecycle{Mode: "managed", ResetAfterEach: true}
+	route := &profile.Routes[0]
+	route.Method = "POST"
+	route.Path = "/api/verify"
+	route.Effect = "mutation"
+	route.Accounts = nil
+	route.Browser = &investigation.BrowserWorkflow{PagePath: "/demo", ResponseAdapter: "fcaptcha-v1", Steps: []investigation.BrowserStep{{Action: "click", Selector: "#verify"}}}
+	selection := investigation.ActionSelection{ActionID: route.ID, AccountAlias: "none", VariantID: "default"}
+	resolved, err := investigation.Resolve(profile, selection)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scenario, err := compileScenario(profile, resolved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if scenario.Runtimes[0] != "R2" || scenario.Steps[0].Action != "investigation-browser" || scenario.MinimumPosture != "standard" {
+		t.Fatal(scenario)
+	}
+	e := Executor{cfg: testConfig()}
+	cfg := e.executionConfig(scenario)
+	if cfg.Dimensions.Runtimes[0] != "R2" || cfg.Detector.Adapter != "fcaptcha-response" {
+		t.Fatal(cfg)
+	}
+}

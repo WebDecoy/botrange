@@ -131,7 +131,7 @@ func Validate(cfg model.Config) error {
 		}
 	}
 	problems = append(problems, validateTargetLifecycle(cfg.Target.Lifecycle)...)
-	if !slices.Contains([]string{"reference-response", "coraza-crs-response", "botd-response", "generic-response", "webdecoy-log", "generic-log", "grpc-oci"}, cfg.Detector.Adapter) {
+	if !slices.Contains([]string{"reference-response", "coraza-crs-response", "botd-response", "fcaptcha-response", "generic-response", "webdecoy-log", "generic-log", "grpc-oci"}, cfg.Detector.Adapter) {
 		problems = append(problems, errors.New("detector.adapter is unsupported"))
 	}
 	if cfg.Detector.Adapter == "webdecoy-log" || cfg.Detector.Adapter == "generic-log" {

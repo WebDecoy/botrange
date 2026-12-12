@@ -54,6 +54,7 @@ type SyntheticAccount struct {
 }
 
 type Route struct {
+	Browser          *BrowserWorkflow `yaml:"browser,omitempty" json:"browser,omitempty"`
 	ID               string           `yaml:"id" json:"id"`
 	Method           string           `yaml:"method" json:"method"`
 	Path             string           `yaml:"path" json:"path"`
@@ -185,6 +186,11 @@ func ValidateProfile(profile Profile) error {
 			}
 		}
 	}
+	for _, route := range profile.Routes {
+		if route.Browser != nil && (profile.Lifecycle.Mode != "managed" || !profile.Lifecycle.ResetAfterEach) {
+			problems = append(problems, errors.New("browser investigations require managed lifecycle with reset_after_each"))
+		}
+	}
 	if err := validateBudget(profile.Budget); err != nil {
 		problems = append(problems, err)
 	}
@@ -245,6 +251,14 @@ func validateRoute(route Route, aliases map[string]bool) error {
 			return errors.New("GET variants cannot contain a form body")
 		}
 		seenVariants[variant.ID] = true
+	}
+	if route.Browser != nil {
+		if route.Method != "POST" || route.Effect != "mutation" || len(route.Accounts) != 0 || len(route.Variants) != 1 || len(route.Variants[0].Query)+len(route.Variants[0].Form) != 0 {
+			return errors.New("browser actions require POST mutation, no accounts, and one empty variant")
+		}
+		if err := ValidateBrowserWorkflow(*route.Browser); err != nil {
+			return err
+		}
 	}
 	return validateExpected(route.ExpectedBehavior)
 }

@@ -204,8 +204,13 @@ func (e *Executor) Execute(ctx context.Context, resolved investigation.ResolvedA
 func (e *Executor) executionConfig(scenario model.Scenario) model.Config {
 	cfg := e.cfg
 	cfg.Selection = model.Selection{Scenarios: []string{scenario.ID}}
-	cfg.Dimensions = model.Dimensions{Runtimes: []string{"R0"}, Controllers: []string{"script"}, Identities: []string{"undeclared"}, Conditions: []model.Condition{{ID: "investigation-bounded", PacingMillis: 0, Concurrency: 1, NetworkClass: "local", Fingerprint: "stable"}}}
+	cfg.Dimensions = model.Dimensions{Runtimes: scenario.Runtimes, Controllers: []string{"script"}, Identities: []string{"undeclared"}, Conditions: []model.Condition{{ID: "investigation-bounded", PacingMillis: 0, Concurrency: 1, NetworkClass: "local", Fingerprint: "stable"}}}
 	cfg.Model = model.ModelConfig{}
+	for _, step := range scenario.Steps {
+		if step.Action == "investigation-browser" {
+			cfg.Detector = model.DetectorConfig{Adapter: "fcaptcha-response"}
+		}
+	}
 	cfg.Budgets = scenario.Budgets
 	cfg.Evidence.CaptureBodies = true
 	if cfg.Evidence.MaxCapturedBodyByte > 4096 || cfg.Evidence.MaxCapturedBodyByte == 0 {
@@ -247,11 +252,24 @@ func compileScenario(profile investigation.Profile, resolved investigation.Resol
 		setup = append(setup, model.Step{Action: "reset-reference"})
 		cleanup = append(cleanup, model.Step{Action: "reset-reference"})
 	}
+	runtime := "R0"
+	oat := "OAT-011"
+	step := model.Step{Action: "investigation-route", Repeat: 1, Params: map[string]string{"action_id": resolved.Route.ID, "method": resolved.Route.Method, "path": resolved.Path, "query_json": string(queryJSON), "form_json": string(formJSON)}}
+	if resolved.Route.Browser != nil {
+		runtime = "R2"
+		oat = "OAT-009"
+		workflow, err := json.Marshal(resolved.Route.Browser)
+		if err != nil {
+			return model.Scenario{}, err
+		}
+		step.Action = "investigation-browser"
+		step.Params["browser_json"] = string(workflow)
+	}
 	return model.Scenario{
-		Schema: model.ScenarioSchema, Kind: "attack", ID: "investigation-" + profile.ID + "-" + resolved.Route.ID, Version: 1, Title: "Bounded investigation action", OAT: []string{"OAT-011"}, OWASP: []string{},
+		Schema: model.ScenarioSchema, Kind: "attack", ID: "investigation-" + profile.ID + "-" + resolved.Route.ID, Version: 1, Title: "Bounded investigation action", OAT: []string{oat}, OWASP: []string{},
 		SafetyClass: "owned-synthetic-fixture", MinimumPosture: minimumPosture, Capabilities: []string{}, Target: model.ScenarioTarget{Selector: "investigation-profile"}, Budgets: profile.Budget.Traffic,
-		Runtimes: []string{"R0"}, Controllers: []string{"script"}, Identities: []string{"undeclared"}, Setup: setup,
-		Steps:   []model.Step{{Action: "investigation-route", Repeat: 1, Params: map[string]string{"action_id": resolved.Route.ID, "method": resolved.Route.Method, "path": resolved.Path, "query_json": string(queryJSON), "form_json": string(formJSON)}}},
+		Runtimes: []string{runtime}, Controllers: []string{"script"}, Identities: []string{"undeclared"}, Setup: setup,
+		Steps:   []model.Step{step},
 		Cleanup: cleanup, ResetAssertion: "target lifecycle contract", OutcomeAssertions: []model.OutcomeAssertion{assertion}, Pass: model.PassCriteria{Classification: "any", Actions: []string{"any"}, WithinRequests: profile.Budget.Traffic.Requests}, CaptureBodies: true,
 	}, nil
 }
@@ -317,6 +335,9 @@ func classifyFailure(executeErr error, output ocirun.RunOutput, fallback string)
 		}
 	}
 	detail := fallback
+	if executeErr != nil {
+		detail = executeErr.Error()
+	}
 	if len(output.Errors) != 0 {
 		detail = output.Errors[0]
 	}

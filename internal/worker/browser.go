@@ -98,7 +98,7 @@ type browserRuntimeState struct {
 	ActiveElement       string `json:"activeElement"`
 }
 
-func newBrowserExecutor(parent context.Context, input Input) (*browserExecutor, error) {
+func newBrowserExecutor(parent context.Context, input Input, browserPacing ...*requestPacer) (*browserExecutor, error) {
 	chrome := findChrome()
 	if chrome == "" {
 		return nil, errors.New("Chromium executable not installed in worker image")
@@ -249,6 +249,33 @@ func newBrowserExecutor(parent context.Context, input Input) (*browserExecutor, 
 				_ = xvfb.Process.Kill()
 			}
 			return nil, fmt.Errorf("enable browser request signing: %w", enableErr)
+		}
+	}
+	if len(browserPacing) > 0 {
+		if requestSigner != nil {
+			cancel()
+			return nil, errors.New("browser investigations do not support signed identities")
+		}
+		pacer := browserPacing[0]
+		if err := chromedp.Listen(ctx, func(event any) {
+			paused, ok := event.(*fetch.EventRequestPaused)
+			if !ok {
+				return
+			}
+			go func() {
+				if err := pacer.wait(ctx); err != nil {
+					_, _ = chromedp.Call(ctx, fetch.FailRequest, fetch.FailRequestParams{RequestID: paused.RequestID, ErrorReason: network.ErrorReasonAborted})
+					return
+				}
+				_, _ = chromedp.Call(ctx, fetch.ContinueRequest, fetch.ContinueRequestParams{RequestID: paused.RequestID})
+			}()
+		}); err != nil {
+			cancel()
+			return nil, err
+		}
+		if _, err := chromedp.Call(ctx, fetch.Enable, fetch.EnableParams{Patterns: []*fetch.RequestPattern{{URLPattern: "*", RequestStage: fetch.RequestStageRequest}}}); err != nil {
+			cancel()
+			return nil, err
 		}
 	}
 	if input.AuthenticatedSession != nil {
@@ -566,6 +593,9 @@ func screenshotRedactionExpression(selectors []string) (string, error) {
 }
 
 func (b *browserExecutor) Do(ctx context.Context, spec requestSpec) model.HTTPObservation {
+	if spec.Browser != nil {
+		return b.investigateBrowser(ctx, spec)
+	}
 	b.sequence++
 	target := *b.base
 	target.Path = filepath.ToSlash(filepath.Join(b.base.Path, spec.Path))

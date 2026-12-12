@@ -845,3 +845,13 @@ func (g *Gateway) Close() {
 
 var _ = bufio.ErrInvalidUnreadByte
 var _ = fmt.Sprintf
+
+// LogUsage emits only counters, never URLs, request bodies, or credentials.
+func (g *Gateway) LogUsage(cells []model.Cell) {
+	for _, cell := range cells {
+		requests, bytes, mutations, active, ok := g.tracker.Snapshot(cell.ID)
+		if ok {
+			g.log.Info("botrange-final-usage", "cell_id", cell.ID, "requests", requests, "bytes", bytes, "mutations", mutations, "active", active)
+		}
+	}
+}

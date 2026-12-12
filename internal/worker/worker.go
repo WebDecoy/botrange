@@ -27,6 +27,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/webdecoy/botrange/internal/adapter"
 	"github.com/webdecoy/botrange/internal/evidence"
+	"github.com/webdecoy/botrange/internal/investigation"
 	"github.com/webdecoy/botrange/internal/mcpserver"
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/modelaction"
@@ -75,11 +76,12 @@ type screenshotter interface {
 }
 
 type requestSpec struct {
-	Method string
-	Path   string
-	Form   url.Values
-	Query  url.Values
-	Action string
+	Browser *investigation.BrowserWorkflow
+	Method  string
+	Path    string
+	Form    url.Values
+	Query   url.Values
+	Action  string
 }
 
 var routeTemplateParameter = regexp.MustCompile(`\{([A-Za-z_][A-Za-z0-9_.-]{0,63})\}`)
@@ -419,7 +421,13 @@ func Run(ctx context.Context, input Input) Output {
 	if paced, ok := runner.(*pacedExecutor); ok {
 		runner = paced.inner
 	}
-	if browser, ok := runner.(screenshotter); ok {
+	browserInvestigation := false
+	for _, step := range input.Scenario.Steps {
+		if step.Action == "investigation-browser" {
+			browserInvestigation = true
+		}
+	}
+	if browser, ok := runner.(screenshotter); ok && !browserInvestigation {
 		screenshot, screenshotErr = browser.CaptureScreenshot(input.Config.Evidence.RedactSelectors)
 		if screenshotErr != nil {
 			result.Verdict = failureVerdict(input.Cell, "invalid_run", "browser screenshot capture failed")
@@ -696,6 +704,9 @@ func newHTTPExecutor(input Input) (*httpExecutor, error) {
 func (e *httpExecutor) Close() error                     { e.client.CloseIdleConnections(); return nil }
 func (e *httpExecutor) Initial() []model.HTTPObservation { return nil }
 func (e *httpExecutor) Do(ctx context.Context, spec requestSpec) model.HTTPObservation {
+	if spec.Browser != nil {
+		return model.HTTPObservation{Error: "browser investigation requires R2"}
+	}
 	e.sequence++
 	target := *e.base
 	target.Path = path.Join(e.base.Path, spec.Path)
@@ -840,10 +851,15 @@ func newExecutorWithPacer(ctx context.Context, input Input, pacer *requestPacer)
 	var base executor
 	var err error
 	if input.Cell.Runtime == "R2" || input.Cell.Runtime == "R3" {
-		if input.Config.Evidence.CaptureBodies && input.Scenario.CaptureBodies {
+		normalizedBrowser := input.Cell.Runtime == "R2" && len(input.Scenario.Steps) == 1 && input.Scenario.Steps[0].Action == "investigation-browser"
+		if input.Config.Evidence.CaptureBodies && input.Scenario.CaptureBodies && !normalizedBrowser {
 			return nil, errors.New("browser body capture is unavailable until CDP capture has bounded redaction parity")
 		}
-		base, err = newBrowserExecutor(ctx, input)
+		if normalizedBrowser {
+			base, err = newBrowserExecutor(ctx, input, pacer)
+		} else {
+			base, err = newBrowserExecutor(ctx, input)
+		}
 	} else {
 		base, err = newHTTPExecutor(input)
 	}
@@ -942,10 +958,28 @@ func expand(step model.Step) ([]requestSpec, error) {
 		out = append(out, requestSpec{Method: http.MethodGet, Path: "/search", Query: url.Values{"q": []string{step.Params["query"]}}, Action: step.Action})
 	case "model-open-product":
 		out = append(out, requestSpec{Method: http.MethodGet, Path: "/products/" + step.Params["id"], Action: step.Action})
-	case "investigation-route":
+	case "investigation-route", "investigation-browser":
 		request, err := investigationRequest(step.Params)
 		if err != nil {
 			return nil, err
+		}
+		if step.Action == "investigation-browser" {
+			var workflow investigation.BrowserWorkflow
+			decoder := json.NewDecoder(strings.NewReader(step.Params["browser_json"]))
+			decoder.DisallowUnknownFields()
+			if err := decoder.Decode(&workflow); err != nil {
+				return nil, err
+			}
+			if decoder.Decode(&struct{}{}) != io.EOF {
+				return nil, errors.New("trailing browser workflow data")
+			}
+			if err := investigation.ValidateBrowserWorkflow(workflow); err != nil {
+				return nil, err
+			}
+			if request.Method != "POST" || len(request.Form)+len(request.Query) != 0 {
+				return nil, errors.New("browser action requires POST and no direct payload")
+			}
+			request.Browser = &workflow
 		}
 		out = append(out, request)
 	case "probe-public-path":

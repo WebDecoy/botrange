@@ -630,6 +630,41 @@ func Execute(ctx context.Context, cfg model.Config, manifest model.Manifest, con
 			output.Errors = append(output.Errors, containerFailure)
 		}
 	}
+	browserInvestigation := false
+	for _, scenario := range runOptions.AdditionalScenarios {
+		for _, step := range scenario.Steps {
+			if step.Action == "investigation-browser" {
+				browserInvestigation = true
+			}
+		}
+	}
+	if browserInvestigation {
+		if err := command(cfg.Isolation.OCICommand, "stop", "--time", "5", gatewayContainer); err != nil {
+			return output, fmt.Errorf("stop browser accounting gateway: %w", err)
+		}
+		logs, err := outputCommandContext(ctx, cfg.Isolation.OCICommand, "logs", gatewayContainer)
+		if err != nil {
+			return output, fmt.Errorf("read browser accounting gateway: %w", err)
+		}
+		if err := applyGatewayUsage(&output, logs); err != nil {
+			return output, err
+		}
+		for i := range output.Results {
+			r := &output.Results[i]
+			usagePath := filepath.Join(runDir, "cells", r.Cell.ID, "gateway-usage.json")
+			usage := map[string]any{"schema": "gateway-usage.v1", "cell_id": r.Cell.ID, "requests": r.Requests, "bytes": r.Bytes, "mutations": r.Mutations, "source": "egress boundary final counters", "includes": "navigation, assets, challenge and lifecycle traffic"}
+			data, err := json.MarshalIndent(usage, "", "  ")
+			if err != nil {
+				return output, err
+			}
+			if err := os.WriteFile(usagePath, data, 0600); err != nil {
+				return output, err
+			}
+			hash := sha256.Sum256(data)
+			r.Evidence = append(r.Evidence, model.EvidenceSummary{Kind: "gateway-usage", Path: usagePath, SHA256: hex.EncodeToString(hash[:]), Shareable: true, Provenance: model.Provenance{Observer: model.PlaneHarness, Implementation: "egress boundary final accounting", ImplementationVer: "1", CapturedAt: time.Now().UTC(), TransportAttribution: "traffic counters only"}})
+		}
+
+	}
 	if err := writeJSON(filepath.Join(runDir, "results.json"), output, 0o640); err != nil {
 		return output, err
 	}

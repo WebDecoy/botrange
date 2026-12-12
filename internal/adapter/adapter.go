@@ -41,6 +41,8 @@ func New(name string, options map[string]string) (Adapter, error) {
 		return corazaResponse{}, nil
 	case "botd-response":
 		return botDResponse{}, nil
+	case "fcaptcha-response":
+		return fcaptchaResponse{}, nil
 	case "generic-response":
 		return genericResponse{options: options}, nil
 	case "webdecoy-log":

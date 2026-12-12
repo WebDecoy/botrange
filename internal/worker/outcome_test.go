@@ -47,3 +47,14 @@ func TestBusinessOutcomeRequiresAllEvidenceKnownBeforePrevented(t *testing.T) {
 		t.Fatalf("outcome=%+v", outcome)
 	}
 }
+
+func TestFCaptchaBusinessOutcomeUsesTokenDecisionInsteadOfHTTP200(t *testing.T) {
+	scenario := model.Scenario{OutcomeAssertions: []model.OutcomeAssertion{{ID: "test", Action: "investigation:verify", PreventedStatuses: []int{200}}}}
+	for _, test := range []struct{ body, want string }{{`{"schema":"fcaptcha-decision.v1","success":true,"token_issued":true}`, "completed"}, {`{"schema":"fcaptcha-decision.v1","success":false,"token_issued":false}`, "prevented"}, {`{}`, "unobserved"}} {
+		o := model.HTTPObservation{ScenarioAction: "investigation:verify", ResponseStatus: 200, ResponseBody: &model.CapturedBody{Text: test.body}, Provenance: model.Provenance{Implementation: "Chromium FCaptcha response capture"}}
+		got := evaluateBusinessOutcome(scenario, []model.HTTPObservation{o})
+		if got.Effect != test.want {
+			t.Fatalf("%s: %+v", test.body, got)
+		}
+	}
+}
