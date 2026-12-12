@@ -1,0 +1,60 @@
+name: Assessment Action
+
+on:
+  push:
+    branches: [build/botrange-harness]
+    paths-ignore:
+      - 'docs/**'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify the passing fixture without uploading
+        id: clean
+        uses: ./
+        with:
+          mode: assess
+          investigation: testdata/assessment/domains/scheduling-observations.json
+          workflows: testdata/assessment/domains/scheduling-workflows.yaml
+      - name: Expect the medium regression to fail after upload
+        id: regression
+        continue-on-error: true
+        uses: ./
+        with:
+          mode: assess
+          investigation: testdata/assessment/domains/commerce-regression-observations.json
+          workflows: testdata/assessment/domains/commerce-workflows.yaml
+          fail-severity: medium
+          minimum-coverage: '50'
+          artifact-name: synthetic-regression-${{ github.run_attempt }}
+      - name: Check both decisions and the failed assessment bundle
+        env:
+          CLEAN: ${{ steps.clean.outputs.assessment-code }}
+          SKIPPED_URL: ${{ steps.clean.outputs.artifact-url }}
+          OUTCOME: ${{ steps.regression.outcome }}
+          CODE: ${{ steps.regression.outputs.assessment-code }}
+          ISSUES: ${{ steps.regression.outputs.confirmed-issues }}
+          COVERAGE: ${{ steps.regression.outputs.workflow-coverage }}
+          REPORT: ${{ steps.regression.outputs.assessment-directory }}
+          URL: ${{ steps.regression.outputs.artifact-url }}
+        run: |
+          set -euo pipefail
+          test "$CLEAN" = 0 && test -z "$SKIPPED_URL" || exit 1
+          test "$OUTCOME" = failure
+          test "$CODE" = 2
+          test "$ISSUES" = 1
+          test "$COVERAGE" = 50
+          test -n "$URL"
+          test -s "$REPORT/index.html"
+          test -s "$REPORT/assessment.json"
+          find "$REPORT/evidence" -name '*.json' -print -quit | grep -q .

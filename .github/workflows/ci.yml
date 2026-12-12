@@ -52,6 +52,7 @@ jobs:
           python3 scripts/benchmark-assessment.py --out "$RUNNER_TEMP/assessment-offline"
       - name: Test action failure preservation and artifact allowlist
         run: |
+          python3 -I scripts/action-assess_test.py
           scripts/action-execute_test.sh
           scripts/stage-ci-artifacts_test.sh
           scripts/stage-release-artifacts_test.sh

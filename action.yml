@@ -1,20 +1,56 @@
-name: BotRange regression gate
-description: Run the isolated local reference harness and evaluate a pinned comparable regression without publishing
+name: BotRange by WebDecoy
+description: Review saved bot defense evidence, share offline reports and gate regressions in CI.
+author: WebDecoy
+branding:
+  icon: shield
+  color: purple
 inputs:
   mode:
-    description: compare, run, or run-and-compare
+    description: assess, compare, run, or run-and-compare
     required: false
     default: compare
+  investigation:
+    description: Repository-relative investigation or normalized observations JSON for assess mode.
+    required: false
+    default: ""
+  discovery:
+    description: Repository-relative discovery JSON for assess mode.
+    required: false
+    default: ""
+  workflows:
+    description: Repository-relative workflow expectations YAML or JSON for assess mode.
+    required: false
+    default: ""
+  control:
+    description: Approved synthetic control JSON for assess mode. Requires control-sha256.
+    required: false
+    default: ""
+  control-sha256:
+    description: SHA-256 pin for the approved synthetic control.
+    required: false
+    default: ""
+  fail-severity:
+    description: Lowest confirmed issue severity that fails assessment (low, medium, high, critical, none).
+    required: false
+    default: low
+  minimum-coverage:
+    description: Required percentage of declared workflows assessed (1 to 100). Only untested workflows can be excused.
+    required: false
+    default: "100"
+  artifact-name:
+    description: Set a unique name to upload the assessment bundle for seven days. Empty keeps it on the runner.
+    required: false
+    default: ""
   baseline-manifest:
     description: Repository-relative path to the baseline manifest, required for compare modes
     required: false
     default: ""
   baseline-report:
-    description: Repository-relative path to the baseline report, required for compare modes
+    description: Required report for compare modes, or an optional pinned prior assessment for assess mode.
     required: false
     default: ""
   baseline-sha256:
-    description: Exact SHA-256 of the pinned baseline manifest, required for compare modes
+    description: SHA-256 of the baseline manifest for compare modes or prior assessment JSON for assess mode.
     required: false
     default: ""
   current-manifest:
@@ -62,6 +98,21 @@ inputs:
     required: false
     default: ""
 outputs:
+  assessment-code:
+    description: Assessment result code before enforcement (0, 2, 3, 4 or 5).
+    value: ${{ steps.assessment.outputs.code }}
+  confirmed-issues:
+    description: Number of confirmed issues at all severities.
+    value: ${{ steps.assessment.outputs.issues }}
+  workflow-coverage:
+    description: Integer percentage or unknown when no denominator is available.
+    value: ${{ steps.assessment.outputs.coverage }}
+  assessment-directory:
+    description: Absolute runner path to the generated report bundle.
+    value: ${{ steps.assessment.outputs.bundle }}
+  artifact-url:
+    description: URL of the uploaded report when artifact-name is set.
+    value: ${{ steps.upload.outputs.artifact-url }}
   current-manifest:
     description: Repository-relative current manifest path created or evaluated by the action
     value: ${{ steps.execute.outputs.current-manifest }}
@@ -77,7 +128,61 @@ outputs:
 runs:
   using: composite
   steps:
+    - name: Set up Go for offline assessment
+      if: inputs.mode == 'assess'
+      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version: '1.27.x'
+        cache: false
+    - name: Assess saved evidence
+      id: assessment
+      if: inputs.mode == 'assess'
+      shell: bash
+      env:
+        GOWORK: "off"
+        BOTRANGE_INVESTIGATION: ${{ inputs.investigation }}
+        BOTRANGE_DISCOVERY: ${{ inputs.discovery }}
+        BOTRANGE_WORKFLOWS: ${{ inputs.workflows }}
+        BOTRANGE_CONTROL: ${{ inputs.control }}
+        BOTRANGE_CONTROL_SHA256: ${{ inputs.control-sha256 }}
+        BOTRANGE_BASELINE_REPORT: ${{ inputs.baseline-report }}
+        BOTRANGE_BASELINE_SHA256: ${{ inputs.baseline-sha256 }}
+        BOTRANGE_MINIMUM_COVERAGE: ${{ inputs.minimum-coverage }}
+        BOTRANGE_FAIL_SEVERITY: ${{ inputs.fail-severity }}
+        BOTRANGE_ARTIFACT_NAME: ${{ inputs.artifact-name }}
+      run: |
+        set -euo pipefail
+        stage=$(mktemp -d "$RUNNER_TEMP/botrange-build.XXXXXXXX")
+        trap 'rm -f "$stage/botrange"; rmdir "$stage"' EXIT
+        cd "$GITHUB_ACTION_PATH"
+        go build -mod=readonly -trimpath -o "$stage/botrange" ./cmd/botrange
+        python3 -I scripts/action-assess.py "$stage/botrange"
+    - name: Upload offline assessment
+      if: inputs.mode == 'assess' && inputs.artifact-name != '' && steps.assessment.outputs.bundle != ''
+      id: upload
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ steps.assessment.outputs.bundle }}
+        if-no-files-found: error
+        include-hidden-files: false
+        retention-days: 7
+    - name: Enforce assessment result
+      if: inputs.mode == 'assess'
+      shell: bash
+      env:
+        RESULT: ${{ steps.assessment.outputs.code }}
+        REPORT: ${{ steps.upload.outputs.artifact-url }}
+      run: |
+        if [[ -n "$REPORT" ]]; then
+          printf '[Download the BotRange report](%s)\n' "$REPORT" >> "$GITHUB_STEP_SUMMARY"
+        fi
+        case "$RESULT" in
+          0|2|3|4|5) exit "$RESULT" ;;
+          *) exit 1 ;;
+        esac
     - name: Select exact image and runner-owned binary
+      if: inputs.mode != 'assess'
       id: prepare
       shell: bash
       env:
@@ -103,6 +208,7 @@ runs:
         echo "BOTRANGE_ACTION_BINARY=$stage/botrange" >> "$GITHUB_ENV"
         echo "BOTRANGE_ACTION_STAGE=$stage" >> "$GITHUB_ENV"
     - name: Run local harness and evaluate regression
+      if: inputs.mode != 'assess'
       id: execute
       shell: bash
       env:
@@ -122,7 +228,7 @@ runs:
         BOTRANGE_CURRENT_CHANGE_VALUE: ${{ inputs.current-change-value }}
       run: "$GITHUB_ACTION_PATH/scripts/action-execute.sh"
     - name: Clean local reference resources
-      if: always()
+      if: always() && inputs.mode != 'assess'
       shell: bash
       env:
         BOTRANGE_ACTION_WORKSPACE: ${{ inputs.workspace }}

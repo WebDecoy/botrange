@@ -45,11 +45,65 @@ func TestAssessEndToEndReferenceAndCIResultCodes(t *testing.T) {
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
-			err := assessmentCIError(test.report)
+			err := (assessmentGate{severity: "low", minimum: 100}).check(test.report)
 			var coded *ExitError
 			if !errors.As(err, &coded) || coded.ExitCode() != test.code {
 				t.Fatalf("got %v, want code %d", err, test.code)
 			}
 		})
+	}
+}
+
+func TestAssessmentGatePartialCoverage(t *testing.T) {
+	total := 3
+	report := assessment.Report{
+		Coverage:     assessment.Coverage{Execution: "completed", Workflows: assessment.DimensionCoverage{Observed: 2, Total: &total, TotalKnown: true}},
+		Workflows:    []assessment.WorkflowResult{{ID: "missing", State: "untested"}, {ID: "measured", State: "completed"}},
+		Inconclusive: []assessment.Inconclusive{{WorkflowID: "missing"}},
+		Issues:       []assessment.Issue{{Severity: "medium"}},
+	}
+	gate := assessmentGate{severity: "high", minimum: 66}
+	check := func(want int) {
+		t.Helper()
+		err := gate.check(report)
+		var exit *ExitError
+		if want == 0 && err == nil {
+			return
+		}
+		if !errors.As(err, &exit) || exit.ExitCode() != want {
+			t.Fatalf("got %v, want code %d", err, want)
+		}
+	}
+	check(0)
+	gate.minimum = 67
+	check(3)
+	gate.minimum = 1
+	report.Inconclusive[0].ObservationID = "ambiguous"
+	check(3)
+	report.Inconclusive[0] = assessment.Inconclusive{WorkflowID: "measured"}
+	check(3)
+	report.Inconclusive = nil
+	gate.severity = "none"
+	report.Comparison = &assessment.Comparison{Comparable: true, CoverageLost: 1}
+	check(3)
+	report.Comparison = nil
+	report.Issues[0].Severity = "unknown"
+	check(2)
+	report.Coverage.Execution = "failed"
+	check(4)
+}
+
+func TestAssessRejectInvalidThresholds(t *testing.T) {
+	for _, args := range [][]string{
+		{"--ci-min-coverage", "50"}, {"--ci-fail-severity", "none"},
+		{"--ci", "--ci-min-coverage", "0"}, {"--ci", "--ci-min-coverage", "101"},
+		{"--ci", "--ci-fail-severity", "other"},
+	} {
+		cmd := newAssess()
+		cmd.SilenceUsage, cmd.SilenceErrors = true, true
+		cmd.SetArgs(args)
+		if err := cmd.Execute(); err == nil || !strings.Contains(err.Error(), "ci") {
+			t.Fatalf("expected threshold validation for %v, got %v", args, err)
+		}
 	}
 }

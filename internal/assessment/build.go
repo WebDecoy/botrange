@@ -594,7 +594,7 @@ func normalizeReport(report *Report) {
 	sort.Slice(report.Observations, func(i, j int) bool { return report.Observations[i].ID < report.Observations[j].ID })
 	sort.Slice(report.Workflows, func(i, j int) bool { return report.Workflows[i].ID < report.Workflows[j].ID })
 	sort.Slice(report.Issues, func(i, j int) bool {
-		left, right := assessmentSeverityRank(report.Issues[i].Severity), assessmentSeverityRank(report.Issues[j].Severity)
+		left, right := SeverityRank(report.Issues[i].Severity), SeverityRank(report.Issues[j].Severity)
 		if left == right {
 			return report.Issues[i].ID < report.Issues[j].ID
 		}
@@ -609,7 +609,8 @@ func normalizeReport(report *Report) {
 	report.Limitations = uniqueSorted(report.Limitations)
 }
 
-func assessmentSeverityRank(value string) int {
+// SeverityRank orders supported impact levels for presentation and CI. Unknown levels return 1.
+func SeverityRank(value string) int {
 	switch value {
 	case "critical":
 		return 5

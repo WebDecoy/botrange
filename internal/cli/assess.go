@@ -19,7 +19,14 @@ func newAssess() *cobra.Command {
 	var modelTimeout time.Duration
 	var evidencePaths []string
 	var ci, allowRevisionChange bool
+	var gate assessmentGate
 	cmd := &cobra.Command{Use: "assess", Short: "Build a deterministic offline business-outcome assessment from existing artifacts", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		if !ci && (cmd.Flags().Changed("ci-min-coverage") || cmd.Flags().Changed("ci-fail-severity")) {
+			return errors.New("assessment thresholds require --ci")
+		}
+		if gate.minimum < 1 || gate.minimum > 100 || (gate.severity != "none" && assessment.SeverityRank(gate.severity) == 1) {
+			return errors.New("ci-min-coverage must be 1 to 100 and ci-fail-severity must be low, medium, high, critical or none")
+		}
 		if baselinePath == "" && (allowRevisionChange || baselineSHA256 != "") {
 			return errors.New("baseline options require --baseline")
 		}
@@ -69,7 +76,7 @@ func newAssess() *cobra.Command {
 			return integrityErr
 		}
 		if ci {
-			return assessmentCIError(report)
+			return gate.check(report)
 		}
 		return nil
 	}}
@@ -88,24 +95,51 @@ func newAssess() *cobra.Command {
 	cmd.Flags().StringVar(&inputRoot, "input-root", "", "directory containing all inputs and referenced evidence (defaults to their common directory)")
 	cmd.Flags().StringVar(&outputDir, "output-dir", "assessment", "self-contained output directory")
 	cmd.Flags().BoolVar(&allowRevisionChange, "allow-revision-change", false, "compare two known revisions while retaining the other baseline checks")
+	cmd.Flags().IntVar(&gate.minimum, "ci-min-coverage", 100, "minimum percent of declared workflows assessed, from 1 to 100")
+	cmd.Flags().StringVar(&gate.severity, "ci-fail-severity", "low", "fail on confirmed issues at or above low, medium, high, critical, or none")
 	cmd.Flags().BoolVar(&ci, "ci", false, "return documented assessment result codes (2 regression, 3 insufficient evidence, 4 execution failure, 5 integrity failure)")
 	cmd.AddCommand(newAssessBrowserCheck())
 	return cmd
 }
 
-func assessmentCIError(report assessment.Report) error {
-	switch {
-	case report.Coverage.Execution == "failed" || len(report.ToolingFailures) > 0:
+type assessmentGate struct {
+	severity string
+	minimum  int
+}
+
+func (g assessmentGate) check(report assessment.Report) error {
+	if report.Coverage.Execution == "failed" || len(report.ToolingFailures) > 0 {
 		return &ExitError{Code: 4, Err: errors.New("assessment execution failure")}
-	case len(report.Issues) > 0 || (report.Comparison != nil && (report.Comparison.New > 0 || report.Comparison.Persistent > 0)):
-		return &ExitError{Code: 2, Err: errors.New("confirmed assessment regression")}
-	case report.Comparison != nil && (!report.Comparison.Comparable || report.Comparison.Incomparable > 0 || report.Comparison.Inconclusive > 0 || report.Comparison.CoverageLost > 0):
-		return &ExitError{Code: 3, Err: errors.New("insufficient comparable baseline evidence")}
-	case report.Coverage.Execution != "completed" || !report.Coverage.Workflows.TotalKnown || report.Coverage.Workflows.Total == nil || report.Coverage.Workflows.Observed < *report.Coverage.Workflows.Total || len(report.Inconclusive) > 0:
-		return &ExitError{Code: 3, Err: errors.New("insufficient assessment evidence")}
-	default:
-		return nil
 	}
+	// New and persistent contradictions are also current issues. Use the
+	// current severity for both so a baseline cannot bypass the configured gate.
+	for _, issue := range report.Issues {
+		rank := assessment.SeverityRank(issue.Severity)
+		if rank == 1 || (g.severity != "none" && rank >= assessment.SeverityRank(g.severity)) {
+			return &ExitError{Code: 2, Err: errors.New("confirmed assessment regression")}
+		}
+	}
+	if c := report.Comparison; c != nil && (!c.Comparable || c.Incomparable > 0 || c.Inconclusive > 0 || c.CoverageLost > 0) {
+		return &ExitError{Code: 3, Err: errors.New("insufficient comparable baseline evidence")}
+	}
+	coverage := report.Coverage.Workflows
+	if report.Coverage.Execution != "completed" || !coverage.TotalKnown || coverage.Total == nil || *coverage.Total == 0 || coverage.Observed*100 < g.minimum*(*coverage.Total) {
+		return &ExitError{Code: 3, Err: errors.New("insufficient assessment coverage")}
+	}
+	// A lower coverage target can excuse untested workflows only. Never
+	// suppress a contradiction, ambiguous observation or missing reproduction.
+	untested := make(map[string]bool)
+	for _, w := range report.Workflows {
+		if w.State == "untested" {
+			untested[w.ID] = true
+		}
+	}
+	for _, gap := range report.Inconclusive {
+		if gap.ObservationID != "" || !untested[gap.WorkflowID] {
+			return &ExitError{Code: 3, Err: errors.New("insufficient assessment evidence")}
+		}
+	}
+	return nil
 }
 
 // ExitError lets the executable preserve machine-readable CI result classes.
