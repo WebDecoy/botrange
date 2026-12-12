@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "cli": {
+    "analytics": false
+  },
+  "projects": {
+    "workbench": {
+      "projectType": "application",
+      "root": "projects/workbench",
+      "sourceRoot": "projects/workbench/src",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "outputPath": "dist",
+            "index": "projects/workbench/src/index.html",
+            "browser": "projects/workbench/src/main.ts",
+            "tsConfig": "tsconfig.json",
+            "styles": ["projects/workbench/src/styles.scss"],
+            "assets": [
+              {
+                "glob": "**/*",
+                "input": "public",
+                "output": "/"
+              }
+            ],
+            "optimization": {
+              "scripts": true,
+              "styles": {
+                "minify": true,
+                "inlineCritical": false
+              },
+              "fonts": false
+            },
+            "outputHashing": "all",
+            "budgets": [
+              {
+                "type": "initial",
+                "maximumWarning": "750kB",
+                "maximumError": "1MB"
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

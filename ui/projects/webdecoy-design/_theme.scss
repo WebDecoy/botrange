@@ -1,0 +1,119 @@
+@use '@angular/material' as mat;
+@font-face {
+  font-family: Plex;
+  src: url('@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 700;
+  font-display: swap;
+}
+html {
+  --canvas: #121212;
+  --panel: #1e1e1e;
+  --raised: #252525;
+  --hover: #2a2a2a;
+  --border: #333;
+  --ink: #e0e0e0;
+  --white: #fff;
+  --sub: #b0b0b0;
+  --muted: #949494;
+  --brand: #f90289;
+  --action: #c7026e;
+  --pink: #ff569c;
+  --tint: #3d1a2d;
+  --cyan: #4dd0e1;
+  --plot: #00bcd4;
+  --track: #1a3437;
+  --amber: #fbbf24;
+  --amberbg: #3d351f;
+  --ok: #81c784;
+  --okbg: #243225;
+  --bad: #ff8a80;
+  --badbg: #3c2321;
+  --violet: #ce93d8;
+  --purplebg: #342738;
+  --space: 0.5rem;
+  --gap: 1.25rem;
+  --radius: 0.875rem;
+  color-scheme: dark;
+  @include mat.theme(
+    (
+      color: mat.$rose-palette,
+      typography: Plex,
+      density: -2,
+    )
+  );
+  @include mat.theme-overrides(
+    (
+      primary: var(--pink),
+      on-primary: var(--white),
+      surface: var(--panel),
+      on-surface: var(--ink),
+      surface-container: var(--raised),
+      outline-variant: var(--border),
+    )
+  );
+  @include mat.button-overrides(
+    (
+      filled-container-color: var(--action),
+      filled-label-text-color: var(--white),
+      outlined-label-text-color: var(--ink),
+      outlined-outline-color: var(--border),
+      filled-container-shape: 0.5rem,
+      outlined-container-shape: 0.5rem,
+      text-container-shape: 0.5rem,
+    )
+  );
+  @include mat.sidenav-overrides(
+    (
+      container-background-color: var(--panel),
+      content-background-color: var(--canvas),
+      container-width: 16rem,
+      container-shape: 0,
+      container-divider-color: var(--border),
+    )
+  );
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font:
+    400 1rem/1.5 Plex,
+    sans-serif;
+  color: var(--ink);
+  background: var(--canvas);
+}
+button,
+input {
+  font: inherit;
+}
+button,
+summary {
+  cursor: pointer;
+}
+button:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--pink);
+  outline-offset: -3px;
+}
+svg[lucideIcon] {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: none;
+  vertical-align: middle;
+  stroke-width: 1.75;
+}
+button:not(.mat-mdc-icon-button) svg:first-child {
+  margin-right: 0.5rem;
+}
+button svg:not(:first-child) {
+  margin-left: 0.5rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *:before,
+  *:after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
+}

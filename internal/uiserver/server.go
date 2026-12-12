@@ -1,0 +1,150 @@
+// Package uiserver serves a read-only, single-session loopback report viewer.
+package uiserver
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"mime"
+	"net"
+	"net/http"
+	"path"
+	"strings"
+	"sync/atomic"
+	"time"
+)
+
+//go:embed static
+var assets embed.FS
+
+type viewer struct {
+	files                         fs.FS
+	host, code, key, csrf, cookie string
+	used                          atomic.Bool
+	start                         time.Time
+	checks                        validators
+	library                       []string
+	samples                       bool
+}
+
+func Run(ctx context.Context, out io.Writer, paths []string) error {
+	files, _ := fs.Sub(assets, "static/build/browser")
+	if _, err := fs.Stat(files, "index.html"); err != nil {
+		return errors.New("workbench assets missing. Run make ui in the source checkout, then use bin/botrange ui")
+	}
+	dir, _ := fs.Sub(files, "schemas")
+	checks, err := compileSchemas(dir)
+	if err != nil {
+		return err
+	}
+	library, err := checks.load(files, paths)
+	if err != nil {
+		return err
+	}
+	ln, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		return err
+	}
+	defer ln.Close()
+	v := &viewer{host: ln.Addr().String(), files: files, checks: checks, library: library, samples: len(paths) == 0,
+		code: rand.Text(), key: rand.Text(), csrf: rand.Text(), cookie: "br_" + rand.Text(), start: time.Now()}
+	server := &http.Server{Handler: v, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 45 * time.Second, IdleTimeout: time.Minute, MaxHeaderBytes: 16384}
+	fmt.Fprintf(out, "Open this one-time link locally within five minutes. Keep it private.\nhttp://%s/#%s\n", v.host, v.code)
+	ctx, cancel := context.WithTimeout(ctx, 8*time.Hour)
+	defer cancel()
+	go func() { <-ctx.Done(); server.Close() }()
+	if err := server.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}
+
+func equal(a, b string) bool { return b != "" && subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1 }
+
+func (v *viewer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	h := w.Header()
+	h.Set("Cache-Control", "no-store")
+	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Cross-Origin-Resource-Policy", "same-origin")
+	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'none'")
+	deny := func() { http.Error(w, "Local session required", 403) }
+	origin := r.Header.Get("Origin")
+	if r.Host != v.host || (origin != "" && origin != "http://"+v.host) || r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+		deny()
+		return
+	}
+	name := strings.TrimPrefix(r.URL.Path, "/")
+	if !strings.HasPrefix(name, "api/") {
+		if name == "" {
+			name = "index.html"
+		}
+		if r.Method != "GET" || !fs.ValidPath(name) || strings.HasPrefix(name, "samples/") || strings.HasPrefix(name, "schemas/") {
+			http.NotFound(w, r)
+			return
+		}
+		data, err := fs.ReadFile(v.files, name)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		h.Set("Content-Type", mime.TypeByExtension(path.Ext(name)))
+		w.Write(data)
+		return
+	}
+	if r.Method != "POST" || origin != "http://"+v.host || r.Header.Get("Content-Type") != "application/json" {
+		deny()
+		return
+	}
+	h.Set("Content-Type", "application/json")
+	if name == "api/open" {
+		if time.Since(v.start) > 5*time.Minute || !equal(r.Header.Get("X-Bootstrap"), v.code) || !v.used.CompareAndSwap(false, true) {
+			deny()
+			return
+		}
+		http.SetCookie(w, &http.Cookie{Name: v.cookie, Value: v.key, Path: "/api/", HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: 8 * 3600})
+		w.WriteHeader(204)
+		return
+	}
+	c, err := r.Cookie(v.cookie)
+	if err != nil || !v.used.Load() || !equal(c.Value, v.key) {
+		deny()
+		return
+	}
+	if name == "api/library" {
+		json.NewEncoder(w).Encode(map[string]any{"csrf": v.csrf, "samples": v.samples, "library": v.library})
+		return
+	}
+	if !equal(r.Header.Get("X-CSRF"), v.csrf) {
+		deny()
+		return
+	}
+	switch name {
+	case "api/check":
+		b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxReport))
+		if err == nil && v.checks.check(b) == nil {
+			w.WriteHeader(204)
+			return
+		}
+	case "api/compare":
+		var s selection
+		d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 3*maxReport))
+		d.DisallowUnknownFields()
+		if d.Decode(&s) == nil && d.Decode(new(any)) == io.EOF {
+			if comparison, err := v.checks.compare(s); err == nil {
+				json.NewEncoder(w).Encode(comparison)
+				return
+			}
+		}
+	default:
+		http.NotFound(w, r)
+		return
+	}
+	http.Error(w, "Invalid report or comparison", 422)
+}

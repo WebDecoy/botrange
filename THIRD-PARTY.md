@@ -50,3 +50,7 @@ This inventory covers Go packages linked into the current binary and major packa
 | Xvfb from Debian | resolved at build time | X11 family | Headed browser display |
 
 The core `go.sum`, isolated `tools/caddy/go.sum`, `reference-app/package-lock.json`, and `docs-site/package-lock.json` record dependency checksums. Build and runtime base images are pinned by digest. BotD is downloaded from its package registry URL and checked against the recorded SHA-256 before extraction. `docs/sbom/` contains a generated SPDX image SBOM, full Go module streams for the core and Caddy, and CycloneDX dependency inventories for the reference application and static documentation build. The image inventory includes Debian packages and detected license expressions, including explicit `NOASSERTION` gaps. The missing `fhttp` license declaration is a real distribution blocker pending authoritative upstream clarification or replacement. Dependency-license counsel review, unresolved license assertions, third-party terms review, signed release SBOMs, and published release provenance remain outstanding.
+
+## Optional local Angular workbench
+
+The viewer uses Angular 22.3.3 and Material/CDK 22.3.3 (MIT), RxJS 7.8.2 (Apache-2.0), tslib 2.8.1 (0BSD), Lucide Angular 1.91.0 (ISC and the bundled Feather MIT notice), and IBM Plex Sans Variable via Fontsource 5.3.1 (SIL OFL 1.1). See `ui/package-lock.json` and `docs/sbom/workbench.cdx.json`. Preserve font and icon notices with any distributed build. The WebDecoy duck remains subject to the project's trademark policy.

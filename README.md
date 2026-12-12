@@ -127,6 +127,19 @@ The measurement model separates **classification**, **identity**, **mitigation**
 
 Read the [scoring method](SCORING.md) before interpreting rates or comparing runs. Automated baseline results are not estimates of false positives across real production users.
 
+## Review a report locally
+
+Build the Angular workbench with Go 1.27 and Node 24. It opens with synthetic examples and needs no Docker service, API key or model.
+
+```sh
+make ui
+bin/botrange ui --read-only
+```
+
+Open the one-time loopback link in your terminal. Select **Import report** to inspect a saved `assessment.json` or `report.json`. Open a finding to follow the evidence, or choose **Compare** to check two assessments with the same Go comparison engine as the CLI.
+
+[Workbench guide](docs/workbench.md) · [Design system](ui/DESIGN-SYSTEM.md)
+
 ## GitHub Actions
 
 [Try the five-minute example](examples/assessment-action/README.md) · [Action guide](docs/github-action.md) · [Inputs and outputs](action.yml)

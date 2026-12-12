@@ -10,3 +10,8 @@ __pycache__/
 *.pyc
 reference-app/dist/
 coverage.out
+/ui/.angular/
+/ui/test-results/
+/internal/uiserver/static/*
+!/internal/uiserver/static/placeholder
+/ui/dist/

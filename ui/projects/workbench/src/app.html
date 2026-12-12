@@ -1,0 +1,346 @@
+@if(current();as r){
+<mat-sidenav-container>
+  <mat-sidenav
+    role="complementary"
+    aria-label="Local workbench"
+    [opened]="sidebar()"
+    [mode]="mobile()?'over':'side'"
+    (closedStart)="sidebar.set(false)"
+    [autoFocus]="mobile()"
+  >
+    <div class="side">
+      <div class="brand">
+        <img src="webdecoy-logo.png" alt="" width="43" height="46" /><strong>BotRange<span>.</span></strong>
+        @if(mobile()){<button matIconButton aria-label="Close navigation" (click)="sidebar.set(false)">
+          <svg [lucideIcon]="icon.close"></svg></button
+        >}
+      </div>
+      <nav aria-label="Workbench">
+        <h2>Workspace</h2>
+        <button matButton (click)="open('runs')" [attr.aria-current]="page()==='runs'?'page':null">
+          <svg [lucideIcon]="icon.runs"></svg>Run library<span class="count">{{library().length}}</span>
+        </button>
+        <h2>Report</h2>
+        @for(p of nav;track p){
+        <button matButton (click)="open(p)" [attr.aria-current]="page()===p?'page':null">
+          <svg [lucideIcon]="icon[p]"></svg>{{title(p)}} @if(p==='findings'&&r.issues.length){<span
+            class="count"
+            >{{r.issues.length}}</span
+          >}
+        </button>
+        }
+      </nav>
+      <div class="sidefoot">
+        <svg [lucideIcon]="icon.disk"></svg>
+        <div>
+          <b>Local workspace</b
+          ><small>Read-only · <a href="notices.txt" rel="noopener" target="_blank">Licenses</a></small>
+        </div>
+      </div>
+    </div>
+  </mat-sidenav>
+  <mat-sidenav-content>
+    <header>
+      <button matIconButton aria-label="Toggle navigation" (click)="sidebar.set(!sidebar())">
+        <svg [lucideIcon]="icon.nav"></svg>
+      </button>
+      <button matButton class="crumb" (click)="open('runs')">Run library</button>
+      <svg class="small crumb" [lucideIcon]="icon.next"></svg>
+      <strong class="trail">{{page()==='runs'?'All reports':title(page())}}</strong>
+      <span class="push"></span>
+      <button matButton="filled" (click)="file.click()">
+        <svg [lucideIcon]="icon.upload"></svg>Import report
+      </button>
+      <input #file hidden type="file" accept=".json,application/json" multiple (change)="importFiles(file)" />
+    </header>
+    <main tabindex="-1">
+      @if(error()){
+      <div role="alert" class="notice">
+        {{error()}}<button matIconButton aria-label="Dismiss" (click)="error.set('')">
+          <svg [lucideIcon]="icon.close"></svg>
+        </button>
+      </div>
+      } @if(page()==='runs'){
+      <h1>Run library</h1>
+      <p>Open a saved assessment or run report. Imported JSON stays in this tab until you reload.</p>
+      <div class="panel">
+        @for(item of library();track item.hash;let i=$index){
+        <button class="row library" (click)="open('overview',i)">
+          <svg [lucideIcon]="icon.json"></svg>
+          <div>
+            <b>{{item.origin}}</b
+            ><small
+              >{{item.date|date:'MMM d, y · HH:mm'}} · {{item.hash.slice(0,8)}} {{item.sample?'·
+              Sample':''}}</small
+            >
+          </div>
+          <span class="tag {{tone(item.state)}}">{{words(item.state)}}</span
+          ><svg [lucideIcon]="icon.next"></svg>
+        </button>
+        }
+      </div>
+      }@else if(detail();as d){
+      <button matButton (click)="open(page())"><svg [lucideIcon]="icon.back"></svg>{{title(page())}}</button>
+      <div class="heading">
+        <h1>{{d.name}}</h1>
+        <span class="tag {{tone(d.state)}}">{{words(d.state)}}</span>
+      </div>
+      <p>{{d.summary}}</p>
+      <section class="panel">
+        <h2>Details</h2>
+        <dl>
+          @for(pair of d.fields;track $index){
+          <dt>{{pair[0]}}</dt>
+          <dd>{{pair[1]||'Unavailable'}}</dd>
+          }
+        </dl>
+        @if(relatedIssue(d);as issue){<button matButton (click)="inspect(issue,'findings')">
+          Open finding<svg [lucideIcon]="icon.right"></svg></button
+        >}
+      </section>
+      @if(related(d).length){
+      <section class="panel">
+        <h2>Linked evidence</h2>
+        @for(e of related(d);track $index){<button class="row" (click)="inspect(e,'evidence')">
+          <svg [lucideIcon]="icon.evidence"></svg><b>{{e.name}}</b><span class="push"></span
+          ><svg [lucideIcon]="icon.next"></svg></button
+        >}
+      </section>
+      }
+      <details class="panel">
+        <summary>Source record</summary>
+        <pre>{{d.details|json}}</pre>
+      </details>
+      }@else{
+      <div class="heading">
+        <h1>{{page()==='overview'?r.origin:title(page())}}</h1>
+        @if(r.sample){<span class="sample">Sample</span>}
+        <span class="push"></span>
+        <button matButton="outlined" (click)="download()">
+          <svg [lucideIcon]="icon.download"></svg>Export JSON
+        </button>
+      </div>
+      <div class="meta">
+        @if(page()!=='overview'){<span><svg [lucideIcon]="icon.globe"></svg>{{r.origin}}</span>}
+        <span><svg [lucideIcon]="icon.clock"></svg>{{r.date|date:'MMM d, y · HH:mm'}}</span>
+        <span><svg [lucideIcon]="icon.revision"></svg>{{r.revision||'Unknown revision'}}</span>
+        <span class="tag {{tone(r.state)}}">{{words(r.state)}}</span>
+      </div>
+      @for(note of r.anomalies;track $index){
+      <div class="notice"><svg [lucideIcon]="icon.alert"></svg>{{note}}</div>
+      } @if(page()==='overview'){
+      <section class="metrics" aria-label="Summary">
+        <article class="metric">
+          <div>
+            <h2>{{r.assessment?'Workflow':'Cell'}} coverage</h2>
+            <strong [class.unknown]="r.pct===undefined">{{r.pct===undefined?'Unknown':r.pct+'%'}}</strong>
+            <small
+              >{{r.observed}} {{r.total===undefined?'observed · total unknown':'of '+r.total+(r.assessment?'
+              assessed':' observed')}}</small
+            >
+          </div>
+          <div class="ring" aria-hidden="true" [style.--value]="(r.pct||0)+'%'">
+            <svg [lucideIcon]="icon.target"></svg>
+          </div>
+        </article>
+        <article class="metric">
+          <div>
+            <h2>{{r.assessment?'Confirmed issues':'Findings'}}</h2>
+            <strong>{{r.issues.length}}</strong>
+            <small
+              >@if(r.issues.length){<i class="dot {{tone(r.issues[0].state)}}"></i
+              >{{words(r.issues[0].state)}} severity{{r.issues.length>1?' · first finding':''}}}@else{No
+              findings reported}</small
+            >
+          </div>
+          <span class="tile warn"><svg [lucideIcon]="icon.findings"></svg></span>
+        </article>
+        <article class="metric">
+          <div>
+            <h2>Evidence records</h2>
+            <strong>{{r.evidence.length}}</strong
+            ><small>{{r.assessment?r.sources.length+' source inputs':'Cell outcomes'}}</small>
+          </div>
+          <span class="tile violet"><svg [lucideIcon]="icon.evidence"></svg></span>
+        </article>
+      </section>
+      <div class="columns">
+        <div>
+          <section class="panel">
+            <div class="sectiontitle">
+              <h2>{{r.assessment?'Workflow outcomes':'Cell outcomes'}}</h2>
+              <button matButton (click)="open('workflows')">
+                View all<svg [lucideIcon]="icon.right"></svg>
+              </button>
+            </div>
+            @for(w of r.rows.slice(0,5);track $index){
+            <button class="row" (click)="inspect(w,'workflows')">
+              <svg [lucideIcon]="w.state==='untested'?icon.pending:icon.workflows"></svg>
+              <div><b>{{w.name}}</b><small>{{w.id}}</small></div>
+              <span class="tag {{tone(w.state)}}">{{words(w.state)}}</span
+              ><svg [lucideIcon]="icon.next"></svg>
+            </button>
+            }@empty{
+            <p class="pad">No declared workflows in this report.</p>
+            }
+          </section>
+          <section class="panel">
+            <div class="sectiontitle">
+              <h2>Findings <span class="count">{{r.issues.length}}</span></h2>
+              <button matButton (click)="open('findings')">
+                View all<svg [lucideIcon]="icon.right"></svg>
+              </button>
+            </div>
+            @for(f of r.issues.slice(0,3);track $index){
+            <button class="row finding" (click)="inspect(f,'findings')">
+              <div>
+                <span class="tag {{tone(f.state)}}">{{words(f.state)}}</span><b>{{f.name}}</b>
+                <p>{{f.summary}}</p>
+              </div>
+              <svg [lucideIcon]="icon.next"></svg>
+            </button>
+            }@empty{
+            <p class="pad">
+              No confirmed issues. Review coverage and limitations before drawing a conclusion.
+            </p>
+            }
+          </section>
+        </div>
+        <div>
+          <section class="panel">
+            <div class="sectiontitle">
+              <h2><svg [lucideIcon]="icon.actions"></svg>Next steps</h2>
+            </div>
+            @for(a of r.actions.slice(0,4);track $index){
+            <button class="row action" (click)="jump(a.ref)">
+              <span class="number">{{$index+1}}</span>
+              <div>
+                <b>{{a.title}}</b>
+                <p>{{a.text}}</p>
+              </div>
+            </button>
+            }@empty{
+            <p class="pad">Review the recorded outcomes and any gaps in the evidence.</p>
+            }
+          </section>
+          <section class="panel provenance">
+            <div class="sectiontitle">
+              <h2><svg [lucideIcon]="icon.fingerprint"></svg>Report details</h2>
+            </div>
+            <dl>
+              <dt>Environment</dt>
+              <dd>{{r.environment||'Unknown'}}</dd>
+              <dt>Version</dt>
+              <dd>{{r.version}}</dd>
+              <dt>SHA-256</dt>
+              <dd>
+                <code [title]="r.hash">{{r.hash.slice(0,12)}}…</code
+                ><button matIconButton aria-label="Copy report SHA-256" (click)="copy()">
+                  <svg [lucideIcon]="copied()?icon.check:icon.copy"></svg>
+                </button>
+              </dd>
+            </dl>
+          </section>
+        </div>
+      </div>
+      <details class="panel">
+        <summary>Limitations and provenance</summary>
+        <p>Report SHA-256</p>
+        <code>{{r.hash}}</code> @for(n of r.notes;track $index){
+        <p>{{n}}</p>
+        } @for(s of r.sources;track $index){
+        <p>{{s.id}} · {{words(s.integrity)}}</p>
+        <code>{{s.sha256}}</code>}
+      </details>
+      }@else if(page()==='compare'){ @if(!r.assessment){
+      <p>
+        Workflow comparison requires two assessment.v1 files. For run reports, use the CLI comparison with
+        their manifests.
+      </p>
+      } @else if(choices().length){
+      <section class="panel pad">
+        <h2>Compare against a baseline</h2>
+        <p>Current report · {{r.label}}</p>
+        <mat-form-field appearance="outline"
+          ><mat-label>Baseline assessment</mat-label>
+          <mat-select [value]="baseline()" (selectionChange)="baseline.set($event.value);resetCompare()">
+            @for(b of choices();track b.hash){<mat-option [value]="b.hash">{{b.label}}</mat-option>}
+          </mat-select>
+        </mat-form-field>
+        <mat-checkbox [checked]="revision()" (change)="revision.set($event.checked);resetCompare()"
+          >Allow a revision change</mat-checkbox
+        >
+        <button matButton="filled" [disabled]="busy()" (click)="compare()">Compare reports</button>
+      </section>
+      }@else{
+      <p>Import another assessment JSON to compare these workflows.</p>
+      } @if(comparison()||r.comparison;as cmp){
+      <section class="panel pad" aria-live="polite">
+        <h2>
+          {{comparison()?'Comparison':'Saved comparison'}} · {{cmp.comparable?'Comparable':'Incomparable'}}
+        </h2>
+        @for(reason of cmp.reasons;track $index){
+        <p>{{reason}}</p>
+        } @if(cmp.comparable){
+        <p>{{cmp.new}} new · {{cmp.persistent}} persistent · {{cmp.resolved}} resolved</p>
+        } @for(entry of cmp.entries;track $index){
+        <article class="entry">
+          <span class="tag {{tone(entry.state)}}">{{words(entry.state)}}</span> <b>{{entry.workflow_id}}</b>
+          <p>{{entry.reason}}</p>
+        </article>
+        }
+      </section>
+      } }@else{
+      <div class="filters">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic"
+          ><mat-label>Search {{title(page()).toLowerCase()}}</mat-label>
+          <input
+            matInput
+            type="search"
+            [value]="filter()"
+            (input)="filter.set($any($event.target).value);offset.set(0)"
+        /></mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic"
+          ><mat-label>{{page()==='findings'?'Severity':'Status'}}</mat-label>
+          <mat-select [value]="state()" (selectionChange)="state.set($event.value);offset.set(0)"
+            ><mat-option value="">All</mat-option> @for(s of states();track s){<mat-option [value]="s"
+              >{{words(s)}}</mat-option
+            >}</mat-select
+          >
+        </mat-form-field>
+      </div>
+      <section class="panel">
+        <div class="sectiontitle">
+          <h2>{{filtered().length}} results</h2>
+          @if(filtered().length>size){
+          <div>
+            <button matButton [disabled]="offset()===0" (click)="offset.set(offset()-size)">Previous</button>
+            {{offset()/size+1}}<button
+              matButton
+              [disabled]="offset()+size>=filtered().length"
+              (click)="offset.set(offset()+size)"
+            >
+              Next
+            </button>
+          </div>
+          }
+        </div>
+        @for(e of visible();track $index){
+        <button class="row" (click)="inspect(e)">
+          <div><b>{{e.name}}</b><small>{{e.id===e.name?e.summary:e.id}}</small></div>
+          <span class="tag {{tone(e.state)}}">{{words(e.state)}}</span><svg [lucideIcon]="icon.next"></svg>
+        </button>
+        }@empty{
+        <p class="pad">No matching records in this report.</p>
+        }
+      </section>
+      } }
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>
+}@else{
+<main>
+  <h1>BotRange</h1>
+  <p role="status">{{loading()?'Opening local reports…':error()}}</p>
+</main>
+}

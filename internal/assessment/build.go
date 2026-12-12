@@ -645,6 +645,12 @@ func addComparison(report *Report, path, pin, root string, allowRevisionChange b
 	if err := Validate(baseline); err != nil {
 		return fmt.Errorf("validate baseline assessment: %w", err)
 	}
+	return CompareReports(report, baseline, allowRevisionChange)
+}
+
+// CompareReports applies the same workflow comparison to two validated local
+// assessments. The caller pins the baseline bytes and owns the current copy.
+func CompareReports(report *Report, baseline Report, allowRevisionChange bool) error {
 	comparison := &Comparison{Comparable: true, Reasons: []string{}, BaselineID: baseline.AssessmentID, Entries: []ComparisonEntry{}}
 	comparison.BaselineTotalKnown = baseline.Coverage.Workflows.TotalKnown
 	if !comparison.BaselineTotalKnown {

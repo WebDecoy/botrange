@@ -1,0 +1,327 @@
+import { Component, computed, signal, HostListener } from '@angular/core';
+import { bootstrapApplication } from '@angular/platform-browser';
+import { DatePipe, JsonPipe } from '@angular/common';
+import { MatButtonModule } from '@angular/material/button';
+import { MatSidenavModule } from '@angular/material/sidenav';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import {
+  LucideDynamicIcon,
+  LucideLayoutDashboard,
+  LucideShieldAlert,
+  LucideFiles,
+  LucideGitCompareArrows,
+  LucideLayers,
+  LucideLibrary,
+  LucidePanelLeft,
+  LucideUpload,
+  LucideDownload,
+  LucideChevronRight,
+  LucideArrowRight,
+  LucideClock3,
+  LucideGitBranch,
+  LucideLockKeyhole,
+  LucideHardDrive,
+  LucideFingerprint,
+  LucideSearch,
+  LucideCircleAlert,
+  LucideFileJson,
+  LucideArrowLeft,
+  LucideCheck,
+  LucideCopy,
+  LucideCrosshair,
+  LucideActivity,
+  LucideCircleDashed,
+  LucideCircleCheck,
+  LucideChevronDown,
+  LucideX,
+  LucideListChecks,
+  LucideGlobe,
+  LucideInfo,
+} from '@lucide/angular';
+import { review, words, tone, type Entry, type Review, type Comparison } from './report';
+
+const icons = {
+  overview: LucideLayoutDashboard,
+  findings: LucideShieldAlert,
+  evidence: LucideFiles,
+  compare: LucideGitCompareArrows,
+  workflows: LucideLayers,
+  runs: LucideLibrary,
+  nav: LucidePanelLeft,
+  upload: LucideUpload,
+  download: LucideDownload,
+  next: LucideChevronRight,
+  right: LucideArrowRight,
+  clock: LucideClock3,
+  revision: LucideGitBranch,
+  lock: LucideLockKeyhole,
+  disk: LucideHardDrive,
+  fingerprint: LucideFingerprint,
+  search: LucideSearch,
+  alert: LucideCircleAlert,
+  json: LucideFileJson,
+  back: LucideArrowLeft,
+  check: LucideCheck,
+  copy: LucideCopy,
+  target: LucideCrosshair,
+  activity: LucideActivity,
+  pending: LucideCircleDashed,
+  done: LucideCircleCheck,
+  down: LucideChevronDown,
+  close: LucideX,
+  actions: LucideListChecks,
+  globe: LucideGlobe,
+  info: LucideInfo,
+};
+const pages = ['overview', 'workflows', 'findings', 'evidence', 'compare', 'runs'] as const;
+type Page = (typeof pages)[number];
+const size = 30;
+
+@Component({
+  selector: 'br-workbench',
+  standalone: true,
+  imports: [
+    MatButtonModule,
+    MatSidenavModule,
+    MatFormFieldModule,
+    MatSelectModule,
+    MatInputModule,
+    MatCheckboxModule,
+    LucideDynamicIcon,
+    DatePipe,
+    JsonPipe,
+  ],
+  templateUrl: './app.html',
+})
+class App {
+  readonly icon = icons;
+  readonly words = words;
+  readonly tone = tone;
+  readonly size = size;
+  readonly nav = pages.slice(0, 5);
+  mobile = signal(matchMedia('(max-width: 48rem)').matches);
+  sidebar = signal(!this.mobile());
+  library = signal<Review[]>([]);
+  page = signal<Page>('overview');
+  selected = signal(0);
+  current = computed(() => this.library()[this.selected()]);
+  detail = signal<Entry | null>(null);
+  filter = signal('');
+  state = signal('');
+  offset = signal(0);
+  rows = computed(() => {
+    const r = this.current();
+    if (!r) return [];
+    switch (this.page()) {
+      case 'findings':
+        return r.issues;
+      case 'evidence':
+        return r.evidence;
+      default:
+        return r.rows;
+    }
+  });
+  states = computed(() => [...new Set(this.rows().map((e) => e.state))]);
+  filtered = computed(() => {
+    const query = this.filter().trim().toLowerCase(),
+      state = this.state();
+    return this.rows().filter(
+      (e) =>
+        (!state || e.state === state) &&
+        (!query ||
+          [e.name, e.id, e.summary, e.state, ...e.fields.flat()].join(' ').toLowerCase().includes(query)),
+    );
+  });
+  visible = computed(() => this.filtered().slice(this.offset(), this.offset() + size));
+  baseline = signal('');
+  revision = signal(false);
+  comparison = signal<Comparison | null>(null);
+  choices = computed(() => this.library().filter((r) => r.assessment && r.hash !== this.current()?.hash));
+  loading = signal(true);
+  error = signal('');
+  busy = signal(false);
+  copied = signal(false);
+  private csrf = '';
+  private request = 0;
+  constructor() {
+    void this.start();
+  }
+  private async api(path: string, body = '', code = '') {
+    const response = await fetch('/api/' + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Bootstrap': code, 'X-CSRF': this.csrf },
+      body,
+    });
+    if (!response.ok)
+      throw Error(
+        response.status === 403
+          ? 'Session unavailable. Open a fresh one-time link from botrange ui.'
+          : 'Use a valid BotRange assessment.json or report.json. Check its schema and integrity.',
+      );
+    return response;
+  }
+  async start() {
+    const fragment = location.hash.slice(1);
+    try {
+      if (fragment && !fragment.startsWith('/')) {
+        history.replaceState(null, '', location.pathname);
+        await this.api('open', '', fragment);
+      }
+      const data: { csrf: string; samples: boolean; library: string[] } = await (
+        await this.api('library')
+      ).json();
+      this.csrf = data.csrf;
+      this.library.set(await Promise.all(data.library.map((text) => review(text, data.samples))));
+      this.restore();
+    } catch (e) {
+      this.error.set((e as Error).message);
+    } finally {
+      this.loading.set(false);
+    }
+  }
+  @HostListener('window:resize') resize() {
+    const m = matchMedia('(max-width: 48rem)').matches;
+    if (m !== this.mobile()) {
+      this.mobile.set(m);
+      this.sidebar.set(!m);
+    }
+  }
+  @HostListener('window:popstate') restore() {
+    const [, key, p, d] = location.hash.split('/');
+    const index = this.library().findIndex((r) => r.hash === key);
+    this.open(
+      (pages as readonly string[]).includes(p) ? (p as Page) : 'overview',
+      Math.max(0, index),
+      Number(d),
+      true,
+    );
+  }
+  title(p: Page) {
+    return p === 'runs'
+      ? 'Run library'
+      : p === 'workflows' && !this.current()?.assessment
+        ? 'Cell matrix'
+        : words(p);
+  }
+  open(p: Page, index = this.selected(), item = NaN, restore = false) {
+    this.page.set(p);
+    this.selected.set(index);
+    this.filter.set('');
+    this.state.set('');
+    this.offset.set(0);
+    this.detail.set(this.rows()[item] ?? null);
+    this.resetCompare();
+    this.baseline.set(this.choices()[0]?.hash ?? '');
+    this.revision.set(false);
+    this.error.set('');
+    this.copied.set(false);
+    if (this.mobile()) this.sidebar.set(false);
+    if (!restore)
+      history.pushState(null, '', '#/' + this.current().hash + '/' + p + (this.detail() ? '/' + item : ''));
+    requestAnimationFrame(() => {
+      document.querySelector('mat-sidenav-content')?.scrollTo(0, 0);
+      document.querySelector<HTMLElement>('main')?.focus({ preventScroll: true });
+    });
+  }
+  inspect(e: Entry, p: Page = this.page()) {
+    const r = this.current();
+    const data = p === 'findings' ? r.issues : p === 'evidence' ? r.evidence : r.rows;
+    this.open(p, this.selected(), data.indexOf(e));
+  }
+  related(e: Entry) {
+    return this.current().evidence.filter((x) => e.refs?.includes(x.id));
+  }
+  relatedIssue(e: Entry) {
+    return this.current().issues.find((i) => i.group === e.id);
+  }
+  jump(id: string) {
+    const r = this.current();
+    const i = r.issues.find((i) => i.id === id),
+      w = r.rows.find((w) => w.id === id);
+    if (i) this.inspect(i, 'findings');
+    else if (w) this.inspect(w, 'workflows');
+    else this.open('evidence');
+  }
+  resetCompare() {
+    this.request++;
+    this.comparison.set(null);
+    this.busy.set(false);
+  }
+  async compare() {
+    const a = this.choices().find((r) => r.hash === this.baseline());
+    if (!a) return;
+    const token = ++this.request;
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      const response = await this.api(
+        'compare',
+        JSON.stringify({
+          baseline: a.raw,
+          current: this.current().raw,
+          sha: a.hash,
+          revision: this.revision(),
+        }),
+      );
+      const result = await response.json();
+      if (token === this.request) this.comparison.set(result);
+    } catch {
+      if (token === this.request)
+        this.error.set('Unable to compare. Check the report integrity and local session.');
+    } finally {
+      if (token === this.request) this.busy.set(false);
+    }
+  }
+  async importFiles(input: HTMLInputElement) {
+    const files = Array.from(input.files ?? []);
+    input.value = '';
+    if (!files.length) return;
+    try {
+      if (
+        files.length + this.library().length > 20 ||
+        files.some((f) => f.size > 16 * 1024 * 1024) ||
+        files.reduce((n, f) => n + f.size, 0) +
+          this.library().reduce((n, r) => n + new Blob([r.raw]).size, 0) >
+          48 * 1024 * 1024
+      )
+        throw Error('Open up to 20 reports, 16 MiB per report and 48 MiB total.');
+      const added: Review[] = [];
+      for (const file of files) {
+        const raw = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
+          await file.arrayBuffer(),
+        );
+        await this.api('check', raw);
+        added.push(await review(raw));
+      }
+      this.library.update((old) => Array.from(new Map([...old, ...added].map((r) => [r.hash, r])).values()));
+      this.open(
+        'overview',
+        this.library().findIndex((r) => r.hash === added[0].hash),
+      );
+    } catch (e) {
+      this.error.set((e as Error).message);
+    }
+  }
+  download() {
+    const r = this.current(),
+      a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([r.raw], { type: 'application/json' }));
+    a.download = (r.assessment ? 'assessment' : 'report') + '-' + r.hash.slice(0, 10) + '.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  }
+  async copy() {
+    try {
+      await navigator.clipboard.writeText(this.current().hash);
+      this.copied.set(true);
+    } catch {
+      this.error.set('Clipboard unavailable. Select the SHA-256 value to copy it.');
+    }
+  }
+}
+bootstrapApplication(App).catch(
+  () => (document.body.textContent = 'The workbench could not start. Rebuild with make ui.'),
+);

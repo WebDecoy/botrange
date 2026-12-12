@@ -1,0 +1,182 @@
+{
+  "source_model_costs": {
+    "measurement_requests": 0,
+    "measurement_bytes": 0,
+    "model_calls": 0,
+    "model_failures": 0,
+    "model_input_tokens": 0,
+    "model_output_tokens": 0,
+    "model_latency_ms": 0
+  },
+  "schema": "assessment.v1",
+  "assessment_id": "assessment-f81714321a8e65f7",
+  "generated_at": "2026-12-12T19:47:06.822281Z",
+  "tool_version": "0.1.0-alpha.1",
+  "headline": {
+    "state": "partial_coverage",
+    "confirmed_weaknesses": 0,
+    "title": "Partial coverage · 0 confirmed weaknesses",
+    "summary": "The supplied evidence was evaluated against the declared workflow outcomes.",
+    "automation_effectiveness": "undetermined",
+    "next_action": "The assessment owner should supply the missing workflow outcome evidence; no application defect is confirmed by this report."
+  },
+  "target": {
+    "revision": "synthetic-r2",
+    "environment": "local-fixture",
+    "session_state": "synthetic-buyer",
+    "observation_window": "fixture-window-2"
+  },
+  "inputs": [
+    {
+      "id": "commerce-fixture-run",
+      "role": "investigation",
+      "sha256": "06c3597907e059f1040ec12b320eccaf4bcbd1e36655308a9cd3716fd8e17857",
+      "integrity": "unsigned_evidence",
+      "observed_origin": "https://commerce.example.test"
+    },
+    {
+      "id": "input-848a7c2f78113bce",
+      "role": "workflow_expectations",
+      "sha256": "1fa32a13c3f070a5f070f7c45f123c79db343070541ba284e2d8b2c609c05aa9",
+      "integrity": "owner_supplied"
+    }
+  ],
+  "coverage": {
+    "execution": "completed",
+    "routes": {
+      "observed": 0,
+      "total_known": false,
+      "explanation": "No discovery inventory was supplied. Individual responses cannot establish a distinct route count."
+    },
+    "workflows": {
+      "observed": 1,
+      "total": 2,
+      "percent": 50,
+      "total_known": true,
+      "explanation": "A workflow counts once when its declared outcome is conclusive."
+    },
+    "detector": {
+      "observed": 0,
+      "total_known": false,
+      "explanation": "Detector evidence requires an explicit action or valid controlled comparison; access restrictions do not count."
+    }
+  },
+  "observations": [
+    {
+      "id": "order-attempt-one",
+      "source_ids": [
+        "commerce-fixture-run"
+      ],
+      "execution": "completed",
+      "observed": "response",
+      "status": 403,
+      "workflow_id": "place-order",
+      "policy_id": "automated-order-policy",
+      "business_outcome": "prevented",
+      "business_outcome_reason": "The synthetic order ledger remained unchanged.",
+      "detector_evidence": "unavailable",
+      "detector_reason": "No detector adapter or controlled comparison was supplied.",
+      "evidence_refs": [
+        "commerce-order-state"
+      ],
+      "independent_group": "commerce-control-one",
+      "confirmation": "expected_behavior",
+      "confirmation_reason": "The declared expectation was observed."
+    }
+  ],
+  "workflows": [
+    {
+      "policy_digest": "e7e787ed28b9af23430c24e9fb5cf34efdbd4b47dd24aef9af0247b9d6a4ca9e",
+      "id": "place-order",
+      "objective": "Place a synthetic order",
+      "owner": "checkout product owner",
+      "importance": "high",
+      "policy_id": "automated-order-policy",
+      "expected_outcome": "prevented",
+      "expectation_source": "owner",
+      "observed_outcome": "prevented",
+      "state": "assessed",
+      "reason": "The declared outcome evidence was observed.",
+      "observation_refs": [
+        "order-attempt-one"
+      ],
+      "evidence_refs": [
+        "commerce-order-state"
+      ]
+    },
+    {
+      "policy_digest": "265545c7445da7b2798bb610254b5d5729fbc1dbfd67d62fe7dd6923814ec4b6",
+      "id": "view-catalog",
+      "objective": "View the public synthetic catalog",
+      "owner": "storefront product owner",
+      "importance": "low",
+      "policy_id": "catalog-access-policy",
+      "expected_outcome": "completed",
+      "expectation_source": "owner",
+      "observed_outcome": "unknown",
+      "state": "untested",
+      "reason": "No mapped observation supplied the declared outcome evidence.",
+      "observation_refs": [],
+      "evidence_refs": []
+    }
+  ],
+  "unique_issues": [],
+  "controls": [
+    {
+      "workflow_id": "place-order",
+      "state": "expected_behavior",
+      "evidence_refs": [
+        "commerce-order-state"
+      ]
+    }
+  ],
+  "inconclusive_observations": [
+    {
+      "workflow_id": "view-catalog",
+      "reason": "No mapped observation supplied the declared outcome evidence."
+    }
+  ],
+  "tooling_failures": [],
+  "evidence": [
+    {
+      "id": "commerce-order-state",
+      "kind": "owner_supplied_result",
+      "source_id": "commerce-fixture-run",
+      "integrity": "unsigned_evidence",
+      "bundle_path": "evidence/commerce-order-state.json"
+    }
+  ],
+  "actions": {
+    "product_remediation": [],
+    "assessment_gaps": [
+      {
+        "owner": "assessment owner",
+        "action": "Provide the declared outcome evidence or an independent reproduction.",
+        "reason": "No mapped observation supplied the declared outcome evidence.",
+        "ref": "view-catalog"
+      }
+    ],
+    "tooling_defects": []
+  },
+  "interpretation": {
+    "enabled": false,
+    "state": "disabled",
+    "fallback_reason": "Model interpretation was not requested; deterministic evaluation is complete.",
+    "suggestions": []
+  },
+  "costs": {
+    "measurement_requests": 1,
+    "measurement_bytes": 0,
+    "model_calls": 0,
+    "model_failures": 0,
+    "model_input_tokens": 0,
+    "model_output_tokens": 0,
+    "model_latency_ms": 0
+  },
+  "limitations": [
+    "Automation effectiveness is unavailable without explicit detector evidence or a valid controlled comparison.",
+    "No production-human false-positive rate or financial impact is inferred.",
+    "This deterministic offline assessment interprets only supplied, redacted facts and never treats an HTTP status, redirect, authentication response, or challenge token as downstream business completion by itself."
+  ],
+  "integrity_errors": []
+}

@@ -58,3 +58,12 @@ quickstart: build image
 
 clean-local:
 	-bin/botrange stop
+
+.PHONY: ui ui-test
+ui:
+	cd ui && npm ci --ignore-scripts --no-fund && npm run build
+	go build -mod=readonly -o bin/botrange ./cmd/botrange
+
+ui-test: ui
+	go test ./internal/uiserver ./internal/assessment
+	cd ui && npm test

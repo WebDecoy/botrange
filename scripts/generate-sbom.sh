@@ -26,4 +26,9 @@ go list -m -json all > "$output_dir/core-go-modules.json"
   npm sbom --package-lock-only --omit dev --sbom-format cyclonedx --sbom-type application > ../docs/sbom/reference-app.cdx.json
 )
 
-echo "generated image, core, Caddy, QUIC probe, and reference application inventories in $output_dir"
+(
+  cd ui
+  npm sbom --package-lock-only --sbom-format cyclonedx --sbom-type application > ../docs/sbom/workbench.cdx.json
+)
+
+echo "generated image, core, Caddy, QUIC probe, workbench and reference application inventories in $output_dir"

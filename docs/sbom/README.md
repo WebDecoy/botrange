@@ -20,6 +20,7 @@ Files:
 - `core-go-modules.json`: complete `go list -m -json all` stream for the Go core module.
 - `caddy-go-modules.json`: complete `go list -m -json all` stream for the isolated Caddy module.
 - `quic-probe-go-modules.json`: complete `go list -m -json all` stream for the isolated local QUIC conformance probe.
+- `workbench.cdx.json` inventories the Angular viewer runtime, build and test dependencies from the separate UI lockfile.
 - `reference-app.cdx.json`: npm CycloneDX 1.6 runtime dependency inventory generated from the lockfile.
 - `docs-site.cdx.json`: npm CycloneDX 1.5 host-resolved build dependency inventory generated after `npm ci` from the pinned documentation lockfile on macOS arm64. Platform-specific optional packages differ on Linux, so this is not a universal release SBOM.
 
