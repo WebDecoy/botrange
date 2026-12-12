@@ -11,6 +11,7 @@ const (
 )
 
 type Report struct {
+	MatchedControls  []MatchedControl  `json:"matched_controls,omitempty"`
 	SourceModelCosts Costs             `json:"source_model_costs"`
 	Schema           string            `json:"schema"`
 	AssessmentID     string            `json:"assessment_id"`
@@ -284,17 +285,19 @@ type ComparisonEntry struct {
 }
 
 type BuildOptions struct {
-	AllowRevisionChange   bool
-	InvestigationPath     string
-	DiscoveryPath         string
-	EvidencePaths         []string
-	WorkflowPath          string
-	BaselinePath          string
-	BaselineSHA256        string
-	InterpretationPath    string
-	Interpreter           Interpreter
-	InterpretationTimeout time.Duration
-	InputRoot             string
-	ToolVersion           string
-	Now                   time.Time
+	ControlPath, ControlSHA256 string
+	controlOnly                bool
+	AllowRevisionChange        bool
+	InvestigationPath          string
+	DiscoveryPath              string
+	EvidencePaths              []string
+	WorkflowPath               string
+	BaselinePath               string
+	BaselineSHA256             string
+	InterpretationPath         string
+	Interpreter                Interpreter
+	InterpretationTimeout      time.Duration
+	InputRoot                  string
+	ToolVersion                string
+	Now                        time.Time
 }

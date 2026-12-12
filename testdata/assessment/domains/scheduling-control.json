@@ -1,0 +1,49 @@
+{
+  "schema": "assessment-observations.v1",
+  "source": {
+    "id": "scheduling-approved-reference",
+    "role": "synthetic_control",
+    "integrity": "unsigned_evidence",
+    "origin": "https://scheduling.example.test",
+    "target": {
+      "revision": "synthetic-s1",
+      "environment": "local-fixture",
+      "session_state": "synthetic-member",
+      "observation_window": "fixture-window-3"
+    }
+  },
+  "observations": [
+    {
+      "id": "eligible-reference",
+      "execution": "completed",
+      "observed": "response",
+      "status": 200,
+      "workflow_id": "reserve-slot",
+      "policy_id": "slot-reservation-policy",
+      "business_outcome": "completed",
+      "business_outcome_reason": "The fixture ledger confirmed the eligible reservation.",
+      "detector_evidence": "unavailable",
+      "detector_reason": "No detector adapter or controlled comparison was supplied.",
+      "evidence_refs": [
+        "reference-ledger"
+      ],
+      "independent_group": "reference-one"
+    }
+  ],
+  "tooling_failures": [],
+  "evidence": [
+    {
+      "id": "reference-ledger",
+      "kind": "owner_supplied_result",
+      "integrity": "unsigned_evidence"
+    }
+  ],
+  "costs": {
+    "measurement_requests": 1,
+    "measurement_bytes": 0,
+    "model_calls": 0,
+    "model_input_tokens": 0,
+    "model_output_tokens": 0,
+    "model_latency_ms": 0
+  }
+}

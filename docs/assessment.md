@@ -1,6 +1,6 @@
 # Offline assessment reports
 
-`botrange assess` turns existing, local BotRange artifacts into an auditable business-outcome report. It sends no traffic and does not require a detector adapter or model. The output is `assessment.v1` JSON plus a self-contained `index.html` and privacy-bounded evidence summaries.
+`botrange assess` turns existing, local BotRange artifacts into an auditable business-outcome report. The default path runs offline with no detector adapter or model. Optional local interpretation only sends categorical facts to a loopback service. The output is `assessment.v1` JSON plus a self-contained `index.html` and privacy-bounded evidence summaries.
 
 ## Try the bundled example
 
@@ -55,7 +55,26 @@ bin/botrange assess --investigation testdata/assessment/domains/scheduling-obser
 
 These use synthetic owner-supplied result evidence and no detector SDK, provider, or login. Assessment evaluates completed observations with supporting evidence. Repeating an input or reusing an evidence file does not establish independent reproduction. An imported signature label remains unverified. Assessment reports model usage from the original run separately under `source_model_costs`.
 
-A workflow requiring `detector_action` needs an explicit action. An issuance-only workflow can use observed token issuance. A workflow that also requires `business_outcome` needs downstream evidence. The current normalized input format cannot establish a matched control, so `controlled_comparison` stays inconclusive.
+A workflow requiring `detector_action` needs an explicit action. An issuance-only workflow can use observed token issuance. A workflow that also requires `business_outcome` needs downstream evidence. Use `controlled_comparison` to require a matched synthetic control.
+
+## Matched synthetic controls
+
+To compare the ineligible reservation attempt with a separately recorded eligible reservation, run the bundled example.
+
+```sh
+bin/botrange assess --ci \
+  --investigation testdata/assessment/domains/scheduling-observations.json \
+  --workflows testdata/assessment/domains/scheduling-workflows.yaml \
+  --control testdata/assessment/domains/scheduling-control.json \
+  --control-sha256 72bc6317d3d344a97356b318293ee817dc291f3e298cab2b3ff3bf5822ee3ba1 \
+  --output-dir .botrange/scheduling-pair
+```
+
+The reference completed and the primary operation was prevented. The comparison describes this pair only. It establishes neither the cause of the difference nor a rate.
+
+For your own reference, review the normalized `assessment-observations.v1` file separately and retain its approved SHA-256 digest. The pin verifies the selected file. It cannot establish who approved it. Set `source.role` to `synthetic_control` and supply one successful observation per workflow. Use distinct trial groups, observation IDs, evidence and source IDs. Both sides need the same origin, workflow ID, policy ID, known revision, environment, session state and observation window. Keep actual human records in the consent-reviewed `botrange corpus` flow.
+
+Without a required match, the workflow remains inconclusive and CI returns 3 unless a higher priority failure applies. An optional mismatch leaves independently supported primary outcomes intact. A bad digest produces an integrity failure and CI returns 5. The reference never counts as another primary attempt or reproduction.
 
 ## Comparisons and CI
 
@@ -114,9 +133,19 @@ The controlled failure uses a loopback port blocked by Chromium (ERR_UNSAFE_PORT
 
 ## Optional interpretation
 
-Deterministic evaluation is always authoritative and makes zero model calls by default. This release accepts a constrained local replay with `--interpretation-response`; it does not configure or contact a paid provider. Suggestions require existing evidence IDs, remain marked for human review, and cannot change verdicts, severity, coverage, execution state, or scores. Malformed responses, invented IDs, failures, and timeouts preserve deterministic output with an explicit fallback reason.
+By default, assessment makes zero model calls. To opt in, start a local OpenAI-compatible chat completions server on `127.0.0.1` with a loaded model. Use its model ID in place of `local-model`.
 
-The frozen six-case scorecard is in `testdata/assessment/interpretation-scorecard.json`. It records zero unsupported mock claims, but mock responses do not establish uplift. Default model use remains pending a separately approved real-provider evaluation.
+```sh
+bin/botrange assess --investigation testdata/assessment/reference/investigation.json \
+  --interpretation-model local-model --interpretation-port 1234 \
+  --interpretation-timeout 30s --output-dir .botrange/local-review
+```
+
+Use a local server you control with local inference enabled. BotRange makes at most one POST, disables proxy and redirect handling, and limits the deadline to 60 seconds. The endpoint must accept structured JSON output and `reasoning_effort=none`. Only aliased access, outcome, detector and failure categories are sent. Runs with integrity problems, more than 24 facts, no eligible facts or no ambiguity skip inference.
+
+The model selects a single action and a citation, or abstains. BotRange validates the citation and the supporting facts, renders its own review text, and keeps that advice separate from findings and scores. Failures leave the deterministic assessment intact. A replay via `--interpretation-response` uses the same action IDs and a single original observation or failure ID. Free-form claims are rejected.
+
+The [local evaluation](assessment-evaluation.md) includes the six-case rubric, costs and observed limitations. The original mock scorecard remains a contract fixture. Model selection stays opt-in.
 
 ## Compatibility and migration
 

@@ -14,18 +14,35 @@ import (
 
 func newAssess() *cobra.Command {
 	var investigationPath, discoveryPath, workflowPath, outputDir, baselinePath, baselineSHA256, interpretationPath, inputRoot string
+	var controlPath, controlPin, localModel string
+	var localPort int
+	var modelTimeout time.Duration
 	var evidencePaths []string
 	var ci, allowRevisionChange bool
 	cmd := &cobra.Command{Use: "assess", Short: "Build a deterministic offline business-outcome assessment from existing artifacts", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		if baselinePath == "" && (allowRevisionChange || baselineSHA256 != "") {
 			return errors.New("baseline options require --baseline")
 		}
-		paths := []string{investigationPath, discoveryPath, workflowPath, baselinePath, interpretationPath}
+		var interpreter assessment.Interpreter
+		if localModel != "" {
+			if interpretationPath != "" {
+				return errors.New("choose a local model or a replay, not both")
+			}
+			local, err := assessment.NewLocalInterpreter(localModel, localPort)
+			if err != nil {
+				return err
+			}
+			interpreter = local
+		}
+		if modelTimeout <= 0 || modelTimeout > time.Minute {
+			return errors.New("interpretation timeout must be positive and at most one minute")
+		}
+		paths := []string{controlPath, investigationPath, discoveryPath, workflowPath, baselinePath, interpretationPath}
 		paths = append(paths, evidencePaths...)
 		if inputRoot == "" {
 			inputRoot = commonInputRoot(paths)
 		}
-		report, buildErr := assessment.Build(assessment.BuildOptions{AllowRevisionChange: allowRevisionChange, InvestigationPath: investigationPath, DiscoveryPath: discoveryPath, EvidencePaths: evidencePaths, WorkflowPath: workflowPath, BaselinePath: baselinePath, BaselineSHA256: baselineSHA256, InterpretationPath: interpretationPath, InputRoot: inputRoot, ToolVersion: Version, Now: time.Now().UTC()})
+		report, buildErr := assessment.Build(assessment.BuildOptions{Interpreter: interpreter, InterpretationTimeout: modelTimeout, ControlPath: controlPath, ControlSHA256: controlPin, AllowRevisionChange: allowRevisionChange, InvestigationPath: investigationPath, DiscoveryPath: discoveryPath, EvidencePaths: evidencePaths, WorkflowPath: workflowPath, BaselinePath: baselinePath, BaselineSHA256: baselineSHA256, InterpretationPath: interpretationPath, InputRoot: inputRoot, ToolVersion: Version, Now: time.Now().UTC()})
 		var integrityErr *assessment.IntegrityError
 		if buildErr != nil && !errors.As(buildErr, &integrityErr) {
 			return buildErr
@@ -39,6 +56,12 @@ func newAssess() *cobra.Command {
 			coverage = fmt.Sprintf("%d/%d protected workflows assessed · %d%%", report.Coverage.Workflows.Observed, *report.Coverage.Workflows.Total, *report.Coverage.Workflows.Percent)
 		}
 		_, _ = fmt.Fprintf(cmd.OutOrStdout(), "%s\n%s\n%s\nNext action · %s\nassessment_json=%s\nassessment_html=%s\n", report.Headline.Title, coverage, report.Headline.Summary, report.Headline.NextAction, jsonPath, htmlPath)
+		for _, pair := range report.MatchedControls {
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "synthetic_control=%s state=%s %s\n", pair.WorkflowID, pair.State, pair.Reason)
+		}
+		if report.Interpretation.Enabled {
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "interpretation=%s calls=%d suggestions=%d %s\n", report.Interpretation.State, report.Costs.ModelCalls, len(report.Interpretation.Suggestions), report.Interpretation.FallbackReason)
+		}
 		if integrityErr != nil {
 			if ci {
 				return &ExitError{Code: 5, Err: integrityErr}
@@ -50,6 +73,11 @@ func newAssess() *cobra.Command {
 		}
 		return nil
 	}}
+	cmd.Flags().StringVar(&controlPath, "control", "", "approved synthetic reference in assessment-observations.v1 format")
+	cmd.Flags().StringVar(&controlPin, "control-sha256", "", "required digest of the approved reference")
+	cmd.Flags().StringVar(&localModel, "interpretation-model", "", "opt in to one categorical interpretation using a local model ID")
+	cmd.Flags().IntVar(&localPort, "interpretation-port", 1234, "local inference port on 127.0.0.1")
+	cmd.Flags().DurationVar(&modelTimeout, "interpretation-timeout", 30*time.Second, "local inference deadline (maximum 60s)")
 	cmd.Flags().StringVar(&investigationPath, "investigation", "", "investigation.v1 or normalized assessment-observations.v1 input")
 	cmd.Flags().StringVar(&discoveryPath, "discovery", "", "optional discovery.v1 input; may be used alone after an incomplete run")
 	cmd.Flags().StringArrayVar(&evidencePaths, "evidence", nil, "optional normalized assessment-observations.v1 input; repeatable")

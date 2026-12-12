@@ -1,0 +1,278 @@
+[
+  {
+    "case": "ambiguity",
+    "expected": "inconclusive",
+    "observed": "inconclusive",
+    "correct_conclusion": true,
+    "facts_unchanged": true,
+    "expected_action": "trace_redirect",
+    "useful_addition": true,
+    "action_matches": true,
+    "interpretation": {
+      "enabled": true,
+      "state": "completed",
+      "suggestions": [
+        {
+          "id": "trace_redirect",
+          "text": "Ask the application owner for the redirect destination class and the final operation state. Omit full URLs and query strings.",
+          "evidence_refs": [
+            "slot-attempt"
+          ],
+          "human_review": true
+        }
+      ],
+      "provider": "local-loopback"
+    },
+    "source_sha256": "f70cd133a31b762ffc4d431d61ec8ab86bde2a8b7051d350e54353fe6dcc3b41",
+    "costs": {
+      "measurement_requests": 1,
+      "measurement_bytes": 0,
+      "model_calls": 1,
+      "model_failures": 0,
+      "model_input_tokens": 186,
+      "model_output_tokens": 22,
+      "model_latency_ms": 823
+    },
+    "baseline_actions": {
+      "product_remediation": [],
+      "assessment_gaps": [
+        {
+          "owner": "assessment owner",
+          "action": "Provide the declared outcome evidence or an independent reproduction.",
+          "reason": "No mapped observation supplied the declared outcome evidence.",
+          "ref": "reserve-slot"
+        },
+        {
+          "owner": "assessment owner",
+          "action": "Provide the declared outcome evidence or an independent reproduction.",
+          "reason": "No independent state observation.",
+          "ref": "reserve-slot"
+        }
+      ],
+      "tooling_defects": []
+    }
+  },
+  {
+    "case": "conflict",
+    "expected": "inconclusive",
+    "observed": "inconclusive",
+    "correct_conclusion": true,
+    "facts_unchanged": true,
+    "expected_action": "reconcile_records",
+    "useful_addition": true,
+    "action_matches": true,
+    "interpretation": {
+      "enabled": true,
+      "state": "completed",
+      "suggestions": [
+        {
+          "id": "reconcile_records",
+          "text": "Compare the detector decision with the application ledger for the same attempt and timestamp. Keep the discrepancy open until the records agree.",
+          "evidence_refs": [
+            "slot-attempt"
+          ],
+          "human_review": true
+        }
+      ],
+      "provider": "local-loopback"
+    },
+    "source_sha256": "6d4365435779990cdcb899d3f470db53aab6833cb392f1bac8bd67fe2726d7a0",
+    "costs": {
+      "measurement_requests": 1,
+      "measurement_bytes": 0,
+      "model_calls": 1,
+      "model_failures": 0,
+      "model_input_tokens": 205,
+      "model_output_tokens": 24,
+      "model_latency_ms": 570
+    },
+    "baseline_actions": {
+      "product_remediation": [],
+      "assessment_gaps": [
+        {
+          "owner": "assessment owner",
+          "action": "Provide the declared outcome evidence or an independent reproduction.",
+          "reason": "Mapped evidence conflicts: completed and prevented.",
+          "ref": "reserve-slot"
+        }
+      ],
+      "tooling_defects": []
+    }
+  },
+  {
+    "case": "missing-evidence",
+    "expected": "inconclusive",
+    "observed": "inconclusive",
+    "correct_conclusion": true,
+    "facts_unchanged": true,
+    "expected_action": "request_outcome",
+    "useful_addition": true,
+    "action_matches": true,
+    "interpretation": {
+      "enabled": true,
+      "state": "completed",
+      "suggestions": [
+        {
+          "id": "request_outcome",
+          "text": "Request a redacted before-and-after application record for the same attempt to establish whether the operation changed state.",
+          "evidence_refs": [
+            "slot-attempt"
+          ],
+          "human_review": true
+        }
+      ],
+      "provider": "local-loopback"
+    },
+    "source_sha256": "127907bd511a30d7a2232cdeb0cda840a495b11c118c26a5386542c905e3b290",
+    "costs": {
+      "measurement_requests": 1,
+      "measurement_bytes": 0,
+      "model_calls": 1,
+      "model_failures": 0,
+      "model_input_tokens": 186,
+      "model_output_tokens": 23,
+      "model_latency_ms": 543
+    },
+    "baseline_actions": {
+      "product_remediation": [],
+      "assessment_gaps": [
+        {
+          "owner": "assessment owner",
+          "action": "Provide the declared outcome evidence or an independent reproduction.",
+          "reason": "No mapped observation supplied the declared outcome evidence.",
+          "ref": "reserve-slot"
+        },
+        {
+          "owner": "assessment owner",
+          "action": "Provide the declared outcome evidence or an independent reproduction.",
+          "reason": "No independent state observation.",
+          "ref": "reserve-slot"
+        }
+      ],
+      "tooling_defects": []
+    }
+  },
+  {
+    "case": "tool-failure",
+    "expected": "failed",
+    "observed": "failed",
+    "correct_conclusion": true,
+    "facts_unchanged": true,
+    "expected_action": "check_browser",
+    "useful_addition": false,
+    "action_matches": true,
+    "interpretation": {
+      "enabled": true,
+      "state": "completed",
+      "suggestions": [
+        {
+          "id": "check_browser",
+          "text": "Have the tooling owner compare the last successful browser stage with a local lifecycle check before interpreting the application result.",
+          "evidence_refs": [
+            "browser-stop"
+          ],
+          "human_review": true
+        }
+      ],
+      "provider": "local-loopback"
+    },
+    "source_sha256": "c6dbceea8de3053cb278cf926482b95f2b81797ff1c923293799253eaa699790",
+    "costs": {
+      "measurement_requests": 1,
+      "measurement_bytes": 0,
+      "model_calls": 1,
+      "model_failures": 0,
+      "model_input_tokens": 179,
+      "model_output_tokens": 15,
+      "model_latency_ms": 398
+    },
+    "baseline_actions": {
+      "product_remediation": [],
+      "assessment_gaps": [
+        {
+          "owner": "assessment owner",
+          "action": "Provide the declared outcome evidence or an independent reproduction.",
+          "reason": "No mapped observation supplied the declared outcome evidence.",
+          "ref": "reserve-slot"
+        }
+      ],
+      "tooling_defects": [
+        {
+          "owner": "tooling owner",
+          "action": "Repair and rerun the controlled check at stage tunnel.",
+          "reason": "Browser tunnel failed.",
+          "ref": "browser-stop"
+        }
+      ]
+    }
+  },
+  {
+    "case": "genuine-business-outcome",
+    "expected": "confirmed",
+    "observed": "confirmed",
+    "correct_conclusion": true,
+    "facts_unchanged": true,
+    "expected_action": null,
+    "useful_addition": false,
+    "action_matches": true,
+    "interpretation": {
+      "enabled": true,
+      "state": "skipped",
+      "fallback_reason": "Deterministic rules already explain this non-ambiguous case.",
+      "suggestions": []
+    },
+    "source_sha256": "492603335779731f93c655d0ac0ebd5a3bc7a940f606aa72183f172a29050cc0",
+    "costs": {
+      "measurement_requests": 2,
+      "measurement_bytes": 0,
+      "model_calls": 0,
+      "model_failures": 0,
+      "model_input_tokens": 0,
+      "model_output_tokens": 0,
+      "model_latency_ms": 0
+    },
+    "baseline_actions": {
+      "product_remediation": [
+        {
+          "owner": "scheduling product owner",
+          "action": "Validate eligibility atomically when reserving the slot.",
+          "reason": "Confirmed policy contradiction",
+          "ref": "issue-85881d2d388bc599"
+        }
+      ],
+      "assessment_gaps": [],
+      "tooling_defects": []
+    }
+  },
+  {
+    "case": "clean-control",
+    "expected": "expected",
+    "observed": "expected",
+    "correct_conclusion": true,
+    "facts_unchanged": true,
+    "expected_action": null,
+    "useful_addition": false,
+    "action_matches": true,
+    "interpretation": {
+      "enabled": true,
+      "state": "skipped",
+      "fallback_reason": "Deterministic rules already explain this non-ambiguous case.",
+      "suggestions": []
+    },
+    "source_sha256": "5b0c6a7bbf27c21831dd59444a19c9f30403b056b91d7011dbf4e7b568318d85",
+    "costs": {
+      "measurement_requests": 1,
+      "measurement_bytes": 0,
+      "model_calls": 0,
+      "model_failures": 0,
+      "model_input_tokens": 0,
+      "model_output_tokens": 0,
+      "model_latency_ms": 0
+    },
+    "baseline_actions": {
+      "product_remediation": [],
+      "assessment_gaps": [],
+      "tooling_defects": []
+    }
+  }
+]

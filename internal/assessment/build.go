@@ -45,6 +45,14 @@ func Build(options BuildOptions) (Report, error) {
 		if err != nil {
 			return report, err
 		}
+		if options.controlOnly {
+			if value.source.Role != "synthetic_control" {
+				return report, errors.New("control requires a synthetic_control source, human data belongs in corpus review")
+			}
+			value.input.Role = "synthetic_control"
+		} else if value.source.Role == "synthetic_control" {
+			return report, errors.New("synthetic controls must be supplied separately with --control and --control-sha256")
+		}
 		if seenInputs[value.input.SHA256] {
 			continue
 		}
@@ -184,7 +192,11 @@ func Build(options BuildOptions) (Report, error) {
 		report.Observations = kept
 	}
 
-	evaluate(&report, workflowFile.Workflows)
+	reference, err := loadReference(options, &report, loadedInputs)
+	if err != nil {
+		return report, err
+	}
+	evaluate(&report, workflowFile.Workflows, reference)
 	report.Coverage.Execution = executionState(executions, report.ToolingFailures)
 	routeReason := "Only routes marked observed by discovery count toward this total. The full route count is unknown."
 	if !hasDiscovery {
@@ -219,13 +231,13 @@ func Build(options BuildOptions) (Report, error) {
 
 // An issuance-only workflow may conclude on a token. A downstream operation
 // still needs its declared business result, even when a detector took action.
-func supportedOutcome(w Workflow, o *Observation) string {
+func supportedOutcome(w Workflow, o *Observation, matched bool) string {
 	if o.Execution != "completed" || len(o.EvidenceRefs) == 0 || (o.PolicyID != "" && o.PolicyID != w.PolicyID) {
 		return ""
 	}
-	if contains(w.EvidenceRequirements, "controlled_comparison") {
+	if contains(w.EvidenceRequirements, "controlled_comparison") && !matched {
 		return ""
-	} // No matched control in observations.v1.
+	}
 	if contains(w.EvidenceRequirements, "detector_action") && o.DetectorEvidence != "observed_action" {
 		return ""
 	}
@@ -277,7 +289,7 @@ func independentPair(items []*Observation, digests map[string]string) (*Observat
 	return nil, nil
 }
 
-func evaluate(report *Report, workflows []Workflow) {
+func evaluate(report *Report, workflows []Workflow, reference *controlReference) {
 	digests := map[string]string{}
 	for _, e := range report.Evidence {
 		digests[e.ID] = e.SourceSHA256
@@ -291,13 +303,19 @@ func evaluate(report *Report, workflows []Workflow) {
 				mapped = append(mapped, item)
 			}
 		}
+		matched := false
+		if reference != nil || contains(workflow.EvidenceRequirements, "controlled_comparison") {
+			pair := reference.compare(workflow, mapped)
+			report.MatchedControls = append(report.MatchedControls, pair)
+			matched = pair.State == "matched"
+		}
 		outcomes := []string{}
 		evidence := []string{}
 		obsRefs := []string{}
 		var supported []*Observation
 		for _, item := range mapped {
 			obsRefs = append(obsRefs, item.ID)
-			if outcome := supportedOutcome(workflow, item); outcome != "" {
+			if outcome := supportedOutcome(workflow, item, matched); outcome != "" {
 				outcomes = append(outcomes, outcome)
 				supported = append(supported, item)
 				evidence = append(evidence, item.EvidenceRefs...)
@@ -309,6 +327,9 @@ func evaluate(report *Report, workflows []Workflow) {
 		switch len(outcomes) {
 		case 0:
 			result.Reason = "No mapped observation supplied the declared outcome evidence."
+			if !matched && contains(workflow.EvidenceRequirements, "controlled_comparison") {
+				result.Reason = report.MatchedControls[len(report.MatchedControls)-1].Reason
+			}
 		case 1:
 			result.ObservedOutcome, result.State = outcomes[0], "assessed"
 			result.Reason = "The declared outcome evidence was observed."
@@ -463,7 +484,9 @@ func finalizeHeadline(report *Report, declared bool) {
 		title = state + " · 1 confirmed weakness"
 	}
 	report.Headline = Headline{State: strings.ToLower(strings.ReplaceAll(state, " ", "_")), ConfirmedWeaknesses: len(report.Issues), Title: title, Summary: strings.Join(parts, ". ") + ".", Effectiveness: "undetermined"}
-	if len(report.ToolingFailures) > 0 {
+	if len(report.IntegrityErrors) > 0 {
+		report.Headline.NextAction = "Verify the pinned inputs and evidence digests before using this assessment."
+	} else if len(report.ToolingFailures) > 0 {
 		report.Headline.NextAction = "The tooling owner should check the failed stage and verify a controlled browser load before repeating the assessment."
 	} else if len(report.Issues) > 0 {
 		report.Headline.NextAction = "The application owner should remediate the confirmed policy contradiction, then run the observable retest condition."
@@ -727,6 +750,14 @@ func addInterpretation(report *Report, path, root string, provider Interpreter, 
 		report.Interpretation = Interpretation{Enabled: false, State: "disabled", FallbackReason: "Model interpretation was not requested; deterministic evaluation is complete.", Suggestions: []Suggestion{}}
 		return nil
 	}
+	if _, local := provider.(*LocalInterpreter); local && (len(report.Observations)+len(report.ToolingFailures) > 24 || len(report.Observations)+len(report.ToolingFailures) == 0) {
+		report.Interpretation = Interpretation{Enabled: true, State: "skipped", FallbackReason: "Local interpretation requires between 1 and 24 categorical facts.", Suggestions: []Suggestion{}}
+		return nil
+	}
+	if len(report.IntegrityErrors) > 0 {
+		report.Interpretation = Interpretation{Enabled: true, State: "skipped", FallbackReason: "Input integrity failure prevented interpretation.", Suggestions: []Suggestion{}}
+		return nil
+	}
 	if len(report.Inconclusive) == 0 && len(report.ToolingFailures) == 0 {
 		report.Interpretation = Interpretation{Enabled: true, State: "skipped", FallbackReason: "Deterministic rules already explain this non-ambiguous case.", Suggestions: []Suggestion{}}
 		return nil
@@ -759,6 +790,8 @@ func addInterpretation(report *Report, path, root string, provider Interpreter, 
 			report.Interpretation = Interpretation{Enabled: true, State: "fallback", FallbackReason: reason, Provider: sanitizeText(provider.Name(), 64), Suggestions: []Suggestion{}}
 			report.Costs.ModelLatencyMS += elapsed
 			report.Costs.ModelCalls++
+			report.Costs.ModelInputTokens += response.Usage.ModelInputTokens
+			report.Costs.ModelOutputTokens += response.Usage.ModelOutputTokens
 			report.Costs.ModelFailures++
 			return nil
 		}
@@ -784,33 +817,14 @@ func addInterpretation(report *Report, path, root string, provider Interpreter, 
 			return nil
 		}
 	}
-	if response.Schema != "assessment-interpretation.v1" {
+	if response.Schema != "assessment-interpretation.v1" || response.Usage.ModelInputTokens < 0 || response.Usage.ModelOutputTokens < 0 || response.Usage.ModelCalls < 0 || response.Usage.ModelCalls > 1 || response.Usage.ModelFailures != 0 || response.Usage.ModelLatencyMS < 0 {
 		report.Interpretation = Interpretation{Enabled: true, State: "fallback", FallbackReason: "Malformed provider response was discarded; deterministic results are unchanged.", Suggestions: []Suggestion{}}
 		return nil
 	}
-	allowed := map[string]bool{}
-	for _, e := range report.Evidence {
-		allowed[e.ID] = true
-	}
-	for _, o := range report.Observations {
-		allowed[o.ID] = true
-	}
-	for _, f := range report.ToolingFailures {
-		allowed[f.ID] = true
-	}
 	valid := []Suggestion{}
-	for _, suggestion := range response.Suggestions {
-		ok := idPattern.MatchString(suggestion.ID) && len(suggestion.EvidenceRefs) > 0
-		for _, ref := range suggestion.EvidenceRefs {
-			ok = ok && allowed[ref]
-		}
-		if ok {
-			suggestion.Text = sanitizeText(suggestion.Text, 512)
-			suggestion.EvidenceRefs = uniqueSorted(suggestion.EvidenceRefs)
-			suggestion.HumanReview = true
-			if suggestion.Text != "" {
-				valid = append(valid, suggestion)
-			}
+	if len(response.Suggestions) == 1 {
+		if suggestion, ok := groundedSuggestion(report, response.Suggestions[0]); ok {
+			valid = append(valid, suggestion)
 		}
 	}
 	report.Interpretation = Interpretation{Enabled: true, State: "completed", Provider: sanitizeText(response.Provider, 64), Suggestions: valid}
@@ -820,6 +834,8 @@ func addInterpretation(report *Report, path, root string, provider Interpreter, 
 	report.Costs.ModelOutputTokens += response.Usage.ModelOutputTokens
 	report.Costs.ModelLatencyMS += response.Usage.ModelLatencyMS
 	if len(valid) != len(response.Suggestions) {
+		report.Interpretation.State = "fallback"
+		report.Costs.ModelFailures++
 		report.Interpretation.FallbackReason = "Unsupported suggestions or invented evidence IDs were discarded."
 	}
 	return nil
@@ -917,6 +933,9 @@ func Validate(report Report) error {
 				return errors.New("assessment control references unknown evidence")
 			}
 		}
+	}
+	if err := validateMatches(report, workflows, observations, evidence); err != nil {
+		return err
 	}
 	allowedInterpretationRefs := map[string]bool{}
 	for id := range evidence {
