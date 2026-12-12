@@ -13,6 +13,7 @@ const pages = [
   ['docs/scenario-authoring.md', 'guides/scenario-authoring.md', 'Scenario authoring', 2],
   ['docs/adapters.md', 'guides/adapters.md', 'Detector adapters', 3],
   ['docs/ci-release.md', 'guides/ci-release.md', 'CI and nonpublishing release preparation', 4],
+  ['docs/github-action.md', 'guides/github-action.md', 'GitHub Action', 5],
   ['SCORING.md', 'reference/scoring.md', 'Scoring and uncertainty', 1],
   ['sdk/README.md', 'reference/adapter-sdk.md', 'Adapter SDKs', 2],
   ['SUPPORT.md', 'project/support.md', 'Support and compatibility', 1],

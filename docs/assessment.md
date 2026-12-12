@@ -99,13 +99,15 @@ The comparison labels workflows passing, new, persistent, resolved, inconclusive
 
 | Code | Meaning |
 | --- | --- |
-| 0 | Complete evidence with no confirmed regression |
-| 2 | Confirmed issue or regression |
+| 0 | Meets configured severity and coverage requirements |
+| 2 | Confirmed issue at or above the failure threshold |
 | 3 | Insufficient evidence or coverage |
 | 4 | Execution or tooling failure |
 | 5 | Evidence integrity failure |
 
-A synthetic local CI exercise for all three nonzero decision classes is:
+Use `--ci-fail-severity low|medium|high|critical|none` (default `low`) and `--ci-min-coverage 1..100` (default `100`) with `--ci`. Only untested workflows can be excused. Execution failures, damaged evidence, ambiguous observations and lost baseline coverage still fail. See the [GitHub Action guide](github-action.md) for job summaries and download settings.
+
+Try these synthetic local CI examples.
 
 ```sh
 # 2: independently reproduced policy contradiction

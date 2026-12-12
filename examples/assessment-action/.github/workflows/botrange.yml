@@ -1,0 +1,31 @@
+name: BotRange quickstart
+
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      regression:
+        description: Demonstrate a failing assessment and retain the report
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  assess:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Assess synthetic business outcomes
+        uses: WebDecoy/botrange@97748cb1529929ecb94e234bb938399e076d2378
+        with:
+          mode: assess
+          investigation: ${{ inputs.regression && 'fixtures/commerce-regression-observations.json' || 'fixtures/scheduling-observations.json' }}
+          workflows: ${{ inputs.regression && 'fixtures/commerce-workflows.yaml' || 'fixtures/scheduling-workflows.yaml' }}
+          fail-severity: medium
+          minimum-coverage: '100'
+          artifact-name: botrange-report-${{ github.run_attempt }}

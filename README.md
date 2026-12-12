@@ -129,9 +129,11 @@ Read the [scoring method](SCORING.md) before interpreting rates or comparing run
 
 ## GitHub Actions
 
-The repository includes a [composite Action](action.yml) with `compare`, local `run`, and `run-and-compare` modes. It extracts the exact selected image's binary and runs it as the hosted runner owner, so restrictive runner-owned artifacts remain readable without widening their modes. Run modes execute only the purpose-built local reference target, expose safe artifact paths, preserve regression output in the step summary on failure, and always attempt scoped reference cleanup.
+[Try the five-minute example](examples/assessment-action/README.md) · [Action guide](docs/github-action.md) · [Inputs and outputs](action.yml)
 
-**It is not published to the Actions Marketplace.** Hosted branch validation and all publication remain gated. See the [implementation ledger](docs/implementation-status.md) for exact evidence and remaining work.
+Use `mode: assess` to review saved evidence in CI. The job summary shows confirmed issues, severity, workflow coverage and any baseline changes. Set `artifact-name` to download the HTML report, JSON and linked evidence even when the assessment blocks the job. The default gate requires full workflow coverage and fails on any confirmed issue.
+
+The default `compare` mode and local Docker modes `run` and `run-and-compare` remain available. The Action is in private preview. Marketplace publication is pending.
 
 ## Project status
 

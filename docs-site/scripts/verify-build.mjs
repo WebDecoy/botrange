@@ -7,6 +7,7 @@ const distRoot = path.join(siteRoot, 'dist');
 const required = [
   'dist/index.html',
   'dist/guides/usage/index.html',
+  'dist/guides/github-action/index.html',
   'dist/guides/scenario-authoring/index.html',
   'dist/reference/scoring/index.html',
   'dist/project/product-requirements/index.html',
