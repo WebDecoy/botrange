@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>{{.Headline.Title}} | BotRange {{.AssessmentID}}</title>
+<style>{{template "theme"}}</style>
+</head>
+<body id="top">
+<a class="skip" href="#main">Skip to assessment</a>
+<header class="wrap bar">
+  <div class="identity"><strong>BotRange<span>.</span></strong><span>by WebDecoy</span></div>
+  <div class="utilities"><time datetime="{{.GeneratedAt.UTC.Format "2006-01-02T15:04:05Z"}}">{{utc}}</time>
+    <a class="download" href="assessment.json" download>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Download JSON
+    </a>
+  </div>
+</header>
+<main class="wrap" id="main">
+<div class="cover">
+  <div class="hero">
+    <div class="scope" aria-hidden="true">
+      <svg viewBox="0 0 340 340" fill="none">
+        <g stroke="currentColor">
+          <circle cx="170" cy="170" r="158" opacity=".32"/>
+          <circle cx="170" cy="170" r="134" stroke-width="6" stroke-dasharray="1 6.016"/>
+          <circle cx="170" cy="170" r="114"/>
+          <circle cx="170" cy="170" r="85" opacity=".5"/>
+          <path d="M0 170h92m156 0h92M170 0v91m0 157v92" opacity=".7"/>
+        </g>
+        <g stroke="#ff569c" stroke-width="2"><path d="M56 170A114 114 0 0 1 170 56M54 74V54h20m212 212v20h-20"/></g>
+        <circle cx="262" cy="103" r="5" fill="#ffb3d6"/><circle cx="80" cy="240" r="4" fill="#ff569c"/>
+      </svg>
+      <img alt="" width="192" height="192" src="{{logo}}">
+    </div>
+    <div class="intro">
+      <div class="eyebrow">Bot defense assessment</div>
+      <h1>{{with target .Inputs}}{{.}}{{else}}Assessment results{{end}}</h1>
+      <div class="verdict">
+        <span class="status {{.Headline.State}}">{{label .Headline.State}}</span>
+        <strong>{{len .Issues}} confirmed {{if eq (len .Issues) 1}}weakness{{else}}weaknesses{{end}}</strong>
+      </div>
+      {{if and .Issues (not .ToolingFailures) (not .IntegrityErrors)}}
+        <p>{{with index .Issues 0}}{{.Impact}}{{end}}</p>
+      {{else}}<p>{{.Headline.Summary}}</p>{{end}}
+    </div>
+  </div>
+  <dl class="metrics">
+    <div><dt>Workflows assessed</dt><dd>{{with .Coverage.Workflows}}{{.Observed}}{{if .TotalKnown}} / {{.Total}} <small>{{.Percent}}%</small>{{else}} <small>total unknown</small>{{end}}{{end}}</dd></div>
+    <div><dt>Observations</dt><dd>{{len .Observations}}</dd></div>
+    <div><dt>Tooling failures</dt><dd class="{{if .ToolingFailures}}warning{{end}}">{{len .ToolingFailures}}</dd></div>
+    <div><dt>Bot defense effectiveness</dt><dd class="word">{{label .Headline.Effectiveness}}</dd></div>
+  </dl>
+</div>
+{{if .IntegrityErrors}}
+<aside class="alert"><h2>Evidence integrity failed</h2><ul>{{range .IntegrityErrors}}<li>{{.}}</li>{{end}}</ul></aside>
+{{end}}
+<aside class="next">
+  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
+  <div><h2>Next action</h2>
+  {{if and .Issues (not .IntegrityErrors) (not .ToolingFailures)}}
+    {{with index .Issues 0}}<p><b class="capitalize">{{.Owner}}</b> · {{.RecommendedFix}}</p>{{end}}
+  {{else}}<p>{{.Headline.NextAction}}</p>{{end}}</div>
+  <a href="#actions">View actions <span aria-hidden="true">↓</span></a>
+</aside>
+<nav aria-label="Report sections">
+  <a href="#findings">Findings</a><a href="#coverage">Coverage</a>{{if .Comparison}}<a href="#comparison">Comparison</a>{{end}}<a href="#actions">Actions</a><a href="#observations">Observations</a><a href="#sources">Evidence</a>
+</nav>
+
+<section id="findings">
+  <h2>Findings <span class="count">{{len .Issues}}</span></h2>
+  {{if and .Issues (not .ToolingFailures) (not .IntegrityErrors)}}<p>{{.Headline.Summary}}</p>{{end}}
+  {{range .Issues}}
+  <article class="panel finding">
+    <div class="row"><h3>{{.Operation}}</h3><span class="status {{.Severity}}">{{.Severity}} severity</span></div>
+    {{if or (gt (len $.Issues) 1) $.ToolingFailures $.IntegrityErrors}}<p>{{.Impact}}</p>{{end}}
+    <dl class="pair split">
+      <div><dt>Expected</dt><dd>{{label .Expected}}</dd></div>
+      <div><dt>Observed</dt><dd>{{label .Observed}}</dd></div>
+    </dl>
+    <dl class="facts">
+      <dt>Owner</dt><dd class="capitalize">{{.Owner}}</dd>
+      <dt>Finding ID</dt><dd><code>{{.ID}}</code></dd>
+      <dt>Policy</dt><dd>{{.Policy}} <code>{{.PolicyID}}</code></dd>
+      {{if .Prerequisites}}<dt>Prerequisites</dt><dd>{{range .Prerequisites}}<div>{{.}}</div>{{end}}</dd>{{end}}
+      <dt>Evidence</dt><dd>{{template "links" .EvidenceRefs}}</dd>
+      <dt>Reproduction</dt><dd>{{template "links" .ReproductionRefs}}</dd>
+      <dt>Confidence</dt><dd class="capitalize">{{label .EvidenceConfidence}}</dd>
+      <dt>Severity rationale</dt><dd>{{.SeverityRationale}}</dd>
+      <dt>Limitations</dt><dd>{{.Uncertainty}}</dd>
+      <dt>Recommended fix</dt><dd>{{.RecommendedFix}}</dd>
+      <dt>Retest</dt><dd>{{.RetestCondition}}</dd>
+    </dl>
+  </article>
+  {{else}}
+  <p class="empty">{{if or .ToolingFailures .Inconclusive .IntegrityErrors (not .Coverage.Workflows.TotalKnown) (not .Controls)}}No weakness was confirmed. The available evidence leaves gaps in the assessment.{{else}}The observed workflows matched their declared expectations. This result applies only to the tested conditions.{{end}}</p>
+  {{end}}
+  {{if .ToolingFailures}}
+  <h3 class="subtitle">Tooling failures <span class="count">{{len .ToolingFailures}}</span></h3>
+  {{range .ToolingFailures}}
+  <article class="panel">
+    <div class="row"><h4 class="capitalize">{{label .Category}}</h4><span class="status partial_coverage">{{label .Stage}} stage</span></div>
+    <p>{{.Symptom}}</p>
+    <dl class="facts">
+      <dt>Target response</dt><dd>{{if .TargetResponseSeen}}Observed{{else}}None recorded{{end}}</dd>
+      <dt>Last successful stage</dt><dd class="capitalize">{{if .LastSuccessfulStage}}{{label .LastSuccessfulStage}}{{else}}Unknown{{end}}</dd>
+      <dt>Cause</dt><dd class="capitalize">{{.Cause}}</dd>
+      <dt>Failure ID</dt><dd><code>{{.ID}}</code></dd>
+      {{if .RunID}}<dt>Run</dt><dd><code>{{.RunID}}</code>{{with .AttemptID}} · attempt <code>{{.}}</code>{{end}}</dd>{{end}}
+    </dl>
+  </article>
+  {{end}}{{end}}
+</section>
+
+<section id="coverage">
+  <h2>Coverage</h2>
+  <div class="panel">
+    <dl class="facts">
+      {{with .Coverage.Workflows}}<dt>Workflows</dt><dd>{{if .TotalKnown}}<b>{{.Observed}} of {{.Total}} assessed · {{.Percent}}%</b><progress aria-label="Workflow coverage" value="{{.Percent}}" max="100"></progress>{{end}}{{.Explanation}}</dd>{{end}}
+      <dt>Routes</dt><dd><b>{{.Coverage.Routes.Observed}} observed</b> · {{.Coverage.Routes.Explanation}}</dd>
+      <dt>Detector evidence</dt><dd><b>{{.Coverage.Detector.Observed}} explicit</b> · {{.Coverage.Detector.Explanation}}</dd>
+    </dl>
+  </div>
+  {{if .Workflows}}
+    <h3 class="subtitle">Business workflows</h3>
+    {{range .Workflows}}
+    <article class="panel">
+      <div class="row"><h4>{{.Objective}}</h4><span class="status {{.State}}">{{.State}}</span></div>
+      <p>{{.Reason}}</p>
+      <dl class="facts">
+        <dt>Workflow</dt><dd><code>{{.ID}}</code> · {{.Owner}}</dd>
+        <dt>Expected</dt><dd class="capitalize">{{label .ExpectedOutcome}} · {{label .ExpectationSource}} expectation</dd>
+        <dt>Observed</dt><dd class="capitalize">{{label .ObservedOutcome}}</dd>
+        {{if .EvidenceRefs}}<dt>Evidence</dt><dd>{{template "links" .EvidenceRefs}}</dd>{{end}}
+      </dl>
+    </article>
+    {{end}}
+  {{end}}
+  {{if .MatchedControls}}
+    <h3 class="subtitle">Matched synthetic controls</h3>
+    <p>These pairs describe observed outcomes. They cannot establish cause or estimate human false positives.</p>
+    {{range .MatchedControls}}
+    <article class="panel">
+      <div class="row"><h4>{{.WorkflowID}}</h4><span class="status {{.State}}">{{.State}}</span></div>
+      <p>{{.Reason}}</p>
+      {{if .ReferenceID}}<dl class="facts">
+        <dt>Reference</dt><dd><code>{{.ReferenceID}}</code> from <code>{{.SourceID}}</code></dd>
+        <dt>Policy</dt><dd><code>{{.PolicyID}}</code></dd>
+        <dt>Conditions</dt><dd>Revision {{.Target.Revision}} · {{.Target.Environment}} · {{.Target.SessionState}} · {{.Target.ObservationWindow}}</dd>
+        <dt>Evidence</dt><dd>{{template "links" .EvidenceRefs}}</dd>
+      </dl>{{end}}
+    </article>
+    {{end}}
+  {{end}}
+</section>
+{{with .Comparison}}
+<section id="comparison">
+  <h2>Release comparison</h2>
+  <article class="panel">
+    <div class="row"><h3>{{if .Comparable}}Comparable{{else}}Comparison limited{{end}}</h3><code>{{.BaselineID}}</code></div>
+    {{with .BaselineWorkflowTotal}}<p>Baseline workflows · {{.}}</p>{{end}}
+    {{with .RevisionChange}}<p>Approved revision change from {{.}}.</p>{{end}}
+    {{range .Reasons}}<p>{{.}}</p>{{end}}
+    <p>{{.Passing}} passing · {{.New}} new · {{.Persistent}} persistent · {{.Resolved}} resolved · {{.Inconclusive}} inconclusive · {{.CoverageLost}} coverage lost · {{.Incomparable}} incomparable</p>
+    <dl class="facts">{{range .Entries}}<dt>{{.WorkflowID}}</dt><dd><b class="capitalize">{{label .State}}</b> · {{.Reason}}</dd>{{end}}</dl>
+  </article>
+</section>
+{{end}}
+<section id="actions">
+  <h2>Actions</h2>
+  {{if and .Issues (not .ToolingFailures) (not .IntegrityErrors)}}<p>{{.Headline.NextAction}}</p>{{end}}
+  <div class="queue">
+    <article><h3>Product fixes</h3>{{template "actions" .Actions.ProductRemediation}}</article>
+    <article><h3>Assessment gaps</h3>{{template "actions" .Actions.AssessmentGaps}}</article>
+    <article><h3>Tooling repairs</h3>{{template "actions" .Actions.ToolingDefects}}</article>
+  </div>
+  <h3 class="subtitle">Optional interpretation</h3>
+  <div class="panel">
+    <div class="row"><span class="status">{{.Interpretation.State}}</span>{{with .Interpretation.Provider}}<code>{{.}}</code>{{end}}</div>
+    {{if .Interpretation.FallbackReason}}<p>{{.Interpretation.FallbackReason}}</p>{{end}}
+    {{range .Interpretation.Suggestions}}<p><strong>Human review required</strong> · {{.Text}}</p><p>Evidence {{range .EvidenceRefs}}<code>{{.}}</code> {{end}}</p>{{end}}
+  </div>
+</section>
+<section id="observations">
+  <h2>Observations <span class="count">{{len .Observations}}</span></h2>
+  {{range .Observations}}
+  <article class="panel observation">
+    <div class="row"><h3 class="capitalize">{{label .Observed}}{{if .Status}} <code>HTTP {{.Status}}</code>{{end}}</h3><span class="status {{.Confirmation}}">{{label .Confirmation}}</span></div>
+    <p><code>{{.ID}}</code> · execution {{.Execution}}{{if .Redirect}} · redirect destination {{label .Redirect}}{{end}}</p>
+    <dl class="facts">
+      <dt>Business outcome</dt><dd><b class="capitalize">{{label .BusinessOutcome}}</b> · {{.BusinessOutcomeReason}}</dd>
+      <dt>Detector evidence</dt><dd><b class="capitalize">{{label .DetectorEvidence}}</b> · {{.DetectorReason}}</dd>
+      <dt>Confirmation</dt><dd>{{.ConfirmationReason}}</dd>
+      {{if .EvidenceRefs}}<dt>Evidence</dt><dd>{{template "links" .EvidenceRefs}}</dd>{{end}}
+    </dl>
+  </article>
+  {{else}}<p class="empty">No observation was available for assessment.</p>{{end}}
+</section>
+<section id="sources">
+  <h2>Evidence and provenance</h2>
+  <dl class="facts panel">
+    <dt>Assessment ID</dt><dd><code>{{.AssessmentID}}</code></dd>
+    <dt>Generated</dt><dd>{{utc}} · BotRange {{.ToolVersion}}</dd>
+    <dt>Execution</dt><dd class="capitalize">{{label .Coverage.Execution}}</dd>
+    <dt>Target revision</dt><dd><code>{{or .Target.Revision "unknown"}}</code></dd>
+    {{with .Target.Environment}}<dt>Environment</dt><dd>{{.}}</dd>{{end}}
+    {{with .Target.SessionState}}<dt>Session state</dt><dd>{{.}}</dd>{{end}}
+    {{with .Target.ObservationWindow}}<dt>Observation window</dt><dd>{{.}}</dd>{{end}}
+  </dl>
+  <h3 class="subtitle">Input files</h3>
+  {{range .Inputs}}
+  <article class="panel source">
+    <div class="row"><h4 class="capitalize">{{label .Role}}</h4><span class="status">{{label .Integrity}}</span></div>
+    <div><code>{{.ID}}</code>{{if .Origin}} · {{.Origin}}{{end}}</div>
+    <div>SHA-256 <code>{{.SHA256}}</code></div>
+  </article>
+  {{end}}
+  {{if .Evidence}}<h3 class="subtitle">Evidence files</h3>
+  <ul class="files">{{range .Evidence}}<li><a href="{{.BundlePath}}">{{.ID}}.json</a><span>{{label .Kind}} · {{label .Integrity}}</span></li>{{end}}</ul>{{end}}
+  <h3 class="subtitle">Measurement and model usage</h3>
+  <dl class="facts panel">
+    <dt>Measurement</dt><dd>{{.Costs.MeasurementRequests}} requests · {{.Costs.MeasurementBytes}} bytes</dd>
+    <dt>Imported run</dt><dd>{{template "usage" .SourceModelCosts}}</dd>
+    <dt>Interpretation</dt><dd>{{template "usage" .Costs}}</dd>
+  </dl>
+  <h3 class="subtitle">Limitations</h3>
+  <ul class="limits">{{range .Limitations}}<li>{{.}}</li>{{end}}</ul>
+</section>
+</main>
+<footer class="wrap bar"><span>BotRange by WebDecoy · {{.ToolVersion}}</span><a href="#top">Back to top ↑</a></footer>
+</body>
+</html>
+{{define "links"}}{{range .}}<a class="ref" href="evidence/{{.}}.json">{{.}} <span aria-hidden="true">↗</span></a> {{end}}{{end}}
+{{define "actions"}}{{range .}}<div class="task"><b class="capitalize">{{.Owner}}</b><p>{{.Action}}</p><small>{{.Reason}}{{with .Ref}} · <code>{{.}}</code>{{end}}</small></div>{{else}}<p class="quiet">No action recorded.</p>{{end}}{{end}}
+{{define "usage"}}{{.ModelCalls}} calls · {{.ModelFailures}} failures · {{.ModelInputTokens}} input tokens · {{.ModelOutputTokens}} output tokens · {{.ModelLatencyMS}} ms{{end}}

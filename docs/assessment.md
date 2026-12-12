@@ -2,6 +2,12 @@
 
 `botrange assess` turns existing, local BotRange artifacts into an auditable business-outcome report. The default path runs offline with no detector adapter or model. Optional local interpretation only sends categorical facts to a loopback service. The output is `assessment.v1` JSON plus a self-contained `index.html` and privacy-bounded evidence summaries.
 
+## Read and share a report
+
+Open `index.html` to see the target, workflow coverage, confirmed weaknesses and next action. The Findings section separates application issues from tooling failures. Follow the evidence and reproduction links to inspect the supporting summaries. When workflow coverage is unknown, the report leaves out the percentage.
+
+The report embeds its styles and WebDecoy logo and runs without JavaScript or external resources. Copy the whole directory to preserve evidence links and the **Download JSON** button. For a paper copy or PDF, use the browser’s Print command. The light print layout includes the evidence IDs. Keep the original bundle for the linked files.
+
 ## Try the bundled example
 
 From a clean checkout:
