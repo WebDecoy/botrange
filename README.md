@@ -137,7 +137,7 @@ The repository includes a [composite Action](action.yml) with `compare`, local `
 | Area | Current boundary |
 | --- | --- |
 | Local reference workflow | Implemented and exercised with purpose-built local fixtures. |
-| External targets and HTTPS | Ownership checks and inspected HTTPS enforcement exist. External targets remain deliberately unexercised in this build. |
+| External targets and HTTPS | External execution does not require published ownership proof. Exact target scope and inspected HTTPS enforcement remain in place; optional domain verification is available. |
 | Runtime coverage | R0 HTTP, pinned R1 target-connection mimicry, stock Chromium R2, and an explicitly bounded R3 profile exist. Local target fixtures verify R1 TLS and HTTP/2 characteristics, while worker transport fingerprints remain unavailable after trusted egress termination. |
 | Baselines and model control | Automated baselines, five-trial R3 and model strata, prerecorded traces, isolated OCI control, and a host broker for OpenAI or loopback-only LM Studio Responses providers are implemented. The CLI investigative workflow is validated with deterministic providers and the local OCI fixture; live Qwen quality and lowering.tax acceptance remain outstanding. |
 | Integrations | Source-backed WebDecoy and generic-log adapters have local contract coverage. Live credentials and third-party adoption remain unvalidated. |

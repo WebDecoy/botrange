@@ -6,7 +6,7 @@
 
 BotRange is a target-owned, vendor-neutral harness for measuring bot-defense behavior against labeled OWASP Automated Threat scenarios. This development branch contains the v0.1 private-alpha core and substantial v0.5 engineering from [the PRD](../docs/product/PRD.md). It is not release-ready because design-partner, counsel, accessibility, statistical, containment, and independent-adapter gates remain open.
 
-The current alpha runs only against its purpose-built local reference target unless an external target passes a fresh ownership proof. It does not publish scores, call production services, use credential lists, or run real payment flows.
+The alpha supports local targets and authorized external assessments. The open-source CLI does not require published ownership proof or a detector integration. Operators choose the target scope and execution limits. It does not automatically publish scores, use credential lists, or run real payment flows.
 
 ## Prerequisites
 
@@ -466,14 +466,18 @@ The plan ID, cell IDs, and seeds are deterministic. The run ID and environment c
 
 Investigation profiles can now select bounded R2 browser workflows and capture explicit FCaptcha verification decisions. See [browser investigations](browser-investigations.md) for the profile contract, evidence semantics, local acceptance results, and current same-origin limitation.
 
-## External ownership verification
+## External targets and optional domain verification
 
-Ownership verification gates target scope, but a successful proof alone does not establish that a target can be tested correctly. Configure `target.mode: verified_external`, an exact scheme, host, and port, and a random nonce. Publish either:
+External execution requires neither a DNS change nor a hosted proof file. Configure `target.mode: verified_external` and an exact scheme, host, and port. The mode name is retained for configuration compatibility; it identifies the external network policy and does not assert that domain control was verified. No login is required for unauthenticated assessments.
+
+`run`, `replay`, `discover`, `auth replay`, and `investigate` do not fetch ownership proofs. Authentication is needed only for workflows that require an authenticated session. Replay clears historical verification metadata rather than presenting it as fresh verification.
+
+Domain verification remains an explicit optional command for users or hosted services that need it. To use `botrange verify`, configure a random `target.verification_nonce` and publish either:
 
 - a DNS TXT record at `_botrange.<host>` containing `botrange-verification=` followed by an `ownership-proof.v1` JSON object; or
 - the same JSON object at `/.well-known/botrange-verification.json`.
 
-The strict [ownership proof schema](../schemas/ownership-proof.v1.schema.json) binds a 16 to 256 byte nonce, exact scheme, host, port, subdomain choice, maximum posture, and an expiry no more than 30 days away. Unknown fields and trailing JSON are rejected. BotRange re-resolves and rechecks the proof before every run. Private, loopback, link-local, multicast, documentation, and metadata addresses are denied in external mode.
+The strict [ownership proof schema](../schemas/ownership-proof.v1.schema.json) binds a 16 to 256 byte nonce, exact scheme, host, port, subdomain choice, maximum posture, and an expiry no more than 30 days away. Unknown fields and trailing JSON are rejected. Only the explicit `verify` command checks that proof. Execution still validates and pins target addresses through the existing scope and egress controls. Private, loopback, link-local, multicast, documentation, and metadata addresses are denied in external mode. The hosted product can enforce domain verification before dispatching jobs without making it a prerequisite for open-source use.
 
 Every target must also declare one lifecycle mode. Use `read_only` only for routes that cannot change target state:
 

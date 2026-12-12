@@ -4,7 +4,7 @@ BotRange is for testing systems that you own or are explicitly authorized to tes
 
 You must not use BotRange against third-party services without written authorization, in breach of service terms, with real credential lists, with real payment instruments, for volumetric denial of service, or to obtain data you are not authorized to access.
 
-External runs require the ownership proof enforced by the software. The proof does not replace legal authorization, change third-party terms, or permit a posture beyond the proof's bound maximum.
+The open-source CLI does not require DNS records, hosted verification files, or a published ownership proof. Operators remain responsible for obtaining authorization and selecting the agreed target scope and limits. The optional `botrange verify` command can record domain control for deployments that need it; domain control is not a substitute for authorization. A hosted product may enforce verification separately at its service boundary.
 
 Account-abuse fixtures must use synthetic accounts and synthetic credentials. Payment fixtures must use synthetic tokens accepted only by the local reference target. BotRange does not bundle CAPTCHA solvers.
 

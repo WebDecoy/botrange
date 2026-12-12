@@ -20,7 +20,6 @@ import (
 	manifestio "github.com/webdecoy/botrange/internal/manifest"
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/ocirun"
-	"github.com/webdecoy/botrange/internal/ownership"
 	"github.com/webdecoy/botrange/internal/planner"
 	"github.com/webdecoy/botrange/internal/report"
 	"github.com/webdecoy/botrange/internal/runstore"
@@ -107,15 +106,13 @@ func newReplay() *cobra.Command {
 		for key, value := range proxyFacts {
 			manifest.Environment.AdditionalFacts[key] = value
 		}
-		if cfg.Target.Mode == model.TargetExternal {
-			record, verifyErr := ownership.Verify(cmd.Context(), cfg.Target, cfg.Posture, now)
-			if verifyErr != nil {
-				return fmt.Errorf("mandatory replay ownership recheck: %w", verifyErr)
-			}
-			manifest.Target.VerifiedAt, manifest.Target.VerificationKind = &record.VerifiedAt, record.Method
-		} else {
+		// A replay is a new execution, not a fresh domain-verification event.
+		manifest.Target.VerifiedAt = nil
+		manifest.Target.VerificationKind = ""
+		if cfg.Target.Mode == model.TargetLocal {
 			manifest.Target.Build, manifest.Target.StateDigest, manifest.Target.Topology = observeReference(cfg.Target.BaseURL)
 		}
+
 		if cfg.TrafficAdapter != nil && cfg.TrafficAdapter.Kind == "challenge-token-oci" {
 			declaration, imageDigest, probeErr := ocirun.ProbeTrafficAdapter(cmd.Context(), cfg.Isolation.OCICommand, cfg.Isolation.Image, cfg.TrafficAdapter.Image)
 			if probeErr != nil {

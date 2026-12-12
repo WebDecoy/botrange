@@ -8,9 +8,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/webdecoy/botrange/internal/authflow"
 	"github.com/webdecoy/botrange/internal/config"
-	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/ocirun"
-	"github.com/webdecoy/botrange/internal/ownership"
 	"github.com/webdecoy/botrange/internal/secretprovider"
 )
 
@@ -83,11 +81,7 @@ func newAuthReplay() *cobra.Command {
 			return err
 		}
 		now := time.Now().UTC()
-		if cfg.Target.Mode == model.TargetExternal {
-			if _, err := ownership.Verify(cmd.Context(), cfg.Target, cfg.Posture, now); err != nil {
-				return fmt.Errorf("mandatory pre-auth ownership recheck: %w", err)
-			}
-		}
+
 		outputDir := filepath.Join(filepath.Dir(cfg.OutputDir), "auth", now.Format("20060102T150405Z"))
 		options := ocirun.RunOptions{}
 		if validation.NeedsMFA {

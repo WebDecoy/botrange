@@ -536,10 +536,13 @@ func newPlan() *cobra.Command {
 
 func newVerify() *cobra.Command {
 	var configPath, maxPosture string
-	cmd := &cobra.Command{Use: "verify", Short: "Verify ownership of an external target", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+	cmd := &cobra.Command{Use: "verify", Short: "Optionally verify domain control of an external target", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		cfg, err := config.Load(configPath)
 		if err != nil {
 			return err
+		}
+		if cfg.Target.VerificationNonce == "" {
+			return fmt.Errorf("optional verify command requires target.verification_nonce; execution commands do not require domain proof")
 		}
 		record, err := ownership.Verify(cmd.Context(), cfg.Target, maxPosture, time.Now())
 		if err != nil {

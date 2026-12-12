@@ -20,7 +20,6 @@ import (
 	"github.com/webdecoy/botrange/internal/investigationrun"
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/modelprovider"
-	"github.com/webdecoy/botrange/internal/ownership"
 	"github.com/webdecoy/botrange/internal/scope"
 	"github.com/webdecoy/botrange/internal/secretprovider"
 )
@@ -105,9 +104,7 @@ func newInvestigateWith(dependencies investigateDependencies) *cobra.Command {
 				if externalRevision == "" || externalRevision != profile.Target.Revision {
 					return errors.New("external investigation requires --target-revision exactly matching the pinned profile")
 				}
-				if _, err := ownership.Verify(cmd.Context(), cfg.Target, cfg.Posture, dependencies.now()); err != nil {
-					return fmt.Errorf("external investigation ownership verification: %w", err)
-				}
+
 				observedBuild, observedState = externalRevision, "externally_managed"
 			}
 			if outputRoot == "" {

@@ -11,9 +11,7 @@ import (
 	"github.com/webdecoy/botrange/internal/authflow"
 	"github.com/webdecoy/botrange/internal/config"
 	"github.com/webdecoy/botrange/internal/discovery"
-	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/ocirun"
-	"github.com/webdecoy/botrange/internal/ownership"
 )
 
 func newDiscover() *cobra.Command {
@@ -99,11 +97,7 @@ func newDiscover() *cobra.Command {
 				return fmt.Errorf("--supplied-only requires at least one --route-map or --openapi input")
 			}
 			now := time.Now().UTC()
-			if cfg.Target.Mode == model.TargetExternal {
-				if _, err := ownership.Verify(cmd.Context(), cfg.Target, cfg.Posture, now); err != nil {
-					return fmt.Errorf("mandatory pre-discovery ownership recheck: %w", err)
-				}
-			}
+
 			outputDir := filepath.Join(filepath.Dir(cfg.OutputDir), "discovery", now.Format("20060102T150405Z"))
 			doc, err := ocirun.Discover(cmd.Context(), cfg, configPath, outputDir, discovery.Options{
 				MaxDepth:       maxDepth,

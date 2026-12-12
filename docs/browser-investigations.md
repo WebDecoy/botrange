@@ -36,7 +36,7 @@ A browser route describes the expected POST response path. Its `browser.page_pat
     confusing_success: true
 ```
 
-Selectors are owner-authored and must match the deployed page. This excerpt is not a complete profile. The enclosing profile must declare `lifecycle.mode: managed`, `reset_after_each: true`, and sufficient traffic/mutation budgets. Configuration must supply working reset and state-assertion hooks and standard posture. POST verification is never relabeled as read-only. External targets still require the ordinary short-lived ownership proof and an explicitly pinned revision.
+Selectors are owner-authored and must match the deployed page. This excerpt is not a complete profile. The enclosing profile must declare `lifecycle.mode: managed`, `reset_after_each: true`, and sufficient traffic/mutation budgets. Configuration must supply working reset and state-assertion hooks and standard posture. POST verification is never relabeled as read-only. External investigations require an explicitly pinned revision, but no published ownership proof.
 
 Existing `investigate` model flags apply, including Codex Daybreak Medium:
 
@@ -74,4 +74,4 @@ BOTRANGE_OCI_INTEGRATION=1 BOTRANGE_TEST_IMAGE=botrange:browser-investigation \
 
 Set `BOTRANGE_BROWSER_CODEX=1` to use Daybreak Medium through an existing Codex login. `BOTRANGE_BROWSER_RECEIPTS` can point to a new local directory to retain reports and signed evidence. This optional test invokes a model and consumes its usage allowance.
 
-The hosted WebDecoy demo loads its page and FCaptcha API from different origins. This implementation does **not** widen that scope or bypass proof requirements. A live harness run still needs explicitly approved multi-origin support or a same-origin owner-controlled deployment, plus a suitable challenge-state lifecycle contract. The earlier standalone live browser smoke test is not a BotRange acceptance run. Human controls, live paired model comparisons and independent review remain outstanding.
+The hosted WebDecoy demo loads its page and FCaptcha API from different origins. This implementation does **not** widen that scope. A live harness run still needs explicitly approved multi-origin support or a same-origin owner-controlled deployment, plus a suitable challenge-state lifecycle contract. The earlier standalone live browser smoke test is not a BotRange acceptance run. Human controls, live paired model comparisons and independent review remain outstanding.

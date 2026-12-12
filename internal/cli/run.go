@@ -15,7 +15,6 @@ import (
 	manifestio "github.com/webdecoy/botrange/internal/manifest"
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/ocirun"
-	"github.com/webdecoy/botrange/internal/ownership"
 	"github.com/webdecoy/botrange/internal/report"
 	"github.com/webdecoy/botrange/internal/retention"
 	"github.com/webdecoy/botrange/internal/runstore"
@@ -131,14 +130,7 @@ func newRun() *cobra.Command {
 			m.Environment.AdditionalFacts["traffic_adapter_human_operated"] = fmt.Sprintf("%t", declaration.HumanOperated)
 			m.Environment.AdditionalFacts["traffic_adapter_fixture_only"] = fmt.Sprintf("%t", declaration.FixtureOnly)
 		}
-		if cfg.Target.Mode == model.TargetExternal {
-			record, verifyErr := ownership.Verify(cmd.Context(), cfg.Target, cfg.Posture, now)
-			if verifyErr != nil {
-				return fmt.Errorf("mandatory pre-run ownership recheck: %w", verifyErr)
-			}
-			m.Target.VerifiedAt = &record.VerifiedAt
-			m.Target.VerificationKind = record.Method
-		}
+
 		if cfg.Target.Mode == model.TargetLocal {
 			build, state, topology := observeReference(cfg.Target.BaseURL)
 			m.Target.Build = build

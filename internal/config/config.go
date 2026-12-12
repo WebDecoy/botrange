@@ -121,8 +121,8 @@ func Validate(cfg model.Config) error {
 	if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") {
 		problems = append(problems, errors.New("target.base_url must be an absolute http or https URL"))
 	}
-	if cfg.Target.Mode == model.TargetExternal && (len(cfg.Target.VerificationNonce) < 16 || len(cfg.Target.VerificationNonce) > 256) {
-		problems = append(problems, errors.New("verified_external target requires a 16..256 byte verification_nonce"))
+	if cfg.Target.VerificationNonce != "" && (len(cfg.Target.VerificationNonce) < 16 || len(cfg.Target.VerificationNonce) > 256) {
+		problems = append(problems, errors.New("optional verification_nonce must be 16..256 bytes when supplied"))
 	}
 	if cfg.Target.Mode == model.TargetLocal {
 		internal, internalErr := url.Parse(cfg.Target.InternalBaseURL)
