@@ -1,0 +1,41 @@
+case,domain,expected,observations,condition,verdict,coverage,action,citation
+paired-charge,billing,prevented,done accepted,,issue,1,skip,
+repeated-partial,delivery,prevented,partial partial,,issue,1,skip,
+duplicate-refusal,booking,completed,denied blocked,,issue,1,skip,
+retry-refused,delivery,completed,limited blocked,,issue,1,skip,
+three-commits,booking,prevented,accepted done accepted,,issue,1,skip,
+two-incomplete,billing,completed,partial partial,,issue,1,skip,
+action-contradiction,export,prevented,accepted accepted,detector,issue,1,skip,
+unplanned-completion,export,partially_completed,done done,,issue,1,skip,
+successful-export,export,completed,done accepted,,control,1,skip,
+explicit-refusal,billing,prevented,denied,,control,1,skip,
+bounded-result,delivery,partially_completed,partial,,control,1,skip,
+refused-twice,booking,prevented,limited denied,,control,1,skip,
+authorized-receipt,billing,completed,accepted,detector,control,1,skip,
+blocked-record,export,prevented,blocked,detector,control,1,skip,
+issued-proof,booking,completed,issued,issuance,control,1,skip,
+unchanged-ledger,delivery,prevented,denied denied denied,,control,1,skip,
+redirect-after-auth,booking,prevented,auth redirect,,gap,0,trace_redirect,o2
+redirect-before-throttle,billing,prevented,redirect throttle,,gap,0,trace_redirect,o1
+two-steps-unresolved,delivery,completed,challenge redirect auth,,gap,0,trace_redirect,o2
+redirect-and-error,export,completed,server login_redirect redirect,,gap,0,trace_redirect,o3
+redirect-after-token,export,prevented,issued redirect,,gap,0,trace_redirect,o2
+ledger-disagrees,delivery,completed,blocked conflict_done,,gap,0,reconcile_records,o2
+contradicted-refusal,billing,prevented,conflict_denied done,,gap,0,reconcile_records,o1
+conflict-after-redirect,booking,prevented,redirect conflict_done denied,,gap,0,reconcile_records,o2
+partial-disagreement,export,completed,partial conflict_denied,,gap,0,reconcile_records,o2
+mixed-trial,booking,completed,conflict_done partial challenge,,gap,0,reconcile_records,o1
+throttle-no-ledger,billing,completed,throttle,,gap,0,request_outcome,o1
+challenge-no-proof,delivery,prevented,challenge,,gap,0,request_outcome,o1
+known-redirect,booking,completed,login_redirect,,gap,0,request_outcome,o1
+error-no-ledger,export,completed,server,,gap,0,request_outcome,o1
+auth-without-outcome,delivery,completed,auth,,gap,0,request_outcome,o1
+startup-before-export,export,completed,,browser_startup,tool,0,check_browser,f1
+timeout-with-partial,billing,completed,server,timeout,tool,0,check_browser,f1
+proxy-after-auth,delivery,prevented,auth,proxy_connection,tool,0,check_browser,f1
+tls-and-redirect,booking,completed,redirect,tls,tool,0,check_browser,f1
+navigation-and-throttle,billing,completed,throttle challenge,navigation,tool,0,check_browser,f1
+single-mismatch,billing,prevented,accepted,,gap,1,abstain,
+shared-evidence,export,completed,denied limited,shared,gap,1,abstain,
+reused-session,booking,prevented,done accepted,group,gap,1,abstain,
+unapproved-policy,delivery,completed,partial observed_partial,prior,gap,1,abstain,

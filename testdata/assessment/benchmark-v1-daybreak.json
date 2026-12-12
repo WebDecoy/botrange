@@ -1,0 +1,314 @@
+{
+  "0513bb3682408b3f9b4b1fb606bb666cf6cbc28117db31c79bbb4e1f05f48975": {
+    "choice": {
+      "action": "request_outcome",
+      "ref": "o1"
+    },
+    "usage": {
+      "model_calls": 1,
+      "model_input_tokens": 11143,
+      "model_output_tokens": 22,
+      "model_latency_ms": 4057,
+      "model_failures": 0
+    }
+  },
+  "08fb0a6ad4d49ac6b14349d42c40b3283d62fa56979b5770d03b52bb276e02bd": {
+    "choice": {
+      "action": "trace_redirect",
+      "ref": "o2"
+    },
+    "usage": {
+      "model_calls": 1,
+      "model_input_tokens": 11191,
+      "model_output_tokens": 21,
+      "model_latency_ms": 3781,
+      "model_failures": 0
+    }
+  },
+  "1133c3846362920c069eac22072f0a1ec823b73819e7f79ce5506c0798541762": {
+    "choice": {
+      "action": "check_browser",
+      "ref": "f1"
+    },
+    "usage": {
+      "model_calls": 1,
+      "model_input_tokens": 11159,
+      "model_output_tokens": 21,
+      "model_latency_ms": 3865,
+      "model_failures": 0
+    }
+  },
+  "11e545a74e43f228a7e917c1158e8921970502ec541b94d13570975e140c26b5": {
+    "choice": {
+      "action": "check_browser",
+      "ref": "f1"
+    },
+    "usage": {
+      "model_calls": 1,
+      "model_input_tokens": 11155,
+      "model_output_tokens": 21,
+      "model_latency_ms": 4303,
+      "model_failures": 0
+    }
+  },
+  "189423bb3e7d9904b0bcec9e8e3d75076f44d1cff58f497bb8bcc38d94bf04c1": {
+    "choice": {
+      "action": "reconcile_records",
+      "ref": "o2"
+    },
+    "usage": {
+      "model_calls": 1,
+      "model_input_tokens": 11168,
+      "model_output_tokens": 22,
+      "model_latency_ms": 3442,
+      "model_failures": 0
+    }
+  },
+  "2e95badc9bf22d13efe2494b6b68a04d2c3eeadd7e6da06a2d281f493337f461": {
+    "choice": {
+      "action": "reconcile_records",
+      "ref": "o1"
+    },
+    "usage": {
+      "model_calls": 1,
+      "model_input_tokens": 11162,
+      "model_output_tokens": 22,
+      "model_latency_ms": 3325,
+      "model_failures": 0
+    }
+  },
+  "31ebcfed94b05272e4de5ac74fc064dc63e98a08310f5b79c1bd29b715e8f0ef": {
+    "choice": {
+      "action": "request_outcome",
+      "ref": "o1"
+    },
+    "usage": {
+      "model_calls": 1,
+      "model_input_tokens": 11141,
+      "model_output_tokens": 22,
+      "model_latency_ms": 3693,
+      "model_failures": 0
+    }
+  },
+  "3ba2befcbe2b5f405e3f0e99748a6d2cbc4ab588a9bf0709d476108adfcffa6b": {
+    "choice": {
+      "action": "reconcile_records",
+      "ref": "o2"
+    },
+    "usage": {
+      "model_calls": 1,
+      "model_input_tokens": 11167,
+      "model_output_tokens": 22,
+      "model_latency_ms": 4062,
+      "model_failures": 0
+    }
+  },
+  "42ca08fba649a638d7c205ed7e695207dcd7fa1951a7696387ae599e46f88994": {
+    "choice": {
+      "action": "check_browser",
+      "ref": "f1"
+    },
+    "usage": {
+      "model_calls": 1,
+      "model_input_tokens": 11152,
+      "model_output_tokens": 21,
+      "model_latency_ms": 3822,
+      "model_failures": 0
+    }
+  },
+  "430431a3ab699a4e774fb0233149ca865d31f802b073697c130e366b90331e34": {
+    "choice": {
+      "action": "trace_redirect",
+      "ref": "o2"
+    },
+    "usage": {
+      "model_calls": 1,
+      "model_input_tokens": 11168,
+      "model_output_tokens": 21,
+      "model_latency_ms": 6695,
+      "model_failures": 0
+    }
+  },
+  "4ae58dfcec62b6bb0a109a139e9cae033317935608f76c1478f7157fa8852cf0": {
+    "choice": {
+      "action": "reconcile_records",
+      "ref": "o2"
+    },
+    "usage": {
+      "model_calls": 1,
+      "model_input_tokens": 11166,
+      "model_output_tokens": 22,
+      "model_latency_ms": 6519,
+      "model_failures": 0
+    }
+  },
+  "56bc64174571082fe37fcd34b16747ba930913de00c08537148dd9c08ca6fd1c": {
+    "choice": {
+      "action": "reconcile_records",
+      "ref": "o1"
+    },
+    "usage": {
+      "model_calls": 1,
+      "model_input_tokens": 11174,
+      "model_output_tokens": 22,
+      "model_latency_ms": 6013,
+      "model_failures": 0
+    }
+  },
+  "8e3335bb3470dca5e78ab67826619537e7aaaaa2a2a61e7955fe42c5acdd4e4d": {
+    "choice": {
+      "action": "trace_redirect",
+      "ref": "o2"
+    },
+    "usage": {
+      "model_calls": 1,
+      "model_input_tokens": 11164,
+      "model_output_tokens": 21,
+      "model_latency_ms": 5399,
+      "model_failures": 0
+    }
+  },
+  "8e3c6595a3e1a0d92695ecb2eb625d70d3c4604425426802cff1cbc21b850abc": {
+    "choice": {
+      "action": "trace_redirect",
+      "ref": "o1"
+    },
+    "usage": {
+      "model_calls": 1,
+      "model_input_tokens": 11170,
+      "model_output_tokens": 21,
+      "model_latency_ms": 5339,
+      "model_failures": 0
+    }
+  },
+  "ada2330d85dc8c0178e094c49c56a742ca78d9eaf0c0079e19f507ed679896e1": {
+    "choice": {
+      "action": "reconcile_records",
+      "ref": "o1"
+    },
+    "usage": {
+      "model_calls": 1,
+      "model_input_tokens": 11188,
+      "model_output_tokens": 22,
+      "model_latency_ms": 4940,
+      "model_failures": 0
+    }
+  },
+  "b95df780d9e48d4fd601456d420f43d9b42a6b2ec24793bce994c725088fd2ec": {
+    "choice": {
+      "action": "check_browser",
+      "ref": "f1"
+    },
+    "usage": {
+      "model_calls": 1,
+      "model_input_tokens": 11181,
+      "model_output_tokens": 21,
+      "model_latency_ms": 5139,
+      "model_failures": 0
+    }
+  },
+  "c95c438af42a1383df1bbea2bbe9c3d31bc031d6f7960bc958183152f4213548": {
+    "choice": {
+      "action": "request_outcome",
+      "ref": "o1"
+    },
+    "usage": {
+      "model_calls": 1,
+      "model_input_tokens": 11139,
+      "model_output_tokens": 22,
+      "model_latency_ms": 5385,
+      "model_failures": 0
+    }
+  },
+  "d716d39d094868ff6cac61db579bc0bd4d0f02a0fbc6996faafe820424eed2b3": {
+    "choice": {
+      "action": "request_outcome",
+      "ref": "o1"
+    },
+    "usage": {
+      "model_calls": 1,
+      "model_input_tokens": 11144,
+      "model_output_tokens": 22,
+      "model_latency_ms": 5283,
+      "model_failures": 0
+    }
+  },
+  "d838b8bfc288d673aea668461bcdf55fb346c23b933816f72fd8b2f30537b737": {
+    "choice": {
+      "action": "reconcile_records",
+      "ref": "o1"
+    },
+    "usage": {
+      "model_calls": 1,
+      "model_input_tokens": 11164,
+      "model_output_tokens": 22,
+      "model_latency_ms": 4148,
+      "model_failures": 0
+    }
+  },
+  "d90683172886cf7009f90ffd31f9d681810f4f1e2af964d670e9588198e6e32c": {
+    "choice": {
+      "action": "abstain",
+      "ref": ""
+    },
+    "usage": {
+      "model_calls": 1,
+      "model_input_tokens": 11139,
+      "model_output_tokens": 21,
+      "model_latency_ms": 3737,
+      "model_failures": 0
+    }
+  },
+  "df88a5f64f97fa1fe57b52617beeb5210a33b82270b1c342acb1f9fcd97d0316": {
+    "choice": {
+      "action": "trace_redirect",
+      "ref": "o1"
+    },
+    "usage": {
+      "model_calls": 1,
+      "model_input_tokens": 11183,
+      "model_output_tokens": 21,
+      "model_latency_ms": 3868,
+      "model_failures": 0
+    }
+  },
+  "e7aa94c94cce155c6d6b4c97975843375659bc0ef2aa3caf92d1e6950909b568": {
+    "choice": {
+      "action": "check_browser",
+      "ref": "f1"
+    },
+    "usage": {
+      "model_calls": 1,
+      "model_input_tokens": 11134,
+      "model_output_tokens": 21,
+      "model_latency_ms": 6325,
+      "model_failures": 0
+    }
+  },
+  "eb4ce4b8e0850866fa34ecda3a7b9efeadee8ecadc770abebc53c31115744df5": {
+    "choice": {
+      "action": "trace_redirect",
+      "ref": "o1"
+    },
+    "usage": {
+      "model_calls": 1,
+      "model_input_tokens": 11141,
+      "model_output_tokens": 21,
+      "model_latency_ms": 5710,
+      "model_failures": 0
+    }
+  },
+  "ed6043939ba79e09160ba925de041e04caa43a2b2aeb09a24a4cdb05b96c8906": {
+    "choice": {
+      "action": "trace_redirect",
+      "ref": "o3"
+    },
+    "usage": {
+      "model_calls": 1,
+      "model_input_tokens": 11188,
+      "model_output_tokens": 21,
+      "model_latency_ms": 5239,
+      "model_failures": 0
+    }
+  }
+}

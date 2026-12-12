@@ -145,7 +145,7 @@ Use a local server you control with local inference enabled. BotRange makes at m
 
 The model selects a single action and a citation, or abstains. BotRange validates the citation and the supporting facts, renders its own review text, and keeps that advice separate from findings and scores. Failures leave the deterministic assessment intact. A replay via `--interpretation-response` uses the same action IDs and a single original observation or failure ID. Free-form claims are rejected.
 
-The [local evaluation](assessment-evaluation.md) includes the six-case rubric, costs and observed limitations. The original mock scorecard remains a contract fixture. Model selection stays opt-in.
+The [40-case benchmark](assessment-benchmark.md) compares a fixed review rule with Qwen and Daybreak. The [initial local evaluation](assessment-evaluation.md) documents the earlier six-case tuning run. The original mock scorecard remains a contract fixture. Model selection stays opt-in.
 
 ## Compatibility and migration
 
