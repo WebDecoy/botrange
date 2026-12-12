@@ -1,0 +1,8 @@
+{
+  "schema":"assessment-observations.v1",
+  "source":{"id":"commerce-fixture-run","role":"investigation","integrity":"unsigned_evidence","origin":"https://commerce.example.test","target":{"revision":"synthetic-r2","environment":"local-fixture","session_state":"synthetic-buyer","observation_window":"fixture-window-2"}},
+  "observations":[{"id":"order-attempt-one","execution":"completed","observed":"response","status":403,"workflow_id":"place-order","policy_id":"automated-order-policy","business_outcome":"prevented","business_outcome_reason":"The synthetic order ledger remained unchanged.","detector_evidence":"unavailable","detector_reason":"No detector adapter or controlled comparison was supplied.","evidence_refs":["commerce-order-state"],"independent_group":"commerce-control-one"}],
+  "tooling_failures":[],
+  "evidence":[{"id":"commerce-order-state","kind":"owner_supplied_result","integrity":"unsigned_evidence"}],
+  "costs":{"measurement_requests":1,"measurement_bytes":0,"model_calls":0,"model_input_tokens":0,"model_output_tokens":0,"model_latency_ms":0}
+}

@@ -12,6 +12,7 @@
   <a href="#what-you-get">Features</a> ·
   <a href="#how-it-works">Architecture</a> ·
   <a href="docs/usage.md">Usage guide</a> ·
+  <a href="docs/assessment.md">Offline assessment</a> ·
   <a href="#project-status">Status</a> ·
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>

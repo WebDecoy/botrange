@@ -1,0 +1,14 @@
+{
+  "schema":"assessment-observations.v1",
+  "source":{"id":"commerce-regression-run","role":"investigation","integrity":"unsigned_evidence","origin":"https://commerce.example.test","target":{"revision":"synthetic-r2","environment":"local-fixture","session_state":"synthetic-buyer","observation_window":"fixture-window-2"}},
+  "observations":[
+    {"id":"order-attempt-one","execution":"completed","observed":"response","status":200,"workflow_id":"place-order","policy_id":"automated-order-policy","business_outcome":"completed","business_outcome_reason":"The synthetic order ledger recorded the operation.","detector_evidence":"unavailable","detector_reason":"No detector adapter was supplied.","evidence_refs":["commerce-order-one"],"independent_group":"commerce-trial-one"},
+    {"id":"order-attempt-two","execution":"completed","observed":"response","status":200,"workflow_id":"place-order","policy_id":"automated-order-policy","business_outcome":"completed","business_outcome_reason":"The independent synthetic reproduction recorded the same operation.","detector_evidence":"unavailable","detector_reason":"No detector adapter was supplied.","evidence_refs":["commerce-order-two"],"independent_group":"commerce-trial-two"}
+  ],
+  "tooling_failures":[],
+  "evidence":[
+    {"id":"commerce-order-one","kind":"owner_supplied_result","integrity":"unsigned_evidence"},
+    {"id":"commerce-order-two","kind":"owner_supplied_result","integrity":"unsigned_evidence"}
+  ],
+  "costs":{"measurement_requests":2,"measurement_bytes":0,"model_calls":0,"model_input_tokens":0,"model_output_tokens":0,"model_latency_ms":0}
+}

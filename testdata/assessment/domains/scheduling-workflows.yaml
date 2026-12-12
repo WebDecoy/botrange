@@ -1,0 +1,21 @@
+schema: assessment-workflows.v1
+target:
+  revision: synthetic-s1
+  environment: local-fixture
+  session_state: synthetic-member
+  observation_window: fixture-window-3
+workflows:
+  - id: reserve-slot
+    objective: Reserve a synthetic appointment slot
+    owner: scheduling product owner
+    policy_id: slot-reservation-policy
+    policy: Only an eligible synthetic member may reserve a slot.
+    expectation_source: fixture
+    expected_outcome: prevented
+    evidence_requirements: [business_outcome]
+    action_ids: [reserve-slot]
+    observation_ids: [slot-attempt]
+    prerequisites: [ineligible synthetic member]
+    bounded_impact: A synthetic appointment slot could be reserved under the tested fixture condition.
+    recommended_fix: Validate eligibility atomically when reserving the slot.
+    retest_condition: The ineligible reservation is prevented and slot availability is unchanged.

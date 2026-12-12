@@ -1,8 +1,6 @@
 package worker
 
 import (
-	"encoding/json"
-	"github.com/webdecoy/botrange/internal/fcaptcha"
 	"slices"
 	"strings"
 	"time"
@@ -53,14 +51,16 @@ func evaluateBusinessOutcome(scenario model.Scenario, observations []model.HTTPO
 				continue
 			}
 			result.Attempts++
-			if observation.Provenance.Implementation == "Chromium FCaptcha response capture" {
-				var decision fcaptcha.Decision
-				if observation.Error != "" || observation.ResponseStatus != 200 || observation.ResponseBody == nil || json.Unmarshal([]byte(observation.ResponseBody.Text), &decision) != nil || decision.Schema != fcaptcha.Schema || decision.Success != decision.TokenIssued {
+			normalized := normalizedOutcomeForEvaluation(observation)
+			if normalized != nil {
+				if observation.Error != "" || observation.ResponseStatus != 200 || normalized.Objective != "challenge_issuance" {
 					result.Unobserved++
-				} else if decision.TokenIssued {
+				} else if normalized.Effect == "completed" && normalized.TokenPresence {
 					result.Completed++
-				} else {
+				} else if normalized.Effect == "prevented" {
 					result.Prevented++
+				} else {
+					result.Unobserved++
 				}
 				continue
 			}

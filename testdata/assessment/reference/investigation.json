@@ -1,0 +1,77 @@
+{
+  "schema": "assessment-observations.v1",
+  "source": {
+    "id": "synthetic-reference-run",
+    "role": "investigation",
+    "integrity": "unsigned_evidence",
+    "origin": "https://store.example.test",
+    "target": {
+      "revision": "synthetic-r1",
+      "environment": "local-fixture",
+      "session_state": "unauthenticated",
+      "observation_window": "fixture-window-1"
+    }
+  },
+  "observations": [
+    {
+      "id": "auth-rejected",
+      "execution": "completed",
+      "observed": "authentication_required",
+      "status": 401,
+      "business_outcome": "unknown",
+      "business_outcome_reason": "No protected business operation was declared or observed.",
+      "detector_evidence": "unavailable",
+      "detector_reason": "Authentication is not evidence that automation was distinguished.",
+      "evidence_refs": ["evidence-auth"],
+      "independent_group": "request-auth"
+    },
+    {
+      "id": "redirect-a",
+      "execution": "completed",
+      "observed": "redirect",
+      "status": 302,
+      "redirect": "unknown",
+      "traversal_stopped": true,
+      "business_outcome": "unknown",
+      "business_outcome_reason": "The redirect destination was not retained and no outcome was observed.",
+      "detector_evidence": "unavailable",
+      "detector_reason": "A redirect does not establish a detector action.",
+      "evidence_refs": ["evidence-redirect-a"],
+      "independent_group": "request-redirect-a"
+    },
+    {
+      "id": "redirect-b",
+      "execution": "completed",
+      "observed": "redirect",
+      "status": 302,
+      "redirect": "unknown",
+      "traversal_stopped": true,
+      "business_outcome": "unknown",
+      "business_outcome_reason": "The redirect destination was not retained and no outcome was observed.",
+      "detector_evidence": "unavailable",
+      "detector_reason": "A redirect does not establish a detector action.",
+      "evidence_refs": ["evidence-redirect-b"],
+      "independent_group": "request-redirect-b"
+    }
+  ],
+  "tooling_failures": [
+    {
+      "id": "browser-tunnel-failure",
+      "stage": "tunnel",
+      "category": "tunnel_failure",
+      "symptom": "The browser could not establish a tunnel.",
+      "run_id": "synthetic-reference-run",
+      "attempt_id": "browser-attempt-1",
+      "target_response_seen": false,
+      "last_successful_stage": "browser_startup",
+      "source_refs": [],
+      "cause": "unproven"
+    }
+  ],
+  "evidence": [
+    {"id":"evidence-auth","kind":"structured_response","path":"evidence/auth.json","sha256":"be47086403d182c45b39818b987e9e5e1d8125492e2d1cabddadaad1af7be252","integrity":"unsigned_evidence"},
+    {"id":"evidence-redirect-a","kind":"structured_response","path":"evidence/redirect-a.json","sha256":"c6bf56d1d171915114fbd35434678e0f05903fdf67b2bd360a69ef470d74c4eb","integrity":"unsigned_evidence"},
+    {"id":"evidence-redirect-b","kind":"structured_response","path":"evidence/redirect-b.json","sha256":"131f4f070c9e4aeb75003809804bc1bc3e21fa4ac6e3eab9aa80f8acb2ba2a1b","integrity":"unsigned_evidence"}
+  ],
+  "costs": {"measurement_requests":3,"measurement_bytes":0,"model_calls":0,"model_input_tokens":0,"model_output_tokens":0,"model_latency_ms":0}
+}

@@ -2,6 +2,7 @@ package worker
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"sync"
@@ -27,6 +28,8 @@ func (b *browserExecutor) investigateBrowser(parent context.Context, spec reques
 		obs.Provenance = model.Provenance{Observer: model.PlaneWorker, Implementation: "Chromium FCaptcha response capture", ImplementationVer: "1", CapturedAt: obs.FinishedAt, ConnectionAltered: true, ConnectionAlteredBy: b.alteredBy, TransportAttribution: workerTransportAttribution(b.alteredBy, "browser response only; no worker TLS attribution")}
 		if err != nil {
 			obs.Error = err.Error()
+			failure := classifyBrowserFailure(err, b.cell.ID, spec.Action, obs.ResponseStatus > 0)
+			obs.BrowserFailure = &failure
 		}
 		return obs
 	}
@@ -112,8 +115,23 @@ func (b *browserExecutor) investigateBrowser(parent context.Context, spec reques
 	if err != nil {
 		return finish(err)
 	}
+	var decision fcaptcha.Decision
+	if err := json.Unmarshal(normalized, &decision); err != nil {
+		return finish(err)
+	}
 	obs.ResponseHeaders = model.NewHeaders(http.Header{"Content-Type": []string{"application/json"}})
 	obs.ResponseBody = captureBody("application/json", normalized, 4096)
+	effect := "prevented"
+	reason := "The adapter observed that no challenge token was issued."
+	if decision.TokenIssued {
+		effect = "completed"
+		reason = "The adapter observed challenge token issuance; downstream application acceptance was not observed."
+	}
+	obs.NormalizedOutcome = &model.NormalizedOutcomeEvidence{Objective: "challenge_issuance", Effect: effect, Reason: reason, TokenPresence: decision.TokenIssued, DownstreamConfirmed: false}
 	obs.Runtime, _ = b.captureRuntimeObservation()
 	return finish(nil)
+}
+
+func classifyBrowserFailure(err error, runID, attemptID string, responseSeen bool) model.BrowserFailure {
+	return model.ClassifyBrowserFailure(err.Error(), runID, attemptID, responseSeen)
 }

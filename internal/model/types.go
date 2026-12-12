@@ -531,24 +531,48 @@ type EvidenceSummary struct {
 }
 
 type HTTPObservation struct {
-	Sequence        int                   `json:"sequence"`
-	ScenarioAction  string                `json:"scenario_action,omitempty"`
-	Method          string                `json:"method"`
-	URL             string                `json:"url"`
-	RequestHeaders  Headers               `json:"request_headers"`
-	ResponseStatus  int                   `json:"response_status"`
-	ResponseHeaders Headers               `json:"response_headers"`
-	RequestBytes    int64                 `json:"request_bytes"`
-	ResponseBytes   int64                 `json:"response_bytes"`
-	RequestBody     *CapturedBody         `json:"request_body,omitempty"`
-	ResponseBody    *CapturedBody         `json:"response_body,omitempty"`
-	Transport       *TransportObservation `json:"transport,omitempty"`
-	Runtime         *RuntimeObservation   `json:"runtime,omitempty"`
-	StartedAt       time.Time             `json:"started_at"`
-	FinishedAt      time.Time             `json:"finished_at"`
-	Error           string                `json:"error,omitempty"`
-	Provenance      Provenance            `json:"provenance"`
-	DetectorSignals []DetectorSignal      `json:"detector_signals,omitempty"`
+	Sequence          int                        `json:"sequence"`
+	ScenarioAction    string                     `json:"scenario_action,omitempty"`
+	Method            string                     `json:"method"`
+	URL               string                     `json:"url"`
+	RequestHeaders    Headers                    `json:"request_headers"`
+	ResponseStatus    int                        `json:"response_status"`
+	ResponseHeaders   Headers                    `json:"response_headers"`
+	RequestBytes      int64                      `json:"request_bytes"`
+	ResponseBytes     int64                      `json:"response_bytes"`
+	RequestBody       *CapturedBody              `json:"request_body,omitempty"`
+	ResponseBody      *CapturedBody              `json:"response_body,omitempty"`
+	Transport         *TransportObservation      `json:"transport,omitempty"`
+	Runtime           *RuntimeObservation        `json:"runtime,omitempty"`
+	StartedAt         time.Time                  `json:"started_at"`
+	FinishedAt        time.Time                  `json:"finished_at"`
+	Error             string                     `json:"error,omitempty"`
+	Provenance        Provenance                 `json:"provenance"`
+	DetectorSignals   []DetectorSignal           `json:"detector_signals,omitempty"`
+	NormalizedOutcome *NormalizedOutcomeEvidence `json:"normalized_outcome,omitempty"`
+	BrowserFailure    *BrowserFailure            `json:"browser_failure,omitempty"`
+}
+
+// NormalizedOutcomeEvidence is emitted by an adapter at capture time. Shared
+// business evaluation consumes this typed result without vendor-name matching.
+type NormalizedOutcomeEvidence struct {
+	Objective           string `json:"objective"`
+	Effect              string `json:"effect"`
+	Reason              string `json:"reason"`
+	TokenPresence       bool   `json:"token_presence,omitempty"`
+	DownstreamConfirmed bool   `json:"downstream_confirmed"`
+}
+
+// BrowserFailure preserves a safe symptom classification without asserting a
+// root cause. Cause remains unproven unless a separate diagnostic proves it.
+type BrowserFailure struct {
+	Stage               string `json:"stage"`
+	Category            string `json:"category"`
+	RunID               string `json:"run_id"`
+	AttemptID           string `json:"attempt_id"`
+	TargetResponseSeen  bool   `json:"target_response_seen"`
+	LastSuccessfulStage string `json:"last_successful_stage,omitempty"`
+	Cause               string `json:"cause"`
 }
 
 type RuntimeObservation struct {

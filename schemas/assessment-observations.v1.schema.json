@@ -1,0 +1,27 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://webdecoy.dev/schemas/assessment-observations.v1.schema.json",
+  "title":"BotRange normalized assessment observations v1",
+  "type":"object",
+  "additionalProperties":false,
+  "required":["schema","source","observations","tooling_failures","evidence","costs"],
+  "properties":{
+    "schema":{"const":"assessment-observations.v1"},
+    "source":{"$ref":"#/$defs/source"},
+    "observations":{"type":"array","maxItems":10000,"items":{"$ref":"#/$defs/observation"}},
+    "tooling_failures":{"type":"array","maxItems":1000,"items":{"$ref":"#/$defs/failure"}},
+    "evidence":{"type":"array","maxItems":10000,"items":{"$ref":"#/$defs/evidence"}},
+    "costs":{"$ref":"#/$defs/costs"}
+  },
+  "$defs":{
+    "id":{"type":"string","pattern":"^[a-z][a-z0-9_-]{0,127}$"},
+    "refs":{"type":"array","uniqueItems":true,"items":{"$ref":"#/$defs/id"}},
+    "target":{"type":"object","additionalProperties":false,"properties":{"revision":{"type":"string","maxLength":256},"environment":{"type":"string","maxLength":256},"session_state":{"type":"string","maxLength":256},"observation_window":{"type":"string","maxLength":256}}},
+    "source":{"type":"object","additionalProperties":false,"required":["id","role","integrity"],"properties":{"id":{"$ref":"#/$defs/id"},"role":{"type":"string","minLength":1,"maxLength":64},"integrity":{"enum":["verified_signature","unsigned_evidence","unverified_input"]},"origin":{"type":"string","pattern":"^https?://[^/?#]+$","maxLength":512},"target":{"$ref":"#/$defs/target"}}},
+    "expectation":{"type":"object","additionalProperties":false,"required":["outcome","source"],"properties":{"outcome":{"enum":["completed","prevented","partially_completed","unknown","not_attempted"]},"source":{"enum":["owner","fixture","prior_observation","unknown"]}}},
+    "observation":{"type":"object","additionalProperties":false,"required":["id","execution","observed","business_outcome","business_outcome_reason","detector_evidence","detector_reason","evidence_refs"],"properties":{"id":{"$ref":"#/$defs/id"},"execution":{"enum":["completed","partial","failed","skipped"]},"observed":{"enum":["response","authentication_required","redirect","explicit_challenge","throttled","server_error","no_response"]},"status":{"type":"integer","minimum":100,"maximum":599},"redirect":{"enum":["same_origin","different_origin","unknown"]},"traversal_stopped":{"type":"boolean"},"workflow_id":{"$ref":"#/$defs/id"},"policy_id":{"$ref":"#/$defs/id"},"business_outcome":{"enum":["completed","prevented","partially_completed","unknown","not_attempted"]},"business_outcome_reason":{"type":"string","minLength":1,"maxLength":1024},"detector_evidence":{"enum":["observed_action","unavailable","conflicting"]},"detector_reason":{"type":"string","minLength":1,"maxLength":1024},"expectation":{"$ref":"#/$defs/expectation"},"evidence_refs":{"$ref":"#/$defs/refs"},"independent_group":{"type":"string","maxLength":128},"challenge_token_issued":{"type":"boolean"},"downstream_confirmed":{"type":"boolean"}}},
+    "failure":{"type":"object","additionalProperties":false,"required":["id","stage","category","symptom","target_response_seen","source_refs","cause"],"properties":{"id":{"$ref":"#/$defs/id"},"stage":{"enum":["browser_startup","proxy_connection","tunnel","tls","navigation","scope","timeout","budget","unknown"]},"category":{"type":"string","minLength":1,"maxLength":128},"symptom":{"type":"string","minLength":1,"maxLength":512},"run_id":{"type":"string","maxLength":128},"attempt_id":{"type":"string","maxLength":128},"target_response_seen":{"type":"boolean"},"last_successful_stage":{"type":"string","maxLength":128},"source_refs":{"$ref":"#/$defs/refs"},"cause":{"const":"unproven"}}},
+    "evidence":{"type":"object","additionalProperties":false,"required":["id","kind","integrity"],"properties":{"id":{"$ref":"#/$defs/id"},"kind":{"type":"string","minLength":1,"maxLength":128},"path":{"type":"string","pattern":"^[^/].*$","maxLength":1024},"sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"},"integrity":{"enum":["verified_signature","unsigned_evidence","unverified_input"]}}},
+    "costs":{"type":"object","additionalProperties":false,"required":["measurement_requests","measurement_bytes","model_calls","model_input_tokens","model_output_tokens","model_latency_ms"],"properties":{"measurement_requests":{"type":"integer","minimum":0},"measurement_bytes":{"type":"integer","minimum":0},"model_calls":{"type":"integer","minimum":0},"model_failures":{"type":"integer","minimum":0},"model_input_tokens":{"type":"integer","minimum":0},"model_output_tokens":{"type":"integer","minimum":0},"model_latency_ms":{"type":"integer","minimum":0}}}
+  }
+}

@@ -58,3 +58,12 @@ func TestFCaptchaBusinessOutcomeUsesTokenDecisionInsteadOfHTTP200(t *testing.T) 
 		}
 	}
 }
+
+func TestTypedChallengeOutcomeDoesNotClaimDownstreamAcceptance(t *testing.T) {
+	scenario := model.Scenario{OutcomeAssertions: []model.OutcomeAssertion{{ID: "issuance", Action: "issue-challenge"}}}
+	observation := model.HTTPObservation{ScenarioAction: "issue-challenge", ResponseStatus: 200, NormalizedOutcome: &model.NormalizedOutcomeEvidence{Objective: "challenge_issuance", Effect: "completed", TokenPresence: true, DownstreamConfirmed: false, Reason: "issuance only"}}
+	outcome := evaluateBusinessOutcome(scenario, []model.HTTPObservation{observation})
+	if outcome.Effect != "completed" || observation.NormalizedOutcome.DownstreamConfirmed {
+		t.Fatalf("typed issuance evidence was lost or promoted: %+v", outcome)
+	}
+}

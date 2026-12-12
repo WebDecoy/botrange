@@ -197,7 +197,7 @@ func newInvestigateWith(dependencies investigateDependencies) *cobra.Command {
 			if writeErr := investigation.WriteHTML(htmlPath, artifact); writeErr != nil {
 				return errors.Join(runErr, writeErr)
 			}
-			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "investigation_id=%s\ninvestigation_json=%s\ninvestigation_html=%s\nstate=%s\nfindings=%d\nrequests=%d\ninput_tokens=%d\noutput_tokens=%d\n", artifact.InvestigationID, artifactPath, htmlPath, artifact.State, len(artifact.Findings), artifact.Costs.Requests, artifact.Costs.InputTokens, artifact.Costs.OutputTokens)
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "investigation_id=%s\ninvestigation_json=%s\ninvestigation_html=%s\nstate=%s\nfindings=%d\nrequests=%d\ninput_tokens=%d\noutput_tokens=%d\nnext_assessment=botrange assess --investigation %s --output-dir %s\n", artifact.InvestigationID, artifactPath, htmlPath, artifact.State, len(artifact.Findings), artifact.Costs.Requests, artifact.Costs.InputTokens, artifact.Costs.OutputTokens, artifactPath, filepath.Join(root, "assessment"))
 			return runErr
 		},
 	}

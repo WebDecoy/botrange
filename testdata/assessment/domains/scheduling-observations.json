@@ -1,0 +1,8 @@
+{
+  "schema":"assessment-observations.v1",
+  "source":{"id":"scheduling-fixture-run","role":"investigation","integrity":"unsigned_evidence","origin":"https://scheduling.example.test","target":{"revision":"synthetic-s1","environment":"local-fixture","session_state":"synthetic-member","observation_window":"fixture-window-3"}},
+  "observations":[{"id":"slot-attempt","execution":"completed","observed":"response","status":409,"workflow_id":"reserve-slot","policy_id":"slot-reservation-policy","business_outcome":"prevented","business_outcome_reason":"The synthetic slot remained available after the ineligible request.","detector_evidence":"unavailable","detector_reason":"No detector adapter or controlled comparison was supplied.","evidence_refs":["scheduling-slot-state"],"independent_group":"scheduling-control-one"}],
+  "tooling_failures":[],
+  "evidence":[{"id":"scheduling-slot-state","kind":"owner_supplied_result","integrity":"unsigned_evidence"}],
+  "costs":{"measurement_requests":1,"measurement_bytes":0,"model_calls":0,"model_input_tokens":0,"model_output_tokens":0,"model_latency_ms":0}
+}

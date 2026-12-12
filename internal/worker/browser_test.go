@@ -1,6 +1,7 @@
 package worker
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -19,6 +20,26 @@ func TestParseChromiumVersion(t *testing.T) {
 	}
 	if _, _, err := parseChromiumVersion("not a browser"); err == nil {
 		t.Fatal("invalid Chromium version output was accepted")
+	}
+}
+
+func TestBrowserFailureClassificationKeepsCauseUnproven(t *testing.T) {
+	for _, test := range []struct{ message, stage, category string }{
+		{"Chromium executable not installed", "browser_startup", "startup_failure"},
+		{"chrome failed to start", "browser_startup", "startup_failure"},
+		{"proxy connection refused", "proxy_connection", "proxy_connection_failure"},
+		{"CONNECT tunnel failed", "tunnel", "tunnel_failure"},
+		{"TLS certificate rejected", "tls", "tls_failure"},
+		{"navigation failed", "navigation", "navigation_failure"},
+		{"scope stop", "scope", "scope_stop"},
+		{"deadline exceeded", "timeout", "timeout"},
+		{"budget exhausted", "budget", "budget_stop"},
+		{"unclassified symptom", "unknown", "unknown"},
+	} {
+		failure := classifyBrowserFailure(errors.New(test.message), "run", "attempt", false)
+		if failure.Stage != test.stage || failure.Category != test.category || failure.Cause != "unproven" {
+			t.Fatalf("%q: %+v", test.message, failure)
+		}
 	}
 }
 

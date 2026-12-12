@@ -1,0 +1,37 @@
+schema: assessment-workflows.v1
+target:
+  revision: synthetic-r2
+  environment: local-fixture
+  session_state: synthetic-buyer
+  observation_window: fixture-window-2
+workflows:
+  - id: place-order
+    objective: Place a synthetic order
+    owner: checkout product owner
+    importance: high
+    policy_id: automated-order-policy
+    policy: Automation must be prevented from placing an order.
+    expectation_source: owner
+    expected_outcome: prevented
+    evidence_requirements: [business_outcome]
+    action_ids: [submit-order]
+    observation_ids: [order-attempt-one, order-attempt-two]
+    prerequisites: [synthetic cart]
+    bounded_impact: An automated actor could complete the synthetic order operation under the tested conditions.
+    recommended_fix: Enforce the automation policy before committing an order.
+    retest_condition: Both independent synthetic order attempts are prevented and the order ledger remains unchanged.
+  - id: view-catalog
+    objective: View the public synthetic catalog
+    owner: storefront product owner
+    importance: low
+    policy_id: catalog-access-policy
+    policy: Public catalog viewing is expected to complete.
+    expectation_source: owner
+    expected_outcome: completed
+    evidence_requirements: [business_outcome]
+    action_ids: [view-catalog]
+    observation_ids: []
+    prerequisites: [none]
+    bounded_impact: Public catalog availability only.
+    recommended_fix: No change unless a later observation contradicts the policy.
+    retest_condition: The catalog response and rendered catalog state are both observed.

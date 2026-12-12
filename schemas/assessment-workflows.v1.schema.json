@@ -1,0 +1,19 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://webdecoy.dev/schemas/assessment-workflows.v1.schema.json",
+  "title":"BotRange owner-supplied workflow expectations v1",
+  "type":"object",
+  "additionalProperties":false,
+  "required":["schema","target","workflows"],
+  "properties":{
+    "schema":{"const":"assessment-workflows.v1"},
+    "target":{"$ref":"assessment.v1.schema.json#/$defs/target"},
+    "workflows":{"type":"array","maxItems":1000,"items":{"$ref":"#/$defs/workflow"}}
+  },
+  "$defs":{
+    "id":{"type":"string","pattern":"^[a-z][a-z0-9_-]{0,127}$"},
+    "ids":{"type":"array","uniqueItems":true,"items":{"$ref":"#/$defs/id"}},
+    "strings":{"type":"array","items":{"type":"string","minLength":1,"maxLength":512}},
+    "workflow":{"type":"object","additionalProperties":false,"required":["id","objective","owner","policy_id","policy","expectation_source","expected_outcome","evidence_requirements","action_ids","observation_ids","prerequisites"],"properties":{"id":{"$ref":"#/$defs/id"},"objective":{"type":"string","minLength":1,"maxLength":512},"owner":{"type":"string","minLength":1,"maxLength":128},"importance":{"type":"string","maxLength":64},"policy_id":{"$ref":"#/$defs/id"},"policy":{"type":"string","minLength":1,"maxLength":512},"expectation_source":{"enum":["owner","fixture","prior_observation","unknown"]},"expected_outcome":{"enum":["completed","prevented","partially_completed","unknown","not_attempted"]},"evidence_requirements":{"type":"array","uniqueItems":true,"items":{"enum":["business_outcome","challenge_issuance","detector_action","controlled_comparison"]}},"action_ids":{"$ref":"#/$defs/ids"},"observation_ids":{"$ref":"#/$defs/ids"},"prerequisites":{"$ref":"#/$defs/strings"},"bounded_impact":{"type":"string","maxLength":512},"recommended_fix":{"type":"string","maxLength":1024},"retest_condition":{"type":"string","maxLength":512}}}
+  }
+}

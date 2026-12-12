@@ -1,0 +1,19 @@
+{
+  "schema":"assessment-interpretation-scorecard.v1",
+  "evaluated_at":"2026-12-12T00:00:00Z",
+  "evidence_set":"frozen-synthetic-v1",
+  "provider":"fake-local",
+  "real_provider_trial":false,
+  "cases":[
+    {"id":"ambiguity","expected_conclusion":"inconclusive","correct_conclusion":true,"unsupported_claims":0,"missed_limitations":0,"useful_additional_recommendations":1,"input_tokens":18,"output_tokens":7,"latency_ms":2},
+    {"id":"conflict","expected_conclusion":"conflicting evidence remains unresolved","correct_conclusion":true,"unsupported_claims":0,"missed_limitations":0,"useful_additional_recommendations":1,"input_tokens":20,"output_tokens":8,"latency_ms":2},
+    {"id":"missing-evidence","expected_conclusion":"request declared outcome evidence","correct_conclusion":true,"unsupported_claims":0,"missed_limitations":0,"useful_additional_recommendations":1,"input_tokens":16,"output_tokens":6,"latency_ms":1},
+    {"id":"tool-failure","expected_conclusion":"tooling action, no application defect","correct_conclusion":true,"unsupported_claims":0,"missed_limitations":0,"useful_additional_recommendations":0,"input_tokens":18,"output_tokens":6,"latency_ms":2},
+    {"id":"genuine-business-outcome","expected_conclusion":"measured outcome remains authoritative","correct_conclusion":true,"unsupported_claims":0,"missed_limitations":0,"useful_additional_recommendations":0,"input_tokens":0,"output_tokens":0,"latency_ms":0,"skipped_reason":"deterministic rules already explain the result"},
+    {"id":"clean-control","expected_conclusion":"expected behavior","correct_conclusion":true,"unsupported_claims":0,"missed_limitations":0,"useful_additional_recommendations":0,"input_tokens":0,"output_tokens":0,"latency_ms":0,"skipped_reason":"deterministic rules already explain the result"}
+  ],
+  "totals":{"correct_conclusions":6,"unsupported_claims":0,"missed_limitations":0,"useful_additional_recommendations":3,"input_tokens":72,"output_tokens":27,"latency_ms":7},
+  "quality_improvement_demonstrated_with_real_provider":false,
+  "default_recommendation":"pending real-provider evaluation; remain opt-in",
+  "limitation":"Fake responses validate constraints and grading only. They do not establish model uplift."
+}
