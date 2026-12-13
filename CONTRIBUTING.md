@@ -33,3 +33,9 @@ Public contribution and merge processes, maintainer authority, security response
 ## Documentation
 
 Run `make docs-check` to build the Astro Starlight site into `docs-site/dist`, generate the Pagefind search index, audit production dependencies, and check routes and local links. This target builds the site locally. Deployment to `botrange.dev` is currently unconfigured.
+
+## Publishing the CLI to npm
+
+Use a GitHub Release with a new semantic version tag, such as `v0.2.0-beta.1`. Publishing the release starts `publish-npm.yml`. Prereleases and tags with a prerelease suffix update `botrange@next`. Stable releases update `botrange@latest`. The release tag supplies the package version. Each version can be published once.
+
+Run **Publish BotRange to npm** manually in Actions for a dry run. The workflow builds the workbench and four native executables, installs the packed archive and runs the offline demo. The release job uses npm trusted publishing with GitHub OIDC and records provenance. A tag push alone leaves the registry untouched.
