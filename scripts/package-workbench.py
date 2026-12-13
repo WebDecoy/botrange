@@ -30,6 +30,10 @@ def main():
         f"{prefix}/LICENSE": (ROOT / "LICENSE").read_bytes(),
         f"{prefix}/NOTICE": (ROOT / "NOTICE").read_bytes(),
     }
+    for name in ("scripts/offline-first-success.sh", "testdata/assessment/domains/commerce-workflows.yaml",
+                 "testdata/assessment/domains/commerce-observations.json",
+                 "testdata/assessment/domains/commerce-regression-observations.json"):
+        payload[f"{prefix}/{name}"] = (ROOT / name).read_bytes()
     clean = subprocess.run(["git", "diff", "--quiet", "HEAD", "--"], cwd=ROOT).returncode == 0 and not subprocess.check_output(["git", "ls-files", "--others", "--exclude-standard"], cwd=ROOT, text=True).strip()
     payload[f"{prefix}/PROVENANCE.json"] = json.dumps({"schema":"botrange-local-package.v1","head_revision":subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip(),"source_state":"local-working-tree-build","working_tree_clean":clean,"viewer_assets":True,"authentication":"unsigned","published":False}, sort_keys=True, indent=2).encode()+b"\n"
     manifest = "".join(f"{hashlib.sha256(data).hexdigest()}  {name.removeprefix(prefix + '/')}\n" for name, data in sorted(payload.items()))
@@ -38,7 +42,7 @@ def main():
     with zipfile.ZipFile(args.output, "x") as archive:
         for name, data in sorted(payload.items()):
             entry = zipfile.ZipInfo(name, (1980,1,1,0,0,0)); entry.create_system = 3
-            mode = 0o100755 if name.endswith("/botrange") else 0o100644
+            mode = 0o100755 if name.endswith(("/botrange", "/scripts/offline-first-success.sh")) else 0o100644
             entry.external_attr = mode << 16
             archive.writestr(entry, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
     print(f"workbench_package={args.output}\nauthentication=unsigned\nsha256={hashlib.sha256(args.output.read_bytes()).hexdigest()}")

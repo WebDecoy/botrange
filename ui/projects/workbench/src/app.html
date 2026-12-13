@@ -77,7 +77,9 @@
           <div>
             <b>{{item.origin}}</b
             ><small
-              >{{item.date|date:'MMM d, y · HH:mm'}} · {{item.hash.slice(0,8)}}
+              >@if(item.assessment){ {{item.issues.length}} confirmed {{item.issues.length===1?'issue':'issues'}} ·
+                @if(item.comparison?.comparable){ {{item.comparison?.resolved}} resolved on retest · }
+              }{{item.date|date:'MMM d, y · HH:mm'}} · {{item.hash.slice(0,8)}}
               @if(item.key.includes(':history:')){ · {{item.label}} } @if(item.sample){· Sample}
               @if(item.bundleAuthentication){· Bundle {{words(item.bundleIntegrity)}} ·
               {{words(item.bundleAuthentication)}}} @if(item.historyManifest){· Manifest
@@ -108,6 +110,18 @@
           Open finding<svg [lucideIcon]="icon.right"></svg></button
         >}
       </section>
+      @if(page()==='findings' && r.assessment && d.group){
+      <section class="panel pad">
+        <h2>Workflow evidence</h2>
+        @for(w of r.rows;track $index){ @if(w.id===d.group){
+        <button matButton (click)="inspect(w,'workflows')">{{w.id}} · {{words(w.state)}}</button>
+        <p>{{w.summary}}</p>
+        } }
+        @for(entry of r.comparison?.entries;track $index){ @if(entry.workflow_id===d.group && r.comparison?.comparable){
+        <p>Retest · {{words(entry.state)}}. {{entry.reason}}</p>
+        } }
+      </section>
+      }
       @if(related(d).length){
       <section class="panel">
         <h2>Linked evidence</h2>

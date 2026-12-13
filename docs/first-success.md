@@ -2,6 +2,16 @@
 
 This exercise uses frozen synthetic saved data. It sends no traffic, needs no account, model, credential, detector or container runtime, and leaves one workflow unknown on purpose.
 
+## Run from an extracted workbench ZIP
+
+Open a terminal in the extracted folder. With Python 3 installed, run:
+
+```sh
+BOTRANGE_BINARY="$PWD/botrange" ./scripts/offline-first-success.sh
+```
+
+Run the viewer command printed at the end and open its local link. In the run library, select a report to inspect its workflow outcomes. The source-build instructions below apply to a repository checkout.
+
 ## Choose a distribution
 
 - Viewer-enabled: use an archive explicitly labeled `workbench`, or build it with `make ui` using Go 1.27 and Node 24.16+ in the 24.x line or Node 26+. This binary includes the local Angular assets.

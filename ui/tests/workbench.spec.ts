@@ -38,6 +38,7 @@ test('review linked evidence and preserve report bytes', async ({ app }) => {
   const [file] = await Promise.all([app.waitForEvent('download'), app.getByText('Export JSON').click()]);
   expect(readFileSync(await file.path()).equals(readFileSync('public/samples/commerce.json'))).toBe(true);
   await app.locator('.finding').click();
+  await expect(app.getByRole('heading', { name: 'Workflow evidence' })).toBeVisible();
   await expect(app.getByText('Retest condition')).toBeVisible();
   await app.getByText('commerce-order-one', { exact: true }).click();
   await app.getByText('Source record').click();

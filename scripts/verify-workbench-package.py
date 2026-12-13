@@ -9,7 +9,10 @@ import stat
 import zipfile
 
 EXPECTED = {"botrange", "README.md", "LICENSE", "NOTICE", "PROVENANCE.json", "SHA256SUMS"}
-MANIFEST_LINE = re.compile(r"^([0-9a-f]{64})  ([A-Za-z0-9._-]+)$")
+DEMO = {"scripts/offline-first-success.sh", "testdata/assessment/domains/commerce-workflows.yaml",
+        "testdata/assessment/domains/commerce-observations.json",
+        "testdata/assessment/domains/commerce-regression-observations.json"}
+MANIFEST_LINE = re.compile(r"^([0-9a-f]{64})  ([A-Za-z0-9/._-]+)$")
 PREFIX = re.compile(r"^botrange-workbench_[a-z0-9._-]+_[a-z0-9._-]+$")
 MAX_FILE = 192 << 20
 MAX_TOTAL = 256 << 20
@@ -30,14 +33,17 @@ def verify(path):
     with archive:
         for info in archive.infolist():
             name = PurePosixPath(info.filename)
-            if name.is_absolute() or ".." in name.parts or len(name.parts) != 2 or str(name) != info.filename:
+            if name.is_absolute() or ".." in name.parts or len(name.parts) < 2 or str(name) != info.filename:
                 fail(f"unsafe path {info.filename!r}")
             if prefix is None:
                 prefix = name.parts[0]
             if name.parts[0] != prefix or info.filename in entries:
                 fail("conflicting prefix or duplicate entry")
+            relative = "/".join(name.parts[1:])
+            if relative not in EXPECTED | DEMO:
+                fail("unexpected package entry")
             mode = info.external_attr >> 16
-            expected_mode = 0o755 if name.name == "botrange" else 0o644
+            expected_mode = 0o755 if relative in {"botrange", "scripts/offline-first-success.sh"} else 0o644
             if not stat.S_ISREG(mode) or stat.S_IMODE(mode) != expected_mode:
                 fail(f"unsafe file mode for {info.filename}")
             if info.file_size > MAX_FILE:
@@ -51,10 +57,10 @@ def verify(path):
                 fail(f"unreadable file {info.filename}: {error}")
     if prefix is None or not PREFIX.fullmatch(prefix):
         fail("missing workbench package prefix")
-    basenames = {PurePosixPath(name).name for name in entries}
-    if basenames != EXPECTED:
+    basenames = {name.split("/", 1)[1] for name in entries}
+    if basenames not in (EXPECTED, EXPECTED | DEMO):
         fail(f"unexpected file set: {sorted(basenames)}")
-    by_name = {PurePosixPath(name).name: data for name, data in entries.items()}
+    by_name = {name.split("/", 1)[1]: data for name, data in entries.items()}
     inventory = {}
     try:
         lines = by_name["SHA256SUMS"].decode("ascii").splitlines()
@@ -65,7 +71,7 @@ def verify(path):
         if not match or match.group(2) in inventory:
             fail("invalid or duplicate checksum entry")
         inventory[match.group(2)] = match.group(1)
-    if set(inventory) != EXPECTED - {"SHA256SUMS"}:
+    if set(inventory) != basenames - {"SHA256SUMS"}:
         fail("checksum file set does not match the package")
     for name, digest in inventory.items():
         if hashlib.sha256(by_name[name]).hexdigest() != digest:
