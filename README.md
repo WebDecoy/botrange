@@ -27,7 +27,15 @@ BotRange is an open-source harness for testing bot defenses, with a Go CLI and a
 
 ## Quickstart
 
-Build the development preview from source. The legacy `botrange` npm package is a separate IP-range checker.
+**Open the workbench with npm.** On macOS or Linux (ARM64 or x64) with Node.js 18+, run:
+
+```sh
+npx --yes botrange@next ui --read-only
+```
+
+Open the one-time local link printed in your terminal to explore the sample reports. For a global CLI install, use `npm install -g botrange@next`. The [npm preview](https://www.npmjs.com/package/botrange?activeTab=versions) bundles the native binaries. Version `0.0.1` is the legacy IP-range checker.
+
+### Build from source
 
 **Start with a saved checkout regression.** From a source checkout, this exercise needs Go 1.27+, Make, Python 3 and `shasum`. It runs offline after build dependencies are available.
 
