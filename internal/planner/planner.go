@@ -262,6 +262,11 @@ func routeBindings(plan *model.DiscoveryPlan, selector string) ([]model.RouteBin
 			continue
 		}
 		if binding.State != "bound" || len(binding.MatchedRoutes) == 0 {
+			if strings.HasPrefix(selector, "fixed-") {
+				// Fixed probe scenarios request a pinned path list. A crawl never
+				// links to those paths, so discovery cannot make them unavailable.
+				return nil, true, ""
+			}
 			return []model.RouteBinding{}, false, firstNonEmpty(binding.Reason, "discovery selector is unbound; fixed denominator retained")
 		}
 		return slices.Clone(binding.MatchedRoutes), true, ""

@@ -10,7 +10,6 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"sort"
@@ -598,7 +597,7 @@ func (b *browserExecutor) Do(ctx context.Context, spec requestSpec) model.HTTPOb
 	}
 	b.sequence++
 	target := *b.base
-	target.Path = filepath.ToSlash(filepath.Join(b.base.Path, spec.Path))
+	target.Path = joinTargetPath(b.base.Path, spec.Path)
 	target.RawQuery = spec.Query.Encode()
 	started := time.Now().UTC()
 	if b.runtime == "R3" {
