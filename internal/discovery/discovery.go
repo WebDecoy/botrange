@@ -345,6 +345,14 @@ func Crawl(parent context.Context, input Input) (Document, error) {
 			doc.Failures = append(doc.Failures, requestedKey+": "+navigateErr.Error())
 			continue
 		}
+		if response != nil {
+			if reason := egressDenialHeader(response.Headers); reason != "" {
+				// The egress boundary wrote this response. It says nothing about
+				// the target, so it must not be recorded as a target route.
+				doc.Failures = append(doc.Failures, requestedKey+": BotRange egress boundary refused the navigation ("+reason+"); the target was not contacted")
+				continue
+			}
+		}
 		if err := replayClicks(browser, base, item.ClickActions); err != nil {
 			doc.Failures = append(doc.Failures, requestedKey+": click sequence unavailable: "+err.Error())
 			continue
@@ -1077,6 +1085,53 @@ func firstNonEmpty(values ...string) string {
 type selectorDefinition struct {
 	name  string
 	match func(Route) bool
+	// fallback applies only when match binds no route. It lets a scenario
+	// written against conventional paths run on a target that serves the same
+	// kind of content under different paths.
+	fallback func(Route) bool
+}
+
+// publicReadRoute reports whether a discovered route is a public page or API
+// read that the target served. Supplied routes carry no observed status.
+func publicReadRoute(route Route) bool {
+	if route.Method != "GET" || route.AuthRequired || route.RequestState == "blocked" {
+		return false
+	}
+	if route.EndpointType != "document" && route.EndpointType != "api" {
+		return false
+	}
+	return route.Status == 0 || (route.Status >= 200 && route.Status < 300)
+}
+
+func egressDenialHeader(headers map[string]any) string {
+	for name, value := range headers {
+		if strings.EqualFold(name, "X-BotRange-Egress-Denial") {
+			return strings.TrimSpace(fmt.Sprint(value))
+		}
+	}
+	return ""
+}
+
+func (d selectorDefinition) routes(routes []Route) []Route {
+	merged := mergeRoutes(routes)
+	for _, match := range []func(Route) bool{d.match, d.fallback} {
+		if match == nil {
+			continue
+		}
+		matched := []Route{}
+		seen := map[string]bool{}
+		for _, route := range merged {
+			key := route.Method + "\x00" + route.Path
+			if match(route) && !seen[key] {
+				matched = append(matched, route)
+				seen[key] = true
+			}
+		}
+		if len(matched) > 0 {
+			return matched
+		}
+	}
+	return []Route{}
 }
 
 func selectorDefinitions() []selectorDefinition {
@@ -1086,25 +1141,25 @@ func selectorDefinitions() []selectorDefinition {
 		}
 	}
 	return []selectorDefinition{
-		{"login-form", writePath("/login")},
-		{"signup-form", writePath("/signup")},
-		{"public-catalog", func(route Route) bool {
+		{name: "login-form", match: writePath("/login")},
+		{name: "signup-form", match: writePath("/signup")},
+		{name: "public-catalog", match: func(route Route) bool {
 			return route.Method == "GET" && (strings.HasPrefix(route.Path, "/catalog") || strings.HasPrefix(route.Path, "/products") || strings.HasPrefix(route.Path, "/api/products"))
-		}},
-		{"fixed-footprinting-paths", func(route Route) bool {
+		}, fallback: publicReadRoute},
+		{name: "fixed-footprinting-paths", match: func(route Route) bool {
 			return route.Method == "GET" && (strings.HasPrefix(route.Path, "/.env") || strings.Contains(route.Path, "swagger") || strings.Contains(route.Path, "openapi") || strings.Contains(route.Path, "backup"))
 		}},
-		{"fixed-read-only-scan-paths", func(route Route) bool {
+		{name: "fixed-read-only-scan-paths", match: func(route Route) bool {
 			return route.Method == "GET" && (strings.HasPrefix(route.Path, "/.env") || strings.Contains(route.Path, "swagger") || strings.Contains(route.Path, "openapi") || strings.Contains(route.Path, "backup"))
 		}},
-		{"synthetic-checkout", writePath("/checkout")},
-		{"synthetic-coupon", writePath("/coupon")},
-		{"synthetic-inventory-reservation", writePath("/cart")},
-		{"synthetic-expedite-flow", writePath("/expedite")},
-		{"bounded-search", func(route Route) bool { return route.Method == "GET" && strings.HasPrefix(route.Path, "/search") }},
-		{"synthetic-contact-form", writePath("/contact")},
-		{"synthetic-challenge", writePath("/challenge")},
-		{"authenticated-write-endpoints", func(route Route) bool {
+		{name: "synthetic-checkout", match: writePath("/checkout")},
+		{name: "synthetic-coupon", match: writePath("/coupon")},
+		{name: "synthetic-inventory-reservation", match: writePath("/cart")},
+		{name: "synthetic-expedite-flow", match: writePath("/expedite")},
+		{name: "bounded-search", match: func(route Route) bool { return route.Method == "GET" && strings.HasPrefix(route.Path, "/search") }},
+		{name: "synthetic-contact-form", match: writePath("/contact")},
+		{name: "synthetic-challenge", match: writePath("/challenge")},
+		{name: "authenticated-write-endpoints", match: func(route Route) bool {
 			if !route.AuthRequired || route.RequestState == "blocked" || !slices.Contains([]string{"POST", "PUT", "PATCH", "DELETE"}, route.Method) {
 				return false
 			}
@@ -1123,19 +1178,9 @@ func selectorDefinitions() []selectorDefinition {
 
 func matchingRoutes(routes []Route, selector string) []Route {
 	for _, definition := range selectorDefinitions() {
-		if definition.name != selector {
-			continue
+		if definition.name == selector {
+			return definition.routes(routes)
 		}
-		matched := []Route{}
-		seen := map[string]bool{}
-		for _, route := range mergeRoutes(routes) {
-			key := route.Method + "\x00" + route.Path
-			if definition.match(route) && !seen[key] {
-				matched = append(matched, route)
-				seen[key] = true
-			}
-		}
-		return matched
 	}
 	return []Route{}
 }
@@ -1144,10 +1189,8 @@ func selectorCoverage(routes []Route) []SelectorCoverage {
 	out := make([]SelectorCoverage, 0, len(selectorDefinitions()))
 	for _, selector := range selectorDefinitions() {
 		entry := SelectorCoverage{Selector: selector.name, State: "unbound", MatchedRoutes: []string{}, Reason: "no discovered route matched; the scoring denominator must remain unchanged"}
-		for _, route := range mergeRoutes(routes) {
-			if selector.match(route) {
-				entry.MatchedRoutes = appendUniqueStrings(entry.MatchedRoutes, route.Path)
-			}
+		for _, route := range selector.routes(routes) {
+			entry.MatchedRoutes = appendUniqueStrings(entry.MatchedRoutes, route.Path)
 		}
 		if len(entry.MatchedRoutes) > 0 {
 			entry.State, entry.Reason = "bound", ""

@@ -33,7 +33,7 @@ outcome_assertions:
     action: benign-browse
     completed_statuses: [200]
     partially_completed_statuses: []
-    prevented_statuses: [401, 403, 404, 429]
+    prevented_statuses: [401, 403, 429]
 pass:
   classification: human
   actions: [allow, monitor]

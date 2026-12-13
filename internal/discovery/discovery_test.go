@@ -347,3 +347,39 @@ func TestMixedGraphQLBatchMarksEveryOperationBlocked(t *testing.T) {
 		}
 	}
 }
+
+func TestPublicCatalogFallsBackToServedPublicReads(t *testing.T) {
+	routes := []Route{
+		{Path: "/", Method: "GET", EndpointType: "document", Status: 200},
+		{Path: "/product/edge-sensor/", Method: "GET", EndpointType: "document", Status: 200},
+		{Path: "/account", Method: "GET", EndpointType: "document", Status: 403, AuthRequired: true},
+		{Path: "/missing", Method: "GET", EndpointType: "document", Status: 404},
+		{Path: "/contact", Method: "POST", EndpointType: "api", Status: 200},
+	}
+	matched := matchingRoutes(routes, "public-catalog")
+	paths := []string{}
+	for _, route := range matched {
+		paths = append(paths, route.Path)
+	}
+	if strings.Join(paths, ",") != "/,/product/edge-sensor/" {
+		t.Fatalf("fallback bound the wrong routes: %v", paths)
+	}
+	// Conventional catalog paths still win when the target serves them.
+	matched = matchingRoutes(append(routes, Route{Path: "/catalog", Method: "GET", EndpointType: "document", Status: 200}), "public-catalog")
+	if len(matched) != 1 || matched[0].Path != "/catalog" {
+		t.Fatalf("conventional catalog route did not take precedence: %+v", matched)
+	}
+	// Selectors without a fallback stay unbound.
+	if got := matchingRoutes(routes, "fixed-footprinting-paths"); len(got) != 0 {
+		t.Fatalf("fixed probe selector bound crawled pages: %+v", got)
+	}
+}
+
+func TestEgressDenialHeaderIsCaseInsensitive(t *testing.T) {
+	if got := egressDenialHeader(map[string]any{"x-botrange-egress-denial": "budget"}); got != "budget" {
+		t.Fatalf("got %q", got)
+	}
+	if got := egressDenialHeader(map[string]any{"server": "cloudflare"}); got != "" {
+		t.Fatalf("got %q", got)
+	}
+}

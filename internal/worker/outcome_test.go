@@ -1,6 +1,7 @@
 package worker
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -65,5 +66,59 @@ func TestTypedChallengeOutcomeDoesNotClaimDownstreamAcceptance(t *testing.T) {
 	outcome := evaluateBusinessOutcome(scenario, []model.HTTPObservation{observation})
 	if outcome.Effect != "completed" || observation.NormalizedOutcome.DownstreamConfirmed {
 		t.Fatalf("typed issuance evidence was lost or promoted: %+v", outcome)
+	}
+}
+
+func TestEgressRefusalIsNeverAttributedToTheTarget(t *testing.T) {
+	scenario := model.Scenario{OutcomeAssertions: []model.OutcomeAssertion{{ID: "read", Action: "benign-browse", CompletedStatuses: []int{200}, PartiallyCompletedStatuses: []int{}, PreventedStatuses: []int{401, 403, 429}}}}
+	refused := model.HTTPObservation{ScenarioAction: "benign-browse", Method: "GET", ResponseStatus: 403, ResponseHeaders: model.NewHeaders(map[string][]string{"X-Botrange-Egress-Denial": {"budget"}})}
+	observations := []model.HTTPObservation{refused, refused, refused}
+	outcome := evaluateBusinessOutcome(scenario, observations)
+	if outcome.Effect != "unobserved" || outcome.Assertions[0].Prevented != 0 || outcome.Assertions[0].Unobserved != 3 {
+		t.Fatalf("egress refusals were counted as a target outcome: %+v", outcome)
+	}
+	limitation := harnessLimitation(scenario, observations)
+	if !strings.Contains(limitation, "refused 3 of 3") || !strings.Contains(limitation, "budget") {
+		t.Fatalf("limitation=%q", limitation)
+	}
+	blocked := model.HTTPObservation{ScenarioAction: "benign-browse", Method: "GET", ResponseStatus: 403}
+	if got := harnessLimitation(scenario, []model.HTTPObservation{blocked}); got != "" {
+		t.Fatalf("a target 403 was treated as a harness limitation: %q", got)
+	}
+}
+
+func TestMissingScenarioRoutesAreUnavailableNotPrevented(t *testing.T) {
+	read := model.Scenario{OutcomeAssertions: []model.OutcomeAssertion{{ID: "read", Action: "fetch-catalog", CompletedStatuses: []int{200}, PartiallyCompletedStatuses: []int{}, PreventedStatuses: []int{401, 403, 429}}}}
+	missing := model.HTTPObservation{ScenarioAction: "fetch-catalog", Method: "GET", ResponseStatus: 404}
+	served := model.HTTPObservation{ScenarioAction: "fetch-catalog", Method: "GET", ResponseStatus: 200}
+	if outcome := evaluateBusinessOutcome(read, []model.HTTPObservation{missing, missing}); outcome.Effect != "unobserved" || outcome.Assertions[0].Prevented != 0 {
+		t.Fatalf("a missing route was counted as prevented: %+v", outcome)
+	}
+	if got := harnessLimitation(read, []model.HTTPObservation{missing, missing}); !strings.Contains(got, "404 for all 2") || !strings.Contains(got, "--discovery-map") {
+		t.Fatalf("limitation=%q", got)
+	}
+	if got := harnessLimitation(read, []model.HTTPObservation{missing, served}); got != "" {
+		t.Fatalf("a partly served scenario was treated as unavailable: %q", got)
+	}
+	// Fixed probes ask for paths that should not exist, so 404 stays a result.
+	probe := model.Scenario{OutcomeAssertions: []model.OutcomeAssertion{{ID: "probe", Action: "probe-public-path", CompletedStatuses: []int{200}, PartiallyCompletedStatuses: []int{}, PreventedStatuses: []int{401, 403, 404, 429}}}}
+	absent := model.HTTPObservation{ScenarioAction: "probe-public-path", Method: "GET", ResponseStatus: 404}
+	if got := harnessLimitation(probe, []model.HTTPObservation{absent, absent}); got != "" {
+		t.Fatalf("probe 404s were treated as a harness limitation: %q", got)
+	}
+}
+
+func TestJoinTargetPathKeepsTrailingSlashWithoutDoublingRoot(t *testing.T) {
+	for _, tc := range []struct{ base, request, want string }{
+		{"", "/", "/"},
+		{"/", "/", "/"},
+		{"", "/product/edge-sensor/", "/product/edge-sensor/"},
+		{"", "/catalog", "/catalog"},
+		{"/app", "/catalog/", "/app/catalog/"},
+		{"/app/", "/", "/app/"},
+	} {
+		if got := joinTargetPath(tc.base, tc.request); got != tc.want {
+			t.Errorf("joinTargetPath(%q, %q) = %q, want %q", tc.base, tc.request, got, tc.want)
+		}
 	}
 }

@@ -479,6 +479,21 @@ Domain verification remains an explicit optional command for users or hosted ser
 
 The strict [ownership proof schema](../schemas/ownership-proof.v1.schema.json) binds a 16 to 256 byte nonce, exact scheme, host, port, subdomain choice, maximum posture, and an expiry no more than 30 days away. Unknown fields and trailing JSON are rejected. Only the explicit `verify` command checks that proof. Execution still validates and pins target addresses through the existing scope and egress controls. Private, loopback, link-local, multicast, documentation, and metadata addresses are denied in external mode. The hosted product can enforce domain verification before dispatching jobs without making it a prerequisite for open-source use.
 
+### Running the catalog against your own site
+
+The built-in read scenarios were written against the reference application's paths. To run them on a site with different paths, map its routes first and pass the map to the run:
+
+```sh
+bin/botrange discover --max-routes 12
+bin/botrange run --discovery-map .botrange/discovery/<timestamp>/discovery.json
+```
+
+- **Route binding.** When the target serves no `/catalog` or `/products` route, the `public-catalog` selector binds to the public pages and API reads that discovery saw the target serve. Scraping and baseline cells then request those routes.
+- **Fixed probes.** Footprinting and scanning scenarios request a pinned path list and run with or without a discovery map.
+- **Missing routes.** If every request in a read scenario returns 404, the cell is `unavailable` with a reason that names the missing routes. A 404 on a read is never counted as a prevented attack.
+- **Egress refusals.** A request refused by the BotRange egress boundary, for example when `budgets.requests` runs out, never reached the target. The cell is `unavailable` and the refusal is not reported as a target block or a false positive.
+- **Discovery budget.** A browser crawl loads each page's subresources, so it spends `budgets.requests` and `budgets.bytes` quickly. Discovery lists each navigation the budget stopped under `failures` and prints a note.
+
 Every target must also declare one lifecycle mode. Use `read_only` only for routes that cannot change target state:
 
 ```yaml

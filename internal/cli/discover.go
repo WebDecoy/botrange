@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -118,7 +119,20 @@ func newDiscover() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			_, err = fmt.Fprintf(cmd.OutOrStdout(), "discovery=%s\nroutes=%d\nfailures=%d\nnon_scoring=%t\n", filepath.Join(outputDir, "discovery.json"), len(doc.Routes), len(doc.Failures), doc.NonScoring)
+			if _, err = fmt.Fprintf(cmd.OutOrStdout(), "discovery=%s\nroutes=%d\nfailures=%d\nnon_scoring=%t\n", filepath.Join(outputDir, "discovery.json"), len(doc.Routes), len(doc.Failures), doc.NonScoring); err != nil {
+				return err
+			}
+			refused := 0
+			for _, failure := range doc.Failures {
+				if strings.Contains(failure, "BotRange egress boundary refused the navigation (budget)") {
+					refused++
+				}
+			}
+			if refused > 0 {
+				// A browser crawl loads every page's subresources, so it spends the
+				// shared request and byte budget far faster than scripted cells do.
+				_, err = fmt.Fprintf(cmd.ErrOrStderr(), "note: the egress budget stopped %d navigations before they reached the target. Raise budgets.requests or budgets.bytes, or lower --max-routes, to map more routes.\n", refused)
+			}
 			return err
 		},
 	}

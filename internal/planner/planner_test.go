@@ -423,8 +423,27 @@ func TestDiscoveryBindingsAreDeterministicAndUnboundCellsRemainInDenominator(t *
 			t.Fatalf("bound route missing from cell: %+v", cell)
 		}
 	}
-	if states["oat-011-catalog-scraping"] != "planned" || states["oat-018-footprinting"] != "unavailable" || len(first.Cells) != len(second.Cells) {
+	// Fixed probe scenarios carry their own path list, so an unbound selector
+	// must not remove them from a run that supplies a discovery map.
+	if states["oat-011-catalog-scraping"] != "planned" || states["oat-018-footprinting"] != "planned" || len(first.Cells) != len(second.Cells) {
 		t.Fatalf("fixed denominator states are wrong: %+v", states)
+	}
+	unbound := *plan
+	unbound.Selectors = []model.SelectorBinding{
+		{Selector: "public-catalog", State: "unbound", MatchedRoutes: []model.RouteBinding{}, Reason: "no discovered route matched; the scoring denominator must remain unchanged"},
+		{Selector: "fixed-footprinting-paths", State: "unbound", MatchedRoutes: []model.RouteBinding{}},
+	}
+	fourth, err := Build(testConfig(), selected, "test", time.Unix(400, 0), &unbound)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(fourth.Cells) != len(first.Cells) {
+		t.Fatalf("unbound selector changed the denominator: %d != %d", len(fourth.Cells), len(first.Cells))
+	}
+	for _, cell := range fourth.Cells {
+		if cell.ScenarioID == "oat-011-catalog-scraping" && (cell.PlanState != "unavailable" || !strings.Contains(cell.PlanReason, "no discovered route matched")) {
+			t.Fatalf("route-bound scenario with no discovered route was not unavailable: %+v", cell)
+		}
 	}
 }
 

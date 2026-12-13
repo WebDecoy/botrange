@@ -434,6 +434,10 @@ func Run(ctx context.Context, input Input) Output {
 		}
 	}
 	businessOutcome := evaluateBusinessOutcome(input.Scenario, observations)
+	if limitation := harnessLimitation(input.Scenario, observations); limitation != "" && result.Verdict.State == "observed" {
+		result.Verdict = failureVerdict(input.Cell, "unavailable", limitation)
+		businessOutcome.Effect, businessOutcome.Reason = "unobserved", limitation
+	}
 	attachBusinessOutcome(&result.Verdict, businessOutcome)
 	key, keyErr := evidence.LoadKey(input.Config.Evidence)
 	if keyErr != nil {
@@ -701,6 +705,18 @@ func newHTTPExecutor(input Input) (*httpExecutor, error) {
 	}
 	return &httpExecutor{client: &http.Client{Transport: transport, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}, base: base, cell: input.Cell, runtime: input.Cell.Runtime, captureBodies: input.Config.Evidence.CaptureBodies && input.Scenario.CaptureBodies, maxBodyBytes: input.Config.Evidence.MaxCapturedBodyByte, agentSigner: signer, alteredBy: connectionAlteredBy(input.Config)}, nil
 }
+
+// joinTargetPath joins a request path onto the target base path. It keeps a
+// trailing slash, because many sites serve /page/ and redirect /page, and it
+// never doubles the slash for the root path.
+func joinTargetPath(basePath, requestPath string) string {
+	joined := path.Join("/", basePath, requestPath)
+	if strings.HasSuffix(requestPath, "/") && !strings.HasSuffix(joined, "/") {
+		joined += "/"
+	}
+	return joined
+}
+
 func (e *httpExecutor) Close() error                     { e.client.CloseIdleConnections(); return nil }
 func (e *httpExecutor) Initial() []model.HTTPObservation { return nil }
 func (e *httpExecutor) Do(ctx context.Context, spec requestSpec) model.HTTPObservation {
@@ -709,10 +725,7 @@ func (e *httpExecutor) Do(ctx context.Context, spec requestSpec) model.HTTPObser
 	}
 	e.sequence++
 	target := *e.base
-	target.Path = path.Join(e.base.Path, spec.Path)
-	if strings.HasSuffix(spec.Path, "/") {
-		target.Path += "/"
-	}
+	target.Path = joinTargetPath(e.base.Path, spec.Path)
 	target.RawQuery = spec.Query.Encode()
 	var body io.Reader
 	var bodyBytes int64
