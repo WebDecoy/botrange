@@ -27,6 +27,8 @@ BotRange is an open-source harness for testing bot defenses, with a Go CLI and a
 
 ## Quickstart
 
+Build the development preview from source. The legacy `botrange` npm package is a separate IP-range checker.
+
 **Start with a saved checkout regression.** From a source checkout, this exercise needs Go 1.27+, Make, Python 3 and `shasum`. It runs offline after build dependencies are available.
 
 ```sh
@@ -130,11 +132,11 @@ Open the one-time loopback link in your terminal. Select **Import report** to in
 
 Use `mode: assess` to review saved evidence in CI. The job summary shows confirmed issues, severity, workflow coverage and any baseline changes. Set `artifact-name` to download the HTML report, JSON and linked evidence even when the assessment blocks the job. The default gate requires full workflow coverage and fails on any confirmed issue.
 
-The default `compare` mode and local Docker modes `run` and `run-and-compare` remain available. The Action is in private preview. Marketplace publication is pending.
+The default `compare` mode and local Docker modes `run` and `run-and-compare` remain available. The Action is in development preview. Marketplace publication is pending.
 
 ## Project status
 
-BotRange is in private preview. Hosted checks cover the local reference application, assessment Action, workbench and release packaging. Independent adapter validation, unaided user trials and license review are still open. See the [release checklist](docs/release-readiness.md) for details.
+BotRange is in development preview. Hosted checks cover the local reference application, assessment Action, workbench and release packaging. Independent adapter validation, unaided user trials and third-party dependency license review are still open. See the [release checklist](docs/release-readiness.md) for details.
 
 ## Documentation
 
@@ -146,8 +148,6 @@ BotRange is in private preview. Hosted checks cover the local reference applicat
 | [Security policy](SECURITY.md) | [OWASP mapping registry](mappings/owasp-mapping-registry.v1.json) |
 | [Acceptable use](ACCEPTABLE_USE.md) | [Dependency inventory](THIRD-PARTY.md) |
 
-Run `make docs-check` to build the pinned Astro Starlight site into `docs-site/dist`, generate its local Pagefind index, audit its production dependencies, and verify required routes plus generated local links. The site is a local build artifact only. No `botrange.dev` deployment is configured or claimed.
-
 ## Contributing
 
 Useful contributions include reproducible bugs, realistic local fixtures, scenario improvements, adapters, and reviews of measurement behavior. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [release-readiness checklist](docs/release-readiness.md).
@@ -156,6 +156,6 @@ For a documentation issue or reproducible bug, [open an issue](https://github.co
 
 ## License
 
-The harness is offered under [Apache License 2.0](LICENSE). The original npm placeholder's MIT notice is retained in [LICENSES/MIT-scaffold.txt](LICENSES/MIT-scaffold.txt); see [NOTICE](NOTICE) for the outstanding licensing clarification.
+The BotRange harness uses the [Apache License 2.0](LICENSE). The earlier npm placeholder retains its [MIT license](LICENSES/MIT-scaffold.txt). See [NOTICE](NOTICE) for attribution.
 
 Built by [WebDecoy](https://github.com/WebDecoy).

@@ -4,6 +4,3 @@ Copyright 2026 WebDecoy LLC
 The Git history includes an earlier MIT-licensed npm package placeholder by
 WebDecoy LLC. A copy of that license is retained in LICENSES/MIT-scaffold.txt.
 The Go harness added after that placeholder is offered under Apache License 2.0.
-
-Relicensing authority for the earlier placeholder should be confirmed by the
-copyright holder before a public release. See docs/implementation-status.md.

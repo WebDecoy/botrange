@@ -1,6 +1,6 @@
 # Contributing to BotRange
 
-BotRange is an Apache-2.0 project in private alpha. Contributions must preserve its target-ownership, containment, measurement, privacy, and unavailable-evidence semantics.
+BotRange is an Apache-2.0 project in development preview. Contributions must preserve its target-ownership, containment, measurement, privacy, and unavailable-evidence semantics.
 
 ## Developer Certificate of Origin
 
@@ -29,3 +29,7 @@ Traffic tests must use purpose-built local fixtures unless a separately document
 - User-authored prose must avoid claims of counsel, design-partner, statistical, accessibility, or independent-review approval unless that review actually occurred and is documented.
 
 Public contribution and merge processes, maintainer authority, security response commitments, and trademark terms remain launch gates in `docs/release-readiness.md`.
+
+## Documentation
+
+Run `make docs-check` to build the Astro Starlight site into `docs-site/dist`, generate the Pagefind search index, audit production dependencies, and check routes and local links. This target builds the site locally. Deployment to `botrange.dev` is currently unconfigured.
