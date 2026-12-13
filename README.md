@@ -3,19 +3,15 @@
 </p>
 
 <p align="center">
-  <strong>An open-source harness for testing bot defenses against labeled automated traffic.</strong><br>
-  Run controlled scenarios. Inspect what happened. Compare the evidence.
+  <strong>Did your bot defense stop the workflow?</strong><br>
+  Compare what the detector reported with what the application actually allowed.
 </p>
 
 <p align="center">
   <a href="#quickstart">Quickstart</a> ·
-  <a href="#what-you-get">Features</a> ·
-  <a href="#how-it-works">Architecture</a> ·
-  <a href="docs/usage.md">Usage guide</a> ·
-  <a href="docs/assessment.md">Offline assessment</a> ·
-  <a href="docs/first-success.md">Offline first success</a> ·
-  <a href="#project-status">Status</a> ·
-  <a href="CONTRIBUTING.md">Contribute</a>
+  <a href="#review-a-report-locally">Workbench</a> ·
+  <a href="#github-actions">GitHub Action</a> ·
+  <a href="#documentation">Documentation</a>
 </p>
 
 <p align="center">
@@ -27,31 +23,38 @@
 
 ---
 
-Bot defenses change. Rules change. Your tests should tell you what changed with them.
-
-**BotRange brings scenarios, isolated execution, detector observations, and evidence into one local workflow.** It is built for application-security engineers, platform teams, and detector developers who want to inspect how a defense handles automated traffic.
-
-> [!IMPORTANT]
-> **Development preview.** Start with the bundled local reference target. The [release-readiness checklist](docs/release-readiness.md) tracks remaining validation and human gates. This is not yet a production-ready benchmark or a completed security certification.
+BotRange is an open-source harness for testing bot defenses, with a Go CLI and an Angular workbench. Follow a finding from the policy it violated to the recorded application outcome. After a fix, compare the new evidence with the original run to see which workflows recovered and which still need testing.
 
 ## Quickstart
 
-**You need:** Git, Make, Go **1.27+**, a supported Docker or rootless Podman runtime, and at least **4 GB of free memory** for browser workers. Source image builds currently require Docker Buildx because the checksum-qualified Dockerfile is not accepted by the validated Podman 4.9 builder. Runtime validation covers macOS arm64 with Docker 29 and hosted Ubuntu 24.04 with rootless Podman 4.9. See [supported environments](SUPPORT.md).
+**Start with a saved checkout regression.** From a source checkout, this exercise needs Go 1.27+, Make, Python 3 and `shasum`. It runs offline after build dependencies are available.
 
-```bash
-# Use the development branch while the harness is being finalized.
-git clone --branch build/botrange-harness https://github.com/WebDecoy/botrange.git
+```sh
+git clone https://github.com/WebDecoy/botrange.git
 cd botrange
+make build
+./scripts/offline-first-success.sh
+```
 
-# Build the CLI and worker image. The first image build downloads dependencies.
-make build image
+| What to look for | What the demo proves |
+| --- | --- |
+| `failing_code=2` | The order workflow violated its policy and the CI gate caught it. |
+| `repair=resolved` | A second assessment compared against the pinned baseline verifies the repair to `place-order`. |
+| `unknown=view-catalog` | Neither run established what happened in the catalog workflow. |
 
-# Start the local target and run the default scenarios.
+The demo writes both reports and their portable evidence bundles under `.botrange/offline-first-success/`. To inspect them visually, build the workbench with `make ui` and run the viewer command the demo printed. If you already have a workbench ZIP, its README walks through the same exercise with the bundled binary and fixtures.
+
+## Run the local reference target
+
+For a fresh measurement from the bundled application, install a supported container runtime. Browser workers require at least 4 GB of free memory. Source image builds use Docker Buildx. See [supported environments](SUPPORT.md).
+
+```sh
+make image
 bin/botrange init
 bin/botrange run
 ```
 
-The CLI prints the paths to your reports. Open `report.html` from the run directory in your browser; it is a standalone offline file.
+The CLI prints the paths to your reports. Open `report.html` from the run directory in your browser to inspect the results offline.
 
 ```text
 .botrange/runs/<run-id>/
@@ -88,26 +91,6 @@ bin/botrange stop
 | **Extension points** | Go, Python, and TypeScript adapter SDKs; scenario schemas; bounded prerecorded and interactive MCP action control. |
 
 Feature presence is not the same as completed validation. The [release-readiness checklist](docs/release-readiness.md) tracks remaining engineering and human review.
-
-## Try a focused run
-
-```bash
-# Browser classification using the local BotD integration.
-bin/botrange run --adapter botd-response --oat OAT-011 --runtime R2
-
-# Footprinting traffic against the local Coraza/CRS integration.
-bin/botrange run --adapter coraza-crs-response --oat OAT-018 --runtime R2
-
-# Inspect the plan without sending traffic.
-bin/botrange plan
-
-# List your local runs.
-bin/botrange runs list --limit 20
-```
-
-BotD supplies classification, not a mitigation action. Reports retain that distinction. The reference-response fixture is deterministic test infrastructure, not an independent detector benchmark.
-
-For discovery, authenticated flows, signed agents, replay, redaction, exports, and the exact asynchronous detector contracts, see the [usage guide](docs/usage.md) and [adapter guide](docs/adapters.md).
 
 ## How it works
 
@@ -151,16 +134,7 @@ The default `compare` mode and local Docker modes `run` and `run-and-compare` re
 
 ## Project status
 
-| Area | Current boundary |
-| --- | --- |
-| Local reference workflow | Implemented and exercised with purpose-built local fixtures. |
-| External targets and HTTPS | External execution does not require published ownership proof. Exact target scope and inspected HTTPS enforcement remain in place; optional domain verification is available. |
-| Runtime coverage | R0 HTTP, pinned R1 target-connection mimicry, stock Chromium R2, and an explicitly bounded R3 profile exist. Local target fixtures verify R1 TLS and HTTP/2 characteristics, while worker transport fingerprints remain unavailable after trusted egress termination. |
-| Baselines and model control | Automated baselines, five-trial R3 and model strata, prerecorded traces, isolated OCI control, and a host broker for OpenAI or loopback-only LM Studio Responses providers are implemented. The CLI investigative workflow is validated with deterministic providers and the local OCI fixture. External model-quality and private-application acceptance remain outside the public distribution. |
-| Integrations | Source-backed WebDecoy and generic-log adapters have local contract coverage. Live credentials and third-party adoption remain unvalidated. |
-| Release readiness | Nonpublishing hosted CI and four-platform snapshot archives are validated. Publication, license resolution, independent reviews, and design-partner validation remain open. |
-
-The [usage guide](docs/usage.md) describes current behavior. The [release-readiness checklist](docs/release-readiness.md) separates locally verified engineering from work that still needs owners, independent reviewers or external trials.
+BotRange is in private preview. Hosted checks cover the local reference application, assessment Action, workbench and release packaging. Independent adapter validation, unaided user trials and license review are still open. See the [release checklist](docs/release-readiness.md) for details.
 
 ## Documentation
 

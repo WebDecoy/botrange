@@ -2,7 +2,7 @@ name: Assessment Action
 
 on:
   push:
-    branches: [build/botrange-harness]
+    branches: [main, build/botrange-harness]
     paths-ignore:
       - 'docs/**'
   pull_request:

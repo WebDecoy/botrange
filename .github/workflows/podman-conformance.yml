@@ -3,6 +3,7 @@ name: Podman local conformance
 on:
   push:
     branches:
+      - main
       - build/botrange-harness
     paths:
       - ".github/workflows/podman-conformance.yml"

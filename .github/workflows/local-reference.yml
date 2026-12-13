@@ -3,6 +3,7 @@ name: Local reference conformance
 on:
   push:
     branches:
+      - main
       - build/botrange-harness
     paths-ignore:
       - "docs/**"

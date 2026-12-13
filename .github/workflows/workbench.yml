@@ -1,7 +1,7 @@
 name: Angular workbench
 on:
   push:
-    branches: [build/botrange-harness]
+    branches: [main, build/botrange-harness]
     paths: ['ui/**', 'internal/uiserver/**', 'internal/cli/ui.go', 'internal/assessment/**', 'schemas/**', 'scripts/package-workbench.py', 'scripts/verify-workbench-package.py', 'docs/first-success.md', '.github/workflows/workbench.yml']
   pull_request:
   workflow_dispatch:

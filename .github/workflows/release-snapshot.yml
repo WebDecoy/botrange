@@ -3,6 +3,7 @@ name: Nonpublishing release snapshot
 on:
   push:
     branches:
+      - main
       - build/botrange-harness
     paths-ignore:
       - "docs/**"
