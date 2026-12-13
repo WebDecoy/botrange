@@ -22,7 +22,7 @@ for (const relative of required) {
 }
 
 const index = await readFile(path.join(siteRoot, 'dist', 'index.html'), 'utf8');
-for (const expected of ['Development preview', '/guides/usage/', '/project/release-readiness/']) {
+for (const expected of ['development preview', '/guides/usage/', '/project/release-readiness/']) {
   if (!index.includes(expected)) {
     throw new Error(`built overview is missing ${expected}`);
   }
