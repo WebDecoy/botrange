@@ -22,8 +22,8 @@ Object.assign(pkg, {
   os: ['darwin','linux'], cpu: ['arm64','x64'], engines: {node: '>=18'}
 });
 fs.writeFileSync(dir + '/package.json', JSON.stringify(pkg,null,2) + '\n');
-fs.writeFileSync(dir + '/README.md', fs.readFileSync('scripts/npm/README.md','utf8').replaceAll('@VERSION','@'+version));
 JS
+node scripts/npm/readme.cjs "$output/README.md"
 cp scripts/npm/botrange.cjs LICENSE NOTICE THIRD-PARTY.md "$output/"
 (cd ui && npm ci --ignore-scripts --no-fund && npm run build)
 cp internal/uiserver/static/build/browser/notices.txt "$output/UI-NOTICES.txt"
