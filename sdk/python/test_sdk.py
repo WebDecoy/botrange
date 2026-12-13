@@ -1,10 +1,15 @@
 import unittest
 from concurrent import futures
+import json
+from pathlib import Path
 
 import grpc
 
 from botrange.adapter.v1 import adapter_pb2, adapter_pb2_grpc
 from botrange.adapter.v1.sdk import validate_declaration, validate_request, validate_verdict
+
+
+FIXTURES = json.loads((Path(__file__).resolve().parents[1] / "conformance" / "cases.json").read_text(encoding="utf-8"))
 
 
 class FixtureAdapter(adapter_pb2_grpc.DetectorAdapterServicer):
@@ -49,16 +54,13 @@ class SDKConformanceTest(unittest.TestCase):
     def test_loopback_grpc_and_failure_semantics(self):
         declaration = self.stub.Declare(adapter_pb2.DeclarationRequest(), timeout=2)
         validate_declaration(declaration)
-        requests = [
-            adapter_pb2.EvaluateRequest(schema="adapter-request.v1", cell_id="observed", runtime="R0", oat=["OAT-018"], observations=[adapter_pb2.Observation(sequence=1, response_status=403)]),
-            adapter_pb2.EvaluateRequest(schema="adapter-request.v1", cell_id="na", runtime="R3", oat=["OAT-018"], observations=[adapter_pb2.Observation(sequence=1, response_status=200)]),
-            adapter_pb2.EvaluateRequest(schema="adapter-request.v1", cell_id="unavailable", runtime="R0", oat=["OAT-011"]),
-        ]
-        for request, expected in zip(requests, ["observed", "not_applicable", "unavailable"]):
+        for case in FIXTURES["cases"]:
+            fixture = case["request"]
+            request = adapter_pb2.EvaluateRequest(schema=fixture["schema"], cell_id=fixture["cell_id"], runtime=fixture["runtime"], oat=fixture["oat"], observations=[adapter_pb2.Observation(sequence=1, response_status=fixture["status"])])
             validate_request(request)
             verdict = self.stub.Evaluate(request, timeout=2)
             validate_verdict(verdict, request.cell_id)
-            self.assertEqual(expected, verdict.state)
+            self.assertEqual(case["verdict"]["state"], verdict.state, case["name"])
 
     def test_rejects_fabricated_unavailable_verdict(self):
         verdict = adapter_pb2.Verdict(schema="verdict.v1", cell_id="cell", classification="automation", identity="unresolved", action="block", state="unavailable", reason="missing")

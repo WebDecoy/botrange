@@ -107,3 +107,66 @@ func TestAssessRejectInvalidThresholds(t *testing.T) {
 		}
 	}
 }
+
+func TestAssessmentGateRequiredWorkflowPolicy(t *testing.T) {
+	total := 2
+	report := assessment.Report{Coverage: assessment.Coverage{Execution: "completed", Workflows: assessment.DimensionCoverage{Observed: 2, Total: &total, TotalKnown: true}}, CIPolicy: &assessment.PolicyEvaluation{Blocked: true}}
+	err := (assessmentGate{severity: "none", minimum: 100}).check(report)
+	var coded *ExitError
+	if !errors.As(err, &coded) || coded.Code != 3 {
+		t.Fatalf("policy did not block aggregate pass: %v", err)
+	}
+}
+
+func TestAssessCLIReportsWorkflowPolicyDecision(t *testing.T) {
+	root := filepath.Join("..", "..", "testdata", "assessment", "domains")
+	temporary := t.TempDir()
+	policy := filepath.Join(temporary, "policy.json")
+	if err := os.WriteFile(policy, []byte(`{"schema":"assessment-ci-policy.v1","id":"required-commerce","required_workflows":["place-order","view-catalog"],"exceptions":[{"workflow_id":"view-catalog","allowed_state":"untested","owner":"fixture owner","justification":"Preserve the explicit unknown in this synthetic test.","expires_at":"2099-01-01T00:00:00Z"}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	command := newRoot()
+	var output bytes.Buffer
+	command.SetOut(&output)
+	command.SetErr(&output)
+	command.SetArgs([]string{"assess", "--ci", "--ci-fail-severity", "none", "--ci-min-coverage", "50", "--investigation", filepath.Join(root, "commerce-regression-observations.json"), "--workflows", filepath.Join(root, "commerce-workflows.yaml"), "--ci-policy", policy, "--output-dir", filepath.Join(temporary, "assessment")})
+	if err := command.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(output.String(), "ci_policy=required-commerce status=satisfied sha256=") {
+		t.Fatalf("CLI omitted workflow policy decision: %s", output.String())
+	}
+}
+
+func TestInterpretationRequiresExplicitConsent(t *testing.T) {
+	cmd := newAssess()
+	cmd.SilenceUsage, cmd.SilenceErrors = true, true
+	cmd.SetArgs([]string{"--interpretation-model", "local"})
+	if err := cmd.Execute(); err == nil || !strings.Contains(err.Error(), "consent") {
+		t.Fatalf("missing consent accepted: %v", err)
+	}
+}
+
+func TestInterpretationPreviewWritesBoundedContextWithoutProvider(t *testing.T) {
+	root := filepath.Join("..", "..", "testdata", "assessment", "reference")
+	temporary := t.TempDir()
+	preview := filepath.Join(temporary, "preview.json")
+	cmd := newRoot()
+	cmd.SetArgs([]string{"assess", "--investigation", filepath.Join(root, "investigation.json"), "--interpretation-preview", preview, "--output-dir", filepath.Join(temporary, "assessment")})
+	if err := cmd.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(preview)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "evidence-auth") || !strings.Contains(string(data), `"telemetry": false`) || !strings.Contains(string(data), `"tool_execution": false`) {
+		t.Fatalf("unsafe interpretation preview: %s", data)
+	}
+	cmd = newRoot()
+	cmd.SilenceUsage, cmd.SilenceErrors = true, true
+	cmd.SetArgs([]string{"assess", "--investigation", filepath.Join(root, "investigation.json"), "--interpretation-preview", preview, "--output-dir", filepath.Join(temporary, "second")})
+	if err := cmd.Execute(); err == nil {
+		t.Fatal("existing preview was overwritten")
+	}
+}

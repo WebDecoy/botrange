@@ -6,7 +6,9 @@ Do not test a production target while BotRange is in private alpha. Use the purp
 
 The final security contact and first-response service level are launch gates and have not yet been approved. Until maintainers publish those details, use the repository's private security-reporting channel if one is enabled. Do not include secrets or live target evidence in a public issue.
 
-This missing named contact is tracked in [implementation status](docs/implementation-status.md) and must be resolved before public release.
+This missing named contact remains an explicit release gate and must be resolved before public release.
+
+The [security coverage template](docs/templates/security-coverage.md) keeps primary owner, backup owner, intake verification and response targets explicitly pending. It is not a contact list or commitment. Actual owners must accept and approve every field before publication.
 
 ## Detector bypass disclosure
 

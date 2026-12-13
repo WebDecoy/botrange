@@ -50,6 +50,7 @@ All file inputs are relative to the checkout. Keep referenced evidence with the 
 | `baseline-report` and `baseline-sha256` | Optional prior `assessment.v1` JSON and its lowercase SHA-256 digest |
 | `fail-severity` | Lowest confirmed issue level that blocks the job. Defaults to `low`. Also accepts `medium`, `high`, `critical` or `none` |
 | `minimum-coverage` | Whole percentage from 1 to 100. Defaults to 100. Only untested workflows can be excused |
+| `ci-policy` | Optional repository-relative `assessment-ci-policy.v1` JSON. A named required workflow fails closed when missing, untested or inconclusive unless an exact owner-justified exception is still unexpired |
 | `artifact-name` | Optional unique name for a seven-day upload. Use letters, numbers, dots, dashes and underscores. Start with a letter or digit |
 
 Keep policy files and trusted digests under independent review. A digest provided by the same untrusted change as its evidence cannot establish trust. Review the full report and evidence for sensitive information before enabling uploads. Anyone able to download a run artifact can read its contents. Use unique names across matrix jobs and attempts.
@@ -66,7 +67,16 @@ Keep policy files and trusted digests under independent review. A digest provide
 
 The gate considers both new and persistent issues. Lowering coverage cannot excuse lost baseline coverage, incompatible comparisons, ambiguous measured outcomes or an unknown denominator. Setting severity to `none` still enforces evidence quality. A threshold changes the decision only. All confirmed issues remain in the report.
 
-Each completed assessment writes a job summary. Outputs are `assessment-code`, `confirmed-issues`, `workflow-coverage` (integer percent or `unknown`), `assessment-directory` (runner-local) and `artifact-url` (empty unless uploaded). The artifact contains `index.html`, `assessment.json` and the report's linked evidence JSON files. Invalid configuration, build errors and runner failures can stop the step before a report exists. An upload error also fails the job.
+Each completed assessment writes a job summary. Outputs are `assessment-code`, `confirmed-issues`, `workflow-coverage` (integer percent or `unknown`), `assessment-directory` (runner-local), `evidence-bundle` (runner-local) and `artifact-url` (empty unless uploaded). The uploaded `.brbundle` contains a versioned inventory, `index.html`, `assessment.json` and the report's linked evidence JSON files. Every payload has an exact size and SHA-256 digest. These digests detect changes but do not authenticate an author. Current Action bundles are explicitly unsigned. Invalid configuration, build errors and runner failures can stop the step before a report exists. An upload error also fails the job.
+
+Open the downloaded ZIP with **Import report** in the Angular workbench. Keep the single `assessment.brbundle` inside it. You can also pass either the ZIP or the extracted bundle to the CLI.
+
+```console
+botrange bundle verify --bundle assessment.brbundle
+botrange ui --read-only --report assessment.brbundle
+```
+
+The verifier rejects links, unsafe or duplicate names, files absent from the inventory, unexpected files, changed content, oversized archives and excessive decompression. The older `botrange ui --report assessment.json` path remains supported.
 
 ## Existing modes
 

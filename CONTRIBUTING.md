@@ -28,4 +28,4 @@ Traffic tests must use purpose-built local fixtures unless a separately document
 - New bundled or fetched dependencies require version, digest where applicable, license, and use documentation in `THIRD-PARTY.md`.
 - User-authored prose must avoid claims of counsel, design-partner, statistical, accessibility, or independent-review approval unless that review actually occurred and is documented.
 
-Public contribution and merge processes, maintainer authority, security response commitments, and trademark terms remain launch gates in `docs/implementation-status.md`.
+Public contribution and merge processes, maintainer authority, security response commitments, and trademark terms remain launch gates in `docs/release-readiness.md`.

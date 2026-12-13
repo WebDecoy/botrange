@@ -60,6 +60,25 @@ func TestA09InterpretationCannotChangeDeterministicResults(t *testing.T) {
 	if timed.Interpretation.State != "fallback" || !strings.Contains(timed.Interpretation.FallbackReason, "timed out") || !equalDeterministic(disabled, timed) {
 		t.Fatalf("timeout fallback changed facts: %+v", timed.Interpretation)
 	}
+	overBudgetProvider := &fakeInterpreter{response: InterpretationResponse{Schema: "assessment-interpretation.v1", Provider: "fake-local", Usage: Costs{ModelCalls: 1, ModelOutputTokens: interpretationMaxOutputTokens + 1}, Suggestions: []Suggestion{}}}
+	overBudget, err := Build(BuildOptions{InvestigationPath: input, WorkflowPath: workflowPath, InputRoot: root, ToolVersion: "test", Now: time.Unix(1, 0), Interpreter: overBudgetProvider, InterpretationTimeout: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if overBudget.Interpretation.State != "fallback" || !strings.Contains(overBudget.Interpretation.FallbackReason, "Malformed") || !equalDeterministic(disabled, overBudget) {
+		t.Fatalf("over-budget interpretation was accepted: %+v", overBudget.Interpretation)
+	}
+}
+
+func TestInterpretationPreviewIsRedactedAndBounded(t *testing.T) {
+	preview, err := PreviewInterpretationContext(InterpretationFacts{Observations: []InterpretationObservation{{ID: "private-secret-id", Observed: "redirect", BusinessOutcome: "unknown", DetectorEvidence: "unavailable"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := json.Marshal(preview)
+	if strings.Contains(string(data), "private-secret-id") || preview.Telemetry || preview.Tools || preview.Limits["max_calls"] != 1 || preview.Limits["max_output_tokens"] != 192 {
+		t.Fatalf("unsafe preview: %s", data)
+	}
 }
 
 func TestA10CoverageLossThenComparableResolution(t *testing.T) {

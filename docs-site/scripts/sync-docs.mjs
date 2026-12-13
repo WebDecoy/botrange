@@ -9,12 +9,15 @@ const assetRoot = path.join(siteRoot, 'public', 'assets');
 
 const pages = [
   ['README.md', 'index.md', 'BotRange', 1],
-  ['docs/usage.md', 'guides/usage.md', 'Usage and command reference', 1],
-  ['docs/scenario-authoring.md', 'guides/scenario-authoring.md', 'Scenario authoring', 2],
-  ['docs/adapters.md', 'guides/adapters.md', 'Detector adapters', 3],
-  ['docs/ci-release.md', 'guides/ci-release.md', 'CI and nonpublishing release preparation', 4],
-  ['docs/github-action.md', 'guides/github-action.md', 'GitHub Action', 5],
-  ['docs/workbench.md', 'guides/workbench.md', 'Local report viewer', 6],
+  ['docs/first-success.md', 'guides/first-success.md', 'Offline first success', 1],
+  ['docs/usage.md', 'guides/usage.md', 'Usage and command reference', 2],
+  ['docs/assessment.md', 'guides/assessment.md', 'Saved-data assessment', 3],
+  ['docs/scenario-authoring.md', 'guides/scenario-authoring.md', 'Scenario authoring', 4],
+  ['docs/adapters.md', 'guides/adapters.md', 'Detector adapters', 5],
+  ['docs/independent-adapter-conformance.md', 'guides/independent-adapter-conformance.md', 'Independent adapter conformance', 6],
+  ['docs/ci-release.md', 'guides/ci-release.md', 'CI and nonpublishing release preparation', 7],
+  ['docs/github-action.md', 'guides/github-action.md', 'GitHub Action', 8],
+  ['docs/workbench.md', 'guides/workbench.md', 'Local report viewer', 9],
   ['SCORING.md', 'reference/scoring.md', 'Scoring and uncertainty', 1],
   ['sdk/README.md', 'reference/adapter-sdk.md', 'Adapter SDKs', 2],
   ['SUPPORT.md', 'project/support.md', 'Support and compatibility', 1],
@@ -24,9 +27,7 @@ const pages = [
   ['THIRD-PARTY.md', 'project/third-party.md', 'Third-party software', 5],
   ['TRADEMARK.md', 'project/trademark.md', 'Trademark policy', 6],
   ['NOTICE', 'project/notice.md', 'Notices', 7],
-  ['docs/product/PRD.md', 'project/product-requirements.md', 'Product requirements', 8],
-  ['docs/audits/2026-12-10-prd-audit.md', 'project/implementation-audit.md', 'Independent implementation audit', 9],
-  ['docs/implementation-status.md', 'project/implementation-status.md', 'Implementation status', 10],
+  ['docs/release-readiness.md', 'project/release-readiness.md', 'Open-source release readiness', 8],
 ];
 
 const routeBySource = new Map(

@@ -1,0 +1,14 @@
+{
+  "schema": "assessment-ci-policy.v1",
+  "id": "synthetic-required-workflows",
+  "required_workflows": ["place-order", "view-catalog"],
+  "exceptions": [
+    {
+      "workflow_id": "view-catalog",
+      "allowed_state": "untested",
+      "owner": "synthetic fixture maintainer",
+      "justification": "The offline repair tutorial preserves this workflow as an explicit unknown.",
+      "expires_at": "2027-01-31T00:00:00Z"
+    }
+  ]
+}

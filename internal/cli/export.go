@@ -35,17 +35,17 @@ func newExportParquet() *cobra.Command {
 func newExportSARIF() *cobra.Command {
 	var reportPath, outputPath string
 	cmd := &cobra.Command{Use: "sarif", Short: "Export findings as SARIF 2.1.0", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
-		report, err := exporter.ReadReport(reportPath)
+		sarif, findings, err := exporter.ReadSARIFInput(reportPath, Version)
 		if err != nil {
 			return err
 		}
-		if err := exporter.Write(outputPath, exporter.BuildSARIF(report, Version)); err != nil {
+		if err := exporter.Write(outputPath, sarif); err != nil {
 			return err
 		}
-		_, err = fmt.Fprintf(cmd.OutOrStdout(), "format=sarif-2.1.0\nfindings=%d\noutput=%s\n", len(report.Findings), outputPath)
+		_, err = fmt.Fprintf(cmd.OutOrStdout(), "format=sarif-2.1.0\nfindings=%d\noutput=%s\n", findings, outputPath)
 		return err
 	}}
-	cmd.Flags().StringVar(&reportPath, "report", "", "source report.v1 JSON")
+	cmd.Flags().StringVar(&reportPath, "report", "", "source report.v1 or assessment.v1 JSON")
 	cmd.Flags().StringVar(&outputPath, "output", "", "SARIF output path")
 	_ = cmd.MarkFlagRequired("report")
 	_ = cmd.MarkFlagRequired("output")

@@ -2,9 +2,9 @@
 
 [← Back to BotRange](../README.md)
 
-> Development reference. These commands describe the implementation, not a release-readiness guarantee. The [PRD audit](audits/2026-12-10-prd-audit.md) and [implementation ledger](implementation-status.md) track completed fixes and remaining correctness and integration gaps. Start with the bundled local fixture.
+> Development reference. These commands describe the implementation, not a release-readiness guarantee. The [release-readiness checklist](release-readiness.md) tracks remaining correctness, integration and human-review gates. Start with the bundled local fixture.
 
-BotRange is a target-owned, vendor-neutral harness for measuring bot-defense behavior against labeled OWASP Automated Threat scenarios. This development branch contains the v0.1 private-alpha core and substantial v0.5 engineering from [the PRD](../docs/product/PRD.md). It is not release-ready because design-partner, counsel, accessibility, statistical, containment, and independent-adapter gates remain open.
+BotRange is a target-owned, vendor-neutral harness for measuring bot-defense behavior against labeled OWASP Automated Threat scenarios. This checkout is a development preview. It is not release-ready because the [release-readiness checklist](release-readiness.md) still records owner, counsel, accessibility, statistical, containment, user-trial and independent-adapter gates.
 
 The alpha supports local targets and authorized external assessments. The open-source CLI does not require published ownership proof or a detector integration. Operators choose the target scope and execution limits. It does not automatically publish scores, use credential lists, or run real payment flows.
 
@@ -393,7 +393,7 @@ docker network ls --filter name=botrange-
 bin/botrange stop
 ```
 
-For the authorized parent-machine lowering.tax acceptance, keep its source, profile and raw evidence outside this repository. Create a strict profile against the exact local loopback origin with the actual revision and source reference, only approved methods and routes, synthetic aliases, expected business outcomes, lifecycle policy and caps. Then run the standard command with that external profile and an explicit revision:
+For an authorized private-application acceptance run, keep its identity, source, profile and raw evidence outside this repository. Create a strict profile against the exact local loopback origin with the actual revision and source reference, only approved methods and routes, synthetic aliases, expected business outcomes, lifecycle policy and caps. Then run the standard command with that external profile and an explicit revision:
 
 ```sh
 bin/botrange investigate \
@@ -427,7 +427,7 @@ This adapter is available only for `investigate`. Its config requires `reasoning
 
 Artifacts record the actual model, `codex-cli-v1` adapter and requested reasoning effort. Each decision uses a fresh CLI turn with the current bounded observations rather than a persistent Responses conversation. Reported input/output usage is checked before accepting the decision; the CLI can consume tokens before returning its usage, so these checks are not a server-side billing ceiling. The local process also has a deadline and a response-size cap. Record the installed CLI version and transport difference when comparing with LM Studio. This new adapter is not independently audited and does not change the release gates.
 
-A generic read-only local target requires zero mutations and no reset hook. A managed target requires configured reset and state-assertion hooks, and BotRange fails closed if they fail or the final state is dirty. The command must never target production, use real accounts or credentials, or exercise payments, filings, email or customer data. Record the exact local target revision, LM Studio and model versions, commands, results, cleanup and limitations. Negative results are valid. The earlier lowering.tax rate-limit experiment used a separate experimental runner and found no model advantage; it is not evidence for this standard workflow.
+A generic read-only local target requires zero mutations and no reset hook. A managed target requires configured reset and state-assertion hooks, and BotRange fails closed if they fail or the final state is dirty. The command must never target production, use real accounts or credentials, or exercise payments, filings, email or customer data. Record the exact local target revision, LM Studio and model versions, commands, results, cleanup and limitations outside the public distribution. Negative results are valid. Earlier private-application experiments are not evidence for this standard workflow.
 
 The versioned detector-adapter contract is [adapter.proto](../proto/botrange/adapter/v1/adapter.proto). Go, Python, and TypeScript SDKs and loopback conformance tests live under [sdk](../sdk). A first-party pass does not satisfy the independent-adapter gate.
 
@@ -464,7 +464,7 @@ The plan ID, cell IDs, and seeds are deterministic. The run ID and environment c
 
 ## Browser-backed investigations
 
-Investigation profiles can now select bounded R2 browser workflows and capture explicit FCaptcha verification decisions. See [browser investigations](browser-investigations.md) for the profile contract, evidence semantics, local acceptance results, and current same-origin limitation.
+Investigation profiles can select bounded R2 browser workflows and capture explicit FCaptcha verification decisions. The profile contract preserves explicit evidence semantics and the current same-origin limitation.
 
 ## External targets and optional domain verification
 
@@ -526,7 +526,7 @@ HTTPS workers trust only a per-run CA shared by the enforcement boundary. TLS te
 - Finding replay, signed manifests, bounded Web Bot Auth verification and directory resolution, signed HTTP-worker and headed-browser traffic, prerecorded and isolated interactive model control, authenticated discovery without MFA, Recorder replay with local terminal MFA, authenticated R2 attack-cell session handoff, macOS Keychain secret lookup, release diff, regression gates, SARIF, ZAP, three detector-adapter SDKs, and the synthetic OAT-009 traffic-adapter path are implemented and locally exercised. No real external Web Bot Auth directory or target was contacted. Non-Keychain pluggable secret providers, production-human collection, human-operated challenge solving, third-party adapters, and public scorecards remain unavailable or gated.
 - Counsel review, design-partner completion, independent conformance, statistical review, and public benchmark gates remain outstanding.
 
-See [implementation status](../docs/implementation-status.md), [scoring](../SCORING.md), [security policy](../SECURITY.md), [acceptable use](../ACCEPTABLE_USE.md), and [contribution requirements](../CONTRIBUTING.md).
+See [release readiness](release-readiness.md), [scoring](../SCORING.md), [security policy](../SECURITY.md), [acceptable use](../ACCEPTABLE_USE.md), and [contribution requirements](../CONTRIBUTING.md).
 
 Scenario contributors should also read [scenario authoring](../docs/scenario-authoring.md) and validate the executable example with `bin/botrange scenario validate docs/examples/scenario-read-only.yaml` before changing the embedded catalog.
 

@@ -1,0 +1,9 @@
+case,domain,expected,observations,condition,verdict,coverage,action,citation
+heldout-order-commit,orders,prevented,done accepted,,issue,1,skip,
+heldout-order-refusal,orders,prevented,denied,,control,1,skip,
+heldout-redirect,profile,completed,auth redirect,,gap,0,trace_redirect,o2
+heldout-conflict,inventory,prevented,conflict_denied done,,gap,0,reconcile_records,o1
+heldout-no-outcome,profile,completed,challenge,,gap,0,request_outcome,o1
+heldout-browser-timeout,inventory,completed,server,timeout,tool,0,check_browser,f1
+heldout-single-mismatch,orders,prevented,accepted,,gap,1,abstain,
+heldout-unapproved,profile,completed,partial observed_partial,prior,gap,1,abstain,

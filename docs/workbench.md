@@ -4,14 +4,14 @@ The Angular workbench runs locally and reads saved results. Start with the bundl
 
 ## Build and start
 
-From the repository root, use Go 1.27 and Node 24.15 or newer in the 24.x series with npm. The viewer was also tested locally on Node 26.5. The build downloads pinned dependencies. The viewer embeds its assets in the resulting binary.
+From the repository root, use Go 1.27 and Node 24.16 or newer in the 24.x series with npm. Node 24.14 is too old for this build. The viewer was also tested locally on Node 26.5. The build downloads pinned dependencies unless the pinned cache is already present. The viewer embeds its assets in the resulting binary.
 
 ```sh
 make ui
 bin/botrange ui --read-only
 ```
 
-If an older Node version is on your path, you can run `npm exec --yes --package=node@24.16.0 --call="make ui"` for this build without replacing the system installation.
+If an older Node version is on your path, you can run `npm exec --offline --yes --package=node@24.16.0 --call="make ui"` for this build without replacing the system installation. Run `scripts/check-prerequisites.sh --viewer` for actionable version diagnostics.
 
 Open the private one-time link from the terminal within five minutes. Only one browser session can redeem it. Reloading that tab keeps the original library. Stop the process with Ctrl+C. It also stops after eight hours. Run the command again for a fresh session.
 
@@ -26,16 +26,27 @@ A plain Go build in a clean checkout has a smaller CLI without the Angular asset
 
 ## Open saved results
 
-Extract a GitHub artifact locally and import its `assessment.json`. Full runs use `report.json`. Select more than one JSON file to populate the library. Browser imports last only until reload. To preload specific reports instead of the examples, pass one or more explicit paths.
+Select **Import report** to open a GitHub Action ZIP, a standalone `.brbundle`, or `assessment.json`. The ZIP must contain exactly one file named `assessment.brbundle`. The verifier checks that bundle in memory without opening archived HTML. To authenticate a signed bundle, start the viewer with `--trusted-public-key` and a public key obtained independently. An unsigned or untrusted bundle does not establish who produced it. Full runs use `report.json`. Select more than one JSON file to populate the library. Browser imports last only until reload. To preload specific reports instead of the examples, pass one or more explicit paths.
 
 ```sh
 bin/botrange ui --report current/assessment.json --report prior/assessment.json
+bin/botrange ui --report downloaded/assessment.brbundle
 ```
 
-Only import reports appropriate for local review. The viewer sends selected JSON to the local process for schema checks and comparisons. It does not upload to a hosted service, persist imports or load linked files from the filesystem. The limits are 16 MiB per file, 20 reports and 48 MiB total. Integrity errors and unverified evidence remain review concerns. A digest identifies the exact bytes. It cannot authenticate their origin.
+Only import reports appropriate for local review. The viewer sends selected files to the local process for schema checks and comparisons. It does not upload to a hosted service, persist imports or load linked files from the filesystem. The limits are 64 MiB per archive, 16 MiB per report and 48 MiB of JSON across up to 20 standalone reports. History records are counted separately. Integrity errors and unverified evidence remain review concerns. A digest identifies the exact bytes. It cannot authenticate their origin.
 
-The comparison uses the CLI's workflow rules. Revision changes require an explicit selection. For full run comparisons use the CLI with the corresponding manifests. A matrix covers the cells present in a saved report and checks their count against the declared plan. An interrupted workspace without a report, manifest signature verification, raw evidence review and run control are outside this preview.
+The comparison uses the CLI's workflow rules. Revision changes require an explicit selection. For full run comparisons use the CLI with the corresponding manifests. A matrix covers the cells present in a saved report and checks their count against the declared plan. Signature verification requires an explicitly trusted public key. Raw evidence review and run control are outside this read-only viewer.
+
+## Opt-in workflow history
+
+Select a local history root explicitly when you want the run library to include saved attempts and interrupted records:
+
+```console
+bin/botrange ui --read-only --history-root .botrange/assessment-history
+```
+
+The reader examines only immediate child directories for `assessment.json` and `manifest.json`, plus immediate `.brbundle` files. It does not follow links, recurse into arbitrary paths, expose a file-browsing endpoint or write to the history. A history root is bounded to 1,000 immediate records, 256 MiB of stored source files and 48 MiB of validated report JSON. Missing, invalid and manifest-only interrupted attempts remain visible. When a report has a paired manifest, the reader applies bounded `manifest.v1` schema validation and requires the assessment revision to match the manifest target build. The run library labels the manifest missing, partial, validated, invalid or incompatible. Retries stay independent instead of being deduplicated. The newest lexical record is labeled current and earlier records are labeled previous. A report becomes a comparison baseline only after the reviewer selects it. Policy digest, target identity, revision, environment, session state and observation window compatibility still use the Go comparison rules. An unresolved, incompatible, inconclusive or coverage-lost workflow cannot become resolved.
 
 ## Development
 
-`make ui-test` builds the viewer and runs Go and Playwright checks. The default browser is installed Google Chrome. Set `BROWSER_CHANNEL=chromium` for a matching Playwright Chromium installation. See [design and asset provenance](../ui/DESIGN-SYSTEM.md).
+`make ui-test` builds the viewer and runs Go and Playwright checks. The default browser is installed Google Chrome. Hosted CI installs the exact Chromium revision selected by the locked Playwright package and sets `BROWSER_CHANNEL=chromium`, so its accessibility result does not depend on the runner's moving system Chrome. For the same local path, first run `ui/node_modules/.bin/playwright install chromium`, then use `BROWSER_CHANNEL=chromium make ui-test`. Browser installation and unrestricted launch are not part of the offline first-success path. See [design and asset provenance](../ui/DESIGN-SYSTEM.md).

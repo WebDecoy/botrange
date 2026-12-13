@@ -6,9 +6,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/webdecoy/botrange/internal/evidencebundle"
 )
 
 func TestReports(t *testing.T) {
@@ -16,16 +19,16 @@ func TestReports(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files, err := v.load(os.DirFS("../../ui/public"), nil)
+	files, err := v.load(os.DirFS("../../ui/public"), nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := selection{Baseline: files[1], Current: files[0], SHA: fmt.Sprintf("%x", sha256.Sum256([]byte(files[1])))}
+	s := selection{Baseline: files[1].Report, Current: files[0].Report, SHA: fmt.Sprintf("%x", sha256.Sum256([]byte(files[1].Report)))}
 	c, err := v.compare(s)
 	if err != nil || !c.Comparable || c.New != 1 {
 		t.Fatalf("comparison: %+v %v", c, err)
 	}
-	s.Current = files[2]
+	s.Current = files[2].Report
 	if c, err := v.compare(s); err != nil || c.Comparable {
 		t.Fatalf("incompatible reports %+v %v", c, err)
 	}
@@ -33,10 +36,42 @@ func TestReports(t *testing.T) {
 	if _, err := v.compare(s); err == nil {
 		t.Fatal("tampered digest")
 	}
-	for _, bad := range []string{"{}", strings.Replace(files[0], "assessment.v1", "assessment.v2", 1), strings.Replace(files[3], `"planned":7`, `"planned":9`, 1)} {
-		if bad != files[3] && v.check([]byte(bad)) == nil {
+	for _, bad := range []string{"{}", strings.Replace(files[0].Report, "assessment.v1", "assessment.v2", 1), strings.Replace(files[3].Report, `"planned":7`, `"planned":9`, 1)} {
+		if bad != files[3].Report && v.check([]byte(bad)) == nil {
 			t.Fatal("invalid report accepted")
 		}
+	}
+}
+
+func TestBundleStatusMetadataAndInertArchivedHTML(t *testing.T) {
+	v, err := compileSchemas(os.DirFS("../../schemas"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := t.TempDir()
+	report, err := os.ReadFile("../../ui/public/samples/commerce.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(source, "assessment.json"), report, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(source, "index.html"), []byte(`<script>throw new Error("must remain inert")</script>`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	bundle := filepath.Join(t.TempDir(), "assessment.brbundle")
+	if _, err := evidencebundle.Create(source, bundle); err != nil {
+		t.Fatal(err)
+	}
+	items, err := v.load(os.DirFS("../../ui/public"), []string{bundle}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || items[0].BundleIntegrity != "verified" || items[0].BundleAuthentication != "unsigned" {
+		t.Fatalf("bundle status: %+v", items)
+	}
+	if strings.Contains(items[0].Report, "script") || items[0].Report != string(report) {
+		t.Fatal("archived HTML was exposed to the reader")
 	}
 }
 func TestLoopbackSession(t *testing.T) {

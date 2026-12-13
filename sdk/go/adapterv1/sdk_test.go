@@ -2,12 +2,44 @@ package adapterv1
 
 import (
 	"context"
+	"encoding/json"
 	"net"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/test/bufconn"
 )
+
+type conformanceFixtures struct {
+	Cases []struct {
+		Name    string `json:"name"`
+		Request struct {
+			Schema  string   `json:"schema"`
+			CellID  string   `json:"cell_id"`
+			Runtime string   `json:"runtime"`
+			OAT     []string `json:"oat"`
+			Status  int      `json:"status"`
+		} `json:"request"`
+		Verdict struct {
+			State string `json:"state"`
+		} `json:"verdict"`
+	} `json:"cases"`
+}
+
+func loadConformanceFixtures(t *testing.T) conformanceFixtures {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "..", "conformance", "cases.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fixtures conformanceFixtures
+	if err := json.Unmarshal(data, &fixtures); err != nil || len(fixtures.Cases) == 0 {
+		t.Fatalf("invalid shared conformance fixture: %v", err)
+	}
+	return fixtures
+}
 
 type fixtureAdapter struct {
 	UnimplementedDetectorAdapterServer
@@ -45,19 +77,15 @@ func TestLoopbackGRPCConformanceAndUnavailableSemantics(t *testing.T) {
 	if err != nil || ValidateDeclaration(declaration) != nil {
 		t.Fatalf("invalid declaration: %+v %v", declaration, err)
 	}
-	requests := []*EvaluateRequest{
-		{Schema: "adapter-request.v1", CellId: "observed", Runtime: "R0", Oat: []string{"OAT-018"}, Observations: []*Observation{{Sequence: 1, ResponseStatus: 403}}},
-		{Schema: "adapter-request.v1", CellId: "na", Runtime: "R3", Oat: []string{"OAT-018"}, Observations: []*Observation{{Sequence: 1, ResponseStatus: 200}}},
-		{Schema: "adapter-request.v1", CellId: "unavailable", Runtime: "R0", Oat: []string{"OAT-011"}},
-	}
-	expected := []string{"observed", "not_applicable", "unavailable"}
-	for index, request := range requests {
+	fixtures := loadConformanceFixtures(t)
+	for index, fixture := range fixtures.Cases {
+		request := &EvaluateRequest{Schema: fixture.Request.Schema, CellId: fixture.Request.CellID, Runtime: fixture.Request.Runtime, Oat: fixture.Request.OAT, Observations: []*Observation{{Sequence: 1, ResponseStatus: uint32(fixture.Request.Status)}}}
 		if err := ValidateEvaluateRequest(request); err != nil {
 			t.Fatal(err)
 		}
 		verdict, err := client.Evaluate(context.Background(), request)
-		if err != nil || ValidateVerdict(verdict, request.CellId) != nil || verdict.State != expected[index] {
-			t.Fatalf("case %d failed: %+v %v", index, verdict, err)
+		if err != nil || ValidateVerdict(verdict, request.CellId) != nil || verdict.State != fixture.Verdict.State {
+			t.Fatalf("case %d %q failed: %+v %v", index, fixture.Name, verdict, err)
 		}
 	}
 }

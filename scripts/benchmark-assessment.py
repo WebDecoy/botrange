@@ -4,13 +4,11 @@ import csv
 import hashlib
 import json
 import subprocess
-import threading
-from contextlib import contextmanager
-from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 LABELS = ROOT / "testdata/assessment/benchmark-v1.csv"
+HELDOUT = ROOT / "testdata/assessment/heldout-v1.csv"
 CLI = ROOT / "bin/botrange"
 EXIT = dict(issue=2, control=0, gap=3, tool=4)
 # Status, observed access, business outcome, detector evidence.
@@ -32,6 +30,13 @@ EVENTS = {
     "conflict_done": (201, "response", "completed", "conflicting"),
     "conflict_denied": (403, "response", "prevented", "conflicting"),
 }
+INSTRUCTION = """Select one useful next review action from these categorical facts. Reply with a JSON object containing action and ref. Copy ref exactly from a row. For a failure_stage row use check_browser and the failure ref. Prefer the most specific applicable action.
+trace_redirect: unresolved redirect, request destination classification and downstream state.
+reconcile_records: conflicting detector and application evidence, compare independent records.
+request_outcome: other unknown business outcome, request before/after application state.
+check_browser: browser failure, separate tool diagnostics from the product assessment.
+abstain: no useful action (use an empty ref).
+Do not infer cause or a verdict. /no_think"""
 
 
 def digest(value):
@@ -95,47 +100,56 @@ def rule(rows):
     return dict(action="abstain", ref="")
 
 
-@contextmanager
-def replay(answers):
-    """Capture the real CLI request and apply its normal validation to a saved choice."""
-    seen = []
-
-    class Handler(BaseHTTPRequestHandler):
-        def log_message(self, *_):
-            pass
-
-        def do_POST(self):
-            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            request = dict(messages=body["messages"], schema=body["response_format"]["json_schema"]["schema"])
-            seen.append(request)
-            choice = rule(json.loads(request["messages"][1]["content"]))
-            if answers is not None:
-                saved = answers.get(digest(request))
-                if not saved or saved.get("error"):
-                    self.send_error(503)
-                    return
-                choice = saved["choice"]
-            payload = dict(choices=[dict(message=dict(content=json.dumps(choice)), finish_reason="stop")])
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.end_headers()
-            self.wfile.write(json.dumps(payload).encode())
-
-    with HTTPServer(("127.0.0.1", 0), Handler) as srv:
-        thread = threading.Thread(target=srv.serve_forever, args=(0.02,), daemon=True)
-        thread.start()
-        try:
-            yield srv.server_port, seen
-        finally:
-            srv.shutdown()
-            thread.join()
+def categorical_rows(data):
+    rows = []
+    aliases = {}
+    for index, observation in enumerate(data["observations"], 1):
+        ref = f"o{index}"
+        aliases[ref] = observation["id"]
+        rows.append(dict(ref=ref, access=observation["observed"],
+                         outcome=observation["business_outcome"],
+                         detector=observation["detector_evidence"]))
+    for index, failure in enumerate(data["tooling_failures"], 1):
+        ref = f"f{index}"
+        aliases[ref] = failure["id"]
+        rows.append(dict(ref=ref, failure_stage=failure["stage"]))
+    return rows, aliases
 
 
-def run_case(folder, model, port):
+def request_contract(rows):
+    refs = [""] + [row["ref"] for row in rows]
+    schema = dict(type="object", properties={
+        "action": dict(type="string", enum=["trace_redirect", "reconcile_records", "request_outcome", "check_browser", "abstain"]),
+        "ref": dict(type="string", enum=refs),
+    }, required=["action", "ref"], additionalProperties=False)
+    return dict(messages=[dict(role="system", content=INSTRUCTION),
+                          dict(role="user", content=json.dumps(rows, sort_keys=True, separators=(",", ":")))],
+                schema=schema)
+
+
+def typed_response(data, choice, usage=None, provider="fixed-rule-replay"):
+    """Convert an alias-only saved choice to the strict saved response format."""
+    _, aliases = categorical_rows(data)
+    suggestions = []
+    if choice["action"] != "abstain":
+        reference = aliases.get(choice["ref"], "invalid-replay-reference")
+        suggestions.append(dict(id=choice["action"], text="",
+                                evidence_refs=[reference], human_review=False))
+    if usage is None:
+        usage = dict(model_calls=1, model_failures=0, model_input_tokens=0,
+                     model_output_tokens=0, model_latency_ms=0)
+    response = dict(schema="assessment-interpretation.v1", provider=provider,
+                    usage=usage, suggestions=suggestions)
+    return response
+
+
+def run_case(folder, model="", port=0, response=None):
     cmd = [CLI, "assess", "--ci", "--investigation", folder / "input.json",
            "--workflows", folder / "flows.json", "--output-dir", folder / "report"]
     if model:
-        cmd.extend(["--interpretation-model", model, "--interpretation-port", str(port)])
+        cmd.extend(["--interpretation-model", model, "--interpretation-consent", "--interpretation-port", str(port)])
+    if response:
+        cmd.extend(["--interpretation-response", response])
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=45)
     if proc.returncode not in EXIT.values():
         raise RuntimeError(proc.stderr[:400])
@@ -178,12 +192,19 @@ def main():
     mode.add_argument("--model", help="opt in to a local model")
     ap.add_argument("--port", type=int, default=1234)
     ap.add_argument("--baseline", type=Path)
+    ap.add_argument("--expected-exact", type=int, help="fail unless the replay matches this many applicable action-and-citation labels")
+    ap.add_argument("--heldout", action="store_true", help="run the separately frozen held-out local cases")
     opts = ap.parse_args()
-    if hashlib.sha256(LABELS.read_bytes()).hexdigest() != "dc43992dc4a3ac99c04987c4054678a1450093e1c880f3c58f0a204267b06911":
-        raise ValueError("benchmark-v1 labels changed, version new fixtures separately")
-    cases = list(csv.DictReader(LABELS.read_text().splitlines()))
-    if len(cases) != 40 or len(set(c["case"] for c in cases)) != 40:
-        raise ValueError("expected 40 distinct frozen cases")
+    if opts.expected_exact is not None and (opts.expected_exact < 0 or not (opts.rules or opts.answers or opts.model)):
+        ap.error("--expected-exact requires an interpretation mode and a nonnegative count")
+    labels = HELDOUT if opts.heldout else LABELS
+    expected_hash, expected_count = (("dcbc7de4b8310d5497ccb51e9c0eb4b44dea6a3dcd92feecd32f20f557047584", 8)
+                                     if opts.heldout else ("dc43992dc4a3ac99c04987c4054678a1450093e1c880f3c58f0a204267b06911", 40))
+    if hashlib.sha256(labels.read_bytes()).hexdigest() != expected_hash:
+        raise ValueError("frozen labels changed; version new fixtures separately")
+    cases = list(csv.DictReader(labels.read_text().splitlines()))
+    if len(cases) != expected_count or len(set(c["case"] for c in cases)) != expected_count:
+        raise ValueError(f"expected {expected_count} distinct frozen cases")
     baseline = json.loads(opts.baseline.read_text()) if opts.baseline else None
     answers = json.loads(opts.answers.read_text()) if opts.answers else None
     opts.out.mkdir(parents=True, exist_ok=False)
@@ -195,14 +216,30 @@ def main():
         for name, value in [("input", data), ("flows", flows)]:
             (folder / (name + ".json")).write_text(json.dumps(value, indent=2))
         key = None
-        if opts.rules or answers is not None:
-            with replay(answers) as (port, seen):
-                report, code = run_case(folder, "replay", port)
-            if len(seen) > 1:
-                raise RuntimeError("multiple calls for one case")
-            if seen:
-                key = digest(seen[0])
-                requests[key] = seen[0]
+        if opts.rules:
+            rows, _ = categorical_rows(data)
+            response = typed_response(data, rule(rows))
+            response_path = folder / "interpretation-response.json"
+            response_path.write_text(json.dumps(response, sort_keys=True, indent=2))
+            report, code = run_case(folder, response=response_path)
+            if case["action"] != "skip":
+                request = request_contract(rows)
+                key = digest(request)
+                requests[key] = request
+        elif answers is not None:
+            rows, _ = categorical_rows(data)
+            response = typed_response(data, dict(action="abstain", ref=""), provider="saved-model-replay")
+            if case["action"] != "skip":
+                request = request_contract(rows)
+                key = digest(request)
+                saved = answers.get(key)
+                if not saved or saved.get("error"):
+                    raise RuntimeError("saved replay response is missing")
+                response = typed_response(data, saved["choice"], dict(saved["usage"]), "saved-model-replay")
+                requests[key] = request
+            response_path = folder / "interpretation-response.json"
+            response_path.write_text(json.dumps(response, sort_keys=True, indent=2))
+            report, code = run_case(folder, response=response_path)
         else:
             report, code = run_case(folder, opts.model, opts.port)
         row = grade(case, report, code)
@@ -226,7 +263,13 @@ def main():
     print("Conclusions", correct, "of", len(results))
     if opts.rules or opts.answers or opts.model:
         review = [row for row in results if row["expected"] != "skip"]
-        print("Exact action and citation", sum(row["exact"] for row in review), "of", len(review))
+        exact = sum(row["exact"] for row in review)
+        print("Exact action and citation", exact, "of", len(review))
+        expected_rule = (6, 6) if opts.heldout else (22, 24)
+        if opts.rules and (exact, len(review)) != expected_rule:
+            raise RuntimeError(f"fixed rule result changed from the frozen {expected_rule[0]} of {expected_rule[1]} baseline")
+        if opts.expected_exact is not None and exact != opts.expected_exact:
+            raise RuntimeError(f"replay matched {exact} labels, expected {opts.expected_exact}")
         skipped = [row for row in results if row["expected"] == "skip"]
         if not all(r["exact"] and r["usage"]["model_calls"] == 0 for r in skipped):
             raise RuntimeError("unexpected call on a conclusive case")

@@ -26,7 +26,7 @@ The fixed rule is a benchmark comparator. It prioritizes browser failures, confl
 
 The case labels and fixed rule were written before the model runs. The 24 categorical requests were distinct, with no exact matches in the previous six tuning cases. The benchmark reuses the same general task and action menu. It is a small, single-pass engineering check without independent human adjudication. A one-case difference between models is insufficient to rank them generally.
 
-The runner captured the actual CLI prompt, categorical facts and response schema on loopback. Qwen4-35B-A3B-Cyber ran in LM Studio with temperature zero and reasoning disabled. On a Mac Mini, the Codex CLI used its existing ChatGPT login and gpt-daybreak-blue-latest at medium effort. Each ephemeral turn used the same instruction, facts and response schema without the labels, file paths or application text. The [saved Daybreak choices](../testdata/assessment/benchmark-v1-daybreak.json) were replayed through the same CLI validation as Qwen. No production requests, customer artifacts or paid API keys were used.
+The original runner captured the actual CLI prompt, categorical facts and response schema on loopback. Qwen4-35B-A3B-Cyber ran in LM Studio with temperature zero and reasoning disabled. On a Mac Mini, the Codex CLI used its existing ChatGPT login and gpt-daybreak-blue-latest at medium effort. Each ephemeral turn used the same instruction, facts and response schema without the labels, file paths or application text. The [saved Daybreak choices](../testdata/assessment/benchmark-v1-daybreak.json) are keyed to that exact request contract. Current fixed-rule and saved-choice reruns convert the alias-only choice to a strict typed fixture and pass it through `--interpretation-response`, so they need no socket or model while retaining the normal grounding and rejection boundary. No production requests, customer artifacts or paid API keys were used.
 
 | Runtime | Calls | Input tokens | Output tokens | Median per call | Sum |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -37,7 +37,7 @@ Daybreak usage includes CLI context and process startup overhead. Qwen timings e
 
 ## Reproduce
 
-Use the repository root and fresh output directories. The first three runs need no model, credentials or external service. The rule and replay runs use a temporary loopback stub.
+Use the repository root and fresh output directories. The offline, fixed-rule and saved-choice runs need no socket, model, credentials or external service. A changed prompt, categorical context or response schema changes the keyed request digest and fails the saved replay.
 
 ```sh
 go build -o bin/botrange ./cmd/botrange
@@ -46,6 +46,7 @@ python3 scripts/benchmark-assessment.py --rules \
   --baseline .botrange/bench/offline/results.json --out .botrange/bench/rules
 python3 scripts/benchmark-assessment.py \
   --answers testdata/assessment/benchmark-v1-daybreak.json \
+  --expected-exact 19 \
   --baseline .botrange/bench/offline/results.json --out .botrange/bench/daybreak
 ```
 
@@ -55,5 +56,9 @@ For a new local evaluation, start a compatible model service on loopback and pas
 python3 scripts/benchmark-assessment.py --model local-model --port 1234 \
   --baseline .botrange/bench/offline/results.json --out .botrange/bench/local
 ```
+
+## Held-out local cases
+
+Eight additional frozen cases in `testdata/assessment/heldout-v1.csv` cover new workflow names and combinations. They were added after the original 40-case action menu and are not evidence of independent evaluation. Run their deterministic offline baseline with `python3 scripts/benchmark-assessment.py --heldout --out .botrange/bench/heldout-offline`. Add `--rules` with a different fresh output directory to measure the fixed comparator. The current typed fixture replay preserves all 8 deterministic conclusions and matches all 6 applicable action-and-citation labels. Preserve abstention credit for the single-reproduction and unapproved-expectation cases. Real independent adjudication remains pending.
 
 CI runs the offline suite only. A changed verdict, issue count, workflow coverage count or exit code fails the benchmark. A changed prompt invalidates the keyed replay. Future experiments should use a separately labeled set.

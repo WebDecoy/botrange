@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -13,16 +14,19 @@ import (
 )
 
 func newAssess() *cobra.Command {
-	var investigationPath, discoveryPath, workflowPath, outputDir, baselinePath, baselineSHA256, interpretationPath, inputRoot string
-	var controlPath, controlPin, localModel string
+	var investigationPath, discoveryPath, workflowPath, outputDir, baselinePath, baselineSHA256, interpretationPath, inputRoot, ciPolicyPath string
+	var controlPath, controlPin, localModel, interpretationPreview string
 	var localPort int
 	var modelTimeout time.Duration
 	var evidencePaths []string
-	var ci, allowRevisionChange bool
+	var ci, allowRevisionChange, interpretationConsent bool
 	var gate assessmentGate
 	cmd := &cobra.Command{Use: "assess", Short: "Build a deterministic offline business-outcome assessment from existing artifacts", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		if !ci && (cmd.Flags().Changed("ci-min-coverage") || cmd.Flags().Changed("ci-fail-severity")) {
 			return errors.New("assessment thresholds require --ci")
+		}
+		if !ci && ciPolicyPath != "" {
+			return errors.New("ci-policy requires --ci")
 		}
 		if gate.minimum < 1 || gate.minimum > 100 || (gate.severity != "none" && assessment.SeverityRank(gate.severity) == 1) {
 			return errors.New("ci-min-coverage must be 1 to 100 and ci-fail-severity must be low, medium, high, critical or none")
@@ -32,6 +36,9 @@ func newAssess() *cobra.Command {
 		}
 		var interpreter assessment.Interpreter
 		if localModel != "" {
+			if !interpretationConsent {
+				return errors.New("local interpretation requires --interpretation-consent after reviewing the documented provider boundary")
+			}
 			if interpretationPath != "" {
 				return errors.New("choose a local model or a replay, not both")
 			}
@@ -40,6 +47,22 @@ func newAssess() *cobra.Command {
 				return err
 			}
 			interpreter = local
+		} else if interpretationConsent {
+			return errors.New("interpretation consent requires --interpretation-model")
+		}
+		var preview func(assessment.InterpretationFacts) error
+		if interpretationPreview != "" {
+			preview = func(facts assessment.InterpretationFacts) error {
+				value, err := assessment.PreviewInterpretationContext(facts)
+				if err != nil {
+					return err
+				}
+				data, err := json.MarshalIndent(value, "", "  ")
+				if err != nil {
+					return err
+				}
+				return writeExclusive(interpretationPreview, append(data, '\n'), 0o640)
+			}
 		}
 		if modelTimeout <= 0 || modelTimeout > time.Minute {
 			return errors.New("interpretation timeout must be positive and at most one minute")
@@ -49,10 +72,18 @@ func newAssess() *cobra.Command {
 		if inputRoot == "" {
 			inputRoot = commonInputRoot(paths)
 		}
-		report, buildErr := assessment.Build(assessment.BuildOptions{Interpreter: interpreter, InterpretationTimeout: modelTimeout, ControlPath: controlPath, ControlSHA256: controlPin, AllowRevisionChange: allowRevisionChange, InvestigationPath: investigationPath, DiscoveryPath: discoveryPath, EvidencePaths: evidencePaths, WorkflowPath: workflowPath, BaselinePath: baselinePath, BaselineSHA256: baselineSHA256, InterpretationPath: interpretationPath, InputRoot: inputRoot, ToolVersion: Version, Now: time.Now().UTC()})
+		report, buildErr := assessment.Build(assessment.BuildOptions{Interpreter: interpreter, InterpretationTimeout: modelTimeout, InterpretationPreview: preview, ControlPath: controlPath, ControlSHA256: controlPin, AllowRevisionChange: allowRevisionChange, InvestigationPath: investigationPath, DiscoveryPath: discoveryPath, EvidencePaths: evidencePaths, WorkflowPath: workflowPath, BaselinePath: baselinePath, BaselineSHA256: baselineSHA256, InterpretationPath: interpretationPath, InputRoot: inputRoot, ToolVersion: Version, Now: time.Now().UTC()})
 		var integrityErr *assessment.IntegrityError
 		if buildErr != nil && !errors.As(buildErr, &integrityErr) {
 			return buildErr
+		}
+		if ciPolicyPath != "" {
+			policy, err := assessment.LoadCIPolicy(ciPolicyPath)
+			if err != nil {
+				return fmt.Errorf("invalid CI policy: %w", err)
+			}
+			evaluation := assessment.EvaluateCIPolicy(report, policy, time.Now().UTC())
+			report.CIPolicy = &evaluation
 		}
 		jsonPath, htmlPath, err := assessment.WriteBundle(outputDir, report)
 		if err != nil {
@@ -63,6 +94,13 @@ func newAssess() *cobra.Command {
 			coverage = fmt.Sprintf("%d/%d protected workflows assessed · %d%%", report.Coverage.Workflows.Observed, *report.Coverage.Workflows.Total, *report.Coverage.Workflows.Percent)
 		}
 		_, _ = fmt.Fprintf(cmd.OutOrStdout(), "%s\n%s\n%s\nNext action · %s\nassessment_json=%s\nassessment_html=%s\n", report.Headline.Title, coverage, report.Headline.Summary, report.Headline.NextAction, jsonPath, htmlPath)
+		if report.CIPolicy != nil {
+			status := "satisfied"
+			if report.CIPolicy.Blocked {
+				status = "blocked"
+			}
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "ci_policy=%s status=%s sha256=%s\n", report.CIPolicy.PolicyID, status, report.CIPolicy.SHA256)
+		}
 		for _, pair := range report.MatchedControls {
 			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "synthetic_control=%s state=%s %s\n", pair.WorkflowID, pair.State, pair.Reason)
 		}
@@ -83,6 +121,8 @@ func newAssess() *cobra.Command {
 	cmd.Flags().StringVar(&controlPath, "control", "", "approved synthetic reference in assessment-observations.v1 format")
 	cmd.Flags().StringVar(&controlPin, "control-sha256", "", "required digest of the approved reference")
 	cmd.Flags().StringVar(&localModel, "interpretation-model", "", "opt in to one categorical interpretation using a local model ID")
+	cmd.Flags().BoolVar(&interpretationConsent, "interpretation-consent", false, "consent to send the previewed categorical context to the loopback provider")
+	cmd.Flags().StringVar(&interpretationPreview, "interpretation-preview", "", "write the redacted provider context and compiled limits without requiring a model")
 	cmd.Flags().IntVar(&localPort, "interpretation-port", 1234, "local inference port on 127.0.0.1")
 	cmd.Flags().DurationVar(&modelTimeout, "interpretation-timeout", 30*time.Second, "local inference deadline (maximum 60s)")
 	cmd.Flags().StringVar(&investigationPath, "investigation", "", "investigation.v1 or normalized assessment-observations.v1 input")
@@ -93,6 +133,7 @@ func newAssess() *cobra.Command {
 	cmd.Flags().StringVar(&baselineSHA256, "baseline-sha256", "", "required SHA-256 pin when --baseline is used")
 	cmd.Flags().StringVar(&interpretationPath, "interpretation-response", "", "optional local constrained interpretation response (no provider is contacted)")
 	cmd.Flags().StringVar(&inputRoot, "input-root", "", "directory containing all inputs and referenced evidence (defaults to their common directory)")
+	cmd.Flags().StringVar(&ciPolicyPath, "ci-policy", "", "versioned assessment-ci-policy.v1 JSON rules for named required workflows")
 	cmd.Flags().StringVar(&outputDir, "output-dir", "assessment", "self-contained output directory")
 	cmd.Flags().BoolVar(&allowRevisionChange, "allow-revision-change", false, "compare two known revisions while retaining the other baseline checks")
 	cmd.Flags().IntVar(&gate.minimum, "ci-min-coverage", 100, "minimum percent of declared workflows assessed, from 1 to 100")
@@ -110,6 +151,9 @@ type assessmentGate struct {
 func (g assessmentGate) check(report assessment.Report) error {
 	if report.Coverage.Execution == "failed" || len(report.ToolingFailures) > 0 {
 		return &ExitError{Code: 4, Err: errors.New("assessment execution failure")}
+	}
+	if report.CIPolicy != nil && report.CIPolicy.Blocked {
+		return &ExitError{Code: 3, Err: errors.New("required workflow CI policy blocked the assessment")}
 	}
 	// New and persistent contradictions are also current issues. Use the
 	// current severity for both so a baseline cannot bypass the configured gate.

@@ -4,6 +4,8 @@
 
 The shared `sdk/conformance/cases.json` exercises observed, unsupported, and missing-evidence semantics. Each language implementation runs the cases over an in-process or loopback gRPC server. Passing these implementations does not satisfy the PRD's independent conformance gate, which requires a separate party.
 
+`sdk/conformance/expected-results.json` freezes the deterministic offline result and labels it synthetic and first-party. Run `python3 scripts/check-adapter-contract.py` without an account or network. Contributors should follow the [independent integration guide](../docs/independent-adapter-conformance.md), preserve the distinction between synthetic, automated and consented-human evidence, and never mark a copied reference implementation as independent.
+
 ## OCI runtime contract
 
 A production external adapter uses `detector.adapter: grpc-oci` and an `options.image` value pinned as `sha256:<image-id>` or `<repository>@sha256:<digest>`. Mutable tags are rejected. The image must:

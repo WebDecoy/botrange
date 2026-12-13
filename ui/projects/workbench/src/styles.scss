@@ -617,3 +617,10 @@ header button.mdc-button:not(.crumb),
   font-size: 1.25rem;
   letter-spacing: 0;
 }
+
+.notice.bundle-status {
+  justify-content: flex-start;
+  color: var(--cyan);
+  background: var(--track);
+  overflow-wrap: anywhere;
+}

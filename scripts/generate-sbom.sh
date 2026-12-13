@@ -12,14 +12,14 @@ fi
 
 mkdir -p "$output_dir"
 "$syft_bin" scan "docker:$image" --quiet --output "spdx-json=$output_dir/botrange-image.spdx.json"
-go list -m -json all > "$output_dir/core-go-modules.json"
+go list -m -json all | python3 scripts/sanitize-go-modules.py > "$output_dir/core-go-modules.json"
 (
   cd tools/caddy
-  go list -m -json all > ../../docs/sbom/caddy-go-modules.json
+  go list -m -json all | python3 ../../scripts/sanitize-go-modules.py > ../../docs/sbom/caddy-go-modules.json
 )
 (
   cd tools/quicprobe
-  go list -m -json all > ../../docs/sbom/quic-probe-go-modules.json
+  go list -m -json all | python3 ../../scripts/sanitize-go-modules.py > ../../docs/sbom/quic-probe-go-modules.json
 )
 (
   cd reference-app

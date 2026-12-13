@@ -34,6 +34,7 @@ type Report struct {
 	Costs            Costs             `json:"costs"`
 	Limitations      []string          `json:"limitations"`
 	IntegrityErrors  []string          `json:"integrity_errors"`
+	CIPolicy         *PolicyEvaluation `json:"ci_policy,omitempty"`
 }
 
 type Headline struct {
@@ -297,6 +298,7 @@ type BuildOptions struct {
 	InterpretationPath         string
 	Interpreter                Interpreter
 	InterpretationTimeout      time.Duration
+	InterpretationPreview      func(InterpretationFacts) error
 	InputRoot                  string
 	ToolVersion                string
 	Now                        time.Time

@@ -6,12 +6,14 @@ const siteRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const distRoot = path.join(siteRoot, 'dist');
 const required = [
   'dist/index.html',
+  'dist/guides/first-success/index.html',
+  'dist/guides/assessment/index.html',
   'dist/guides/usage/index.html',
   'dist/guides/github-action/index.html',
   'dist/guides/scenario-authoring/index.html',
+  'dist/guides/independent-adapter-conformance/index.html',
   'dist/reference/scoring/index.html',
-  'dist/project/product-requirements/index.html',
-  'dist/project/implementation-status/index.html',
+  'dist/project/release-readiness/index.html',
   'dist/pagefind/pagefind.js',
 ];
 
@@ -20,7 +22,7 @@ for (const relative of required) {
 }
 
 const index = await readFile(path.join(siteRoot, 'dist', 'index.html'), 'utf8');
-for (const expected of ['Development preview', '/guides/usage/', '/project/implementation-status/']) {
+for (const expected of ['Development preview', '/guides/usage/', '/project/release-readiness/']) {
   if (!index.includes(expected)) {
     throw new Error(`built overview is missing ${expected}`);
   }
@@ -30,10 +32,10 @@ if (index.includes('href="docs/usage.md"')) {
 }
 
 const status = await readFile(
-  path.join(siteRoot, 'dist', 'project', 'implementation-status', 'index.html'),
+  path.join(siteRoot, 'dist', 'project', 'release-readiness', 'index.html'),
   'utf8',
 );
-if (!status.includes('Human, counsel, and independent gates')) {
+if (!status.includes('Human gates that local tests cannot clear')) {
   throw new Error('built status page omitted the outstanding-gates section');
 }
 

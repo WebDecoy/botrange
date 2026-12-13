@@ -2,9 +2,12 @@ package exporter
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -12,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/webdecoy/botrange/internal/assessment"
 	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/scoring"
 )
@@ -67,11 +71,14 @@ type LogicalLocation struct {
 }
 
 type SARIFProperties struct {
-	OAT          []string `json:"oat"`
-	CellID       string   `json:"cell_id"`
-	VerdictState string   `json:"verdict_state"`
-	Evidence     []string `json:"evidence"`
-	Remediation  string   `json:"remediation"`
+	OAT            []string `json:"oat,omitempty"`
+	CellID         string   `json:"cell_id,omitempty"`
+	WorkflowID     string   `json:"workflow_id,omitempty"`
+	PolicyID       string   `json:"policy_id,omitempty"`
+	VerdictState   string   `json:"verdict_state"`
+	LocationStatus string   `json:"location_status,omitempty"`
+	Evidence       []string `json:"evidence"`
+	Remediation    string   `json:"remediation"`
 }
 
 type ZAP struct {
@@ -145,6 +152,66 @@ func BuildSARIF(report scoring.Report, version string) SARIF {
 	}
 	sort.Slice(ruleList, func(i, j int) bool { return ruleList[i].ID < ruleList[j].ID })
 	return SARIF{Schema: "https://json.schemastore.org/sarif-2.1.0.json", Version: "2.1.0", Runs: []SARIFRun{{Tool: SARIFTool{Driver: SARIFDriver{Name: "BotRange", SemanticVersion: version, InformationURI: "https://github.com/webdecoy/botrange", Rules: ruleList}}, Results: results}}}
+}
+
+// BuildAssessmentSARIF exports only privacy-bounded assessment fields. A
+// workflow is a logical location; no file path, URI, region or line is invented.
+func BuildAssessmentSARIF(report assessment.Report, version string) SARIF {
+	rules := map[string]SARIFRule{}
+	results := make([]SARIFResult, 0, len(report.Issues))
+	for _, issue := range report.Issues {
+		ruleID := "BOTRANGE/WORKFLOW/" + issue.PolicyID
+		rules[ruleID] = SARIFRule{ID: ruleID, ShortDescription: SARIFText{Text: "Bot defense workflow policy contradiction"}, HelpURI: automatedThreatsURL, Properties: map[string]any{"tags": []string{"security", "bot-defense", "workflow-assessment"}}}
+		fingerprint := sha256.Sum256([]byte(issue.ID))
+		evidence := append([]string(nil), issue.EvidenceRefs...)
+		evidence = append(evidence, issue.ReproductionRefs...)
+		if len(evidence) == 0 {
+			evidence = []string{"No shareable evidence reference was present in assessment.v1."}
+		}
+		message := issue.Impact
+		if message == "" {
+			message = "The declared workflow policy was contradicted by conclusive saved evidence."
+		}
+		results = append(results, SARIFResult{
+			RuleID: ruleID, Level: sarifLevel(issue.Severity), Message: SARIFText{Text: message},
+			PartialFingerprints: map[string]string{"botrange/v1": hex.EncodeToString(fingerprint[:])},
+			LogicalLocations:    []LogicalLocation{{Name: issue.WorkflowID, FullyQualifiedName: "workflow/" + issue.WorkflowID, Kind: "workflow"}},
+			Properties:          SARIFProperties{WorkflowID: issue.WorkflowID, PolicyID: issue.PolicyID, VerdictState: issue.Observed, LocationStatus: "not_provided", Evidence: evidence, Remediation: issue.RecommendedFix},
+		})
+	}
+	ruleList := make([]SARIFRule, 0, len(rules))
+	for _, rule := range rules {
+		ruleList = append(ruleList, rule)
+	}
+	sort.Slice(ruleList, func(i, j int) bool { return ruleList[i].ID < ruleList[j].ID })
+	return SARIF{Schema: "https://json.schemastore.org/sarif-2.1.0.json", Version: "2.1.0", Runs: []SARIFRun{{Tool: SARIFTool{Driver: SARIFDriver{Name: "BotRange", SemanticVersion: version, InformationURI: "https://github.com/webdecoy/botrange", Rules: ruleList}}, Results: results}}}
+}
+
+func ReadSARIFInput(path, version string) (SARIF, int, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return SARIF{}, 0, err
+	}
+	var meta struct {
+		Schema string `json:"schema"`
+	}
+	if json.Unmarshal(data, &meta) != nil {
+		return SARIF{}, 0, errors.New("invalid JSON report")
+	}
+	if meta.Schema == assessment.ReportSchema {
+		var report assessment.Report
+		decoder := json.NewDecoder(bytes.NewReader(data))
+		decoder.DisallowUnknownFields()
+		if decoder.Decode(&report) != nil || decoder.Decode(new(any)) != io.EOF || assessment.Validate(report) != nil {
+			return SARIF{}, 0, errors.New("invalid assessment.v1 report")
+		}
+		return BuildAssessmentSARIF(report, version), len(report.Issues), nil
+	}
+	report, err := ReadReport(path)
+	if err != nil {
+		return SARIF{}, 0, err
+	}
+	return BuildSARIF(report, version), len(report.Findings), nil
 }
 
 func BuildZAP(report scoring.Report) ZAP {

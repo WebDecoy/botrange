@@ -68,7 +68,7 @@ def assess(binary):
     if not (setting("investigation") or setting("discovery")):
         raise ValueError("assess requires investigation or discovery")
     args = [binary, "assess", "--ci", "--ci-fail-severity", severity, "--ci-min-coverage", minimum]
-    for name in ("investigation", "discovery", "workflows", "control", "baseline-report"):
+    for name in ("investigation", "discovery", "workflows", "control", "baseline-report", "ci-policy"):
         source = repository_file(root, name)
         if source:
             args.extend(["--baseline" if name == "baseline-report" else "--" + name, source])
@@ -90,6 +90,13 @@ def assess(binary):
         raise ValueError("assessment failed before generating a report. Check input schemas, paths and digest pins")
     report = json.loads((bundle / "assessment.json").read_text(encoding="utf-8"))
     validate_bundle(bundle, report)
+    archive = stage / "assessment.brbundle"
+    subprocess.run([binary, "bundle", "create", "--source", bundle, "--output", archive],
+                   cwd=root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                   timeout=60, check=True)
+    subprocess.run([binary, "bundle", "verify", "--bundle", archive],
+                   cwd=root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                   timeout=60, check=True)
     label, next_step = RESULTS[code]
     coverage = report["coverage"]["workflows"]
     percent = "unknown"
@@ -116,20 +123,23 @@ def assess(binary):
         fields = ("new", "persistent", "resolved", "coverage_lost", "inconclusive", "incomparable")
         summary.append("| Baseline | " + " · ".join(
             f"{int(comparison[k])} {k.replace('_', ' ')}" for k in fields) + " |")
+    if report.get("ci_policy"):
+        policy = report["ci_policy"]
+        summary.append(f'| Workflow policy | {policy["policy_id"]} · {"blocked" if policy["blocked"] else "satisfied"} |')
     summary.extend(["", next_step, "",
-                    "Extract the artifact and open `index.html` alongside its evidence directory."
+                    "Open the downloaded ZIP with **Import report** in `botrange ui`. The reader verifies every inventory digest and labels the bundle unsigned."
                     if artifact else "Artifact upload is disabled. The bundle is available to later steps in this job.", ""])
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
         print("\n".join(summary), file=out)
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
-        print(f"code={code}\nissues={len(issues)}\ncoverage={percent}\nbundle={bundle}", file=out)
+        print(f"code={code}\nissues={len(issues)}\ncoverage={percent}\nbundle={bundle}\narchive={archive}", file=out)
     print(f"BotRange assessment · {label} · {len(issues)} confirmed · {fraction} · code {code}")
 
 
 if __name__ == "__main__":
     try:
         assess(sys.argv[1])
-    except (OSError, subprocess.TimeoutExpired, KeyError, TypeError, RuntimeError, json.JSONDecodeError):
+    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired, KeyError, TypeError, RuntimeError, json.JSONDecodeError):
         sys.exit("BotRange could not prepare a valid assessment bundle.")
     except ValueError as exc:
         sys.exit(str(exc))

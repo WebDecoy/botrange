@@ -1,6 +1,7 @@
 export interface Review {
   raw: string;
   hash: string;
+  key: string;
   sample: boolean;
   id: string;
   origin: string;
@@ -22,6 +23,10 @@ export interface Review {
   sources: { id: string; integrity: string; sha256: string }[];
   comparison?: Comparison;
   anomalies: string[];
+  bundleIntegrity?: string;
+  bundleAuthentication?: string;
+  bundleIdentity?: string;
+  historyManifest?: string;
 }
 export interface Comparison {
   comparable: boolean;
@@ -100,6 +105,19 @@ interface Assessment {
   actions: { product_remediation: Task[]; assessment_gaps: Task[]; tooling_defects: Task[] };
   integrity_errors: string[];
   tooling_failures: { symptom: string; category: string }[];
+  ci_policy?: {
+    policy_id: string;
+    blocked: boolean;
+    workflows: {
+      workflow_id: string;
+      state: string;
+      exception: boolean;
+      exception_owner?: string;
+      exception_justification?: string;
+      exception_expires_at?: string;
+      reason: string;
+    }[];
+  };
 }
 interface Matrix {
   run_id: string;
@@ -116,6 +134,13 @@ interface Matrix {
   }[];
   limitations: string[];
 }
+interface HistoryRecord {
+  schema: 'botrange-history-record.v1';
+  id: string;
+  position: string;
+  state: string;
+  reason: string;
+}
 export function words(value: string | undefined) {
   return (value || 'Unknown').replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase());
 }
@@ -126,6 +151,7 @@ export function tone(state: string) {
     case 'observed':
     case 'expected_behavior':
     case 'complete_coverage':
+    case 'verified':
       return 'good';
     case 'medium':
     case 'inconclusive':
@@ -142,6 +168,8 @@ export function tone(state: string) {
     case 'new':
     case 'persistent':
     case 'integrity_failure':
+    case 'untrusted':
+    case 'incompatible':
       return 'bad';
     case 'low':
     case 'assessed':
@@ -229,7 +257,18 @@ function assessment(a: Assessment) {
       ...tasks('Coverage gap', a.actions.assessment_gaps),
       ...tasks('Tooling', a.actions.tooling_defects),
     ],
-    notes: a.limitations,
+    notes: [
+      ...a.limitations,
+      ...(a.ci_policy
+        ? [
+            `CI policy ${a.ci_policy.policy_id}: ${a.ci_policy.blocked ? 'blocked' : 'satisfied'}.`,
+            ...a.ci_policy.workflows.map(
+              (w) =>
+                `${w.workflow_id}: ${words(w.state)}${w.exception ? ` (scoped exception owned by ${w.exception_owner}; expires ${w.exception_expires_at}; ${w.exception_justification})` : ''}. ${w.reason}`,
+            ),
+          ]
+        : []),
+    ],
     issues,
     rows,
     evidence,
@@ -297,11 +336,31 @@ function matrix(m: Matrix) {
     anomalies: [],
   };
 }
+function history(h: HistoryRecord) {
+  return {
+    id: h.id,
+    assessment: false,
+    origin: h.id,
+    date: '',
+    state: h.state,
+    revision: h.position,
+    environment: 'Saved workflow history',
+    version: 'history.v1',
+    observed: 0,
+    actions: [],
+    notes: [h.reason, 'This attempt remains independent and was not merged with another retry.'],
+    issues: [],
+    rows: [],
+    evidence: [],
+    sources: [],
+    anomalies: [h.reason],
+  };
+}
 export async function review(raw: string, sample = false): Promise<Review> {
   const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw)))]
     .map((n) => n.toString(16).padStart(2, '0'))
     .join('');
   const report = JSON.parse(raw);
-  const data = report.schema === 'assessment.v1' ? assessment(report) : matrix(report);
-  return { ...data, raw, hash, sample, label: data.origin + ' · ' + hash.slice(0, 8) };
+  const data = report.schema === 'assessment.v1' ? assessment(report) : report.schema === 'botrange-history-record.v1' ? history(report) : matrix(report);
+  return { ...data, raw, hash, key: hash, sample, label: data.origin + ' · ' + hash.slice(0, 8) };
 }

@@ -48,10 +48,17 @@
       <svg class="small crumb" [lucideIcon]="icon.next"></svg>
       <strong class="trail">{{page()==='runs'?'All reports':title(page())}}</strong>
       <span class="push"></span>
-      <button matButton="filled" (click)="file.click()">
+      <button matButton="filled" [disabled]="importing()" (click)="file.click()">
         <svg [lucideIcon]="icon.upload"></svg>Import report
       </button>
-      <input #file hidden type="file" accept=".json,application/json" multiple (change)="importFiles(file)" />
+      <input
+        #file
+        hidden
+        type="file"
+        accept=".json,.zip,.brbundle,application/json,application/zip"
+        multiple
+        (change)="importFiles(file)"
+      />
     </header>
     <main tabindex="-1">
       @if(error()){
@@ -62,16 +69,19 @@
       </div>
       } @if(page()==='runs'){
       <h1>Run library</h1>
-      <p>Open a saved assessment or run report. Imported JSON stays in this tab until you reload.</p>
+      <p>Open a BotRange ZIP, evidence bundle or JSON report. Imports stay in this tab until reload.</p>
       <div class="panel">
-        @for(item of library();track item.hash;let i=$index){
+        @for(item of library();track item.key;let i=$index){
         <button class="row library" (click)="open('overview',i)">
           <svg [lucideIcon]="icon.json"></svg>
           <div>
             <b>{{item.origin}}</b
             ><small
-              >{{item.date|date:'MMM d, y · HH:mm'}} · {{item.hash.slice(0,8)}} {{item.sample?'·
-              Sample':''}}</small
+              >{{item.date|date:'MMM d, y · HH:mm'}} · {{item.hash.slice(0,8)}}
+              @if(item.key.includes(':history:')){ · {{item.label}} } @if(item.sample){· Sample}
+              @if(item.bundleAuthentication){· Bundle {{words(item.bundleIntegrity)}} ·
+              {{words(item.bundleAuthentication)}}} @if(item.historyManifest){· Manifest
+              {{words(item.historyManifest)}}}</small
             >
           </div>
           <span class="tag {{tone(item.state)}}">{{words(item.state)}}</span
@@ -126,7 +136,14 @@
         <span><svg [lucideIcon]="icon.revision"></svg>{{r.revision||'Unknown revision'}}</span>
         <span class="tag {{tone(r.state)}}">{{words(r.state)}}</span>
       </div>
-      @for(note of r.anomalies;track $index){
+      @if(r.bundleAuthentication){
+      <div class="notice bundle-status" role="status">
+        <svg [lucideIcon]="r.bundleAuthentication==='verified'?icon.check:icon.info"></svg>
+        Bundle integrity: {{words(r.bundleIntegrity)}}. Authentication:
+        {{words(r.bundleAuthentication)}}.@if(r.bundleAuthentication==='verified' && r.bundleIdentity){
+        Trusted identity: {{r.bundleIdentity}}.}
+      </div>
+      } @for(note of r.anomalies;track $index){
       <div class="notice"><svg [lucideIcon]="icon.alert"></svg>{{note}}</div>
       } @if(page()==='overview'){
       <section class="metrics" aria-label="Summary">
@@ -264,7 +281,7 @@
         <mat-form-field appearance="outline"
           ><mat-label>Baseline assessment</mat-label>
           <mat-select [value]="baseline()" (selectionChange)="baseline.set($event.value);resetCompare()">
-            @for(b of choices();track b.hash){<mat-option [value]="b.hash">{{b.label}}</mat-option>}
+            @for(b of choices();track b.key){<mat-option [value]="b.key">{{b.label}}</mat-option>}
           </mat-select>
         </mat-form-field>
         <mat-checkbox [checked]="revision()" (change)="revision.set($event.checked);resetCompare()"

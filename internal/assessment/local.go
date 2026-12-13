@@ -19,6 +19,57 @@ type LocalInterpreter struct {
 	port  int
 }
 
+const (
+	interpretationMaxFacts        = 24
+	interpretationMaxCalls        = 1
+	interpretationMaxOutputTokens = 192
+	interpretationMaxResponse     = 65536
+	interpretationMaxTimeout      = 60
+)
+
+type ContextPreview struct {
+	Schema    string              `json:"schema"`
+	Facts     []map[string]string `json:"facts"`
+	Limits    map[string]int      `json:"limits"`
+	Telemetry bool                `json:"telemetry"`
+	Tools     bool                `json:"tool_execution"`
+}
+
+// PreviewInterpretationContext returns the exact redacted categorical rows
+// available at the provider boundary. Original IDs and report text are absent.
+func PreviewInterpretationContext(facts InterpretationFacts) (ContextPreview, error) {
+	rows, _, _, err := redactedRows(facts)
+	return ContextPreview{Schema: "assessment-interpretation-preview.v1", Facts: rows, Limits: map[string]int{"max_facts": interpretationMaxFacts, "max_calls": interpretationMaxCalls, "max_output_tokens": interpretationMaxOutputTokens, "max_response_bytes": interpretationMaxResponse, "max_timeout_seconds": interpretationMaxTimeout}, Telemetry: false, Tools: false}, err
+}
+
+func redactedRows(facts InterpretationFacts) ([]map[string]string, []string, map[string]string, error) {
+	if len(facts.Observations)+len(facts.Failures) > interpretationMaxFacts {
+		return nil, nil, nil, errors.New("local interpretation fact limit exceeded")
+	}
+	aliases := map[string]string{}
+	refs := []string{""}
+	rows := []map[string]string{}
+	for i, o := range facts.Observations {
+		if !validOutcome(o.BusinessOutcome) || !contains([]string{"response", "authentication_required", "redirect", "explicit_challenge", "throttled", "server_error", "no_response"}, o.Observed) || !contains([]string{"observed_action", "unavailable", "conflicting"}, o.DetectorEvidence) {
+			return nil, nil, nil, errors.New("invalid categorical observation")
+		}
+		key := fmt.Sprintf("o%d", i+1)
+		refs = append(refs, key)
+		aliases[key] = o.ID
+		rows = append(rows, map[string]string{"ref": key, "access": o.Observed, "outcome": o.BusinessOutcome, "detector": o.DetectorEvidence})
+	}
+	for i, f := range facts.Failures {
+		if !contains([]string{"browser_startup", "proxy_connection", "tunnel", "tls", "navigation", "scope", "timeout", "budget", "unknown"}, f.Stage) {
+			return nil, nil, nil, errors.New("invalid categorical failure")
+		}
+		key := fmt.Sprintf("f%d", i+1)
+		refs = append(refs, key)
+		aliases[key] = f.ID
+		rows = append(rows, map[string]string{"ref": key, "failure_stage": f.Stage})
+	}
+	return rows, refs, aliases, nil
+}
+
 func NewLocalInterpreter(model string, port int) (*LocalInterpreter, error) {
 	if !regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,127}$`).MatchString(model) || port < 1 || port > 65535 {
 		return nil, errors.New("invalid local model ID or port")
@@ -39,37 +90,17 @@ func (l *LocalInterpreter) Interpret(ctx context.Context, facts InterpretationFa
 	var result InterpretationResponse
 	result.Schema = "assessment-interpretation.v1"
 	result.Provider = l.Name()
-	if len(facts.Observations)+len(facts.Failures) > 24 {
-		return result, errors.New("local interpretation fact limit exceeded")
-	}
 	// Never serialize a report, original IDs, workflow text or a failure message.
-	aliases := map[string]string{}
-	refs := []string{""}
-	rows := []map[string]string{}
-	for i, o := range facts.Observations {
-		if !validOutcome(o.BusinessOutcome) || !contains([]string{"response", "authentication_required", "redirect", "explicit_challenge", "throttled", "server_error", "no_response"}, o.Observed) || !contains([]string{"observed_action", "unavailable", "conflicting"}, o.DetectorEvidence) {
-			return result, errors.New("invalid categorical observation")
-		}
-		key := fmt.Sprintf("o%d", i+1)
-		refs = append(refs, key)
-		aliases[key] = o.ID
-		rows = append(rows, map[string]string{"ref": key, "access": o.Observed, "outcome": o.BusinessOutcome, "detector": o.DetectorEvidence})
-	}
-	for i, f := range facts.Failures {
-		if !contains([]string{"browser_startup", "proxy_connection", "tunnel", "tls", "navigation", "scope", "timeout", "budget", "unknown"}, f.Stage) {
-			return result, errors.New("invalid categorical failure")
-		}
-		key := fmt.Sprintf("f%d", i+1)
-		refs = append(refs, key)
-		aliases[key] = f.ID
-		rows = append(rows, map[string]string{"ref": key, "failure_stage": f.Stage})
+	rows, refs, aliases, err := redactedRows(facts)
+	if err != nil {
+		return result, err
 	}
 	data, err := json.Marshal(rows)
 	if err != nil {
 		return result, err
 	}
 	schema := map[string]any{"type": "object", "properties": map[string]any{"action": map[string]any{"type": "string", "enum": []string{"trace_redirect", "reconcile_records", "request_outcome", "check_browser", "abstain"}}, "ref": map[string]any{"type": "string", "enum": refs}}, "required": []string{"action", "ref"}, "additionalProperties": false}
-	payload := map[string]any{"model": l.model, "temperature": 0, "reasoning_effort": "none", "max_tokens": 192, "stream": false, "messages": []map[string]string{{"role": "system", "content": instruction}, {"role": "user", "content": string(data)}}, "response_format": map[string]any{"type": "json_schema", "json_schema": map[string]any{"name": "review_action", "strict": true, "schema": schema}}}
+	payload := map[string]any{"model": l.model, "temperature": 0, "reasoning_effort": "none", "max_tokens": interpretationMaxOutputTokens, "stream": false, "messages": []map[string]string{{"role": "system", "content": instruction}, {"role": "user", "content": string(data)}}, "response_format": map[string]any{"type": "json_schema", "json_schema": map[string]any{"name": "review_action", "strict": true, "schema": schema}}}
 	encoded, err := json.Marshal(payload)
 	if err != nil {
 		return result, err
@@ -89,8 +120,8 @@ func (l *LocalInterpreter) Interpret(ctx context.Context, facts InterpretationFa
 	if res.StatusCode != http.StatusOK {
 		return result, errors.New("local model request failed")
 	}
-	raw, err := io.ReadAll(io.LimitReader(res.Body, 65537))
-	if err != nil || len(raw) > 65536 {
+	raw, err := io.ReadAll(io.LimitReader(res.Body, interpretationMaxResponse+1))
+	if err != nil || len(raw) > interpretationMaxResponse {
 		return result, errors.New("local response unavailable or too large")
 	}
 	var reply struct {

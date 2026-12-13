@@ -13,6 +13,7 @@
   <a href="#how-it-works">Architecture</a> ·
   <a href="docs/usage.md">Usage guide</a> ·
   <a href="docs/assessment.md">Offline assessment</a> ·
+  <a href="docs/first-success.md">Offline first success</a> ·
   <a href="#project-status">Status</a> ·
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
@@ -31,7 +32,7 @@ Bot defenses change. Rules change. Your tests should tell you what changed with 
 **BotRange brings scenarios, isolated execution, detector observations, and evidence into one local workflow.** It is built for application-security engineers, platform teams, and detector developers who want to inspect how a defense handles automated traffic.
 
 > [!IMPORTANT]
-> **Development preview.** Start with the bundled local reference target. The [implementation audit](docs/audits/2026-12-10-prd-audit.md) identified HTTPS, external-target, measurement, and CI gaps; the [implementation ledger](docs/implementation-status.md) tracks fixes and remaining limits. This is not yet a production-ready benchmark or a completed security certification.
+> **Development preview.** Start with the bundled local reference target. The [release-readiness checklist](docs/release-readiness.md) tracks remaining validation and human gates. This is not yet a production-ready benchmark or a completed security certification.
 
 ## Quickstart
 
@@ -86,7 +87,7 @@ bin/botrange stop
 | **Portable outputs** | Offline HTML, JSON, SARIF, ZAP alerts, and Parquet traces. |
 | **Extension points** | Go, Python, and TypeScript adapter SDKs; scenario schemas; bounded prerecorded and interactive MCP action control. |
 
-Feature presence is not the same as completed validation. The [status ledger](docs/implementation-status.md) tracks implementation evidence and remaining work.
+Feature presence is not the same as completed validation. The [release-readiness checklist](docs/release-readiness.md) tracks remaining engineering and human review.
 
 ## Try a focused run
 
@@ -129,7 +130,7 @@ Read the [scoring method](SCORING.md) before interpreting rates or comparing run
 
 ## Review a report locally
 
-Build the Angular workbench with Go 1.27 and Node 24. It opens with synthetic examples and needs no Docker service, API key or model.
+Build the Angular workbench with Go 1.27 and Node 24.16+ in the 24.x line, or Node 26+. It opens with synthetic examples and needs no Docker service, API key or model. The [offline first-success guide](docs/first-success.md) also documents a CLI-only path and five-trial measurement rubric.
 
 ```sh
 make ui
@@ -155,11 +156,11 @@ The default `compare` mode and local Docker modes `run` and `run-and-compare` re
 | Local reference workflow | Implemented and exercised with purpose-built local fixtures. |
 | External targets and HTTPS | External execution does not require published ownership proof. Exact target scope and inspected HTTPS enforcement remain in place; optional domain verification is available. |
 | Runtime coverage | R0 HTTP, pinned R1 target-connection mimicry, stock Chromium R2, and an explicitly bounded R3 profile exist. Local target fixtures verify R1 TLS and HTTP/2 characteristics, while worker transport fingerprints remain unavailable after trusted egress termination. |
-| Baselines and model control | Automated baselines, five-trial R3 and model strata, prerecorded traces, isolated OCI control, and a host broker for OpenAI or loopback-only LM Studio Responses providers are implemented. The CLI investigative workflow is validated with deterministic providers and the local OCI fixture; live Qwen quality and lowering.tax acceptance remain outstanding. |
+| Baselines and model control | Automated baselines, five-trial R3 and model strata, prerecorded traces, isolated OCI control, and a host broker for OpenAI or loopback-only LM Studio Responses providers are implemented. The CLI investigative workflow is validated with deterministic providers and the local OCI fixture. External model-quality and private-application acceptance remain outside the public distribution. |
 | Integrations | Source-backed WebDecoy and generic-log adapters have local contract coverage. Live credentials and third-party adoption remain unvalidated. |
 | Release readiness | Nonpublishing hosted CI and four-platform snapshot archives are validated. Publication, license resolution, independent reviews, and design-partner validation remain open. |
 
-The [PRD](docs/product/PRD.md) describes the destination. The [audit](docs/audits/2026-12-10-prd-audit.md) and [implementation ledger](docs/implementation-status.md) describe the work still needed to get there.
+The [usage guide](docs/usage.md) describes current behavior. The [release-readiness checklist](docs/release-readiness.md) separates locally verified engineering from work that still needs owners, independent reviewers or external trials.
 
 ## Documentation
 
@@ -175,7 +176,7 @@ Run `make docs-check` to build the pinned Astro Starlight site into `docs-site/d
 
 ## Contributing
 
-Useful contributions include reproducible bugs, realistic local fixtures, scenario improvements, adapters, and reviews of measurement behavior. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [open audit findings](docs/audits/2026-12-10-prd-audit.md).
+Useful contributions include reproducible bugs, realistic local fixtures, scenario improvements, adapters, and reviews of measurement behavior. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [release-readiness checklist](docs/release-readiness.md).
 
 For a documentation issue or reproducible bug, [open an issue](https://github.com/WebDecoy/botrange/issues). Report security issues through [SECURITY.md](SECURITY.md).
 

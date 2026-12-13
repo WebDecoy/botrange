@@ -2,11 +2,17 @@
 
 `botrange assess` turns existing, local BotRange artifacts into an auditable business-outcome report. The default path runs offline with no detector adapter or model. Optional local interpretation only sends categorical facts to a loopback service. The output is `assessment.v1` JSON plus a self-contained `index.html` and privacy-bounded evidence summaries.
 
+The optional provider boundary is read-only and has no tools or telemetry. It cannot alter findings, severity, coverage or comparison. Preview the exact redacted categorical context with `--interpretation-preview preview.json`. Original IDs, workflow prose, URLs, evidence bodies and failure messages are absent. A live loopback call additionally requires both `--interpretation-model` and `--interpretation-consent`. Compiled limits allow at most 24 facts, one call, 192 output tokens, a 64 KiB response and a 60 second cancellable deadline. The core and viewer remain fully usable without interpretation or a sidecar.
+
 ## Read and share a report
 
 Open `index.html` to see the target, workflow coverage, confirmed weaknesses and next action. The Findings section separates application issues from tooling failures. Follow the evidence and reproduction links to inspect the supporting summaries. When workflow coverage is unknown, the report leaves out the percentage.
 
-The report embeds its styles and WebDecoy logo and runs without JavaScript or external resources. Copy the whole directory to preserve evidence links and the **Download JSON** button. For a paper copy or PDF, use the browser’s Print command. The light print layout includes the evidence IDs. Keep the original bundle for the linked files.
+The report embeds its styles and WebDecoy logo and runs without JavaScript or external resources. Copy the whole directory to preserve evidence links and the **Download JSON** button. For a paper copy or PDF, use the browser’s Print command. The light print layout includes the evidence IDs. Keep the original bundle for the linked files. `botrange bundle create --source assessment --output assessment.brbundle` creates a deterministic portable archive. `botrange bundle verify` checks inventory integrity and reports authentication separately. An unsigned bundle can be intact without being authenticated.
+
+Optional local authentication uses `bundle create --signing-key private.pem`. A recipient must obtain the corresponding public key through a separate trusted channel, then use `bundle verify --trusted-public-key public.pem` or `ui --trusted-public-key public.pem`. Without that independent key, a signed inventory is labeled untrusted, not verified. The reported identity is the public-key fingerprint. This feature does not sign a release or establish ownership by itself.
+
+Export confirmed assessment issues to privacy-bounded SARIF with `botrange export sarif --report assessment/assessment.json --output assessment.sarif.json`. Stable issue identity produces a stable partial fingerprint across simulated runs. A workflow is only a logical location. When saved evidence has no source location, the export records `location_status: not_provided` and emits no file, URI, line or region. Actual remote upload remains a later approved integration trial.
 
 ## Try the bundled example
 
@@ -145,7 +151,7 @@ By default, assessment makes zero model calls. To opt in, start a local OpenAI-c
 
 ```sh
 bin/botrange assess --investigation testdata/assessment/reference/investigation.json \
-  --interpretation-model local-model --interpretation-port 1234 \
+  --interpretation-consent --interpretation-model local-model --interpretation-port 1234 \
   --interpretation-timeout 30s --output-dir .botrange/local-review
 ```
 

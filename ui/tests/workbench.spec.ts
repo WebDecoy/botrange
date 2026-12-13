@@ -1,6 +1,9 @@
 import { test as base, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { spawn } from 'node:child_process';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { mkdtempSync, mkdirSync, copyFileSync, rmSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 
@@ -92,3 +95,64 @@ for (const width of [1440, 768, 360]) {
     await accessible(app);
   });
 }
+
+test('open Action ZIP and portable bundle without losing integrity state', async ({ app }) => {
+  const dir = mkdtempSync(join(tmpdir(), 'botrange-download-'));
+  try {
+    const demo = join(dir, 'demo');
+    execFileSync('../scripts/offline-first-success.sh', [demo]);
+    const bundle = join(demo, 'failing.brbundle');
+    const archive = join(dir, 'botrange-result.zip');
+    execFileSync('python3', [
+      '-c',
+      'import zipfile,sys; z=zipfile.ZipFile(sys.argv[1],"x",zipfile.ZIP_DEFLATED);z.write(sys.argv[2],"assessment.brbundle");z.close()',
+      archive,
+      bundle,
+    ]);
+    const input = app.locator('input[type=file]');
+    for (const path of [archive, bundle]) {
+      await input.setInputFiles(path);
+      await expect(app.getByRole('status')).toContainText('Authentication: Unsigned');
+      await expect(app.locator('main .sample')).toHaveCount(0);
+      await expect(app.locator('main')).not.toContainText('Trusted identity');
+      await expect(app.locator('main .finding')).toHaveCount(1);
+      await expect(app.getByText('Import report')).toBeEnabled();
+    }
+    await input.setInputFiles({
+      name: 'bad.zip',
+      mimeType: 'application/zip',
+      buffer: Buffer.from('not a zip'),
+    });
+    await expect(app.getByRole('alert')).toContainText('Could not verify');
+    await expect(app.getByRole('status')).toContainText('Authentication: Unsigned');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('explicit history omits samples and preserves retries after importing a report', async ({ page }) => {
+  const root = mkdtempSync(join(tmpdir(), 'botrange-history-'));
+  for (const name of ['001', '002']) {
+    mkdirSync(join(root, name));
+    copyFileSync('public/samples/commerce.json', join(root, name, 'assessment.json'));
+  }
+  const server = spawn('../bin/botrange', ['ui', '--history-root', root], {
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  try {
+    const url = (await once(server.stdout, 'data'))[0].toString().trim().split('\n').at(-1);
+    await page.goto(url);
+    const library = page.locator('nav').getByText('Run library');
+    await library.click();
+    await expect(page.locator('.library')).toHaveCount(2);
+    await expect(page.locator('.library').last()).toContainText('Current');
+    await page.locator('input[type=file]').setInputFiles('public/samples/scheduling-prior.json');
+    await expect(page.locator('h1')).toHaveText('scheduling.example.test');
+    await library.click();
+    await expect(page.locator('.library')).toHaveCount(3);
+    await expect(page.locator('.library').first()).toContainText('Previous');
+  } finally {
+    server.kill();
+    rmSync(root, { recursive: true, force: true });
+  }
+});

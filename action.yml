@@ -37,6 +37,10 @@ inputs:
     description: Required percentage of declared workflows assessed (1 to 100). Only untested workflows can be excused.
     required: false
     default: "100"
+  ci-policy:
+    description: Repository-relative assessment-ci-policy.v1 JSON for named required workflows and scoped exceptions.
+    required: false
+    default: ""
   artifact-name:
     description: Set a unique name to upload the assessment bundle for seven days. Empty keeps it on the runner.
     required: false
@@ -110,6 +114,9 @@ outputs:
   assessment-directory:
     description: Absolute runner path to the generated report bundle.
     value: ${{ steps.assessment.outputs.bundle }}
+  evidence-bundle:
+    description: Absolute runner path to the deterministic portable evidence bundle.
+    value: ${{ steps.assessment.outputs.archive }}
   artifact-url:
     description: URL of the uploaded report when artifact-name is set.
     value: ${{ steps.upload.outputs.artifact-url }}
@@ -149,6 +156,7 @@ runs:
         BOTRANGE_BASELINE_SHA256: ${{ inputs.baseline-sha256 }}
         BOTRANGE_MINIMUM_COVERAGE: ${{ inputs.minimum-coverage }}
         BOTRANGE_FAIL_SEVERITY: ${{ inputs.fail-severity }}
+        BOTRANGE_CI_POLICY: ${{ inputs.ci-policy }}
         BOTRANGE_ARTIFACT_NAME: ${{ inputs.artifact-name }}
       run: |
         set -euo pipefail
@@ -158,12 +166,12 @@ runs:
         go build -mod=readonly -trimpath -o "$stage/botrange" ./cmd/botrange
         python3 -I scripts/action-assess.py "$stage/botrange"
     - name: Upload offline assessment
-      if: inputs.mode == 'assess' && inputs.artifact-name != '' && steps.assessment.outputs.bundle != ''
+      if: inputs.mode == 'assess' && inputs.artifact-name != '' && steps.assessment.outputs.archive != ''
       id: upload
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
       with:
         name: ${{ inputs.artifact-name }}
-        path: ${{ steps.assessment.outputs.bundle }}
+        path: ${{ steps.assessment.outputs.archive }}
         if-no-files-found: error
         include-hidden-files: false
         retention-days: 7

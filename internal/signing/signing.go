@@ -86,6 +86,16 @@ func SignFile(manifestPath, privatePath, outputPath string) (string, error) {
 	return keyID, nil
 }
 
+// SignBytesWithFile signs exact bytes using a caller-selected local key file.
+// It is intended for explicit offline artifact workflows, never implicit signing.
+func SignBytesWithFile(payload []byte, privatePath string) (string, string, error) {
+	privateKey, err := loadPrivate(privatePath)
+	if err != nil {
+		return "", "", err
+	}
+	return Sign(payload, privateKey)
+}
+
 func VerifyFile(manifestPath, jwsPath, publicPath string) (string, error) {
 	manifest, err := os.ReadFile(manifestPath)
 	if err != nil {
@@ -105,6 +115,23 @@ func VerifyFile(manifestPath, jwsPath, publicPath string) (string, error) {
 	}
 	if !bytes.Equal(payload, manifest) {
 		return "", errors.New("JWS payload does not exactly match the manifest bytes")
+	}
+	return keyID, nil
+}
+
+// VerifyBytesWithFile verifies that a compact JWS authenticates exact payload
+// bytes using the independently selected public key file.
+func VerifyBytesWithFile(payload []byte, serialized, publicPath string) (string, error) {
+	publicKey, err := loadPublic(publicPath)
+	if err != nil {
+		return "", err
+	}
+	verified, keyID, err := Verify(strings.TrimSpace(serialized), publicKey)
+	if err != nil {
+		return "", err
+	}
+	if !bytes.Equal(verified, payload) {
+		return "", errors.New("JWS payload does not exactly match the inventory bytes")
 	}
 	return keyID, nil
 }

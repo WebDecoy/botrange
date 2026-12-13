@@ -1,0 +1,11 @@
+{
+  "schema": "adapter-conformance-expected.v1",
+  "cases": [
+    {"name": "observed automation", "state": "observed"},
+    {"name": "unsupported runtime", "state": "not_applicable"},
+    {"name": "missing detector evidence", "state": "unavailable"}
+  ],
+  "evidence_class": "synthetic",
+  "independent": false,
+  "limitation": "Frozen first-party expectations are not an independent implementation or third-party endorsement."
+}

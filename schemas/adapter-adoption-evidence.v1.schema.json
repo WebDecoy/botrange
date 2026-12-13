@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://webdecoy.dev/schemas/adapter-adoption-evidence.v1.schema.json",
+  "title": "BotRange third-party adapter adoption evidence v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "adapter_placeholder", "implementation_owner", "evidence_class", "automated_conformance", "consented_human_review", "independent_implementation", "artifacts", "limitations"],
+  "properties": {
+    "schema": {"const": "adapter-adoption-evidence.v1"},
+    "adapter_placeholder": {"type": "string", "pattern": "^(detector-[a-c]|independent-conformance)$"},
+    "implementation_owner": {"type": ["string", "null"], "maxLength": 128},
+    "evidence_class": {"enum": ["synthetic", "automated", "consented_human"]},
+    "automated_conformance": {"enum": ["not_run", "passed", "failed"]},
+    "consented_human_review": {"enum": ["not_requested", "pending", "completed"]},
+    "independent_implementation": {"type": "boolean"},
+    "artifacts": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["name", "sha256"], "properties": {"name": {"type": "string", "pattern": "^[A-Za-z0-9_.-]{1,128}$"}, "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}}}},
+    "limitations": {"type": "array", "minItems": 1, "items": {"type": "string", "maxLength": 512}}
+  }
+}

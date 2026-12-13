@@ -91,7 +91,7 @@ def main():
             cmd = [binary, "assess", "--investigation", source, "--workflows", workflow,
                    "--output-dir", folder]
             if mode == "local":
-                cmd += ["--interpretation-model", args.model, "--interpretation-port",
+                cmd += ["--interpretation-model", args.model, "--interpretation-consent", "--interpretation-port",
                         str(args.port), "--interpretation-timeout", "60s"]
             subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
             doc = folder / "assessment.json"

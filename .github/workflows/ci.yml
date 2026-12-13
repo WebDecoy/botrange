@@ -31,10 +31,10 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - name: Set up Node.js 24
+      - name: Set up Node.js 24.16
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "24"
+          node-version: "24.16.0"
           package-manager-cache: false
       - name: Set up locked Python environment tool
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -50,6 +50,27 @@ jobs:
         run: |
           go build -o bin/botrange ./cmd/botrange
           python3 scripts/benchmark-assessment.py --out "$RUNNER_TEMP/assessment-offline"
+          python3 scripts/benchmark-assessment.py --rules --baseline "$RUNNER_TEMP/assessment-offline/results.json" --out "$RUNNER_TEMP/assessment-rules"
+          python3 scripts/benchmark-assessment.py --answers testdata/assessment/benchmark-v1-daybreak.json --expected-exact 19 --baseline "$RUNNER_TEMP/assessment-offline/results.json" --out "$RUNNER_TEMP/assessment-daybreak-replay"
+          python3 scripts/benchmark-assessment.py --heldout --out "$RUNNER_TEMP/assessment-heldout"
+          python3 scripts/benchmark-assessment.py --heldout --rules --baseline "$RUNNER_TEMP/assessment-heldout/results.json" --out "$RUNNER_TEMP/assessment-heldout-rules"
+      - name: Check offline adapter contract and public export hygiene
+        run: |
+          python3 scripts/check-adapter-contract.py
+          python3 -m unittest scripts/audit-provenance_test.py
+          python3 -m unittest scripts/check-public-privacy_test.py
+          python3 -m unittest scripts/verify-public-source_test.py
+          python3 -m unittest scripts/verify-workbench-package_test.py
+          for template in docs/templates/adapter-evidence-detector-{a,b,c}.json docs/templates/independent-conformance-evidence.json; do
+            bin/botrange internal validate-artifact --schema schemas/adapter-adoption-evidence.v1.schema.json --document "$template"
+          done
+          python3 scripts/check-public-privacy.py
+          python3 scripts/stage-public-source.py "$RUNNER_TEMP/source-a.zip"
+          python3 scripts/stage-public-source.py "$RUNNER_TEMP/source-b.zip"
+          test "$(sha256sum "$RUNNER_TEMP/source-a.zip" | cut -d' ' -f1)" = "$(sha256sum "$RUNNER_TEMP/source-b.zip" | cut -d' ' -f1)"
+          python3 scripts/verify-public-source.py "$RUNNER_TEMP/source-a.zip"
+          scripts/rehearse-public-source.sh "$RUNNER_TEMP/source-a.zip"
+          python3 scripts/audit-provenance.py
       - name: Test action failure preservation and artifact allowlist
         run: |
           python3 -I scripts/action-assess_test.py

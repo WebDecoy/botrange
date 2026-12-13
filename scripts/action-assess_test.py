@@ -40,6 +40,13 @@ class AssessAction(unittest.TestCase):
         self.assertEqual(int(values["code"]), expected, run.stdout)
         bundle = Path(values["bundle"])
         self.assertTrue(bundle.resolve().is_relative_to(stage.resolve()))
+        archive = Path(values["archive"])
+        self.assertTrue(archive.resolve().is_relative_to(stage.resolve()))
+        self.assertEqual(archive.suffix, ".brbundle")
+        verified = subprocess.run([ROOT / "bin/botrange", "bundle", "verify", "--bundle", archive],
+                                  capture_output=True, text=True)
+        self.assertEqual(verified.returncode, 0, verified.stderr)
+        self.assertIn("authentication=unsigned", verified.stdout)
         report = json.loads((bundle / "assessment.json").read_text())
         self.assertTrue((bundle / "index.html").stat().st_size)
         files = {p.relative_to(bundle).as_posix() for p in bundle.rglob("*") if p.is_file()}
@@ -80,6 +87,20 @@ class AssessAction(unittest.TestCase):
         self.invoke(4, investigation=source, fail_severity="none", minimum_coverage="1")
         (self.repo / "reference/evidence/auth.json").write_text("{}")
         self.invoke(5, investigation=source, fail_severity="none", minimum_coverage="1")
+
+    def test_named_required_workflow_policy(self):
+        policy = self.repo / "policy.json"
+        policy.write_text(json.dumps({
+            "schema": "assessment-ci-policy.v1",
+            "id": "required-workflows",
+            "required_workflows": ["place-order", "view-catalog"],
+            "exceptions": [],
+        }))
+        args = dict(investigation="domains/commerce-regression-observations.json",
+                    workflows="domains/commerce-workflows.yaml", ci_policy="policy.json",
+                    minimum_coverage="50")
+        _, summary = self.invoke(3, **args)
+        self.assertIn("required-workflows · blocked", summary)
 
     def test_invalid_inputs(self):
         outside = self.runner / "outside.json"

@@ -46,6 +46,7 @@ jobs:
           ISSUES: ${{ steps.regression.outputs.confirmed-issues }}
           COVERAGE: ${{ steps.regression.outputs.workflow-coverage }}
           REPORT: ${{ steps.regression.outputs.assessment-directory }}
+          BUNDLE: ${{ steps.regression.outputs.evidence-bundle }}
           URL: ${{ steps.regression.outputs.artifact-url }}
         run: |
           set -euo pipefail
@@ -57,4 +58,7 @@ jobs:
           test -n "$URL"
           test -s "$REPORT/index.html"
           test -s "$REPORT/assessment.json"
-          find "$REPORT/evidence" -name '*.json' -print -quit | grep -q .
+          test -n "$(find "$REPORT/evidence" -name '*.json' -print -quit)"
+          test -s "$BUNDLE"
+          verification=$(go run ./cmd/botrange bundle verify --bundle "$BUNDLE")
+          grep -q '^authentication=unsigned$' <<<"$verification"

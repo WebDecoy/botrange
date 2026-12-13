@@ -215,7 +215,7 @@ func Build(options BuildOptions) (Report, error) {
 			return report, err
 		}
 	}
-	if err := addInterpretation(&report, options.InterpretationPath, options.InputRoot, options.Interpreter, options.InterpretationTimeout); err != nil {
+	if err := addInterpretation(&report, options.InterpretationPath, options.InputRoot, options.Interpreter, options.InterpretationTimeout, options.InterpretationPreview); err != nil {
 		return report, err
 	}
 	normalizeReport(&report)
@@ -499,7 +499,21 @@ func finalizeHeadline(report *Report, declared bool) {
 		report.Actions.ProductRemediation = append(report.Actions.ProductRemediation, Action{Owner: issue.Owner, Action: issue.RecommendedFix, Reason: "Confirmed policy contradiction", Ref: issue.ID})
 	}
 	for _, gap := range report.Inconclusive {
-		report.Actions.AssessmentGaps = append(report.Actions.AssessmentGaps, Action{Owner: "assessment owner", Action: "Provide the declared outcome evidence or an independent reproduction.", Reason: gap.Reason, Ref: firstNonEmpty(gap.WorkflowID, gap.ObservationID)})
+		action := "Provide the declared outcome evidence or an independent reproduction."
+		switch {
+		case strings.Contains(gap.Reason, "independent matching reproduction"):
+			action = "Record a second independent attempt with separately identified evidence before confirming a weakness."
+		case strings.Contains(gap.Reason, "owner or fixture expectation"):
+			action = "Obtain an approved owner or fixture expectation before evaluating this observed outcome."
+		case strings.Contains(gap.Reason, "conflicts"):
+			action = "Reconcile the conflicting saved outcomes without selecting a preferred record."
+		}
+		for _, observation := range report.Observations {
+			if gap.ObservationID == observation.ID && observation.Observed == "redirect" && observation.Redirect == "unknown" {
+				action = "Classify the redirect destination and record the final downstream state without retaining a full URL."
+			}
+		}
+		report.Actions.AssessmentGaps = append(report.Actions.AssessmentGaps, Action{Owner: "assessment owner", Action: action, Reason: gap.Reason, Ref: firstNonEmpty(gap.WorkflowID, gap.ObservationID)})
 	}
 	for _, failure := range report.ToolingFailures {
 		report.Actions.ToolingDefects = append(report.Actions.ToolingDefects, Action{Owner: "tooling owner", Action: "Repair and rerun the controlled check at stage " + failure.Stage + ".", Reason: failure.Symptom, Ref: failure.ID})
@@ -752,18 +766,27 @@ func CompareReports(report *Report, baseline Report, allowRevisionChange bool) e
 	return nil
 }
 
-func addInterpretation(report *Report, path, root string, provider Interpreter, timeout time.Duration) error {
-	if path == "" && provider == nil {
+func addInterpretation(report *Report, path, root string, provider Interpreter, timeout time.Duration, preview func(InterpretationFacts) error) error {
+	if path == "" && provider == nil && preview == nil {
 		report.Interpretation = Interpretation{Enabled: false, State: "disabled", FallbackReason: "Model interpretation was not requested; deterministic evaluation is complete.", Suggestions: []Suggestion{}}
 		return nil
 	}
-	if _, local := provider.(*LocalInterpreter); local && (len(report.Observations)+len(report.ToolingFailures) > 24 || len(report.Observations)+len(report.ToolingFailures) == 0) {
+	if _, local := provider.(*LocalInterpreter); local && (len(report.Observations)+len(report.ToolingFailures) > interpretationMaxFacts || len(report.Observations)+len(report.ToolingFailures) == 0) {
 		report.Interpretation = Interpretation{Enabled: true, State: "skipped", FallbackReason: "Local interpretation requires between 1 and 24 categorical facts.", Suggestions: []Suggestion{}}
 		return nil
 	}
 	if len(report.IntegrityErrors) > 0 {
 		report.Interpretation = Interpretation{Enabled: true, State: "skipped", FallbackReason: "Input integrity failure prevented interpretation.", Suggestions: []Suggestion{}}
 		return nil
+	}
+	if preview != nil {
+		if err := preview(interpretationFacts(*report)); err != nil {
+			return fmt.Errorf("write interpretation context preview: %w", err)
+		}
+		if path == "" && provider == nil {
+			report.Interpretation = Interpretation{Enabled: false, State: "disabled", FallbackReason: "Redacted context preview written; provider consent was not given.", Suggestions: []Suggestion{}}
+			return nil
+		}
 	}
 	if len(report.Inconclusive) == 0 && len(report.ToolingFailures) == 0 {
 		report.Interpretation = Interpretation{Enabled: true, State: "skipped", FallbackReason: "Deterministic rules already explain this non-ambiguous case.", Suggestions: []Suggestion{}}
@@ -824,7 +847,7 @@ func addInterpretation(report *Report, path, root string, provider Interpreter, 
 			return nil
 		}
 	}
-	if response.Schema != "assessment-interpretation.v1" || response.Usage.ModelInputTokens < 0 || response.Usage.ModelOutputTokens < 0 || response.Usage.ModelCalls < 0 || response.Usage.ModelCalls > 1 || response.Usage.ModelFailures != 0 || response.Usage.ModelLatencyMS < 0 {
+	if response.Schema != "assessment-interpretation.v1" || response.Usage.ModelInputTokens < 0 || response.Usage.ModelOutputTokens < 0 || response.Usage.ModelOutputTokens > interpretationMaxOutputTokens || response.Usage.ModelCalls < 0 || response.Usage.ModelCalls > interpretationMaxCalls || response.Usage.ModelFailures != 0 || response.Usage.ModelLatencyMS < 0 {
 		report.Interpretation = Interpretation{Enabled: true, State: "fallback", FallbackReason: "Malformed provider response was discarded; deterministic results are unchanged.", Suggestions: []Suggestion{}}
 		return nil
 	}

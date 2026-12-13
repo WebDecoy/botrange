@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import test from 'node:test'
@@ -10,6 +11,9 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const protoPath = path.resolve(here, '../../../proto/botrange/adapter/v1/adapter.proto')
 const loaded = loadContract(protoPath) as any
 const Adapter = loaded.botrange.adapter.v1.DetectorAdapter
+const fixtures = JSON.parse(readFileSync(path.resolve(here, '../../conformance/cases.json'), 'utf8')) as {
+  cases: { name: string; request: { schema: string; cell_id: string; runtime: string; oat: string[]; status: number }; verdict: { state: string } }[]
+}
 
 function evaluate(request: EvaluateRequest): Verdict {
   const verdict: Verdict = { schema: 'verdict.v1', cellId: request.cellId, classification: 'unknown', identity: 'unresolved', action: 'unknown', state: 'unavailable', reason: 'detector evidence was not supplied' }
@@ -49,16 +53,12 @@ test('loopback gRPC preserves observed, not-applicable, and unavailable states',
   await withServer(async (client) => {
     const declaration = await unary<Declaration>((callback) => client.declare({}, callback))
     validateDeclaration(declaration)
-    const requests: EvaluateRequest[] = [
-      { schema: 'adapter-request.v1', cellId: 'observed', runtime: 'R0', oat: ['OAT-018'], observations: [{ sequence: 1, responseStatus: 403 }] },
-      { schema: 'adapter-request.v1', cellId: 'na', runtime: 'R3', oat: ['OAT-018'], observations: [{ sequence: 1, responseStatus: 200 }] },
-      { schema: 'adapter-request.v1', cellId: 'unavailable', runtime: 'R0', oat: ['OAT-011'], observations: [] },
-    ]
-    for (const [index, request] of requests.entries()) {
+    for (const fixture of fixtures.cases) {
+      const request: EvaluateRequest = { schema: fixture.request.schema, cellId: fixture.request.cell_id, runtime: fixture.request.runtime, oat: fixture.request.oat, observations: [{ sequence: 1, responseStatus: fixture.request.status }] }
       validateRequest(request)
       const verdict = await unary<Verdict>((callback) => client.evaluate(request, callback))
       validateVerdict(verdict, request.cellId)
-      assert.equal(verdict.state, ['observed', 'not_applicable', 'unavailable'][index])
+      assert.equal(verdict.state, fixture.verdict.state, fixture.name)
     }
   })
 })

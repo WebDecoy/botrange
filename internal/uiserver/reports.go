@@ -9,9 +9,11 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"strings"
 
 	jsonschema "github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/webdecoy/botrange/internal/assessment"
+	"github.com/webdecoy/botrange/internal/evidencebundle"
 	"github.com/webdecoy/botrange/internal/scoring"
 )
 
@@ -42,7 +44,7 @@ func compileSchemas(dir fs.FS) (validators, error) {
 		if err := c.AddResource(id, obj); err != nil {
 			return nil, err
 		}
-		if k == "assessment" || k == "report" {
+		if k == "assessment" || k == "report" || k == "manifest" {
 			// Defer compilation until every local reference is registered.
 			ids[k+".v1"] = id
 		}
@@ -57,6 +59,17 @@ func compileSchemas(dir fs.FS) (validators, error) {
 	return v, nil
 }
 
+func (v validators) validateDocument(b []byte, schema string) error {
+	if len(b) > maxReport || v[schema] == nil {
+		return invalid
+	}
+	obj, err := jsonschema.UnmarshalJSON(bytes.NewReader(b))
+	if err != nil || v[schema].Validate(obj) != nil {
+		return invalid
+	}
+	return nil
+}
+
 var invalid = errors.New("expected a valid assessment.v1 or report.v1 JSON file, up to 16 MiB")
 
 func (v validators) check(b []byte) error {
@@ -66,11 +79,10 @@ func (v validators) check(b []byte) error {
 	var meta struct {
 		Schema string `json:"schema"`
 	}
-	if json.Unmarshal(b, &meta) != nil || v[meta.Schema] == nil {
+	if json.Unmarshal(b, &meta) != nil || (meta.Schema != "assessment.v1" && meta.Schema != "report.v1") || v[meta.Schema] == nil {
 		return invalid
 	}
-	obj, err := jsonschema.UnmarshalJSON(bytes.NewReader(b))
-	if err != nil || v[meta.Schema].Validate(obj) != nil {
+	if v.validateDocument(b, meta.Schema) != nil {
 		return invalid
 	}
 	if meta.Schema == "assessment.v1" {
@@ -94,13 +106,21 @@ func (v validators) check(b []byte) error {
 	return nil
 }
 
-func (v validators) load(files fs.FS, paths []string) ([]string, error) {
+func verifiedBundle(result evidencebundle.Result) libraryItem {
+	item := libraryItem{Report: string(result.Assessment), BundleIntegrity: "verified", BundleAuthentication: result.Status}
+	if result.Status == "verified" {
+		item.BundleIdentity = result.Inventory.Authentication.Identity
+	}
+	return item
+}
+
+func (v validators) load(files fs.FS, paths []string, trustedPublicKey string) ([]libraryItem, error) {
 	if len(paths) > 20 {
 		return nil, errors.New("at most 20 reports can be preloaded")
 	}
-	var library []string
+	var library []libraryItem
 	size := 0
-	add := func(b []byte) error {
+	add := func(b []byte, item libraryItem) error {
 		size += len(b)
 		if size > maxLibrary {
 			return errors.New("preloaded reports exceed 48 MiB")
@@ -108,7 +128,8 @@ func (v validators) load(files fs.FS, paths []string) ([]string, error) {
 		if err := v.check(b); err != nil {
 			return err
 		}
-		library = append(library, string(b))
+		item.Report = string(b)
+		library = append(library, item)
 		return nil
 	}
 	if len(paths) == 0 {
@@ -117,15 +138,30 @@ func (v validators) load(files fs.FS, paths []string) ([]string, error) {
 			if err != nil {
 				return nil, err
 			}
-			if err := add(b); err != nil {
+			if err := add(b, libraryItem{}); err != nil {
 				return nil, fmt.Errorf("sample %s: %w", name, err)
 			}
 		}
 	}
 	for _, path := range paths {
+		archive := strings.HasSuffix(strings.ToLower(path), ".brbundle") || strings.HasSuffix(strings.ToLower(path), ".zip")
 		info, err := os.Lstat(path)
-		if err != nil || !info.Mode().IsRegular() || info.Size() > maxReport {
+		limit := int64(maxReport)
+		if archive {
+			limit = evidencebundle.MaxArchiveBytes
+		}
+		if err != nil || !info.Mode().IsRegular() || info.Size() > limit {
 			return nil, invalid
+		}
+		if archive {
+			result, err := evidencebundle.ReadTrusted(path, trustedPublicKey)
+			if err != nil {
+				return nil, err
+			}
+			if err := add(result.Assessment, verifiedBundle(result)); err != nil {
+				return nil, err
+			}
+			continue
 		}
 		f, err := os.Open(path)
 		if err != nil {
@@ -141,7 +177,7 @@ func (v validators) load(files fs.FS, paths []string) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		if err := add(data); err != nil {
+		if err := add(data, libraryItem{}); err != nil {
 			return nil, err
 		}
 	}

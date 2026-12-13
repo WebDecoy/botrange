@@ -18,6 +18,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"github.com/webdecoy/botrange/internal/evidencebundle"
 )
 
 //go:embed static
@@ -29,11 +31,12 @@ type viewer struct {
 	used                          atomic.Bool
 	start                         time.Time
 	checks                        validators
-	library                       []string
+	library                       []libraryItem
 	samples                       bool
+	trustedPublicKey              string
 }
 
-func Run(ctx context.Context, out io.Writer, paths []string) error {
+func Run(ctx context.Context, out io.Writer, paths []string, trustedPublicKey, historyRoot string) error {
 	files, _ := fs.Sub(assets, "static/build/browser")
 	if _, err := fs.Stat(files, "index.html"); err != nil {
 		return errors.New("workbench assets missing. Run make ui in the source checkout, then use bin/botrange ui")
@@ -43,16 +46,28 @@ func Run(ctx context.Context, out io.Writer, paths []string) error {
 	if err != nil {
 		return err
 	}
-	library, err := checks.load(files, paths)
+	var reports []libraryItem
+	if len(paths) > 0 || historyRoot == "" {
+		reports, err = checks.load(files, paths, trustedPublicKey)
+	}
 	if err != nil {
 		return err
 	}
+	history, err := checks.loadHistory(historyRoot, trustedPublicKey)
+	if err != nil {
+		return err
+	}
+	library := make([]libraryItem, 0, len(history)+len(reports))
+	if historyRoot != "" {
+		library = append(library, history...)
+	}
+	library = append(library, reports...)
 	ln, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		return err
 	}
 	defer ln.Close()
-	v := &viewer{host: ln.Addr().String(), files: files, checks: checks, library: library, samples: len(paths) == 0,
+	v := &viewer{trustedPublicKey: trustedPublicKey, host: ln.Addr().String(), files: files, checks: checks, library: library, samples: len(paths) == 0 && historyRoot == "",
 		code: rand.Text(), key: rand.Text(), csrf: rand.Text(), cookie: "br_" + rand.Text(), start: time.Now()}
 	server := &http.Server{Handler: v, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 45 * time.Second, IdleTimeout: time.Minute, MaxHeaderBytes: 16384}
 	fmt.Fprintf(out, "Open this one-time link locally within five minutes. Keep it private.\nhttp://%s/#%s\n", v.host, v.code)
@@ -98,7 +113,11 @@ func (v *viewer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Write(data)
 		return
 	}
-	if r.Method != "POST" || origin != "http://"+v.host || r.Header.Get("Content-Type") != "application/json" {
+	mediaType := "application/json"
+	if name == "api/bundle" {
+		mediaType = "application/octet-stream"
+	}
+	if r.Method != "POST" || origin != "http://"+v.host || r.Header.Get("Content-Type") != mediaType {
 		deny()
 		return
 	}
@@ -126,6 +145,17 @@ func (v *viewer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch name {
+	case "api/bundle":
+		b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, evidencebundle.MaxArchiveBytes))
+		if err != nil {
+			break
+		}
+		bundle, err := evidencebundle.ReadBytes(b, v.trustedPublicKey)
+		if err != nil || v.checks.check(bundle.Assessment) != nil {
+			break
+		}
+		json.NewEncoder(w).Encode(verifiedBundle(bundle))
+		return
 	case "api/check":
 		b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxReport))
 		if err == nil && v.checks.check(b) == nil {

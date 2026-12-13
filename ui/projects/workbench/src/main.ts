@@ -80,6 +80,16 @@ const pages = ['overview', 'workflows', 'findings', 'evidence', 'compare', 'runs
 type Page = (typeof pages)[number];
 const size = 30;
 
+interface LibraryItem {
+  report: string;
+  history_id?: string;
+  history_position?: string;
+  bundle_integrity?: string;
+  bundle_authentication?: string;
+  bundle_identity?: string;
+  history_manifest?: string;
+}
+
 @Component({
   selector: 'br-workbench',
   standalone: true,
@@ -139,7 +149,11 @@ class App {
   baseline = signal('');
   revision = signal(false);
   comparison = signal<Comparison | null>(null);
-  choices = computed(() => this.library().filter((r) => r.assessment && r.hash !== this.current()?.hash));
+  choices = computed(() =>
+    this.library().filter(
+      (r) => r.assessment && r.key !== this.current()?.key && r.hash !== this.current()?.hash,
+    ),
+  );
   loading = signal(true);
   error = signal('');
   busy = signal(false);
@@ -149,17 +163,23 @@ class App {
   constructor() {
     void this.start();
   }
-  private async api(path: string, body = '', code = '') {
+  private async api(path: string, body: BodyInit = '', code = '') {
     const response = await fetch('/api/' + path, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Bootstrap': code, 'X-CSRF': this.csrf },
+      headers: {
+        'Content-Type': path === 'bundle' ? 'application/octet-stream' : 'application/json',
+        'X-Bootstrap': code,
+        'X-CSRF': this.csrf,
+      },
       body,
     });
     if (!response.ok)
       throw Error(
         response.status === 403
           ? 'Session unavailable. Open a fresh one-time link from botrange ui.'
-          : 'Use a valid BotRange assessment.json or report.json. Check its schema and integrity.',
+          : path === 'bundle'
+            ? 'Could not verify the bundle. Check the download, contents and trusted key.'
+            : 'Use a valid BotRange assessment.json or report.json. Check its schema and integrity.',
       );
     return response;
   }
@@ -170,11 +190,13 @@ class App {
         history.replaceState(null, '', location.pathname);
         await this.api('open', '', fragment);
       }
-      const data: { csrf: string; samples: boolean; library: string[] } = await (
-        await this.api('library')
-      ).json();
+      const data: {
+        csrf: string;
+        samples: boolean;
+        library: LibraryItem[];
+      } = await (await this.api('library')).json();
       this.csrf = data.csrf;
-      this.library.set(await Promise.all(data.library.map((text) => review(text, data.samples))));
+      this.library.set(await Promise.all(data.library.map((item) => this.parseItem(item, data.samples))));
       this.restore();
     } catch (e) {
       this.error.set((e as Error).message);
@@ -191,7 +213,7 @@ class App {
   }
   @HostListener('window:popstate') restore() {
     const [, key, p, d] = location.hash.split('/');
-    const index = this.library().findIndex((r) => r.hash === key);
+    const index = this.library().findIndex((r) => r.key === key);
     this.open(
       (pages as readonly string[]).includes(p) ? (p as Page) : 'overview',
       Math.max(0, index),
@@ -214,13 +236,13 @@ class App {
     this.offset.set(0);
     this.detail.set(this.rows()[item] ?? null);
     this.resetCompare();
-    this.baseline.set(this.choices()[0]?.hash ?? '');
+    this.baseline.set(this.choices()[0]?.key ?? '');
     this.revision.set(false);
     this.error.set('');
     this.copied.set(false);
     if (this.mobile()) this.sidebar.set(false);
     if (!restore)
-      history.pushState(null, '', '#/' + this.current().hash + '/' + p + (this.detail() ? '/' + item : ''));
+      history.pushState(null, '', '#/' + this.current().key + '/' + p + (this.detail() ? '/' + item : ''));
     requestAnimationFrame(() => {
       document.querySelector('mat-sidenav-content')?.scrollTo(0, 0);
       document.querySelector<HTMLElement>('main')?.focus({ preventScroll: true });
@@ -251,7 +273,7 @@ class App {
     this.busy.set(false);
   }
   async compare() {
-    const a = this.choices().find((r) => r.hash === this.baseline());
+    const a = this.choices().find((r) => r.key === this.baseline());
     if (!a) return;
     const token = ++this.request;
     this.busy.set(true);
@@ -275,34 +297,61 @@ class App {
       if (token === this.request) this.busy.set(false);
     }
   }
+  private async parseItem(item: LibraryItem, sample = false) {
+    const r = await review(item.report, sample);
+    r.bundleIntegrity = item.bundle_integrity;
+    r.bundleAuthentication = item.bundle_authentication;
+    r.bundleIdentity = item.bundle_identity;
+    r.historyManifest = item.history_manifest;
+    if (item.history_id) {
+      r.key = r.hash + ':history:' + encodeURIComponent(item.history_id);
+      r.label = words(item.history_position) + ' · ' + item.history_id + ' · ' + r.hash.slice(0, 8);
+    } else if (item.bundle_authentication) {
+      r.key = r.hash + ':bundle:' + item.bundle_authentication + ':' + (item.bundle_identity || '');
+    } else if (sample) {
+      r.key = r.hash + ':sample';
+    }
+    return r;
+  }
+  importing = signal(false);
   async importFiles(input: HTMLInputElement) {
     const files = Array.from(input.files ?? []);
     input.value = '';
-    if (!files.length) return;
+    if (!files.length || this.importing()) return;
+    this.importing.set(true);
     try {
-      if (
-        files.length + this.library().length > 20 ||
-        files.some((f) => f.size > 16 * 1024 * 1024) ||
-        files.reduce((n, f) => n + f.size, 0) +
-          this.library().reduce((n, r) => n + new Blob([r.raw]).size, 0) >
-          48 * 1024 * 1024
-      )
-        throw Error('Open up to 20 reports, 16 MiB per report and 48 MiB total.');
+      const MiB = 1024 * 1024;
+      const existing = this.library().filter((r) => !r.sample && !r.key.includes(':history:'));
+      let bytes = existing.reduce((n, r) => n + new Blob([r.raw]).size, 0);
+      if (files.length + existing.length > 20) throw Error('Open up to 20 standalone reports.');
       const added: Review[] = [];
       for (const file of files) {
-        const raw = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
-          await file.arrayBuffer(),
-        );
-        await this.api('check', raw);
-        added.push(await review(raw));
+        const archive = /[.](brbundle|zip)$/i.test(file.name);
+        if (file.size > (archive ? 64 : 16) * MiB)
+          throw Error('Maximum file size is 64 MiB for bundles or 16 MiB for JSON.');
+        let item: LibraryItem;
+        if (archive) {
+          item = await (await this.api('bundle', file)).json();
+        } else {
+          const raw = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
+            await file.arrayBuffer(),
+          );
+          await this.api('check', raw);
+          item = { report: raw };
+        }
+        bytes += new Blob([item.report]).size;
+        if (bytes > 48 * MiB) throw Error('Standalone reports must total 48 MiB or less.');
+        added.push(await this.parseItem(item));
       }
-      this.library.update((old) => Array.from(new Map([...old, ...added].map((r) => [r.hash, r])).values()));
+      this.library.update((old) => Array.from(new Map([...old, ...added].map((r) => [r.key, r])).values()));
       this.open(
         'overview',
-        this.library().findIndex((r) => r.hash === added[0].hash),
+        this.library().findIndex((r) => r.key === added[0].key),
       );
     } catch (e) {
       this.error.set((e as Error).message);
+    } finally {
+      this.importing.set(false);
     }
   }
   download() {
