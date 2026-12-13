@@ -140,7 +140,7 @@ Open the one-time loopback link in your terminal. Select **Import report** to in
 
 Use `mode: assess` to review saved evidence in CI. The job summary shows confirmed issues, severity, workflow coverage and any baseline changes. Set `artifact-name` to download the HTML report, JSON and linked evidence even when the assessment blocks the job. The default gate requires full workflow coverage and fails on any confirmed issue.
 
-The default `compare` mode and local Docker modes `run` and `run-and-compare` remain available. The Action is in development preview. Marketplace publication is pending.
+The default `compare` mode and local Docker modes `run` and `run-and-compare` remain available. The Action is in development preview and listed on the [GitHub Marketplace](https://github.com/marketplace/actions/botrange-by-webdecoy).
 
 ## Project status
 
