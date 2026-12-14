@@ -188,6 +188,12 @@ func (w *webDecoyLog) EvaluateContext(ctx context.Context, cell model.Cell, obse
 		w.requests++
 		responseBytes, pollErr := pollJSON(ctx, client, endpoint.String(), token, cell.ID, w.config.maxResponseBytes, &payload)
 		w.bytes += responseBytes
+		if retry, waitErr := retryAfterRateRefusal(ctx, pollErr, poll, w.config.maxPolls, w.config.pollInterval); waitErr != nil {
+			base.State, base.Reason = "adapter_error", "detector polling interrupted: "+waitErr.Error()
+			return base
+		} else if retry {
+			continue
+		}
 		if pollErr != nil {
 			base.State, base.Reason = "adapter_error", pollErr.Error()
 			return base
@@ -243,6 +249,12 @@ func (g *genericLog) EvaluateContext(ctx context.Context, cell model.Cell, obser
 		g.requests++
 		responseBytes, pollErr := pollJSON(ctx, client, endpoint.String(), token, cell.ID, g.config.maxResponseBytes, &payload)
 		g.bytes += responseBytes
+		if retry, waitErr := retryAfterRateRefusal(ctx, pollErr, poll, g.config.maxPolls, g.config.pollInterval); waitErr != nil {
+			base.State, base.Reason = "adapter_error", "detector polling interrupted: "+waitErr.Error()
+			return base
+		} else if retry {
+			continue
+		}
 		if pollErr != nil {
 			base.State, base.Reason = "adapter_error", pollErr.Error()
 			return base
@@ -320,7 +332,7 @@ func pollJSON(ctx context.Context, client *http.Client, endpoint, token, cellID 
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode > 299 {
 		data, _ := io.ReadAll(io.LimitReader(response.Body, maxBytes+1))
-		return int64(len(data)), fmt.Errorf("detector poll returned HTTP %d; no detector verdict was inferred", response.StatusCode)
+		return int64(len(data)), &pollStatusError{status: response.StatusCode, egressDenial: response.Header.Get("X-BotRange-Egress-Denial")}
 	}
 	limited := io.LimitReader(response.Body, maxBytes+1)
 	data, err := io.ReadAll(limited)
@@ -332,12 +344,42 @@ func pollJSON(ctx context.Context, client *http.Client, endpoint, token, cellID 
 	}
 	decoder := json.NewDecoder(strings.NewReader(string(data)))
 	if err := decoder.Decode(output); err != nil {
+		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+			return int64(len(data)), errors.New("detector poll response was cut off before it completed, which happens when the run's byte budget (budgets.bytes) is spent; no detector verdict was inferred")
+		}
 		return int64(len(data)), fmt.Errorf("decode detector poll response: %w", err)
 	}
 	if decoder.Decode(&struct{}{}) != io.EOF {
 		return int64(len(data)), errors.New("detector poll response contained trailing JSON values")
 	}
 	return int64(len(data)), nil
+}
+
+// pollStatusError is a non-2xx detector poll. It never becomes a verdict.
+type pollStatusError struct {
+	status int
+	// egressDenial is set when the BotRange egress boundary wrote the
+	// response, so the detector was never asked.
+	egressDenial string
+}
+
+func (e *pollStatusError) Error() string {
+	if e.egressDenial != "" {
+		return fmt.Sprintf("BotRange egress boundary refused the detector poll (%s); the detector was not asked and no verdict was inferred", e.egressDenial)
+	}
+	return fmt.Sprintf("detector poll returned HTTP %d; no detector verdict was inferred", e.status)
+}
+
+// retryAfterRateRefusal reports whether a failed poll should be tried again at
+// the next poll. The egress boundary refuses, and does not queue, a poll that
+// arrives while the cell's own traffic still fills the rate window. That is a
+// reason to wait, not a detector failure.
+func retryAfterRateRefusal(ctx context.Context, pollErr error, poll, maxPolls int, interval time.Duration) (retry bool, err error) {
+	var refused *pollStatusError
+	if !errors.As(pollErr, &refused) || refused.egressDenial != "budget" || poll >= maxPolls {
+		return false, nil
+	}
+	return true, waitPoll(ctx, max(interval, time.Second))
 }
 
 func waitPoll(ctx context.Context, delay time.Duration) error {

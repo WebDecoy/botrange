@@ -344,8 +344,12 @@ func (g *Gateway) forward(w http.ResponseWriter, r *http.Request, cellID string,
 		n, readErr := response.Body.Read(buffer)
 		if n > 0 {
 			if !responseBytesPrecharged {
-				if err := reservation.SpendBytes(int64(n)); err != nil {
-					g.log.Warn("response byte budget exhausted", "cell_id", cellID)
+				spend := reservation.SpendBytes
+				if isDetector {
+					spend = reservation.SpendDetectorBytes
+				}
+				if err := spend(int64(n)); err != nil {
+					g.log.Warn("response byte budget exhausted", "cell_id", cellID, "detector_request", isDetector)
 					return
 				}
 			}
@@ -441,16 +445,34 @@ func (g *Gateway) matchesDetectorEndpoint(candidate *url.URL) bool {
 	if g.detectorEndpoint == nil || candidate == nil {
 		return false
 	}
-	return strings.EqualFold(candidate.Scheme, g.detectorEndpoint.Scheme) &&
-		strings.EqualFold(candidate.Host, g.detectorEndpoint.Host) &&
-		candidate.EscapedPath() == g.detectorEndpoint.EscapedPath()
+	return sameOrigin(candidate, g.detectorEndpoint) && candidate.EscapedPath() == g.detectorEndpoint.EscapedPath()
+}
+
+// sameOrigin compares scheme, host name and effective port. A CONNECT
+// authority always carries its port ("api.example:443") while a configured
+// URL usually omits the default, so the raw Host strings differ for the same
+// origin.
+func sameOrigin(a, b *url.URL) bool {
+	if a == nil || b == nil || !strings.EqualFold(a.Scheme, b.Scheme) {
+		return false
+	}
+	port := func(u *url.URL) string {
+		if value := u.Port(); value != "" {
+			return value
+		}
+		if strings.EqualFold(u.Scheme, "https") {
+			return "443"
+		}
+		return "80"
+	}
+	return strings.EqualFold(strings.TrimSuffix(a.Hostname(), "."), strings.TrimSuffix(b.Hostname(), ".")) && port(a) == port(b)
 }
 
 func (g *Gateway) authorityAllowed(ctx context.Context, candidate *url.URL) bool {
 	if _, err := g.policy.ValidateURL(ctx, candidate); err == nil {
 		return true
 	}
-	if g.detectorPolicy == nil || g.detectorEndpoint == nil || !strings.EqualFold(candidate.Scheme, g.detectorEndpoint.Scheme) || !strings.EqualFold(candidate.Host, g.detectorEndpoint.Host) {
+	if g.detectorPolicy == nil || g.detectorEndpoint == nil || !sameOrigin(candidate, g.detectorEndpoint) {
 		return false
 	}
 	_, err := g.detectorPolicy.ValidateURL(ctx, candidate)

@@ -122,6 +122,26 @@ func (r *Reservation) SpendBytes(count int64) error {
 	return nil
 }
 
+// SpendDetectorBytes charges a detector poll response to the aggregate byte
+// budget only. A cell's byte budget bounds what the cell draws from the
+// target, and on a real site the pages alone can use all of it; charging the
+// detector's answer to the same budget would cut that answer off. The poll is
+// still bounded by the aggregate budget, the cell's request budget, and the
+// adapter's own response size and poll count limits.
+func (r *Reservation) SpendDetectorBytes(count int64) error {
+	if count <= 0 {
+		return nil
+	}
+	t := r.tracker
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.total.bytes+count > t.aggregate.Bytes {
+		return fmt.Errorf("%w: aggregate byte cap", ErrBudgetExceeded)
+	}
+	t.total.bytes += count
+	return nil
+}
+
 func (r *Reservation) Finish() {
 	if r == nil || r.done {
 		return
