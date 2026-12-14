@@ -54,7 +54,7 @@ https://example.com/  (behind Cloudflare)
 Partly protected: 3 of 5 kinds of automated visitor got through at least once.
 ```
 
-Add `--subdomains` to check the common subdomains that resolve, and `--json` for a machine-readable result. The check reads only the responses to 15 requests, so it is a first look and not an audit. Check only sites you own or are authorized to test; see [acceptable use](ACCEPTABLE_USE.md). `check` is on `main` and ships in the release after `0.1.0-alpha.1`. See the [usage guide](docs/usage.md#check-any-site).
+Add `--subdomains` to check the common subdomains that resolve, and `--json` for a machine-readable result. The check reads only the responses to 15 requests, so it is a first look and not an audit. Check only sites you own or are authorized to test; see [acceptable use](ACCEPTABLE_USE.md). `check` is in the `0.2.0-alpha.1` preview, so run it with `npx --yes botrange@next check example.com` until the next stable release. See the [usage guide](docs/usage.md#check-any-site).
 
 ### Build from source
 
