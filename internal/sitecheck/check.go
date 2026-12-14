@@ -2,12 +2,15 @@ package sitecheck
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	fhttp "github.com/bogdanfinn/fhttp"
@@ -38,6 +41,7 @@ const (
 	chromeUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
 	maxRedirects    = 5
 	requestTimeout  = 20 * time.Second
+	reachTimeout    = 8 * time.Second
 )
 
 func probeHeaders(probe Probe) http.Header {
@@ -128,15 +132,120 @@ func (r ProbeResult) Summary() string {
 	return best
 }
 
-// Result is the check of one site.
+// Exposure values. A check of one page ends in exactly one of them.
+const (
+	// Exposed: every visitor that ran got through every time it got an answer.
+	Exposed = "exposed"
+	// Partial: some visitors got through and others were stopped or gave no
+	// clear answer.
+	Partial = "partial"
+	// Protected: every visitor that ran was challenged or blocked.
+	Protected = "protected"
+	// InconclusiveExposure: no answer said anything about bot handling.
+	InconclusiveExposure = "inconclusive"
+	// NoPage: every visitor was told the page does not exist, so there is
+	// nothing at this address to protect.
+	NoPage = "no-page"
+	// Unreachable: the host did not accept a connection, so nothing was sent.
+	Unreachable = "unreachable"
+)
+
+// Result is the check of one page.
 type Result struct {
-	Target string        `json:"target"`
+	Target string `json:"target"`
+	// Page says what kind of page this is when the check found it linked
+	// from the page it was asked for, for example "sign-in".
+	Page   string        `json:"page,omitempty"`
 	Edge   string        `json:"edge,omitempty"`
 	Probes []ProbeResult `json:"probes"`
-	// Exposure is "exposed" when every probe that ran got through every
-	// time, "protected" when none got through at all, "partial" in between,
-	// and "inconclusive" when no attempt said anything about bot handling.
+	// Exposure is one of the exposure values above.
 	Exposure string `json:"exposure"`
+	// Reason says why the host is unreachable. It is empty otherwise.
+	Reason string `json:"reason,omitempty"`
+	// bodies holds the pages that were served, for finding linked pages.
+	bodies []string
+}
+
+// Tally counts the kinds of visitor that ran by how the site treated them:
+// got through at least once, were stopped every time, or got no clear answer.
+func (r Result) Tally() (ran, through, stopped, unclear int) {
+	for _, probe := range r.Probes {
+		if probe.Skipped != "" {
+			continue
+		}
+		ran++
+		switch {
+		case probe.Conclusive() == 0:
+			unclear++
+		case probe.GotThrough() > 0:
+			through++
+		default:
+			stopped++
+		}
+	}
+	return ran, through, stopped, unclear
+}
+
+func exposure(result Result) string {
+	ran, through, stopped, unclear := result.Tally()
+	switch {
+	case ran == 0 || unclear == ran:
+		return InconclusiveExposure
+	case stopped == ran:
+		return Protected
+	case through != ran:
+		return Partial
+	}
+	everyTime, missing := true, true
+	for _, probe := range result.Probes {
+		if probe.Skipped != "" {
+			continue
+		}
+		if probe.GotThrough() != probe.Conclusive() {
+			everyTime = false
+		}
+		for _, attempt := range probe.Attempts {
+			if attempt.Outcome == Allowed && attempt.Status != http.StatusNotFound && attempt.Status != http.StatusGone {
+				missing = false
+			}
+		}
+	}
+	switch {
+	case !everyTime:
+		return Partial
+	case missing:
+		return NoPage
+	default:
+		return Exposed
+	}
+}
+
+// Reachable reports whether the page's host accepts a connection, and for
+// https completes a TLS handshake for that name. It sends no HTTP request.
+func Reachable(ctx context.Context, target *url.URL) error {
+	port := target.Port()
+	if port == "" {
+		port = "80"
+		if target.Scheme == "https" {
+			port = "443"
+		}
+	}
+	ctx, cancel := context.WithTimeout(ctx, reachTimeout)
+	defer cancel()
+	address := net.JoinHostPort(target.Hostname(), port)
+	dialer := &net.Dialer{}
+	if target.Scheme != "https" {
+		connection, err := dialer.DialContext(ctx, "tcp", address)
+		if err != nil {
+			return err
+		}
+		return connection.Close()
+	}
+	connection, err := (&tls.Dialer{NetDialer: dialer, Config: &tls.Config{ServerName: target.Hostname(), MinVersion: tls.VersionTLS12}}).DialContext(ctx, "tcp", address)
+	if err != nil {
+		return err
+	}
+	return connection.Close()
 }
 
 // Options bound a check.
@@ -157,7 +266,10 @@ type BrowserProbe func(ctx context.Context, target string) (Response, error)
 // fetcher performs one GET without following redirects.
 type fetcher func(ctx context.Context, target string, header http.Header) (Response, string, error)
 
-// Check sends every probe at target and returns how the site answered.
+// Check sends every probe at target and returns how the site answered. A
+// host that does not accept a connection is reported as unreachable without
+// sending anything. The HTTP visitors take turns, Pause apart; the automated
+// browser runs alongside them at the same pace.
 func Check(ctx context.Context, target string, options Options) (Result, error) {
 	parsed, err := NormalizeTarget(target)
 	if err != nil {
@@ -166,18 +278,20 @@ func Check(ctx context.Context, target string, options Options) (Result, error) 
 	if options.Requests < 1 || options.Requests > 5 {
 		return Result{}, errors.New("requests per probe must be between 1 and 5")
 	}
+	result := Result{Target: parsed.String(), Probes: []ProbeResult{}}
+	if err := Reachable(ctx, parsed); err != nil {
+		if ctx.Err() != nil {
+			return result, ctx.Err()
+		}
+		result.Exposure, result.Reason = Unreachable, shortError(err)
+		return result, nil
+	}
 	chrome, closeChrome, err := chromeFetcher()
 	if err != nil {
 		return Result{}, err
 	}
 	defer closeChrome()
-	result := Result{Target: parsed.String()}
-	first := true
-	pause := func() error {
-		if first {
-			first = false
-			return nil
-		}
+	wait := func() error {
 		timer := time.NewTimer(options.Pause)
 		defer timer.Stop()
 		select {
@@ -187,17 +301,17 @@ func Check(ctx context.Context, target string, options Options) (Result, error) 
 			return nil
 		}
 	}
-	for _, probe := range Probes {
+	// run makes one probe's attempts. A request that fails ends the probe:
+	// asking a host that is not answering again only costs time.
+	run := func(probe Probe, first *bool, edge, body *string) (ProbeResult, error) {
 		probeResult := ProbeResult{Probe: probe, Attempts: []Attempt{}}
-		if probe.ID == ProbeBrowser.ID && options.Browser == nil {
-			probeResult.Skipped = options.BrowserSkipped
-			result.Probes = append(result.Probes, probeResult)
-			continue
-		}
 		for attempt := 0; attempt < options.Requests; attempt++ {
-			if err := pause(); err != nil {
-				return result, err
+			if !*first {
+				if err := wait(); err != nil {
+					return probeResult, err
+				}
 			}
+			*first = false
 			var response Response
 			var fetchErr error
 			switch probe.ID {
@@ -210,39 +324,70 @@ func Check(ctx context.Context, target string, options Options) (Result, error) 
 			}
 			if fetchErr != nil {
 				if ctx.Err() != nil {
-					return result, ctx.Err()
+					return probeResult, ctx.Err()
 				}
 				probeResult.Attempts = append(probeResult.Attempts, Attempt{Outcome: Inconclusive, Reason: "request failed: " + shortError(fetchErr)})
-				continue
+				break
 			}
-			if result.Edge == "" {
-				result.Edge = EdgeHint(response.Header)
+			if *edge == "" {
+				*edge = EdgeHint(response.Header)
 			}
 			outcome, reason := Classify(response)
+			if outcome == Allowed && *body == "" && response.Status < 300 {
+				*body = response.Body
+			}
 			probeResult.Attempts = append(probeResult.Attempts, Attempt{Outcome: outcome, Reason: reason, Status: response.Status})
 		}
-		result.Probes = append(result.Probes, probeResult)
+		return probeResult, nil
 	}
-	result.Exposure = exposure(result.Probes)
+	results := make([]ProbeResult, len(Probes))
+	var httpEdge, httpBody, browserEdge, browserBody string
+	var httpErr, browserErr error
+	var group sync.WaitGroup
+	group.Add(1)
+	go func() {
+		defer group.Done()
+		first := true
+		for index, probe := range Probes {
+			if probe.ID == ProbeBrowser.ID {
+				continue
+			}
+			if results[index], httpErr = run(probe, &first, &httpEdge, &httpBody); httpErr != nil {
+				return
+			}
+		}
+	}()
+	for index, probe := range Probes {
+		if probe.ID != ProbeBrowser.ID {
+			continue
+		}
+		if options.Browser == nil {
+			results[index] = ProbeResult{Probe: probe, Attempts: []Attempt{}, Skipped: options.BrowserSkipped}
+			continue
+		}
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			first := true
+			results[index], browserErr = run(probe, &first, &browserEdge, &browserBody)
+		}()
+	}
+	group.Wait()
+	if err := errors.Join(httpErr, browserErr); err != nil {
+		return result, ctx.Err()
+	}
+	result.Probes = results
+	result.Edge = httpEdge
+	if result.Edge == "" {
+		result.Edge = browserEdge
+	}
+	for _, body := range []string{httpBody, browserBody} {
+		if body != "" {
+			result.bodies = append(result.bodies, body)
+		}
+	}
+	result.Exposure = exposure(result)
 	return result, nil
-}
-
-func exposure(probes []ProbeResult) string {
-	through, conclusive := 0, 0
-	for _, probe := range probes {
-		through += probe.GotThrough()
-		conclusive += probe.Conclusive()
-	}
-	switch {
-	case conclusive == 0:
-		return "inconclusive"
-	case through == conclusive:
-		return "exposed"
-	case through == 0:
-		return "protected"
-	default:
-		return "partial"
-	}
 }
 
 // NormalizeTarget accepts "example.com" or a full URL and returns the page to
