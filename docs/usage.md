@@ -492,7 +492,7 @@ bin/botrange run --discovery-map .botrange/discovery/<timestamp>/discovery.json
 - **Fixed probes.** Footprinting and scanning scenarios request a pinned path list and run with or without a discovery map.
 - **Missing routes.** If every request in a read scenario returns 404, the cell is `unavailable` with a reason that names the missing routes. A 404 on a read is never counted as a prevented attack.
 - **Egress refusals.** A request refused by the BotRange egress boundary, for example when `budgets.requests` runs out, never reached the target. The cell is `unavailable` and the refusal is not reported as a target block or a false positive.
-- **Discovery budget.** A browser crawl loads each page's subresources, so it spends `budgets.requests` and `budgets.bytes` quickly. Discovery lists each navigation the budget stopped under `failures` and prints a note.
+- **Discovery budget.** Discovery has its own traffic budget, separate from `budgets` in the config: 1,000 requests and 50 MB by default. A browser crawl loads each page's scripts, images and fonts, and every one counts. Change it with `--max-requests` (up to 10,000) and `--max-bytes` (up to 500 MB). The crawl still keeps to `budgets.rate_per_second` and `budgets.concurrency`: when a page's subresources fill that window, discovery waits and retries the next navigation, so a low rate makes the crawl slower, and `--timeout` (45s by default, 2m at most) may end it first. Discovery lists each navigation it could not complete under `failures`.
 
 Every target must also declare one lifecycle mode. Use `read_only` only for routes that cannot change target state:
 

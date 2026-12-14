@@ -12,12 +12,14 @@ import (
 	"github.com/webdecoy/botrange/internal/authflow"
 	"github.com/webdecoy/botrange/internal/config"
 	"github.com/webdecoy/botrange/internal/discovery"
+	"github.com/webdecoy/botrange/internal/model"
 	"github.com/webdecoy/botrange/internal/ocirun"
 )
 
 func newDiscover() *cobra.Command {
 	var configPath string
-	var maxDepth, maxRoutes, maxChildren int
+	var maxDepth, maxRoutes, maxChildren, maxRequests int
+	var maxBytes int64
 	var timeout time.Duration
 	var entryPoint string
 	var include, exclude, clickSelectors []string
@@ -41,6 +43,9 @@ func newDiscover() *cobra.Command {
 			}
 			if (graphQLWrites || graphQLInspect) && cfg.Posture == "observe" {
 				return fmt.Errorf("GraphQL write discovery and introspection require standard or aggressive posture")
+			}
+			if err := applyDiscoveryBudget(&cfg, maxRequests, maxBytes); err != nil {
+				return err
 			}
 			authenticated := authRecording != "" || authSelector != ""
 			if authenticated && (authRecording == "" || authSelector == "") {
@@ -119,7 +124,7 @@ func newDiscover() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if _, err = fmt.Fprintf(cmd.OutOrStdout(), "discovery=%s\nroutes=%d\nfailures=%d\nnon_scoring=%t\n", filepath.Join(outputDir, "discovery.json"), len(doc.Routes), len(doc.Failures), doc.NonScoring); err != nil {
+			if _, err = fmt.Fprintf(cmd.OutOrStdout(), "discovery=%s\nroutes=%d\nfailures=%d\nnon_scoring=%t\nrequest_budget=%d\nbyte_budget=%d\n", filepath.Join(outputDir, "discovery.json"), len(doc.Routes), len(doc.Failures), doc.NonScoring, maxRequests, maxBytes); err != nil {
 				return err
 			}
 			refused := 0
@@ -129,9 +134,7 @@ func newDiscover() *cobra.Command {
 				}
 			}
 			if refused > 0 {
-				// A browser crawl loads every page's subresources, so it spends the
-				// shared request and byte budget far faster than scripted cells do.
-				_, err = fmt.Fprintf(cmd.ErrOrStderr(), "note: the egress budget stopped %d navigations before they reached the target. Raise budgets.requests or budgets.bytes, or lower --max-routes, to map more routes.\n", refused)
+				_, err = fmt.Fprintf(cmd.ErrOrStderr(), "note: the discovery budget stopped %d navigations before they reached the target. Raise --max-requests or --max-bytes, or lower --max-routes, to map more routes.\n", refused)
 			}
 			return err
 		},
@@ -140,6 +143,8 @@ func newDiscover() *cobra.Command {
 	cmd.Flags().IntVar(&maxDepth, "max-depth", 2, "maximum same-origin link depth, 0..4")
 	cmd.Flags().IntVar(&maxRoutes, "max-routes", 30, "maximum observed routes, 1..100")
 	cmd.Flags().IntVar(&maxChildren, "max-children", 10, "maximum child links per state, 1..50")
+	cmd.Flags().IntVar(&maxRequests, "max-requests", defaultDiscoveryRequests, "request budget for the crawl, including page subresources, 1..10000")
+	cmd.Flags().Int64Var(&maxBytes, "max-bytes", defaultDiscoveryBytes, "response byte budget for the crawl, 1..524288000")
 	cmd.Flags().DurationVar(&timeout, "timeout", 45*time.Second, "total crawl timeout, at most 2m")
 	cmd.Flags().StringVar(&entryPoint, "entry-point", "/", "absolute-path crawl entry point")
 	cmd.Flags().StringArrayVar(&include, "include", nil, "include route regex, repeatable")
@@ -155,4 +160,29 @@ func newDiscover() *cobra.Command {
 	cmd.Flags().StringArrayVar(&openAPIPaths, "openapi", nil, "local OpenAPI 3 input, repeatable")
 	cmd.Flags().BoolVar(&suppliedOnly, "supplied-only", false, "replace browser discovery with supplied inputs")
 	return cmd
+}
+
+// Discovery has its own traffic budget. A browser crawl loads every page's
+// scripts, images and fonts, so the run-wide budgets, sized for scripted
+// cells, stop it after a handful of pages on a real site.
+const (
+	defaultDiscoveryRequests       = 1000
+	defaultDiscoveryBytes    int64 = 50 << 20
+	maxDiscoveryRequests           = 10000
+	maxDiscoveryBytes        int64 = 500 << 20
+)
+
+// applyDiscoveryBudget replaces the run-wide request and byte budget with the
+// discovery budget for this crawl only. Every other limit in the config,
+// including the mutation budget and health thresholds, still applies.
+func applyDiscoveryBudget(cfg *model.Config, requests int, bytes int64) error {
+	if requests < 1 || requests > maxDiscoveryRequests {
+		return fmt.Errorf("--max-requests must be between 1 and %d", maxDiscoveryRequests)
+	}
+	if bytes < 1 || bytes > maxDiscoveryBytes {
+		return fmt.Errorf("--max-bytes must be between 1 and %d", maxDiscoveryBytes)
+	}
+	cfg.Budgets.Requests = requests
+	cfg.Budgets.Bytes = bytes
+	return nil
 }

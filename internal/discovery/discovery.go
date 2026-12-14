@@ -337,6 +337,16 @@ func Crawl(parent context.Context, input Input) (Document, error) {
 			continue
 		}
 		response, navigateErr := chromedp.RunResponse(browser, chromedp.Navigate(item.URL), chromedp.Sleep(150*time.Millisecond))
+		// The egress boundary refuses, and does not queue, a request that
+		// arrives while the previous page's subresources still fill the rate
+		// or concurrency window. Wait for the window to clear and retry, so the
+		// crawl keeps to the operator's rate without losing the route.
+		for attempt := 0; attempt < navigationRetries && navigateErr == nil && response != nil && egressDenialHeader(response.Headers) == "budget"; attempt++ {
+			if _, err := chromedp.Run(browser, chromedp.Sleep(navigationBackoff)); err != nil {
+				break
+			}
+			response, navigateErr = chromedp.RunResponse(browser, chromedp.Navigate(item.URL), chromedp.Sleep(150*time.Millisecond))
+		}
 		status := 0
 		if response != nil {
 			status = int(response.Status)
@@ -1081,6 +1091,13 @@ func firstNonEmpty(values ...string) string {
 	}
 	return ""
 }
+
+const (
+	navigationRetries = 3
+	// One second is the egress rate window; the margin covers clock skew
+	// between the browser and the gateway.
+	navigationBackoff = 1200 * time.Millisecond
+)
 
 type selectorDefinition struct {
 	name  string
