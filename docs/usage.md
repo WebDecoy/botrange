@@ -18,6 +18,40 @@ Docker 29 on macOS arm64 and rootless Podman 4.9.3 on Ubuntu 24.04 are validated
 
 `init` accepts `--oci-command docker|podman` and `--image <reference>`. A Podman-selected workspace records that runtime in both the config and reference-runtime state, applies Podman's documented `keep-id` mapping to host-owned bind mounts, and refuses to mix a Docker-started reference target with Podman workers or the reverse. The validated rootless workflow passes the complete containment, resource-limit, bind-mount, cleanup, and local-plan checks. Podman machine networking on macOS and SELinux-enabled Linux hosts remain unvalidated.
 
+## Check any site
+
+`botrange check <site>` is the quick first look. It asks for one page as five kinds of automated visitor, three times each by default, and reports how the site answered. It does not use a config file, the container runtime, the egress boundary or a detector adapter, and it needs nothing installed on the site.
+
+```sh
+bin/botrange check example.com
+bin/botrange check https://example.com/pricing --json
+bin/botrange check example.com --subdomains
+```
+
+| Visitor | What it sends |
+| --- | --- |
+| Simple script | A plain HTTP client that says it is curl. |
+| Fake Chrome | An HTTP client with Chrome's headers and TLS handshake, and no browser behind it. |
+| Fake Googlebot | A request that claims to be Googlebot from an address Google does not own. |
+| Fake AI agent | A request that claims to be ChatGPT's browsing agent from an address OpenAI does not own. |
+| Automated browser | Real Chrome driven by automation, with the usual automation markers hidden. It needs Chrome or Chromium on the machine and is skipped, with the reason shown, when there is none. Set `BOTRANGE_CHROME` to choose the binary. |
+
+How an answer is read:
+
+- **Got through.** The site served the page, or the application itself answered, for example with 404 or 401. A defense in front of the application would have refused the request first.
+- **Challenged.** The response is a CAPTCHA or browser challenge: a defense-specific header, or the interstitial page of a known defense. A CAPTCHA widget embedded in an ordinary form does not count. The automated browser gives a challenge five seconds to finish and asks again, because a real browser that passes ends up on the page.
+- **Blocked.** HTTP 403, 406, 429 or 451.
+- **Inconclusive.** The request failed, the server errored, or the site redirected to another site. These are left out of the verdict.
+
+The verdict is `exposed` when every conclusive request got through, `protected` when none did, and `partial` otherwise.
+
+Limits and options:
+
+- **Traffic.** 15 GET requests to one page by default, one second apart. `--requests` accepts 1 to 5 per visitor and `--pause` 200ms to 30s. Redirects are followed only within the site: between http and https, and between the bare host and `www`.
+- **Subdomains.** `--subdomains` also checks common names such as `www`, `api` and `app` that resolve, using DNS only. `--certificate-log` adds names from public certificate records; it sends the domain name to crt.sh. `--max-subdomains` caps the hosts checked at 10 by default and 50 at most. Discovery is best effort.
+- **What it is not.** The check reads responses only. It shows how the site answered these requests from this network address. It does not measure a detector that logs without blocking, and it is not an audit. For that, use `botrange run`.
+- **Whose site.** Check only sites you own or are authorized to test. See [acceptable use](../ACCEPTABLE_USE.md).
+
 ## Local quickstart
 
 ```sh

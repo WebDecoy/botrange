@@ -1,0 +1,131 @@
+package sitecheck
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+
+	"github.com/chromedp/cdproto/page"
+	"github.com/chromedp/chromedp"
+)
+
+// FindChrome returns a Chrome or Chromium on this machine, or "" when there
+// is none. BOTRANGE_CHROME overrides the search.
+func FindChrome() string {
+	if override := strings.TrimSpace(os.Getenv("BOTRANGE_CHROME")); override != "" {
+		return override
+	}
+	candidates := []string{}
+	switch runtime.GOOS {
+	case "darwin":
+		candidates = append(candidates,
+			"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+			"/Applications/Chromium.app/Contents/MacOS/Chromium",
+		)
+	case "windows":
+		for _, root := range []string{os.Getenv("ProgramFiles"), os.Getenv("ProgramFiles(x86)"), os.Getenv("LocalAppData")} {
+			if root != "" {
+				candidates = append(candidates, filepath.Join(root, "Google", "Chrome", "Application", "chrome.exe"))
+			}
+		}
+	}
+	for _, candidate := range candidates {
+		if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+			return candidate
+		}
+	}
+	for _, name := range []string{"google-chrome", "google-chrome-stable", "chromium", "chromium-browser"} {
+		if path, err := exec.LookPath(name); err == nil {
+			return filepath.Clean(path)
+		}
+	}
+	return ""
+}
+
+// challengeSettle is how long a challenge page gets to finish on its own.
+// Many defenses run a script and reload the real page for a real browser.
+const challengeSettle = 5 * time.Second
+
+// NewBrowserProbe starts one headless Chrome with the usual automation
+// markers hidden and returns a probe that loads a page in it. The returned
+// function stops the browser.
+func NewBrowserProbe(ctx context.Context, chrome string) (BrowserProbe, func(), error) {
+	if chrome == "" {
+		return nil, nil, errors.New("no Chrome or Chromium was found")
+	}
+	profile, err := os.MkdirTemp("", "botrange-check-")
+	if err != nil {
+		return nil, nil, err
+	}
+	options := append(chromedp.DefaultExecAllocatorOptions[:],
+		chromedp.ExecPath(chrome),
+		chromedp.UserDataDir(profile),
+		chromedp.Flag("headless", "new"),
+		chromedp.Flag("enable-automation", false),
+		chromedp.Flag("disable-blink-features", "AutomationControlled"),
+		chromedp.Flag("disable-background-networking", true),
+		chromedp.Flag("disable-sync", true),
+		chromedp.Flag("no-first-run", true),
+		chromedp.Flag("window-size", "1366,900"),
+		chromedp.UserAgent(chromeUserAgent),
+	)
+	allocator, cancelAllocator := chromedp.NewExecAllocator(ctx, options...)
+	browser, cancelBrowser := chromedp.NewContext(allocator)
+	stop := func() {
+		cancelBrowser()
+		cancelAllocator()
+		_ = os.RemoveAll(profile)
+	}
+	if _, err := chromedp.Call(browser, page.AddScriptToEvaluateOnNewDocument, page.AddScriptToEvaluateOnNewDocumentParams{
+		Source: `(()=>{try{Object.defineProperty(Navigator.prototype,"webdriver",{get:()=>undefined,configurable:true})}catch(_){}})()`,
+	}); err != nil {
+		stop()
+		return nil, nil, fmt.Errorf("start Chrome: %w", err)
+	}
+	load := func(ctx context.Context, target string) (Response, error) {
+		attempt, cancel := context.WithTimeout(browser, requestTimeout+challengeSettle)
+		defer cancel()
+		stopOnCancel := context.AfterFunc(ctx, cancel)
+		defer stopOnCancel()
+		response, err := navigate(attempt, target, 1500*time.Millisecond)
+		if err != nil {
+			return Response{}, err
+		}
+		if outcome, _ := Classify(response); outcome == Challenged {
+			// Give the challenge time to run, then ask again with whatever
+			// it set. A real browser that passes ends up on the page.
+			response, err = navigate(attempt, target, challengeSettle)
+			if err != nil {
+				return Response{}, err
+			}
+		}
+		return response, nil
+	}
+	return load, stop, nil
+}
+
+func navigate(ctx context.Context, target string, settle time.Duration) (Response, error) {
+	main, err := chromedp.RunResponse(ctx, chromedp.Navigate(target), chromedp.Sleep(settle))
+	if err != nil {
+		return Response{}, err
+	}
+	if main == nil {
+		return Response{}, errors.New("the browser reported no response for the page")
+	}
+	html, err := chromedp.Run(ctx, chromedp.Evaluate[string](`document.documentElement ? document.documentElement.outerHTML.slice(0, 262144) : ""`))
+	if err != nil {
+		html = ""
+	}
+	header := http.Header{}
+	for name, value := range main.Headers {
+		header.Set(name, fmt.Sprint(value))
+	}
+	return Response{Status: int(main.Status), Header: header, Body: html}, nil
+}

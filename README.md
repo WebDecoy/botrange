@@ -35,6 +35,27 @@ npx --yes botrange ui --read-only
 
 Open the one-time local link printed in your terminal to explore the sample reports. For a global CLI install, use `npm install -g botrange`. The [npm package](https://www.npmjs.com/package/botrange) bundles the native binaries. For the legacy IP-range checker, pin `botrange@0.0.1`.
 
+### Check any site in one command
+
+`check` asks for one page of a site as five kinds of automated visitor and shows which ones got through. It needs no config file, no container runtime and no account, and nothing installed on the site.
+
+```sh
+botrange check example.com
+```
+
+```text
+https://example.com/  (behind Cloudflare)
+  VISITOR            GOT THROUGH  ANSWER
+  Simple script      0/3          blocked (HTTP 403 Forbidden)
+  Fake Chrome        3/3          allowed (HTTP 200 OK)
+  Fake Googlebot     0/3          challenged (Cloudflare challenge)
+  Fake AI agent      3/3          allowed (HTTP 200 OK)
+  Automated browser  3/3          allowed (HTTP 200 OK)
+Partly protected: 3 of 5 kinds of automated visitor got through at least once.
+```
+
+Add `--subdomains` to check the common subdomains that resolve, and `--json` for a machine-readable result. The check reads only the responses to 15 requests, so it is a first look and not an audit. Check only sites you own or are authorized to test; see [acceptable use](ACCEPTABLE_USE.md). `check` is on `main` and ships in the release after `0.1.0-alpha.1`. See the [usage guide](docs/usage.md#check-any-site).
+
 ### Build from source
 
 **Start with a saved checkout regression.** From a source checkout, this exercise needs Go 1.27+, Make, Python 3 and `shasum`. It runs offline after build dependencies are available.

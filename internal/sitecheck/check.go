@@ -1,0 +1,389 @@
+package sitecheck
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	fhttp "github.com/bogdanfinn/fhttp"
+	tlsclient "github.com/bogdanfinn/tls-client"
+	"github.com/bogdanfinn/tls-client/profiles"
+)
+
+// Probe is one kind of automated visitor.
+type Probe struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+}
+
+// The five probes, from the least to the most effort an operator would spend.
+var (
+	ProbeScript    = Probe{ID: "script", Name: "Simple script", Description: "a plain HTTP client that says it is curl"}
+	ProbeChrome    = Probe{ID: "fake-chrome", Name: "Fake Chrome", Description: "an HTTP client with Chrome's headers and TLS handshake, and no browser behind it"}
+	ProbeGooglebot = Probe{ID: "fake-googlebot", Name: "Fake Googlebot", Description: "a request that claims to be Googlebot from an address Google does not own"}
+	ProbeAIAgent   = Probe{ID: "fake-ai-agent", Name: "Fake AI agent", Description: "a request that claims to be ChatGPT's browsing agent from an address OpenAI does not own"}
+	ProbeBrowser   = Probe{ID: "automated-browser", Name: "Automated browser", Description: "real Chrome driven by automation, with the usual automation markers hidden"}
+)
+
+// Probes lists every probe in report order.
+var Probes = []Probe{ProbeScript, ProbeChrome, ProbeGooglebot, ProbeAIAgent, ProbeBrowser}
+
+const (
+	chromeUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+	maxRedirects    = 5
+	requestTimeout  = 20 * time.Second
+)
+
+func probeHeaders(probe Probe) http.Header {
+	header := http.Header{}
+	switch probe.ID {
+	case ProbeScript.ID:
+		header.Set("User-Agent", "curl/8.7.1")
+		header.Set("Accept", "*/*")
+	case ProbeGooglebot.ID:
+		header.Set("User-Agent", "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)")
+		header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+	case ProbeAIAgent.ID:
+		header.Set("User-Agent", "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot")
+		header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+	case ProbeChrome.ID:
+		header.Set("User-Agent", chromeUserAgent)
+		header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8")
+		header.Set("Accept-Language", "en-US,en;q=0.9")
+		header.Set("Sec-Ch-Ua", `"Chromium";v="150", "Google Chrome";v="150", "Not?A_Brand";v="99"`)
+		header.Set("Sec-Ch-Ua-Mobile", "?0")
+		header.Set("Sec-Ch-Ua-Platform", `"macOS"`)
+		header.Set("Sec-Fetch-Dest", "document")
+		header.Set("Sec-Fetch-Mode", "navigate")
+		header.Set("Sec-Fetch-Site", "none")
+		header.Set("Sec-Fetch-User", "?1")
+		header.Set("Upgrade-Insecure-Requests", "1")
+	}
+	return header
+}
+
+// Attempt is one request and how the site answered it.
+type Attempt struct {
+	Outcome Outcome `json:"outcome"`
+	Reason  string  `json:"reason"`
+	Status  int     `json:"status,omitempty"`
+}
+
+// ProbeResult is every attempt one probe made.
+type ProbeResult struct {
+	Probe    Probe     `json:"probe"`
+	Attempts []Attempt `json:"attempts"`
+	// Skipped explains why the probe did not run. Attempts is then empty.
+	Skipped string `json:"skipped,omitempty"`
+}
+
+// GotThrough counts the attempts the site served.
+func (r ProbeResult) GotThrough() int {
+	count := 0
+	for _, attempt := range r.Attempts {
+		if attempt.Outcome == Allowed {
+			count++
+		}
+	}
+	return count
+}
+
+// Conclusive counts the attempts that say something about bot handling.
+func (r ProbeResult) Conclusive() int {
+	count := 0
+	for _, attempt := range r.Attempts {
+		if attempt.Outcome != Inconclusive {
+			count++
+		}
+	}
+	return count
+}
+
+// Summary is the most common answer among a probe's attempts.
+func (r ProbeResult) Summary() string {
+	if r.Skipped != "" {
+		return "not run: " + r.Skipped
+	}
+	counts := map[string]int{}
+	order := []string{}
+	for _, attempt := range r.Attempts {
+		label := string(attempt.Outcome) + " (" + attempt.Reason + ")"
+		if counts[label] == 0 {
+			order = append(order, label)
+		}
+		counts[label]++
+	}
+	best := ""
+	for _, label := range order {
+		if counts[label] > counts[best] {
+			best = label
+		}
+	}
+	return best
+}
+
+// Result is the check of one site.
+type Result struct {
+	Target string        `json:"target"`
+	Edge   string        `json:"edge,omitempty"`
+	Probes []ProbeResult `json:"probes"`
+	// Exposure is "exposed" when every probe that ran got through every
+	// time, "protected" when none got through at all, "partial" in between,
+	// and "inconclusive" when no attempt said anything about bot handling.
+	Exposure string `json:"exposure"`
+}
+
+// Options bound a check.
+type Options struct {
+	// Requests is how many times each probe asks for the page (1 to 5).
+	Requests int
+	// Pause is the wait between requests, so the check never bursts.
+	Pause time.Duration
+	// Browser runs the automated-browser probe. Nil skips it with the reason
+	// in BrowserSkipped.
+	Browser        BrowserProbe
+	BrowserSkipped string
+}
+
+// BrowserProbe loads a page in an automated browser and reports the answer.
+type BrowserProbe func(ctx context.Context, target string) (Response, error)
+
+// fetcher performs one GET without following redirects.
+type fetcher func(ctx context.Context, target string, header http.Header) (Response, string, error)
+
+// Check sends every probe at target and returns how the site answered.
+func Check(ctx context.Context, target string, options Options) (Result, error) {
+	parsed, err := NormalizeTarget(target)
+	if err != nil {
+		return Result{}, err
+	}
+	if options.Requests < 1 || options.Requests > 5 {
+		return Result{}, errors.New("requests per probe must be between 1 and 5")
+	}
+	chrome, closeChrome, err := chromeFetcher()
+	if err != nil {
+		return Result{}, err
+	}
+	defer closeChrome()
+	result := Result{Target: parsed.String()}
+	first := true
+	pause := func() error {
+		if first {
+			first = false
+			return nil
+		}
+		timer := time.NewTimer(options.Pause)
+		defer timer.Stop()
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-timer.C:
+			return nil
+		}
+	}
+	for _, probe := range Probes {
+		probeResult := ProbeResult{Probe: probe, Attempts: []Attempt{}}
+		if probe.ID == ProbeBrowser.ID && options.Browser == nil {
+			probeResult.Skipped = options.BrowserSkipped
+			result.Probes = append(result.Probes, probeResult)
+			continue
+		}
+		for attempt := 0; attempt < options.Requests; attempt++ {
+			if err := pause(); err != nil {
+				return result, err
+			}
+			var response Response
+			var fetchErr error
+			switch probe.ID {
+			case ProbeBrowser.ID:
+				response, fetchErr = options.Browser(ctx, parsed.String())
+			case ProbeChrome.ID:
+				response, fetchErr = follow(ctx, parsed, probeHeaders(probe), chrome)
+			default:
+				response, fetchErr = follow(ctx, parsed, probeHeaders(probe), plainFetcher)
+			}
+			if fetchErr != nil {
+				if ctx.Err() != nil {
+					return result, ctx.Err()
+				}
+				probeResult.Attempts = append(probeResult.Attempts, Attempt{Outcome: Inconclusive, Reason: "request failed: " + shortError(fetchErr)})
+				continue
+			}
+			if result.Edge == "" {
+				result.Edge = EdgeHint(response.Header)
+			}
+			outcome, reason := Classify(response)
+			probeResult.Attempts = append(probeResult.Attempts, Attempt{Outcome: outcome, Reason: reason, Status: response.Status})
+		}
+		result.Probes = append(result.Probes, probeResult)
+	}
+	result.Exposure = exposure(result.Probes)
+	return result, nil
+}
+
+func exposure(probes []ProbeResult) string {
+	through, conclusive := 0, 0
+	for _, probe := range probes {
+		through += probe.GotThrough()
+		conclusive += probe.Conclusive()
+	}
+	switch {
+	case conclusive == 0:
+		return "inconclusive"
+	case through == conclusive:
+		return "exposed"
+	case through == 0:
+		return "protected"
+	default:
+		return "partial"
+	}
+}
+
+// NormalizeTarget accepts "example.com" or a full URL and returns the page to
+// check. Only http and https are accepted, and credentials are refused.
+func NormalizeTarget(target string) (*url.URL, error) {
+	target = strings.TrimSpace(target)
+	if target == "" {
+		return nil, errors.New("a site address is required, for example https://example.com")
+	}
+	if !strings.Contains(target, "://") {
+		target = "https://" + target
+	}
+	parsed, err := url.Parse(target)
+	if err != nil || parsed.Hostname() == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.User != nil {
+		return nil, fmt.Errorf("%q is not an http or https site address", target)
+	}
+	parsed.Fragment = ""
+	if parsed.Path == "" {
+		parsed.Path = "/"
+	}
+	return parsed, nil
+}
+
+// sameSite reports whether a redirect stays on the site being checked. The
+// host may gain or lose a leading "www.", and the scheme may change between
+// http and https on their default ports. Any other host or port is elsewhere.
+func sameSite(from, to *url.URL) bool {
+	strip := func(host string) string { return strings.TrimPrefix(strings.ToLower(host), "www.") }
+	if strip(from.Hostname()) != strip(to.Hostname()) {
+		return false
+	}
+	defaultPort := func(u *url.URL) bool {
+		return u.Port() == "" || (u.Scheme == "http" && u.Port() == "80") || (u.Scheme == "https" && u.Port() == "443")
+	}
+	return from.Port() == to.Port() || (defaultPort(from) && defaultPort(to))
+}
+
+// follow performs the request and follows redirects that stay on the site,
+// which covers http to https and the www variants. A redirect to another
+// site is returned as the answer.
+func follow(ctx context.Context, target *url.URL, header http.Header, fetch fetcher) (Response, error) {
+	current := target
+	for hop := 0; ; hop++ {
+		response, location, err := fetch(ctx, current.String(), header)
+		if err != nil {
+			return Response{}, err
+		}
+		if response.Status < 300 || response.Status >= 400 || location == "" || hop == maxRedirects {
+			return response, nil
+		}
+		next, err := current.Parse(location)
+		if err != nil || (next.Scheme != "http" && next.Scheme != "https") || !sameSite(target, next) {
+			return response, nil
+		}
+		current = next
+	}
+}
+
+var plainClient = &http.Client{
+	Timeout:       requestTimeout,
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
+
+func plainFetcher(ctx context.Context, target string, header http.Header) (Response, string, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	if err != nil {
+		return Response{}, "", err
+	}
+	request.Header = header.Clone()
+	response, err := plainClient.Do(request)
+	if err != nil {
+		return Response{}, "", err
+	}
+	defer response.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(response.Body, bodyLimit))
+	return Response{Status: response.StatusCode, Header: response.Header, Body: string(body)}, response.Header.Get("Location"), nil
+}
+
+// chromeFetcher returns a fetcher whose TLS handshake and HTTP/2 settings
+// match Chrome's, so only the absence of a browser separates it from one.
+func chromeFetcher() (fetcher, func(), error) {
+	client, err := tlsclient.NewHttpClient(tlsclient.NewNoopLogger(),
+		tlsclient.WithClientProfile(profiles.Chrome_150),
+		tlsclient.WithTimeoutSeconds(int(requestTimeout/time.Second)),
+		tlsclient.WithDisableHttp3(),
+		tlsclient.WithNotFollowRedirects(),
+	)
+	if err != nil {
+		return nil, nil, fmt.Errorf("prepare the Chrome-like client: %w", err)
+	}
+	fetch := func(ctx context.Context, target string, header http.Header) (Response, string, error) {
+		request, err := fhttp.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+		if err != nil {
+			return Response{}, "", err
+		}
+		order := []string{}
+		for name, values := range header {
+			request.Header[name] = append([]string(nil), values...)
+			order = append(order, strings.ToLower(name))
+		}
+		request.Header[fhttp.HeaderOrderKey] = chromeHeaderOrder(order)
+		request.Header[fhttp.PHeaderOrderKey] = []string{":method", ":authority", ":scheme", ":path"}
+		response, err := client.Do(request)
+		if err != nil {
+			return Response{}, "", err
+		}
+		defer response.Body.Close()
+		body, _ := io.ReadAll(io.LimitReader(response.Body, bodyLimit))
+		converted := http.Header{}
+		for name, values := range response.Header {
+			converted[http.CanonicalHeaderKey(name)] = append([]string(nil), values...)
+		}
+		return Response{Status: response.StatusCode, Header: converted, Body: string(body)}, converted.Get("Location"), nil
+	}
+	return fetch, client.CloseIdleConnections, nil
+}
+
+// chromeHeaderOrder puts the headers present in the order Chrome sends them.
+func chromeHeaderOrder(present []string) []string {
+	chrome := []string{"sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform", "upgrade-insecure-requests", "user-agent", "accept", "sec-fetch-site", "sec-fetch-mode", "sec-fetch-user", "sec-fetch-dest", "accept-encoding", "accept-language"}
+	has := map[string]bool{}
+	for _, name := range present {
+		has[name] = true
+	}
+	ordered := []string{}
+	for _, name := range chrome {
+		if has[name] {
+			ordered = append(ordered, name)
+		}
+	}
+	return ordered
+}
+
+func shortError(err error) string {
+	message := err.Error()
+	var urlErr *url.Error
+	if errors.As(err, &urlErr) {
+		message = urlErr.Err.Error()
+	}
+	if len(message) > 120 {
+		message = message[:120]
+	}
+	return message
+}
