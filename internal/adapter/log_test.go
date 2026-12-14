@@ -163,3 +163,46 @@ func TestGenericLogRequiresVersionedExplicitVerdictAndUniqueCorrelation(t *testi
 		t.Fatalf("unversioned generic contract was accepted: %+v", badVerdict)
 	}
 }
+
+func TestLogPollRetriesRateRefusalAndNamesEgressAndCutOffResponses(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		switch calls.Add(1) {
+		case 1:
+			// The egress boundary, not the detector, wrote this response.
+			w.Header().Set("X-BotRange-Egress-Denial", "budget")
+			w.WriteHeader(http.StatusForbidden)
+		default:
+			_ = json.NewEncoder(w).Encode(map[string]any{"schema": "botrange.generic-log.v1", "implementation": "fixture", "implementation_version": "1", "events": []any{}})
+		}
+	}))
+	defer server.Close()
+	adapt, err := New("generic-log", map[string]string{"endpoint": server.URL + "/events", "poll_interval_ms": "25", "max_polls": "2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := adapt.(*genericLog).EvaluateContext(t.Context(), model.Cell{ID: "cell"}, []model.HTTPObservation{logObservation(now)})
+	if calls.Load() != 2 || got.State == "adapter_error" {
+		t.Fatalf("rate refusal was not retried: calls=%d verdict=%+v", calls.Load(), got)
+	}
+
+	refusing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("X-BotRange-Egress-Denial", "scope")
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	defer refusing.Close()
+	adapt, _ = New("generic-log", map[string]string{"endpoint": refusing.URL + "/events", "poll_interval_ms": "25", "max_polls": "2"})
+	got = adapt.(*genericLog).EvaluateContext(t.Context(), model.Cell{ID: "cell"}, []model.HTTPObservation{logObservation(now)})
+	if got.State != "adapter_error" || !strings.Contains(got.Reason, "egress boundary refused the detector poll (scope)") {
+		t.Fatalf("egress refusal was not named: %+v", got)
+	}
+
+	cutOff := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
+	defer cutOff.Close()
+	adapt, _ = New("generic-log", map[string]string{"endpoint": cutOff.URL + "/events", "poll_interval_ms": "25", "max_polls": "1"})
+	got = adapt.(*genericLog).EvaluateContext(t.Context(), model.Cell{ID: "cell"}, []model.HTTPObservation{logObservation(now)})
+	if got.State != "adapter_error" || !strings.Contains(got.Reason, "cut off") {
+		t.Fatalf("cut-off response was not named: %+v", got)
+	}
+}

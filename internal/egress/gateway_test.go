@@ -1088,3 +1088,26 @@ func TestPinnedTargetAddressesAreLimitedToLocalGatewayPolicy(t *testing.T) {
 		t.Fatal("external gateway accepted an orchestrator-pinned address")
 	}
 }
+
+func TestSameOriginIgnoresDefaultPortButNotHostSchemeOrOtherPorts(t *testing.T) {
+	parse := func(raw string) *url.URL {
+		u, err := url.Parse(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return u
+	}
+	configured := parse("https://api.webdecoy.example/mcp/v1/properties/id/detections")
+	// A CONNECT authority always carries its port.
+	if !sameOrigin(&url.URL{Scheme: "https", Host: "api.webdecoy.example:443"}, configured) {
+		t.Fatal("CONNECT authority with the default port did not match the configured detector")
+	}
+	for _, other := range []string{"https://api.webdecoy.example:8443", "http://api.webdecoy.example", "https://evil.example:443", "https://api.webdecoy.example.evil.example"} {
+		if sameOrigin(parse(other), configured) {
+			t.Fatalf("%s matched the configured detector origin", other)
+		}
+	}
+	if sameOrigin(nil, configured) {
+		t.Fatal("nil origin matched")
+	}
+}
