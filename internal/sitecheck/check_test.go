@@ -113,11 +113,22 @@ func TestCheckSkipsTheBrowserWithAReasonAndReportsFailuresAsInconclusive(t *test
 	if result.Exposure != "inconclusive" {
 		t.Fatalf("a site that only errored was scored %q", result.Exposure)
 	}
-	failing, err := Check(context.Background(), "http://127.0.0.1:1", Options{Requests: 1, Pause: time.Millisecond, Browser: func(context.Context, string) (Response, error) {
+	browserCalls := 0
+	failing, err := Check(context.Background(), "http://127.0.0.1:1", Options{Requests: 3, Pause: time.Millisecond, Browser: func(context.Context, string) (Response, error) {
+		browserCalls++
 		return Response{}, errors.New("navigation failed")
 	}})
-	if err != nil || failing.Exposure != "inconclusive" || failing.Probes[0].Attempts[0].Outcome != Inconclusive {
-		t.Fatalf("unreachable site: %+v err=%v", failing, err)
+	// A host that accepts no connection gets no requests at all.
+	if err != nil || failing.Exposure != Unreachable || failing.Reason == "" || len(failing.Probes) != 0 || browserCalls != 0 {
+		t.Fatalf("unreachable site: %+v err=%v browserCalls=%d", failing, err, browserCalls)
+	}
+	flaky, err := Check(context.Background(), server.URL, Options{Requests: 3, Pause: time.Millisecond, Browser: func(context.Context, string) (Response, error) {
+		browserCalls++
+		return Response{}, errors.New("navigation failed")
+	}})
+	// A request that fails ends that visitor instead of failing three times.
+	if last := flaky.Probes[len(flaky.Probes)-1]; err != nil || browserCalls != 1 || len(last.Attempts) != 1 || last.Attempts[0].Outcome != Inconclusive {
+		t.Fatalf("failed browser visitor: %+v err=%v browserCalls=%d", flaky.Probes, err, browserCalls)
 	}
 	if _, err := Check(context.Background(), server.URL, Options{Requests: 9, Pause: time.Millisecond}); err == nil {
 		t.Fatal("an unbounded request count was accepted")
@@ -206,5 +217,91 @@ func TestSubdomainsKeepsResolvingNamesInsideTheDomainAndHonoursTheLimit(t *testi
 	hosts, notes = Subdomains(context.Background(), "example.com", SubdomainOptions{Max: 10, CertificateLog: true, Lookup: lookup, CertificateLogURL: failing.URL + "/"})
 	if len(hosts) != 4 || len(notes) != 1 || !strings.Contains(notes[0], "certificate records were unavailable") {
 		t.Fatalf("certificate failure was not survivable: hosts=%v notes=%v", hosts, notes)
+	}
+}
+
+func TestExposureCountsVisitorsWithNoClearAnswerAndPagesThatDoNotExist(t *testing.T) {
+	attempts := func(outcome Outcome, status int) []Attempt {
+		return []Attempt{{Outcome: outcome, Status: status}, {Outcome: outcome, Status: status}}
+	}
+	probe := func(outcome Outcome, status int) ProbeResult { return ProbeResult{Attempts: attempts(outcome, status)} }
+	for name, test := range map[string]struct {
+		probes []ProbeResult
+		want   string
+	}{
+		"every visitor served":                  {[]ProbeResult{probe(Allowed, 200), probe(Allowed, 200)}, Exposed},
+		"one served and the rest unclear":       {[]ProbeResult{probe(Inconclusive, 302), probe(Inconclusive, 302), probe(Allowed, 200)}, Partial},
+		"one stopped and the rest unclear":      {[]ProbeResult{probe(Blocked, 403), probe(Inconclusive, 502)}, Partial},
+		"every visitor stopped":                 {[]ProbeResult{probe(Blocked, 403), probe(Challenged, 403)}, Protected},
+		"nothing clear":                         {[]ProbeResult{probe(Inconclusive, 502)}, InconclusiveExposure},
+		"only a skipped visitor":                {[]ProbeResult{{Skipped: "no browser"}}, InconclusiveExposure},
+		"every visitor told the page is absent": {[]ProbeResult{probe(Allowed, 404), probe(Allowed, 410), {Skipped: "no browser"}}, NoPage},
+		"an absent page for some visitors only": {[]ProbeResult{probe(Allowed, 404), probe(Allowed, 200)}, Exposed},
+		"served some of the time":               {[]ProbeResult{{Attempts: []Attempt{{Outcome: Allowed, Status: 200}, {Outcome: Blocked, Status: 429}}}}, Partial},
+	} {
+		if got := exposure(Result{Probes: test.probes}); got != test.want {
+			t.Errorf("%s: exposure=%q, want %q", name, got, test.want)
+		}
+	}
+}
+
+func TestLinkedPagesFindsThePagesBotsGoAfterWithoutGuessing(t *testing.T) {
+	page := `<a href="/blog/research">Research</a> <a href="/about#team">About</a>
+<a href="https://app.example.com/users/sign_in?next=%2F&amp;x=1">Sign in</a> <a href="/login">Also sign in</a>
+<form action="/search.php"><input name="q"></form> <a href="/cart">Cart</a>
+<a href="https://example.org/login">Elsewhere</a> <a href="javascript:void(0)">Menu</a> <a href="/logout">Out</a>`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(page)) }))
+	defer server.Close()
+	result, err := Check(context.Background(), server.URL, Options{Requests: 1, Pause: time.Millisecond, BrowserSkipped: "not needed"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The body is read from the real response; the site's name is set here so
+	// links to its subdomain and to another site can be told apart.
+	result.Target = "https://www.example.com/"
+	got := []string{}
+	for _, linked := range result.LinkedPages(5) {
+		got = append(got, linked.Kind+"="+linked.URL)
+	}
+	want := "sign-in=https://app.example.com/users/sign_in?next=%2F&x=1,checkout=https://www.example.com/cart,search=https://www.example.com/search.php"
+	if strings.Join(got, ",") != want {
+		t.Fatalf("linked pages:\n got %s\nwant %s", strings.Join(got, ","), want)
+	}
+	if limited := result.LinkedPages(1); len(limited) != 1 || limited[0].Kind != "sign-in" {
+		t.Fatalf("limit not applied: %+v", limited)
+	}
+	if none := (Result{Target: "https://www.example.com/", bodies: []string{"<a href=\"/pricing\">Pricing</a>"}}).LinkedPages(5); len(none) != 0 {
+		t.Fatalf("a page was invented: %+v", none)
+	}
+	if result.LinkedPages(0) != nil {
+		t.Fatal("pages were returned when none were asked for")
+	}
+}
+
+func TestSubdomainsLeavesOutNamesThatOnlyAWildcardRecordAnswers(t *testing.T) {
+	// Every name resolves to the wildcard address; api has its own.
+	lookup := func(_ context.Context, host string) ([]string, error) {
+		if host == "api.example.com" {
+			return []string{"192.0.2.9"}, nil
+		}
+		return []string{"192.0.2.1"}, nil
+	}
+	serves := map[string]bool{"example.com": true, "www.example.com": true, "api.example.com": true, "shop.example.com": true}
+	reach := func(_ context.Context, host string) error {
+		if serves[host] {
+			return nil
+		}
+		return errors.New("tls: unrecognized name")
+	}
+	hosts, notes := Subdomains(context.Background(), "example.com", SubdomainOptions{Max: 10, Lookup: lookup, Reach: reach})
+	if strings.Join(hosts, ",") != "example.com,www.example.com,api.example.com,shop.example.com" || len(notes) != 1 || !strings.Contains(notes[0], "resolves every name") {
+		t.Fatalf("hosts=%v notes=%v", hosts, notes)
+	}
+	// When the made-up name serves a site too, the wildcard names all look
+	// alike, so only names with their own address are kept.
+	everything := func(context.Context, string) error { return nil }
+	hosts, _ = Subdomains(context.Background(), "example.com", SubdomainOptions{Max: 10, Lookup: lookup, Reach: everything})
+	if strings.Join(hosts, ",") != "example.com,api.example.com" {
+		t.Fatalf("catch-all hosts=%v", hosts)
 	}
 }

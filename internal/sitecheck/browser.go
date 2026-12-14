@@ -83,17 +83,30 @@ func NewBrowserProbe(ctx context.Context, chrome string) (BrowserProbe, func(), 
 		cancelAllocator()
 		_ = os.RemoveAll(profile)
 	}
-	if _, err := chromedp.Call(browser, page.AddScriptToEvaluateOnNewDocument, page.AddScriptToEvaluateOnNewDocumentParams{
-		Source: `(()=>{try{Object.defineProperty(Navigator.prototype,"webdriver",{get:()=>undefined,configurable:true})}catch(_){}})()`,
-	}); err != nil {
+	hideAutomation := func(ctx context.Context) error {
+		_, err := chromedp.Call(ctx, page.AddScriptToEvaluateOnNewDocument, page.AddScriptToEvaluateOnNewDocumentParams{
+			Source: `(()=>{try{Object.defineProperty(Navigator.prototype,"webdriver",{get:()=>undefined,configurable:true})}catch(_){}})()`,
+		})
+		return err
+	}
+	// The first call starts the browser. Its tab stays open and idle so the
+	// browser outlives the tabs the loads open.
+	if err := hideAutomation(browser); err != nil {
 		stop()
 		return nil, nil, fmt.Errorf("start Chrome: %w", err)
 	}
+	// Each load gets its own tab, so several pages can be checked at once.
+	// Tabs share the browser's cookies, as tabs do.
 	load := func(ctx context.Context, target string) (Response, error) {
-		attempt, cancel := context.WithTimeout(browser, requestTimeout+challengeSettle)
+		tab, closeTab := chromedp.NewContext(browser)
+		defer closeTab()
+		attempt, cancel := context.WithTimeout(tab, requestTimeout+challengeSettle)
 		defer cancel()
 		stopOnCancel := context.AfterFunc(ctx, cancel)
 		defer stopOnCancel()
+		if err := hideAutomation(attempt); err != nil {
+			return Response{}, err
+		}
 		response, err := navigate(attempt, target, 1500*time.Millisecond)
 		if err != nil {
 			return Response{}, err
