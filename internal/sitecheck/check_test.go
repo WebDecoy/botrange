@@ -342,3 +342,30 @@ func TestCheckNamesEveryDefenseSeenAndThePageThatAnswered(t *testing.T) {
 		t.Fatalf("cookie evidence: %v", got)
 	}
 }
+
+func TestDefensesSeenRecognisesKasadaOnPagesItLetsThrough(t *testing.T) {
+	script := `<script src="/149e9513-01fa-4fb0-aad4-566afd725d1b/2d206a39-8ed7-437e-a3be-862e0f06eea3/p.js"></script>`
+	for name, response := range map[string]Response{
+		"the script on a served page": {Status: 200, Body: "<html>" + script + "</html>"},
+		"the challenge script":        {Status: 429, Body: strings.Replace(script, "p.js", "ips.js?x=1", 1)},
+		"a header":                    {Status: 200, Header: http.Header{"X-Kpsdk-Cd": {"1"}}},
+		"a cookie":                    {Status: 200, Header: http.Header{"Set-Cookie": {"KP_UIDz-ssn=abc; Path=/"}}},
+	} {
+		if got := DefensesSeen(response); strings.Join(got, ",") != "Kasada" {
+			t.Errorf("%s: defenses=%v", name, got)
+		}
+	}
+	// Seeing the script on a served page is evidence, not a challenge.
+	if outcome, _ := Classify(Response{Status: 200, Body: script}); outcome != Allowed {
+		t.Errorf("a served page with the script was read as %s", outcome)
+	}
+	for name, body := range map[string]string{
+		"an ordinary p.js":      `<script src="/assets/p.js"></script>`,
+		"one identifier only":   `<script src="/149e9513-01fa-4fb0-aad4-566afd725d1b/p.js"></script>`,
+		"identifiers elsewhere": `<a href="/orders/149e9513-01fa-4fb0-aad4-566afd725d1b/2d206a39-8ed7-437e-a3be-862e0f06eea3/view">Order</a>`,
+	} {
+		if got := DefensesSeen(Response{Status: 200, Body: body}); len(got) != 0 {
+			t.Errorf("%s was read as %v", name, got)
+		}
+	}
+}

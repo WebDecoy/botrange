@@ -7,6 +7,7 @@ package sitecheck
 
 import (
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -148,8 +149,13 @@ var defenseEvidence = []struct {
 	{"Akamai", nil, []string{"_abck", "bm_sz", "ak_bmsc"}, []string{"bm-verify", "sec-if-cpt"}},
 	{"HUMAN", nil, []string{"_px3", "_pxhd", "_pxvid"}, []string{"px-captcha", "/px/client/main.min.js"}},
 	{"Imperva", []string{"X-Iinfo"}, []string{"incap_ses_", "visid_incap_", "reese84"}, []string{"_incapsula_resource"}},
-	{"Kasada", []string{"X-Kpsdk-Ct"}, nil, []string{"ips.js?"}},
+	{"Kasada", []string{"X-Kpsdk-Ct", "X-Kpsdk-Cd", "X-Kpsdk-R", "X-Kpsdk-V"}, []string{"kp_uidz"}, []string{"ips.js?"}},
 }
+
+// kasadaScript matches the address Kasada serves its scripts from: two
+// identifiers and then p.js, which it adds to pages it lets through, or
+// ips.js, which is its challenge.
+var kasadaScript = regexp.MustCompile(`/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/(?:p|ips)\.js`)
 
 // DefensesSeen names the bot defenses a response shows evidence of, the
 // redirects that led to it included. A site can run more than one: the first
@@ -171,6 +177,9 @@ func DefensesSeen(response Response) []string {
 		}
 		for _, marker := range candidate.body {
 			found = found || strings.Contains(body, marker)
+		}
+		if candidate.vendor == "Kasada" {
+			found = found || kasadaScript.MatchString(body)
 		}
 		if found {
 			seen = append(seen, candidate.vendor)
