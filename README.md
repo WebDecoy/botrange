@@ -25,6 +25,23 @@
 
 BotRange is an open-source harness for testing bot defenses, with a Go CLI and an Angular workbench. Follow a finding from the policy it violated to the recorded application outcome. After a fix, compare the new evidence with the original run to see which workflows recovered and which still need testing.
 
+## Install
+
+On macOS or Linux (ARM64 or x64), any of these puts `botrange` on your machine:
+
+```sh
+# Install script: downloads the binary for your machine and checks it against the release's checksums
+curl -fsSL https://raw.githubusercontent.com/WebDecoy/botrange/main/install.sh | sh
+
+# Homebrew
+brew install webdecoy/tap/botrange
+
+# npm, with no install step
+npx --yes botrange@next check example.com
+```
+
+The script installs to `~/.local/bin`; set `BOTRANGE_INSTALL_DIR` to choose another directory and `BOTRANGE_VERSION` to choose a release. Each [release](https://github.com/WebDecoy/botrange/releases) also lists the archives, their checksums and an SBOM for each.
+
 ## Quickstart
 
 **Open the workbench with npm.** On macOS or Linux (ARM64 or x64) with Node.js 18+, run:
