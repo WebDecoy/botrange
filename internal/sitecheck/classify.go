@@ -7,6 +7,7 @@ package sitecheck
 
 import (
 	"net/http"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -93,6 +94,9 @@ func Classify(response Response) (Outcome, string) {
 		// refused the request before the application could say this.
 		return Allowed, statusReason(response.Status) + ", not blocked"
 	case response.Status >= 300 && response.Status < 400:
+		if destination, err := url.Parse(response.Header.Get("Location")); err == nil && destination.Hostname() != "" {
+			return Inconclusive, "redirected to another site (" + destination.Hostname() + ")"
+		}
 		return Inconclusive, "redirected away from the site"
 	case response.Status >= 500:
 		return Inconclusive, "the server errored (" + statusReason(response.Status) + ")"

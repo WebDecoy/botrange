@@ -81,10 +81,8 @@ func pageKind(path string) string {
 	return ""
 }
 
-// sameDomain reports whether link is on the checked site's host or on a
-// subdomain of its domain, such as app.example.com for www.example.com.
+// sameDomain reports whether link is on the checked site's domain, such as
+// app.example.com for www.example.com.
 func sameDomain(base, link *url.URL) bool {
-	domain := strings.TrimPrefix(strings.ToLower(base.Hostname()), "www.")
-	host := strings.ToLower(link.Hostname())
-	return host == domain || strings.HasSuffix(host, "."+domain)
+	return siteDomain(base.Hostname()) == siteDomain(link.Hostname())
 }

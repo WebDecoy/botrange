@@ -41,13 +41,13 @@ How an answer is read:
 
 - **Got through.** The site served the page, or the application itself answered, for example with 404 or 401. A defense in front of the application would have refused the request first.
 - **Challenged.** The response is a CAPTCHA or browser challenge: a defense-specific header, or the interstitial page of a known defense. A CAPTCHA widget embedded in an ordinary form does not count. The automated browser gives a challenge five seconds to finish and asks again, because a real browser that passes ends up on the page.
-- **Blocked.** HTTP 403, 406, 429 or 451.
-- **Inconclusive.** The request failed, the server errored, or the site redirected to another site. A request that fails ends that visitor's turn instead of being repeated.
+- **Blocked.** HTTP 403, 406, 429 or 451. A visitor left waiting until it timed out while other visitors were answered also counts: the site is holding it, which is a way of refusing it.
+- **Inconclusive.** The request failed, the server errored, or the site redirected to another site, which the answer names. A request that fails ends that visitor's turn instead of being repeated.
 
 Under each page's address the check also shows what else the responses said:
 
 - **Redirected to.** The page that answered, when redirects within the site led somewhere other than the address you gave.
-- **Bot defenses seen.** Every defense the responses showed evidence of: a header it adds, a cookie it sets, or a script or page of its own. A site can run more than one, and the first to answer hides the ones behind it from visitors it stops. Usually only the automated browser gets far enough to see the next layer. Evidence that a defense is present says nothing about how it treated the request.
+- **Bot defenses seen.** Every defense the responses showed evidence of: a header it adds, a cookie it sets, or a script or page of its own. A site can run more than one, and the first to answer hides the ones behind it from visitors it stops. Usually only the automated browser gets far enough to see the next layer. Evidence that a defense is present says nothing about how it treated the request. When visitors were served a page on a site that shows one, the verdict says so: a defense can let a page load and still act on what a visitor does next, such as signing in, and this check only loads pages.
 
 Each page gets one verdict:
 
@@ -62,7 +62,7 @@ Each page gets one verdict:
 
 Limits and options:
 
-- **Traffic.** 15 GET requests to a page by default. Requests to one host take turns one second apart, with the automated browser running alongside the HTTP visitors. `--requests` accepts 1 to 5 per visitor and `--pause` 200ms to 30s. Redirects are followed only within the site: between http and https, and between the bare host and `www`. When the host you name does not answer and its `www` or bare form does, that one is checked and a note says so.
+- **Traffic.** 15 GET requests to a page by default. Requests to one host take turns one second apart, with the automated browser running alongside the HTTP visitors. `--requests` accepts 1 to 5 per visitor and `--pause` 200ms to 30s. Redirects are followed only within the site: between http and https, and among the hosts of the same registrable domain, such as `example.com`, `www.example.com` and `shop.example.com`. When the host you name does not answer and its `www` or bare form does, that one is checked and a note says so.
 - **Linked pages.** `--linked-pages` sets how many sign-in, sign-up, checkout, search or account pages to check as well, 2 by default and 0 to 5. They are read from the links and forms on the page you asked for, one per kind, on the same domain. No address is guessed, so a site that links none of them gets a note instead. To check a page that is not linked, pass it as the site.
 - **Subdomains.** `--subdomains` also checks common names such as `www`, `api` and `app` that resolve. `--certificate-log` adds names from public certificate records; it sends the domain name to crt.sh. `--max-subdomains` caps the hosts checked at 10 by default and 50 at most. On a domain that resolves every name, a name is kept only when it answers differently from a made-up one. Up to four hosts are checked at once, and results print in the order asked for. Discovery is best effort.
 - **Reports.** `--output` also writes the result to a file: `.html` for a page to share, `.md` for a pull request or ticket, `.json` for the same document `--json` prints. With more than one page, a summary line counts the pages by verdict.
