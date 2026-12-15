@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -155,9 +156,15 @@ type Result struct {
 	Target string `json:"target"`
 	// Page says what kind of page this is when the check found it linked
 	// from the page it was asked for, for example "sign-in".
-	Page   string        `json:"page,omitempty"`
-	Edge   string        `json:"edge,omitempty"`
-	Probes []ProbeResult `json:"probes"`
+	Page string `json:"page,omitempty"`
+	// Answered is the page that answered when redirects within the site led
+	// somewhere other than Target. It is empty otherwise.
+	Answered string `json:"answered,omitempty"`
+	Edge     string `json:"edge,omitempty"`
+	// Defenses names every bot defense the responses showed evidence of. The
+	// first to answer is not the only one a site may run.
+	Defenses []string      `json:"defenses,omitempty"`
+	Probes   []ProbeResult `json:"probes"`
 	// Exposure is one of the exposure values above.
 	Exposure string `json:"exposure"`
 	// Reason says why the host is unreachable. It is empty otherwise.
@@ -219,6 +226,17 @@ func exposure(result Result) string {
 		return Exposed
 	}
 }
+
+// observed is what one stream of visitors learned about the site besides
+// each attempt's outcome.
+type observed struct {
+	edge, answered, body string
+	defenses             []string
+}
+
+// Served reports whether any visitor was served a page, which is what
+// LinkedPages reads.
+func (r Result) Served() bool { return len(r.bodies) > 0 }
 
 // Reachable reports whether the page's host accepts a connection, and for
 // https completes a TLS handshake for that name. It sends no HTTP request.
@@ -303,7 +321,7 @@ func Check(ctx context.Context, target string, options Options) (Result, error) 
 	}
 	// run makes one probe's attempts. A request that fails ends the probe:
 	// asking a host that is not answering again only costs time.
-	run := func(probe Probe, first *bool, edge, body *string) (ProbeResult, error) {
+	run := func(probe Probe, first *bool, seen *observed) (ProbeResult, error) {
 		probeResult := ProbeResult{Probe: probe, Attempts: []Attempt{}}
 		for attempt := 0; attempt < options.Requests; attempt++ {
 			if !*first {
@@ -329,19 +347,25 @@ func Check(ctx context.Context, target string, options Options) (Result, error) 
 				probeResult.Attempts = append(probeResult.Attempts, Attempt{Outcome: Inconclusive, Reason: "request failed: " + shortError(fetchErr)})
 				break
 			}
-			if *edge == "" {
-				*edge = EdgeHint(response.Header)
+			for _, headers := range append(append([]http.Header{}, response.Earlier...), response.Header) {
+				if seen.edge == "" {
+					seen.edge = EdgeHint(headers)
+				}
 			}
+			if seen.answered == "" {
+				seen.answered = response.URL
+			}
+			seen.defenses = append(seen.defenses, DefensesSeen(response)...)
 			outcome, reason := Classify(response)
-			if outcome == Allowed && *body == "" && response.Status < 300 {
-				*body = response.Body
+			if outcome == Allowed && seen.body == "" && response.Status < 300 {
+				seen.body = response.Body
 			}
 			probeResult.Attempts = append(probeResult.Attempts, Attempt{Outcome: outcome, Reason: reason, Status: response.Status})
 		}
 		return probeResult, nil
 	}
 	results := make([]ProbeResult, len(Probes))
-	var httpEdge, httpBody, browserEdge, browserBody string
+	var fromHTTP, fromBrowser observed
 	var httpErr, browserErr error
 	var group sync.WaitGroup
 	group.Add(1)
@@ -352,7 +376,7 @@ func Check(ctx context.Context, target string, options Options) (Result, error) 
 			if probe.ID == ProbeBrowser.ID {
 				continue
 			}
-			if results[index], httpErr = run(probe, &first, &httpEdge, &httpBody); httpErr != nil {
+			if results[index], httpErr = run(probe, &first, &fromHTTP); httpErr != nil {
 				return
 			}
 		}
@@ -369,7 +393,7 @@ func Check(ctx context.Context, target string, options Options) (Result, error) 
 		go func() {
 			defer group.Done()
 			first := true
-			results[index], browserErr = run(probe, &first, &browserEdge, &browserBody)
+			results[index], browserErr = run(probe, &first, &fromBrowser)
 		}()
 	}
 	group.Wait()
@@ -377,13 +401,20 @@ func Check(ctx context.Context, target string, options Options) (Result, error) 
 		return result, ctx.Err()
 	}
 	result.Probes = results
-	result.Edge = httpEdge
-	if result.Edge == "" {
-		result.Edge = browserEdge
-	}
-	for _, body := range []string{httpBody, browserBody} {
-		if body != "" {
-			result.bodies = append(result.bodies, body)
+	for _, seen := range []observed{fromHTTP, fromBrowser} {
+		if result.Edge == "" {
+			result.Edge = seen.edge
+		}
+		if result.Answered == "" && seen.answered != "" && seen.answered != result.Target {
+			result.Answered = seen.answered
+		}
+		for _, defense := range seen.defenses {
+			if !slices.Contains(result.Defenses, defense) {
+				result.Defenses = append(result.Defenses, defense)
+			}
+		}
+		if seen.body != "" {
+			result.bodies = append(result.bodies, seen.body)
 		}
 	}
 	result.Exposure = exposure(result)
@@ -430,11 +461,13 @@ func sameSite(from, to *url.URL) bool {
 // site is returned as the answer.
 func follow(ctx context.Context, target *url.URL, header http.Header, fetch fetcher) (Response, error) {
 	current := target
+	earlier := []http.Header{}
 	for hop := 0; ; hop++ {
 		response, location, err := fetch(ctx, current.String(), header)
 		if err != nil {
 			return Response{}, err
 		}
+		response.URL, response.Earlier = current.String(), earlier
 		if response.Status < 300 || response.Status >= 400 || location == "" || hop == maxRedirects {
 			return response, nil
 		}
@@ -442,6 +475,7 @@ func follow(ctx context.Context, target *url.URL, header http.Header, fetch fetc
 		if err != nil || (next.Scheme != "http" && next.Scheme != "https") || !sameSite(target, next) {
 			return response, nil
 		}
+		earlier = append(earlier, response.Header)
 		current = next
 	}
 }

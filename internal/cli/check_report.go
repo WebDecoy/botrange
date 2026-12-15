@@ -113,6 +113,9 @@ func checkMarkdown(report checkReport) string {
 	}
 	for _, result := range report.Results {
 		out.WriteString("## " + cell(checkTitle(result)) + "\n\n")
+		for _, detail := range checkDetails(result) {
+			out.WriteString(detail + "\n\n")
+		}
 		if len(result.Probes) > 0 {
 			out.WriteString("| Visitor | Got through | Answer |\n| --- | --- | --- |\n")
 			for _, probe := range result.Probes {
@@ -130,7 +133,7 @@ func checkMarkdown(report checkReport) string {
 }
 
 var checkHTML = template.Must(template.New("check").Funcs(template.FuncMap{
-	"title": checkTitle, "count": checkCount, "verdict": checkVerdict,
+	"title": checkTitle, "details": checkDetails, "count": checkCount, "verdict": checkVerdict,
 	"many": func(results []sitecheck.Result) bool { return len(results) > 1 },
 }).Parse(`<!doctype html>
 <html lang="en">
@@ -152,7 +155,8 @@ th{color:var(--muted);font-weight:600;font-size:.85rem}.verdict{font-weight:600}
 <h1>BotRange check</h1>
 {{if many .Results}}<p>{{.Summary.Sentence}}</p>{{end}}
 {{range .Results}}<h2>{{title .}}</h2>
-{{if .Probes}}<table><thead><tr><th>Visitor</th><th>Got through</th><th>Answer</th></tr></thead><tbody>
+{{range details .}}<p class="muted">{{.}}</p>
+{{end}}{{if .Probes}}<table><thead><tr><th>Visitor</th><th>Got through</th><th>Answer</th></tr></thead><tbody>
 {{range .Probes}}<tr><td>{{.Probe.Name}}</td><td>{{count .}}</td><td>{{.Summary}}</td></tr>
 {{end}}</tbody></table>{{end}}
 <p class="verdict {{.Exposure}}">{{verdict .}}</p>

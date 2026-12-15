@@ -171,8 +171,12 @@ Check only sites you own or are authorized to test. See ACCEPTABLE_USE.md.`,
 			for _, ready := range groups {
 				results = append(results, ready...)
 			}
-			if linkedPages > 0 && len(groups[0]) == 1 && groups[0][0].Exposure != sitecheck.Unreachable {
-				notes = append(notes, "no sign-in, sign-up, checkout or search page was linked from "+groups[0][0].Target+"; pass one as the site to check it")
+			if first := groups[0][0]; linkedPages > 0 && len(groups[0]) == 1 && first.Exposure != sitecheck.Unreachable {
+				if first.Served() {
+					notes = append(notes, "no sign-in, sign-up, checkout or search page was linked from "+first.Target+"; pass one as the site to check it")
+				} else {
+					notes = append(notes, "no visitor was served "+first.Target+", so the pages it links to could not be read; pass one as the site to check it")
+				}
 			}
 			report := checkReport{Schema: "botrange.check.v1", RequestsPerProbe: requests, Results: results, Summary: summarizeCheck(results), Notes: notes, Limitation: checkLimitation}
 			if output != "" {
@@ -264,6 +268,19 @@ func checkTitle(result sitecheck.Result) string {
 	return title
 }
 
+// checkDetails are the lines under the title: where redirects led and which
+// bot defenses the responses showed.
+func checkDetails(result sitecheck.Result) []string {
+	details := []string{}
+	if result.Answered != "" {
+		details = append(details, "Redirected to "+result.Answered)
+	}
+	if len(result.Defenses) > 0 {
+		details = append(details, "Bot defenses seen: "+strings.Join(result.Defenses, ", "))
+	}
+	return details
+}
+
 func checkCount(probe sitecheck.ProbeResult) string {
 	if probe.Skipped != "" {
 		return "-"
@@ -273,6 +290,9 @@ func checkCount(probe sitecheck.ProbeResult) string {
 
 func printCheck(out io.Writer, result sitecheck.Result) {
 	fmt.Fprintln(out, checkTitle(result))
+	for _, detail := range checkDetails(result) {
+		fmt.Fprintln(out, "  "+detail)
+	}
 	if len(result.Probes) > 0 {
 		table := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 		fmt.Fprintln(table, "  VISITOR\tGOT THROUGH\tANSWER")

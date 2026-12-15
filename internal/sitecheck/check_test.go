@@ -305,3 +305,40 @@ func TestSubdomainsLeavesOutNamesThatOnlyAWildcardRecordAnswers(t *testing.T) {
 		t.Fatalf("catch-all hosts=%v", hosts)
 	}
 }
+
+func TestCheckNamesEveryDefenseSeenAndThePageThatAnswered(t *testing.T) {
+	// A load balancer challenges visitors that cannot run scripts; the page
+	// behind it, which only the browser reaches, carries a second defense.
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/":
+			w.Header().Add("Set-Cookie", "AWSALB=abc; Path=/")
+			http.Redirect(w, r, "/ticket/", http.StatusFound)
+		case "/ticket/":
+			w.Header().Set("Server", "awselb/2.0")
+			w.Header().Set("X-Amzn-Waf-Action", "challenge")
+			w.WriteHeader(http.StatusAccepted)
+		}
+	}))
+	defer server.Close()
+	result, err := Check(context.Background(), server.URL, Options{Requests: 1, Pause: time.Millisecond, Browser: func(context.Context, string) (Response, error) {
+		header := http.Header{}
+		header.Set("Set-Cookie", "session=1; Path=/\ndatadome=xyz; Path=/")
+		return Response{Status: 200, Header: header, Body: `<script src="https://js.datadome.co/tags.js"></script>`, URL: server.URL + "/ticket/"}, nil
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Answered != server.URL+"/ticket/" || result.Edge != "Amazon Web Services" || strings.Join(result.Defenses, ",") != "AWS WAF,DataDome" || result.Exposure != Partial || !result.Served() {
+		t.Fatalf("answered=%q edge=%q defenses=%v exposure=%s served=%v", result.Answered, result.Edge, result.Defenses, result.Exposure, result.Served())
+	}
+	plain := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("<html>hello</html>")) }))
+	defer plain.Close()
+	quiet, err := Check(context.Background(), plain.URL, Options{Requests: 1, Pause: time.Millisecond, BrowserSkipped: "not needed"})
+	if err != nil || quiet.Answered != "" || len(quiet.Defenses) != 0 {
+		t.Fatalf("an ordinary page reported answered=%q defenses=%v err=%v", quiet.Answered, quiet.Defenses, err)
+	}
+	if got := DefensesSeen(Response{Header: http.Header{"Set-Cookie": {"_abck=1", "visid_incap_42=2"}}, Body: "ordinary page"}); strings.Join(got, ",") != "Akamai,Imperva" {
+		t.Fatalf("cookie evidence: %v", got)
+	}
+}

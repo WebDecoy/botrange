@@ -34,6 +34,10 @@ type Response struct {
 	Header http.Header
 	// Body is at most the first bodyLimit bytes of the response.
 	Body string
+	// URL is the page that answered, after redirects within the site.
+	URL string
+	// Earlier holds the headers of the redirects that led to this response.
+	Earlier []http.Header
 }
 
 const bodyLimit = 256 << 10
@@ -116,6 +120,8 @@ func EdgeHint(header http.Header) string {
 		return "Vercel"
 	case header.Get("X-Nf-Request-Id") != "" || strings.Contains(server, "netlify"):
 		return "Netlify"
+	case strings.Contains(server, "awselb") || header.Get("X-Amzn-Waf-Action") != "" || hasCookie(header, "awsalb"):
+		return "Amazon Web Services"
 	case header.Get("X-Served-By") != "" && strings.Contains(strings.ToLower(header.Get("Via")), "varnish"):
 		return "Fastly"
 	case strings.Contains(server, "akamai") || header.Get("X-Akamai-Transformed") != "":
@@ -126,4 +132,64 @@ func EdgeHint(header http.Header) string {
 		return "Imperva"
 	}
 	return ""
+}
+
+// defenseEvidence lists what identifies a bot defense in a response: a
+// header it adds, a cookie it sets, or a script or page of its own.
+var defenseEvidence = []struct {
+	vendor  string
+	headers []string
+	cookies []string
+	body    []string
+}{
+	{"AWS WAF", []string{"X-Amzn-Waf-Action"}, []string{"aws-waf-token"}, []string{"awswafintegration", "awswaf.com/"}},
+	{"Cloudflare", []string{"Cf-Mitigated"}, []string{"__cf_bm", "cf_clearance"}, []string{"window._cf_chl_opt", "cf-chl-", "challenges.cloudflare.com/cdn-cgi/challenge-platform"}},
+	{"DataDome", []string{"X-Datadome", "X-Datadome-Cid", "X-Dd-B"}, []string{"datadome"}, []string{"captcha-delivery.com", "js.datadome.co"}},
+	{"Akamai", nil, []string{"_abck", "bm_sz", "ak_bmsc"}, []string{"bm-verify", "sec-if-cpt"}},
+	{"HUMAN", nil, []string{"_px3", "_pxhd", "_pxvid"}, []string{"px-captcha", "/px/client/main.min.js"}},
+	{"Imperva", []string{"X-Iinfo"}, []string{"incap_ses_", "visid_incap_", "reese84"}, []string{"_incapsula_resource"}},
+	{"Kasada", []string{"X-Kpsdk-Ct"}, nil, []string{"ips.js?"}},
+}
+
+// DefensesSeen names the bot defenses a response shows evidence of, the
+// redirects that led to it included. A site can run more than one: the first
+// to answer is not the only one there. Evidence that a defense is present
+// says nothing about how it treated the request.
+func DefensesSeen(response Response) []string {
+	headers := append(append([]http.Header{}, response.Earlier...), response.Header)
+	body := strings.ToLower(response.Body)
+	seen := []string{}
+	for _, candidate := range defenseEvidence {
+		found := false
+		for _, header := range headers {
+			for _, name := range candidate.headers {
+				found = found || header.Get(name) != ""
+			}
+			for _, cookie := range candidate.cookies {
+				found = found || hasCookie(header, cookie)
+			}
+		}
+		for _, marker := range candidate.body {
+			found = found || strings.Contains(body, marker)
+		}
+		if found {
+			seen = append(seen, candidate.vendor)
+		}
+	}
+	return seen
+}
+
+// hasCookie reports whether the response sets a cookie whose name starts
+// with prefix, ignoring case.
+func hasCookie(header http.Header, prefix string) bool {
+	for _, value := range header.Values("Set-Cookie") {
+		// A browser reports several Set-Cookie headers as one value, a line each.
+		for _, cookie := range strings.Split(value, "\n") {
+			name, _, _ := strings.Cut(cookie, "=")
+			if strings.HasPrefix(strings.ToLower(strings.TrimSpace(name)), strings.ToLower(prefix)) {
+				return true
+			}
+		}
+	}
+	return false
 }
