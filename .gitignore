@@ -15,3 +15,4 @@ coverage.out
 /internal/uiserver/static/*
 !/internal/uiserver/static/placeholder
 /ui/dist/
+/UI-NOTICES.txt

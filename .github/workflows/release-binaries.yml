@@ -1,0 +1,79 @@
+name: Attach release binaries
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build and attach binaries to, such as v0.2.0
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-binaries-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  binaries:
+    name: Build, verify and attach the release archives
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Check out the released tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ github.event.release.tag_name || inputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Go from go.mod
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.16.0"
+          package-manager-cache: false
+      - name: Install the checksum-verified Syft binary
+        uses: anchore/sbom-action/download-syft@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+      - name: Build the workbench the binary embeds
+        run: |
+          cd ui
+          npm ci --ignore-scripts --no-fund
+          npm run build
+          cp ../internal/uiserver/static/build/browser/notices.txt ../UI-NOTICES.txt
+      - name: Build the release archives
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          distribution: goreleaser
+          version: v2.20.6
+          args: release --clean --skip=publish
+      - name: Verify the archives before attaching them
+        run: |
+          version=${TAG#v}
+          for platform in darwin_amd64 darwin_arm64 linux_amd64 linux_arm64; do
+            archive="dist/botrange_${version}_${platform}.tar.gz"
+            test -f "$archive"
+            members=$(tar -tzf "$archive")
+            for member in botrange LICENSE NOTICE THIRD-PARTY.md UI-NOTICES.txt; do
+              grep -Fxq "$member" <<< "$members"
+            done
+          done
+          (cd dist && sha256sum --check --ignore-missing checksums.txt)
+          check=$(mktemp -d)
+          tar -xzf "dist/botrange_${version}_linux_amd64.tar.gz" -C "$check" botrange
+          test "$("$check/botrange" version)" = "$version"
+          # The embedded workbench must be the built one, not the placeholder.
+          "$check/botrange" ui --help >/dev/null
+          test "$(find internal/uiserver/static/build -type f | wc -l)" -gt 5
+      - name: Attach the archives, checksums and SBOMs to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" dist/botrange_*.tar.gz dist/checksums.txt dist/*.sbom.json --clobber --repo "$GITHUB_REPOSITORY"

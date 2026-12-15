@@ -41,6 +41,9 @@ archives:
       - README.md
       - SUPPORT.md
       - THIRD-PARTY.md
+      # The workbench's notices exist once the workbench is built, which a
+      # release does and a snapshot does not.
+      - UI-NOTICES*.txt
 
 checksum:
   name_template: checksums.txt

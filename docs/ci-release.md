@@ -20,7 +20,19 @@ The workflow also installs Cosign from the pinned official installer and exercis
 
 The release pipe is disabled in the checked-in configuration and the workflow also passes `--snapshot --skip=publish`. Its token has `contents: read`, so it cannot create or upload a GitHub Release. The uploaded `dist/` directory is a short-lived workflow artifact, not a public release.
 
-Public binary or container publication, package registries, Marketplace listing and identity-backed release signing remain disabled. The temporary image layout proves that unsigned SLSA provenance and SPDX attestations can be generated, and the ephemeral rehearsal proves only the offline Cosign command and tamper-detection path. Neither is a published or independently verified release chain. Enabling publication and identity-backed signing requires explicit publication approval, resolved license uncertainty, counsel review and a separately reviewed workflow with `id-token: write` and narrowly scoped release permissions. A successful snapshot must not be described as release readiness.
+Container publication and identity-backed release signing remain disabled. The temporary image layout proves that unsigned SLSA provenance and SPDX attestations can be generated, and the ephemeral rehearsal proves only the offline Cosign command and tamper-detection path. Neither is a published or independently verified release chain. Enabling container publication and identity-backed signing requires explicit publication approval, resolved license uncertainty, counsel review and a separately reviewed workflow with `id-token: write` and narrowly scoped release permissions. A successful snapshot must not be described as release readiness.
+
+## Published release archives
+
+Publishing a GitHub release starts two workflows. `.github/workflows/publish-npm.yml` publishes the npm package. `.github/workflows/release-binaries.yml` checks out the released tag, builds the workbench the binary embeds, builds the same four archives the snapshot job rehearses, and attaches them to the release with `checksums.txt` and one SPDX SBOM per archive. Before attaching anything it confirms every archive's contents and checksum and that the Linux binary reports the released version. Only that job holds `contents: write`, and it holds no other credential. The archives are not signed; the checksums guard against a corrupted or swapped download, not against a compromised release.
+
+Three install paths read those archives:
+
+- `install.sh` at the repository root picks the archive for the machine, checks it against `checksums.txt` and installs the binary. It installs the newest stable release that ships archives, or the newest preview while no stable release does.
+- The Homebrew formula in the `WebDecoy/homebrew-tap` repository. After a release, `scripts/homebrew-formula.sh <version>` prints the formula from the published checksums.
+- A direct download from the release page.
+
+The workflow can also be run by hand with a tag, to attach archives to a release that predates it or to replace a failed upload.
 
 ## Local validation
 
