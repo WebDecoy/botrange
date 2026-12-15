@@ -149,10 +149,10 @@
 }
 {
 	"Path": "github.com/chromedp/cdproto",
-	"Version": "v0.161.4",
-	"Time": "2026-12-08T23:18:00Z",
+	"Version": "v0.161.5",
+	"Time": "2026-12-09T16:57:19Z",
 	"GoVersion": "1.25",
-	"Sum": "h1:lMWsyz5BfEN/fIbwBHOkHADTTslpwDRfpB6aflCzgEs=",
+	"Sum": "h1:Dh1U7/bIKJcbPRph4dyQQhBAJg0C1dATmyBkTmt5VyU=",
 	"GoModSum": "h1:h68JaIuFr9o3yiayxEYhBdvaxgYO3shDrPSYhNlyfu0="
 }
 {
@@ -746,11 +746,11 @@
 }
 {
 	"Path": "github.com/spf13/cobra",
-	"Version": "v1.10.1",
-	"Time": "2025-09-01T16:19:51Z",
+	"Version": "v1.10.2",
+	"Time": "2025-12-03T23:51:15Z",
 	"GoVersion": "1.15",
-	"Sum": "h1:lJeBwCfmrnXthfAupyUTzJ/J4Nc1RsHC/mSRU2dll/s=",
-	"GoModSum": "h1:7SmJGaTHFVBY0jW4NXGluQoLvhqFQM+6XSKD+P4XaB0="
+	"Sum": "h1:DMTTonx5m65Ic0GOoRY2c16WCbHxOOw6xxezuLaBpcU=",
+	"GoModSum": "h1:7C1pvHqHw5A4vrJfjNwvOdzYu0Gml16OCs2GRiTUUS4="
 }
 {
 	"Path": "github.com/spf13/pflag",
@@ -963,12 +963,12 @@
 }
 {
 	"Path": "golang.org/x/crypto",
-	"Version": "v0.58.0",
-	"Time": "2026-10-09T16:24:17Z",
+	"Version": "v0.61.0",
+	"Time": "2026-12-09T16:39:07Z",
 	"Indirect": true,
 	"GoVersion": "1.26.0",
-	"Sum": "h1:COkYLr4k7nDI4r6QtMML2AfzeIswWHAJthLS6K/M/54=",
-	"GoModSum": "h1:Xh+kl5A+M0gMiWDytH2Hhr5Z7WbNCpv/eB/EFgfSk+w="
+	"Sum": "h1:+NM0C+V6ik1W6g+IfnOCluS/oMe9xRcsUPWL5QRmLqU=",
+	"GoModSum": "h1:TGXmdml0XUWQoOrnHpTCpkjJrNiVRC+uPNmK7V7E5Zs="
 }
 {
 	"Path": "golang.org/x/exp",
@@ -981,20 +981,20 @@
 }
 {
 	"Path": "golang.org/x/mod",
-	"Version": "v0.42.0",
-	"Time": "2026-10-09T20:24:17Z",
+	"Version": "v0.43.0",
+	"Time": "2026-11-09T16:29:06Z",
 	"Indirect": true,
 	"GoVersion": "1.26.0",
-	"Sum": "h1:ICeL3t2L30ljSPHHxDnR4fqVcBt/zR2zJAb9juavmQg=",
-	"GoModSum": "h1:u5fzIrRInkL8MaO1cbRkUHT64v303YIT5KEqpNr7jRs="
+	"Sum": "h1:MFuq5J6s35W9D3IjkwyWc9vHh0nENOrt5K8Iof4ofmg=",
+	"GoModSum": "h1:4ec1JnuyBz5+FIVhg86UsA39YG8BpnrZdJYSNHmGzHY="
 }
 {
 	"Path": "golang.org/x/net",
-	"Version": "v0.61.0",
-	"Time": "2026-10-09T17:07:24Z",
+	"Version": "v0.65.0",
+	"Time": "2026-12-09T17:49:23Z",
 	"GoVersion": "1.26.0",
-	"Sum": "h1:RR+6j/BTBCrggOLugxa+66R8FvoN6MHlzDlZIbN9YFw=",
-	"GoModSum": "h1:WgDCOTH8iwtB66T4/GfI94AHo/hhdb7Hah9NDseQfiI="
+	"Sum": "h1:NiZK95UyWpPSIeZVsl5H2z+a8qIkbdgqW0FklA2Bpmw=",
+	"GoModSum": "h1:ZX1VKpGHFtZWlJzoohc4zR6CQMLvEsAdDFWxAOLWRwQ="
 }
 {
 	"Path": "golang.org/x/oauth2",
@@ -1016,11 +1016,11 @@
 }
 {
 	"Path": "golang.org/x/sys",
-	"Version": "v0.49.0",
-	"Time": "2026-10-06T18:35:47Z",
+	"Version": "v0.51.0",
+	"Time": "2026-12-02T16:01:19Z",
 	"Indirect": true,
 	"GoVersion": "1.26.0",
-	"Sum": "h1:XbzkgYJHdqh/8m2Uu0W/dQv8nktxx4BFHp1M0gROTXA=",
+	"Sum": "h1:GiQbI5SIsPK6ijvHbEJTccHfVpu1NeUOzk2I0ojkU/s=",
 	"GoModSum": "h1:hNLxWAXmnKAxqDtdwIYC4bM9oQPEecfsnNMuSxOs3og="
 }
 {
@@ -1031,20 +1031,20 @@
 }
 {
 	"Path": "golang.org/x/term",
-	"Version": "v0.47.0",
-	"Time": "2026-10-09T15:22:17Z",
+	"Version": "v0.49.0",
+	"Time": "2026-12-09T15:59:10Z",
 	"GoVersion": "1.26.0",
-	"Sum": "h1:cpyOwQkr2Nzxe2p6KnrTG7Ei2wtzjsuSjhpXXepZ/BM=",
-	"GoModSum": "h1:efAfAuG6RKABvg1ArGebRkvX6LXul14SM67o2e4mUCY="
+	"Sum": "h1:oW3KVlANijdXEC55bgoaNdUeP5RwPj3Wlfc+I41q3+U=",
+	"GoModSum": "h1:98Ti7e/jKtf56IfbLHjzwo63eyvRZGwnEtVJcqzstEM="
 }
 {
 	"Path": "golang.org/x/text",
-	"Version": "v0.43.0",
-	"Time": "2026-10-09T15:18:32Z",
+	"Version": "v0.45.0",
+	"Time": "2026-12-09T16:00:18Z",
 	"Indirect": true,
 	"GoVersion": "1.26.0",
-	"Sum": "h1:1QivrlhwAsnMOcqgOdl9my7s9OyZl8O5/UGUTJVXoWc=",
-	"GoModSum": "h1:hbSIYA/amXcRXTFSZqh8tWHEoqRvvbKPJ2uz/KU+a+s="
+	"Sum": "h1:cld7bVBlRl50y3P0xk8sJHwwJGrV9w1Nl2dBJV9SHvs=",
+	"GoModSum": "h1:HyjXI45nxFL2/k49Jgo8aVuS9htpab6JRFtRaNntmaU="
 }
 {
 	"Path": "golang.org/x/time",
@@ -1057,12 +1057,12 @@
 }
 {
 	"Path": "golang.org/x/tools",
-	"Version": "v0.52.0",
-	"Time": "2026-10-10T19:29:17Z",
+	"Version": "v0.53.0",
+	"Time": "2026-11-17T19:04:59Z",
 	"Indirect": true,
 	"GoVersion": "1.26.0",
-	"Sum": "h1:ryxg4U63oaUYk7uOLTF37n43f4qgtGvqV4Ioit1BaEs=",
-	"GoModSum": "h1:ItcP5UNaVGG+Yc4eIYmaFLNJ4soEopkx5Y2d4lcEurs="
+	"Sum": "h1:T3bIVp3zjHG9/aEiFk6BXxFh5/Vcbk7JA5hRq1cG8IU=",
+	"GoModSum": "h1:vg+Vrb7y5mTTtxZLTdbTK8G745wcaLcsCtgCWgQONCI="
 }
 {
 	"Path": "golang.org/x/tools/go/expect",
@@ -1102,10 +1102,10 @@
 }
 {
 	"Path": "google.golang.org/grpc",
-	"Version": "v1.85.0",
-	"Time": "2026-10-27T09:27:04Z",
+	"Version": "v1.85.1",
+	"Time": "2026-12-09T09:16:08Z",
 	"GoVersion": "1.26.0",
-	"Sum": "h1:BPBCfuVRQ1qvBhKDOq9uvQllMvO59rKsYhXpp7Dd8vw=",
+	"Sum": "h1:Kr3YAQWURn2+s1MQ1P2VEfbUAID2sTnOByfgsilL1zg=",
 	"GoModSum": "h1:0rQrOD58yjal/0EaVbGBANindixsCZNQPDV3VKtaKuQ="
 }
 {
