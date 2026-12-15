@@ -44,6 +44,11 @@ How an answer is read:
 - **Blocked.** HTTP 403, 406, 429 or 451.
 - **Inconclusive.** The request failed, the server errored, or the site redirected to another site. A request that fails ends that visitor's turn instead of being repeated.
 
+Under each page's address the check also shows what else the responses said:
+
+- **Redirected to.** The page that answered, when redirects within the site led somewhere other than the address you gave.
+- **Bot defenses seen.** Every defense the responses showed evidence of: a header it adds, a cookie it sets, or a script or page of its own. A site can run more than one, and the first to answer hides the ones behind it from visitors it stops. Usually only the automated browser gets far enough to see the next layer. Evidence that a defense is present says nothing about how it treated the request.
+
 Each page gets one verdict:
 
 | Verdict | Meaning |

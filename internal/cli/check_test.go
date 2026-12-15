@@ -133,3 +133,29 @@ func TestCheckVerdictNamesWhatHappenedToEachKindOfVisitor(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckSaysWhyLinkedPagesWereNotReadAndShowsWhatItSaw(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" {
+			http.Redirect(w, r, "/ticket/", http.StatusFound)
+			return
+		}
+		w.Header().Set("X-Amzn-Waf-Action", "challenge")
+		w.WriteHeader(http.StatusAccepted)
+	}))
+	defer server.Close()
+	report := filepath.Join(t.TempDir(), "report.md")
+	out, err := runCheck(t, server.URL, "--output", report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(report)
+	for _, want := range []string{"(behind Amazon Web Services)", "Redirected to " + server.URL + "/ticket/", "Bot defenses seen: AWS WAF", "Protected: no automated visitor got through."} {
+		if !strings.Contains(out, want) || !strings.Contains(string(data), want) {
+			t.Fatalf("output or report lacks %q:\n%s\n%s", want, out, data)
+		}
+	}
+	if !strings.Contains(out, "no visitor was served") || strings.Contains(out, "was linked from") {
+		t.Fatalf("the note misstates why no linked page was checked:\n%s", out)
+	}
+}

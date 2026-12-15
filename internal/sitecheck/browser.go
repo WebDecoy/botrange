@@ -140,5 +140,5 @@ func navigate(ctx context.Context, target string, settle time.Duration) (Respons
 	for name, value := range main.Headers {
 		header.Set(name, fmt.Sprint(value))
 	}
-	return Response{Status: int(main.Status), Header: header, Body: html}, nil
+	return Response{Status: int(main.Status), Header: header, Body: html, URL: main.URL}, nil
 }
