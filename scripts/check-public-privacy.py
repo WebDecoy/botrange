@@ -20,8 +20,8 @@ RULES = {
 }
 
 def public(path: str) -> bool:
-    if path == ".github/workflows/publish-npm.yml":
-        return False  # Source exports exclude the repository release workflow.
+    if path in (".github/workflows/publish-npm.yml", ".github/workflows/release-binaries.yml"):
+        return False  # Source exports exclude the repository release workflows.
     top = ("cmd/", "internal/", "mappings/", "sdk/", "proto/", "reference-app/", "schemas/", "scripts/", "tools/", "ui/", "docs-site/", "testdata/", "examples/", ".github/")
     root_files = {"README.md", "LICENSE", "NOTICE", "CONTRIBUTING.md", "SECURITY.md", "SUPPORT.md", "ACCEPTABLE_USE.md", "TRADEMARK.md", "THIRD-PARTY.md", "MAINTAINERS.md", "SCORING.md", "Makefile", "Dockerfile", "action.yml", "go.mod", "go.sum", "package.json", ".goreleaser.yaml", ".gitignore", ".dockerignore"}
     if path in root_files or path.startswith(top):
