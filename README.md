@@ -54,7 +54,7 @@ https://example.com/  (behind Cloudflare)
 Partly protected: 3 of 5 kinds of automated visitor got through at least once.
 ```
 
-Add `--subdomains` to check the common subdomains that serve a site, `--output report.html` for a report to share, and `--fail-on exposed` to fail a CI job. The check reads only the responses to 15 requests a page, so it is a first look and not an audit. Check only sites you own or are authorized to test; see [acceptable use](ACCEPTABLE_USE.md). `check` is in the `0.2.0-alpha.1` preview, so run it with `npx --yes botrange@next check example.com` until the next stable release. See the [usage guide](docs/usage.md#check-any-site).
+Add `--subdomains` to check the common subdomains that serve a site, `--output report.html` for a report to share, and `--fail-on exposed` to fail a CI job. The check reads only the responses to 15 requests a page, so it is a first look and not an audit. Check only sites you own or are authorized to test; see [acceptable use](ACCEPTABLE_USE.md). `check` is in the `0.2.0` preview, so run it with `npx --yes botrange@next check example.com` until the next stable release. See the [usage guide](docs/usage.md#check-any-site).
 
 ### Build from source
 
