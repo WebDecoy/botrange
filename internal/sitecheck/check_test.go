@@ -161,17 +161,22 @@ func TestRedirectsAreFollowedOnlyWithinTheSite(t *testing.T) {
 	if err != nil || response.Status != http.StatusFound {
 		t.Fatalf("off-site redirect: %+v err=%v", response, err)
 	}
-	for from, to := range map[string]string{"https://example.com": "https://www.example.com/x", "https://www.example.com": "https://example.com/"} {
+	if outcome, reason := Classify(response); outcome != Inconclusive || !strings.Contains(reason, "redirected to another site (127.0.0.1)") {
+		t.Fatalf("off-site redirect was read as %s (%s)", outcome, reason)
+	}
+	for from, to := range map[string]string{"https://example.com": "https://www.example.com/x", "https://www.example.com": "https://example.com/", "https://www.example.co.uk": "https://shop.example.co.uk/", "https://shop.example.com": "https://example.com/"} {
 		a, _ := NormalizeTarget(from)
 		b, _ := NormalizeTarget(to)
 		if !sameSite(a, b) {
 			t.Errorf("%s -> %s should stay on the site", from, to)
 		}
 	}
-	a, _ := NormalizeTarget("https://example.com")
-	b, _ := NormalizeTarget("https://example.com.evil.test")
-	if sameSite(a, b) {
-		t.Error("a look-alike host was treated as the same site")
+	for from, to := range map[string]string{"https://example.com": "https://example.com.evil.test", "https://one.github.io": "https://two.github.io", "https://example.co.uk": "https://other.co.uk"} {
+		a, _ := NormalizeTarget(from)
+		b, _ := NormalizeTarget(to)
+		if sameSite(a, b) {
+			t.Errorf("%s -> %s was treated as the same site", from, to)
+		}
 	}
 }
 
@@ -367,5 +372,33 @@ func TestDefensesSeenRecognisesKasadaOnPagesItLetsThrough(t *testing.T) {
 		if got := DefensesSeen(Response{Status: 200, Body: body}); len(got) != 0 {
 			t.Errorf("%s was read as %v", name, got)
 		}
+	}
+}
+
+func TestATimeoutIsAStallOnlyWhenOtherVisitorsWereAnswered(t *testing.T) {
+	answered := ProbeResult{Probe: ProbeScript, Attempts: []Attempt{{Outcome: Allowed, Status: 200}}}
+	waiting := func(probe Probe) ProbeResult {
+		return ProbeResult{Probe: probe, Attempts: []Attempt{{Outcome: Inconclusive, Reason: "request failed: timeout", timedOut: true}}}
+	}
+	refused := ProbeResult{Probe: ProbeAIAgent, Attempts: []Attempt{{Outcome: Inconclusive, Reason: "request failed: connection reset"}}}
+	selective := []ProbeResult{answered, waiting(ProbeGooglebot), refused, waiting(ProbeBrowser)}
+	markStalled(selective)
+	if got := selective[1].Attempts[0]; got.Outcome != Blocked || !strings.Contains(got.Reason, "stalled") {
+		t.Fatalf("a visitor left waiting while another was answered: %+v", got)
+	}
+	// Other failures, and a slow page in the browser, stay failed requests.
+	if selective[2].Attempts[0].Outcome != Inconclusive || selective[3].Attempts[0].Outcome != Inconclusive {
+		t.Fatalf("a failure that is not a selective timeout was read as a stall: %+v", selective)
+	}
+	if got := exposure(Result{Probes: selective[:2]}); got != Partial {
+		t.Fatalf("exposure=%q", got)
+	}
+	everyone := []ProbeResult{waiting(ProbeScript), waiting(ProbeGooglebot)}
+	markStalled(everyone)
+	if everyone[0].Attempts[0].Outcome != Inconclusive || everyone[1].Attempts[0].Outcome != Inconclusive {
+		t.Fatalf("a site that answered nobody was read as stalling: %+v", everyone)
+	}
+	if !isTimeout(context.DeadlineExceeded) || isTimeout(errors.New("connection refused")) {
+		t.Fatal("timeouts are not told apart from other failures")
 	}
 }

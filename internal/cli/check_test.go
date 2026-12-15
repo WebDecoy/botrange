@@ -124,9 +124,12 @@ func TestCheckVerdictNamesWhatHappenedToEachKindOfVisitor(t *testing.T) {
 	unclear := sitecheck.ProbeResult{Attempts: []sitecheck.Attempt{{Outcome: sitecheck.Inconclusive}}}
 	blocked := sitecheck.ProbeResult{Attempts: []sitecheck.Attempt{{Outcome: sitecheck.Blocked, Status: 403}}}
 	for want, result := range map[string]sitecheck.Result{
-		"Partly answered: 1 of 3 kinds of automated visitor got through, 2 with no clear answer.":             {Exposure: sitecheck.Partial, Probes: []sitecheck.ProbeResult{allowed, unclear, unclear}},
-		"Partly protected: 1 of 3 kinds of automated visitor got through, 1 stopped, 1 with no clear answer.": {Exposure: sitecheck.Partial, Probes: []sitecheck.ProbeResult{allowed, blocked, unclear}},
-		"Did not answer: connection refused. Nothing was sent.":                                               {Exposure: sitecheck.Unreachable, Reason: "connection refused"},
+		"Partly answered: 1 of 3 kinds of automated visitor got through, 2 with no clear answer.":                                                                                                                          {Exposure: sitecheck.Partial, Probes: []sitecheck.ProbeResult{allowed, unclear, unclear}},
+		"Partly protected: 1 of 3 kinds of automated visitor got through, 1 stopped, 1 with no clear answer.":                                                                                                              {Exposure: sitecheck.Partial, Probes: []sitecheck.ProbeResult{allowed, blocked, unclear}},
+		"Exposed: every automated visitor got through. DataDome is on the site and may still act on what a visitor does next, such as signing in. This check only loads pages.":                                            {Exposure: sitecheck.Exposed, Defenses: []string{"DataDome"}, Probes: []sitecheck.ProbeResult{allowed}},
+		"Partly protected: 1 of 2 kinds of automated visitor got through, 1 stopped. Imperva and DataDome are on the site and may still act on what a visitor does next, such as signing in. This check only loads pages.": {Exposure: sitecheck.Partial, Defenses: []string{"Imperva", "DataDome"}, Probes: []sitecheck.ProbeResult{allowed, blocked}},
+		"Protected: no automated visitor got through.":          {Exposure: sitecheck.Protected, Defenses: []string{"Akamai"}, Probes: []sitecheck.ProbeResult{blocked}},
+		"Did not answer: connection refused. Nothing was sent.": {Exposure: sitecheck.Unreachable, Reason: "connection refused"},
 	} {
 		if got := checkVerdict(result); got != want {
 			t.Errorf("verdict:\n got %s\nwant %s", got, want)

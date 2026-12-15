@@ -232,7 +232,7 @@ func checkVerdict(result sitecheck.Result) string {
 	ran, through, stopped, unclear := result.Tally()
 	switch result.Exposure {
 	case sitecheck.Exposed:
-		return "Exposed: every automated visitor got through."
+		return "Exposed: every automated visitor got through." + checkDefenseCaveat(result, through)
 	case sitecheck.Protected:
 		return "Protected: no automated visitor got through."
 	case sitecheck.NoPage:
@@ -251,10 +251,24 @@ func checkVerdict(result sitecheck.Result) string {
 		if stopped == 0 {
 			label = "Partly answered: "
 		}
-		return label + strings.Join(parts, ", ") + "."
+		return label + strings.Join(parts, ", ") + "." + checkDefenseCaveat(result, through)
 	default:
 		return "Inconclusive: no answer said anything about bot handling."
 	}
+}
+
+// checkDefenseCaveat qualifies a verdict in which visitors were served a
+// page on a site that runs a bot defense. Loading a page is all this check
+// does, and a defense can allow that and still act on what comes next.
+func checkDefenseCaveat(result sitecheck.Result, through int) string {
+	if through == 0 || len(result.Defenses) == 0 {
+		return ""
+	}
+	verb := " is"
+	if len(result.Defenses) > 1 {
+		verb = " are"
+	}
+	return " " + strings.Join(result.Defenses, " and ") + verb + " on the site and may still act on what a visitor does next, such as signing in. This check only loads pages."
 }
 
 func checkTitle(result sitecheck.Result) string {

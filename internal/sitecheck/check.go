@@ -17,6 +17,7 @@ import (
 	fhttp "github.com/bogdanfinn/fhttp"
 	tlsclient "github.com/bogdanfinn/tls-client"
 	"github.com/bogdanfinn/tls-client/profiles"
+	"golang.org/x/net/publicsuffix"
 )
 
 // Probe is one kind of automated visitor.
@@ -78,6 +79,8 @@ type Attempt struct {
 	Outcome Outcome `json:"outcome"`
 	Reason  string  `json:"reason"`
 	Status  int     `json:"status,omitempty"`
+	// timedOut marks a request that got no answer before the deadline.
+	timedOut bool
 }
 
 // ProbeResult is every attempt one probe made.
@@ -227,6 +230,41 @@ func exposure(result Result) string {
 	}
 }
 
+// markStalled reads a timeout as the site's answer when it was selective. A
+// site that answers some HTTP visitors and leaves others waiting until they
+// give up is holding those visitors, which is a way of refusing them. When
+// no HTTP visitor was answered, a timeout stays a failed request.
+func markStalled(results []ProbeResult) {
+	answered := false
+	for _, result := range results {
+		if result.Probe.ID == ProbeBrowser.ID {
+			continue
+		}
+		for _, attempt := range result.Attempts {
+			answered = answered || attempt.Status != 0
+		}
+	}
+	if !answered {
+		return
+	}
+	for _, result := range results {
+		if result.Probe.ID == ProbeBrowser.ID {
+			continue
+		}
+		for index, attempt := range result.Attempts {
+			if attempt.timedOut {
+				result.Attempts[index].Outcome = Blocked
+				result.Attempts[index].Reason = fmt.Sprintf("stalled: no answer in %s while other visitors were answered", requestTimeout)
+			}
+		}
+	}
+}
+
+func isTimeout(err error) bool {
+	var network net.Error
+	return errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &network) && network.Timeout())
+}
+
 // observed is what one stream of visitors learned about the site besides
 // each attempt's outcome.
 type observed struct {
@@ -344,7 +382,7 @@ func Check(ctx context.Context, target string, options Options) (Result, error) 
 				if ctx.Err() != nil {
 					return probeResult, ctx.Err()
 				}
-				probeResult.Attempts = append(probeResult.Attempts, Attempt{Outcome: Inconclusive, Reason: "request failed: " + shortError(fetchErr)})
+				probeResult.Attempts = append(probeResult.Attempts, Attempt{Outcome: Inconclusive, Reason: "request failed: " + shortError(fetchErr), timedOut: isTimeout(fetchErr)})
 				break
 			}
 			for _, headers := range append(append([]http.Header{}, response.Earlier...), response.Header) {
@@ -400,6 +438,7 @@ func Check(ctx context.Context, target string, options Options) (Result, error) 
 	if err := errors.Join(httpErr, browserErr); err != nil {
 		return result, ctx.Err()
 	}
+	markStalled(results)
 	result.Probes = results
 	for _, seen := range []observed{fromHTTP, fromBrowser} {
 		if result.Edge == "" {
@@ -442,12 +481,13 @@ func NormalizeTarget(target string) (*url.URL, error) {
 	return parsed, nil
 }
 
-// sameSite reports whether a redirect stays on the site being checked. The
-// host may gain or lose a leading "www.", and the scheme may change between
-// http and https on their default ports. Any other host or port is elsewhere.
+// sameSite reports whether a redirect stays on the site being checked: the
+// same registrable domain, so example.com, www.example.com and
+// shop.example.com are one site, while two tenants of a shared hosting
+// domain are not. The scheme may change between http and https on their
+// default ports. Any other domain or port is elsewhere.
 func sameSite(from, to *url.URL) bool {
-	strip := func(host string) string { return strings.TrimPrefix(strings.ToLower(host), "www.") }
-	if strip(from.Hostname()) != strip(to.Hostname()) {
+	if siteDomain(from.Hostname()) != siteDomain(to.Hostname()) {
 		return false
 	}
 	defaultPort := func(u *url.URL) bool {
@@ -456,8 +496,18 @@ func sameSite(from, to *url.URL) bool {
 	return from.Port() == to.Port() || (defaultPort(from) && defaultPort(to))
 }
 
+// siteDomain is the registrable domain of host, or the host itself when it
+// has none, as an address or a single-label name does.
+func siteDomain(host string) string {
+	host = strings.TrimSuffix(strings.ToLower(host), ".")
+	if domain, err := publicsuffix.EffectiveTLDPlusOne(host); err == nil {
+		return domain
+	}
+	return host
+}
+
 // follow performs the request and follows redirects that stay on the site,
-// which covers http to https and the www variants. A redirect to another
+// which covers http to https, the www variants and the site's subdomains. A redirect to another
 // site is returned as the answer.
 func follow(ctx context.Context, target *url.URL, header http.Header, fetch fetcher) (Response, error) {
 	current := target
