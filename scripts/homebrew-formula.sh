@@ -23,7 +23,6 @@ cat <<FORMULA
 class Botrange < Formula
   desc "Test bot defenses and see which automated visitors a site lets through"
   homepage "https://github.com/WebDecoy/botrange"
-  version "$version"
   license "Apache-2.0"
 
   on_macos do
