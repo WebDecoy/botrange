@@ -1,0 +1,68 @@
+name: Update Homebrew tap
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to put in the formula, such as v0.2.1
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: homebrew-tap
+  cancel-in-progress: false
+
+jobs:
+  formula:
+    # Previews stay off the tap: brew install gives the newest stable release.
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Check out the released tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ github.event.release.tag_name || inputs.tag }}
+          persist-credentials: false
+      - name: Wait for the release archives
+        run: |
+          for attempt in $(seq 1 80); do
+            if curl -fsSL -o /dev/null "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/checksums.txt"; then
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "the release has no archives after 40 minutes" >&2
+          exit 1
+      - name: Write the formula
+        run: |
+          scripts/homebrew-formula.sh "$TAG" > "$RUNNER_TEMP/botrange.rb"
+          ruby -c "$RUNNER_TEMP/botrange.rb"
+      - name: Commit it to WebDecoy/homebrew-tap
+        env:
+          # A deploy key with write access to the tap repository only.
+          TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$TAP_DEPLOY_KEY" > ~/.ssh/tap_key
+          chmod 600 ~/.ssh/tap_key
+          ssh-keyscan github.com >> ~/.ssh/known_hosts 2>/dev/null
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/tap_key -o IdentitiesOnly=yes"
+          git clone --depth 1 git@github.com:WebDecoy/homebrew-tap.git "$RUNNER_TEMP/tap"
+          cd "$RUNNER_TEMP/tap"
+          cp "$RUNNER_TEMP/botrange.rb" Formula/botrange.rb
+          version=${TAG#v}
+          if git diff --quiet; then
+            echo "the tap already has $version"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "botrange $version" -m "Signed-off-by: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+          git push origin HEAD:main
+          rm -f ~/.ssh/tap_key

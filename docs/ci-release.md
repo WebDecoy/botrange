@@ -34,6 +34,8 @@ Three install paths read those archives:
 
 The workflow can also be run by hand with a tag, to attach archives to a release that predates it or to replace a failed upload.
 
+`.github/workflows/update-homebrew-tap.yml` writes `Formula/botrange.rb` in [WebDecoy/homebrew-tap](https://github.com/WebDecoy/homebrew-tap) for each stable release, from the published checksums, and commits it with a deploy key that can write to that repository only. Previews are left off the tap. It can also be run by hand with a tag.
+
 `.github/workflows/install-check.yml` then installs the release the way a reader would. On Linux and macOS, x64 and ARM64, it runs `install.sh`, confirms the installed version, checks a page served on the runner with every visitor that machine can run, and runs the same version from npm. It holds read-only access. It can also be run by hand with a tag.
 
 ## Local validation
