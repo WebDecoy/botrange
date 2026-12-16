@@ -2,19 +2,19 @@
 
 [← Back to BotRange](../README.md)
 
-> Development reference. These commands describe the implementation, not a release-readiness guarantee. The [release-readiness checklist](release-readiness.md) tracks remaining correctness, integration and human-review gates. Start with the bundled local fixture.
+Start with `botrange check <site>` to see how your site responds to automated visitors. Only check sites you own or are authorized to test. The [local demo](../README.md#quickstart) shows the command and its output.
 
-BotRange is a target-owned, vendor-neutral harness for measuring bot-defense behavior against labeled OWASP Automated Threat scenarios. This checkout is a development preview. It is not release-ready because the [release-readiness checklist](release-readiness.md) still records owner, counsel, accessibility, statistical, containment, user-trial and independent-adapter gates.
-
-The alpha supports local targets and authorized external assessments. The open-source CLI does not require published ownership proof or a detector integration. Operators choose the target scope and execution limits. It does not automatically publish scores, use credential lists, or run real payment flows.
+**CLI 0.2.0 is stable.** The GitHub Action and advanced assessment workflows remain in preview. The [release checklist](release-readiness.md) tracks independent review, containment, accessibility and measurement work. A page check alone cannot establish whether an action such as signing in will succeed.
 
 ## Prerequisites
+
+The installed CLI runs page checks without containers. Chrome or Chromium enables the browser visitor. For source builds and isolated worker runs, use the following tools.
 
 - Go 1.27 or newer to build the local CLI
 - Docker 29, or rootless Podman 4.9 with the exact worker image already loaded
 - At least 4 GB of free memory for Chromium worker cells
 
-Docker 29 on macOS arm64 and rootless Podman 4.9.3 on Ubuntu 24.04 are validated execution runtimes. The Podman evidence uses a preloaded image because its Buildah backend does not accept the checksum-qualified remote `ADD` used by the source Dockerfile. Docker Buildx remains the supported source image builder in this development preview.
+Docker 29 on macOS arm64 and rootless Podman 4.9.3 on Ubuntu 24.04 are validated execution runtimes. The Podman evidence uses a preloaded image because its Buildah backend does not accept the checksum-qualified remote `ADD` used by the source Dockerfile. Docker Buildx remains the supported source image builder for isolated worker runs.
 
 `init` accepts `--oci-command docker|podman` and `--image <reference>`. A Podman-selected workspace records that runtime in both the config and reference-runtime state, applies Podman's documented `keep-id` mapping to host-owned bind mounts, and refuses to mix a Docker-started reference target with Podman workers or the reverse. The validated rootless workflow passes the complete containment, resource-limit, bind-mount, cleanup, and local-plan checks. Podman machine networking on macOS and SELinux-enabled Linux hosts remain unvalidated.
 

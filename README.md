@@ -1,79 +1,83 @@
-<p align="center">
-  <img src="docs/assets/botrange-banner.png" alt="BotRange. Test your bot defenses. Keep the evidence." width="100%">
-</p>
+# BotRange · Which bots get through?
 
-<p align="center">
-  <strong>Did your bot defense stop the workflow?</strong><br>
-  Compare what the detector reported with what the application actually allowed.
-</p>
+`botrange check` shows which automated visitors your site lets through, challenges or blocks. Give it a URL and see the result for each visitor on each page. No Docker, account or site changes required.
 
-<p align="center">
-  <a href="#quickstart">Quickstart</a> ·
-  <a href="#review-a-report-locally">Workbench</a> ·
-  <a href="#github-actions">GitHub Action</a> ·
-  <a href="#documentation">Documentation</a>
-</p>
+```sh
+npx --yes botrange check https://staging.example.test
+```
 
-<p align="center">
-  <img alt="Stage: development preview" src="https://img.shields.io/badge/stage-development_preview-fc519a?style=flat-square">
-  <img alt="Core: Go" src="https://img.shields.io/badge/core-Go-00ADD8?style=flat-square">
-  <img alt="Workers: Docker and Podman" src="https://img.shields.io/badge/workers-Docker_%7C_Podman-2496ED?style=flat-square">
-  <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache_2.0-a99adc?style=flat-square"></a>
-</p>
+Replace the URL with a site you own or have permission to test. Use macOS or Linux with Node.js 18+ for npm. Install Chrome or Chromium to include the automated browser.
 
----
+<img src="docs/assets/check.gif" alt="BotRange checks a local store. All five visitors reach the homepage and receive HTTP 403 on the sign-in page." width="100%">
 
-BotRange is an open-source harness for testing bot defenses, with a Go CLI and an Angular workbench. Follow a finding from the policy it violated to the recorded application outcome. After a fix, compare the new evidence with the original run to see which workflows recovered and which still need testing.
+[Run the demo](#quickstart) · [Install](#install) · [Test actions](#test-what-happens-after-the-page-loads) · [Workbench](#review-a-report-locally) · [Documentation](#documentation)
+
+## Quickstart
+
+### Reproduce the recording
+
+From a source checkout, start the [local demo store](examples/check/site.py) with Python 3. It serves the homepage and deliberately returns HTTP 403 for every visit to the sign-in page.
+
+```sh
+python3 examples/check/site.py
+```
+
+In another terminal, run the following command with the [CLI installed](#install).
+
+```sh
+botrange check http://127.0.0.1:8731 --requests 1 --pause 200ms
+```
+
+<details>
+<summary>Recorded stdout with Chrome installed</summary>
+
+```text
+http://127.0.0.1:8731/
+  VISITOR            GOT THROUGH  ANSWER
+  Simple script      1/1          allowed (HTTP 200 OK)
+  Fake Chrome        1/1          allowed (HTTP 200 OK)
+  Fake Googlebot     1/1          allowed (HTTP 200 OK)
+  Fake AI agent      1/1          allowed (HTTP 200 OK)
+  Automated browser  1/1          allowed (HTTP 200 OK)
+Exposed: every automated visitor got through.
+
+http://127.0.0.1:8731/login  (sign-in page)
+  VISITOR            GOT THROUGH  ANSWER
+  Simple script      0/1          blocked (HTTP 403 Forbidden)
+  Fake Chrome        0/1          blocked (HTTP 403 Forbidden)
+  Fake Googlebot     0/1          blocked (HTTP 403 Forbidden)
+  Fake AI agent      0/1          blocked (HTTP 403 Forbidden)
+  Automated browser  0/1          blocked (HTTP 403 Forbidden)
+Protected: no automated visitor got through.
+
+Summary: 2 pages checked: 1 exposed, 1 protected.
+These verdicts cover page loads only. Use --actions with your application test runner to check what happens after a page loads.
+```
+
+</details>
+
+The demo shows how BotRange reads responses. An HTTP 403 alone cannot tell you why a request was refused. A page that loads can still block the next action.
+
+By default, `check` tries each visitor three times and follows up to two linked pages such as sign-in or checkout. Add `--output report.html` to save a report, `--json` for machine-readable results or `--fail-on exposed` to gate a CI job. See the [usage guide](docs/usage.md#check-any-site) and [acceptable use](ACCEPTABLE_USE.md).
 
 ## Install
 
-On macOS or Linux (ARM64 or x64), any of these puts `botrange` on your machine:
+The stable CLI supports macOS and Linux on ARM64 and x64. Choose one installation method.
 
 ```sh
-# Install script: downloads the binary for your machine and checks it against the release's checksums
-curl -fsSL https://raw.githubusercontent.com/WebDecoy/botrange/main/install.sh | sh
+# npm
+npm install -g botrange
 
 # Homebrew
 brew install webdecoy/tap/botrange
 
-# npm, with no install step
-npx --yes botrange@next check example.com
+# Install script with checksum verification
+curl -fsSL https://raw.githubusercontent.com/WebDecoy/botrange/main/install.sh | sh
 ```
 
-The script installs to `~/.local/bin`; set `BOTRANGE_INSTALL_DIR` to choose another directory and `BOTRANGE_VERSION` to choose a release. Each [release](https://github.com/WebDecoy/botrange/releases) also lists the archives, their checksums and an SBOM for each.
+The script installs to `~/.local/bin`. Set `BOTRANGE_INSTALL_DIR` to choose another directory and `BOTRANGE_VERSION` to choose a release. The [release archives](https://github.com/WebDecoy/botrange/releases) include checksums and an SBOM for each platform. The [npm package](https://www.npmjs.com/package/botrange) bundles the native binaries. For the legacy IP-range checker, pin `botrange@0.0.1`.
 
-## Quickstart
-
-**Open the workbench with npm.** On macOS or Linux (ARM64 or x64) with Node.js 18+, run:
-
-```sh
-npx --yes botrange ui --read-only
-```
-
-Open the one-time local link printed in your terminal to explore the sample reports. For a global CLI install, use `npm install -g botrange`. The [npm package](https://www.npmjs.com/package/botrange) bundles the native binaries. For the legacy IP-range checker, pin `botrange@0.0.1`.
-
-### Check any site in one command
-
-`check` asks for a page of a site as five kinds of automated visitor and shows which ones got through. It then does the same for the sign-in, sign-up, checkout or search pages that page links to. It needs no config file, no container runtime and no account, and nothing installed on the site.
-
-```sh
-botrange check example.com
-```
-
-```text
-https://example.com/  (behind Cloudflare)
-  VISITOR            GOT THROUGH  ANSWER
-  Simple script      0/3          blocked (HTTP 403 Forbidden)
-  Fake Chrome        3/3          allowed (HTTP 200 OK)
-  Fake Googlebot     0/3          challenged (Cloudflare challenge)
-  Fake AI agent      3/3          allowed (HTTP 200 OK)
-  Automated browser  3/3          allowed (HTTP 200 OK)
-Partly protected: 3 of 5 kinds of automated visitor got through at least once.
-```
-
-Add `--subdomains` to check the common subdomains that serve a site, `--output report.html` for a report to share, and `--fail-on exposed` to fail a CI job. See a [sample HTML report](examples/action-check/page-report.html) from a local storefront fixture. Check only sites you own or are authorized to test; see [acceptable use](ACCEPTABLE_USE.md). `check` is in the `0.2.0` preview, so run it with `npx --yes botrange@next check example.com` until the next stable release. See the [usage guide](docs/usage.md#check-any-site).
-
-### Test what happens after the page loads
+## Test what happens after the page loads
 
 An exposed sign-in page can still reject an automated sign-in. From a source checkout with Go 1.27+, Make and Node.js 24 with npm, run the local action checks.
 
@@ -94,7 +98,7 @@ bin/botrange check https://staging.example.test/login \
 
 The page can load and the check can still pass. The CI requirement applies to every reported attempt of the named action. A missing action fails the check.
 
-### Build from source
+## Build from source
 
 **Start with a saved checkout regression.** From a source checkout, this exercise needs Go 1.27+, Make, Python 3 and `shasum`. It runs offline after build dependencies are available.
 
@@ -149,6 +153,8 @@ bin/botrange stop
 
 ## What you get
 
+For deeper testing, the open-source harness compares detector decisions with the actions your application allowed.
+
 | Capability | What it gives you |
 | --- | --- |
 | **OWASP-tagged scenarios** | A catalog of automated behaviors, including scraping, footprinting, synthetic account abuse, and checkout flows. |
@@ -182,7 +188,7 @@ Read the [scoring method](SCORING.md) before interpreting rates or comparing run
 
 ## Review a report locally
 
-Build the Angular workbench with Go 1.27 and Node 24.16+ in the 24.x line, or Node 26+. It opens with synthetic examples and needs no Docker service, API key or model. The [offline first-success guide](docs/first-success.md) also documents a CLI-only path and five-trial measurement rubric.
+Run `npx --yes botrange ui --read-only` to open the bundled workbench, or build the Angular workbench with Go 1.27 and Node 24.16+ in the 24.x line, or Node 26+. It opens with synthetic examples and needs no Docker service, API key or model. The [offline first-success guide](docs/first-success.md) also documents a CLI-only path and five-trial measurement rubric.
 
 ```sh
 make ui
@@ -203,7 +209,7 @@ The default `compare` mode and local Docker modes `run` and `run-and-compare` re
 
 ## Project status
 
-BotRange is in development preview. Hosted checks cover the local reference application, assessment Action, workbench and release packaging. Independent adapter validation, unaided user trials and third-party dependency license review are still open. See the [release checklist](docs/release-readiness.md) for details.
+BotRange 0.2.0 is a stable CLI release. The GitHub Action and advanced assessment workflows remain in preview. Hosted checks cover the local reference application, assessment Action, workbench and release packaging. Independent adapter validation, unaided user trials and third-party dependency license review are still open. See the [release checklist](docs/release-readiness.md) for details.
 
 ## Documentation
 
