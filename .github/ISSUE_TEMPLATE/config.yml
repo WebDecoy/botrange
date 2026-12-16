@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: Security disclosure
-    url: https://github.com/WebDecoy/botrange/security/advisories/new
-    about: Use private vulnerability reporting if repository owners enable it. Do not include live target evidence.
+    url: https://github.com/WebDecoy/botrange/blob/main/SECURITY.md
+    about: Report vulnerabilities privately by email as described in SECURITY.md. Do not open a public issue.
