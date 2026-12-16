@@ -223,7 +223,7 @@ Check only sites you own or are authorized to test. See ACCEPTABLE_USE.md.`,
 					fmt.Fprintln(cmd.OutOrStdout(), "Summary: "+report.Summary.Sentence())
 				}
 				for _, note := range notes {
-					fmt.Fprintln(cmd.OutOrStdout(), "Note: "+note)
+					fmt.Fprintln(cmd.OutOrStdout(), noteLine(note))
 				}
 				if _, err := fmt.Fprintln(cmd.OutOrStdout(), report.Limitation); err != nil {
 					return err

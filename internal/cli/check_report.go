@@ -135,14 +135,15 @@ func checkMarkdown(report checkReport) string {
 		out.WriteString("\n")
 	}
 	for _, note := range report.Notes {
-		out.WriteString("Note: " + note + "\n\n")
+		out.WriteString(noteLine(note) + "\n\n")
 	}
 	out.WriteString(report.Limitation + "\n")
 	return out.String()
 }
 
 var checkHTML = template.Must(template.New("check").Funcs(template.FuncMap{
-	"title": checkTitle, "details": checkDetails, "count": checkCount, "verdict": checkVerdict,
+	"noteLine": noteLine,
+	"title":    checkTitle, "details": checkDetails, "count": checkCount, "verdict": checkVerdict,
 	"many": func(results []sitecheck.Result) bool { return len(results) > 1 },
 }).Parse(`<!doctype html>
 <html lang="en">
@@ -173,8 +174,17 @@ th{color:var(--muted);font-weight:600;font-size:.85rem}.verdict{font-weight:600}
 <table><thead><tr><th>Workflow</th><th>Outcome</th><th>Evidence</th></tr></thead><tbody>
 {{range .Results}}<tr><td>{{.Workflow}}</td><td>{{.Outcome}}</td><td>{{.Answer}}</td></tr>
 {{end}}</tbody></table>
-{{end}}{{range .Notes}}<p class="muted">Note: {{.}}</p>
+{{end}}{{range .Notes}}<p class="muted">{{noteLine .}}</p>
 {{end}}<p class="muted">{{.Limitation}}</p>
 </body>
 </html>
 `))
+
+// noteLine prints a note as a sentence. Notes are stored as fragments so the
+// JSON report stays plain; every place a person reads one ends it with a period.
+func noteLine(note string) string {
+	if !strings.HasSuffix(note, ".") {
+		note += "."
+	}
+	return "Note: " + note
+}
