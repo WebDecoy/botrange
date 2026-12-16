@@ -1,7 +1,7 @@
 {
   "name": "botrange",
-  "version": "0.1.0",
-  "description": "Target-owned bot-defense measurement harness implemented in Go.",
+  "version": "0.2.0",
+  "description": "Check which automated visitors your site allows, challenges or blocks. Test application actions and save the evidence.",
   "license": "Apache-2.0",
   "private": true,
   "author": "WebDecoy",

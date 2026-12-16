@@ -16,7 +16,6 @@ const pkg = require('./package.json');
 delete pkg.private;
 Object.assign(pkg, {
   version,
-  description: 'Test bot defenses, review saved evidence and verify workflow fixes with the BotRange CLI and local workbench.',
   bin: {botrange: 'botrange.cjs'},
   files: ['native', 'botrange.cjs', 'LICENSE', 'NOTICE', 'THIRD-PARTY.md', 'UI-NOTICES.txt'],
   os: ['darwin','linux'], cpu: ['arm64','x64'], engines: {node: '>=18'}
