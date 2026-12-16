@@ -146,6 +146,53 @@
       "edge": "DataDome"
     },
     {
+      "name": "WebDecoy challenge page",
+      "status": 403,
+      "headers": {
+        "Content-Type": [
+          "text/html; charset=utf-8"
+        ],
+        "Cache-Control": [
+          "no-store"
+        ],
+        "X-Wd-Clearance": [
+          "challenged"
+        ]
+      },
+      "body": "<!doctype html><html lang=\"en\"><head><title>Checking your browser</title></head><body><main class=\"box\" aria-labelledby=\"challenge-title\"><h1 id=\"challenge-title\">Checking your browser</h1></main></body></html>",
+      "outcome": "challenged",
+      "reason": "WebDecoy challenge",
+      "defenses": [
+        "WebDecoy"
+      ],
+      "edge": ""
+    },
+    {
+      "name": "WebDecoy challenge for a request that does not accept HTML",
+      "status": 403,
+      "headers": {
+        "Content-Type": [
+          "application/json"
+        ],
+        "X-Wd-Clearance": [
+          "challenged"
+        ],
+        "X-Wd-Challenge": [
+          "1"
+        ],
+        "X-Wd-Challenge-Reason": [
+          "denied"
+        ]
+      },
+      "body": "{\"error\":\"clearance required\",\"challenge\":{\"version\":1,\"reason\":\"denied\",\"recoverable\":true}}",
+      "outcome": "challenged",
+      "reason": "WebDecoy challenge",
+      "defenses": [
+        "WebDecoy"
+      ],
+      "edge": ""
+    },
+    {
       "name": "Generic interstitial on a small page",
       "status": 200,
       "headers": {},
@@ -272,6 +319,22 @@
       "reason": "HTTP 200",
       "defenses": [
         "Kasada"
+      ],
+      "edge": ""
+    },
+    {
+      "name": "Served page on a WebDecoy site",
+      "status": 200,
+      "headers": {
+        "Content-Type": [
+          "text/html; charset=utf-8"
+        ]
+      },
+      "body": "<!doctype html><html lang=\"en\"><head><title>Store</title><script async src=\"https://cdn.webdecoy.com/bot-detection/v1/bot-detection.min.js\" data-site=\"00000000-0000-0000-0000-000000000000\"></script></head><body><h1>Store</h1><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p><p>Product description placeholder text for an ordinary page.</p></body></html>",
+      "outcome": "allowed",
+      "reason": "HTTP 200",
+      "defenses": [
+        "WebDecoy"
       ],
       "edge": ""
     },
