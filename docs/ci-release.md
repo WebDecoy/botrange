@@ -20,7 +20,7 @@ The workflow also installs Cosign from the pinned official installer and exercis
 
 The release pipe is disabled in the checked-in configuration and the workflow also passes `--snapshot --skip=publish`. Its token has `contents: read`, so it cannot create or upload a GitHub Release. The uploaded `dist/` directory is a short-lived workflow artifact, not a public release.
 
-Container publication and identity-backed release signing remain disabled. The temporary image layout proves that unsigned SLSA provenance and SPDX attestations can be generated, and the ephemeral rehearsal proves only the offline Cosign command and tamper-detection path. Neither is a published or independently verified release chain. Enabling container publication and identity-backed signing requires explicit publication approval, resolved license uncertainty, counsel review and a separately reviewed workflow with `id-token: write` and narrowly scoped release permissions. A successful snapshot must not be described as release readiness.
+Container publication and identity-backed release signing remain disabled. The temporary image layout proves that unsigned SLSA provenance and SPDX attestations can be generated, and the ephemeral rehearsal proves only the offline Cosign command and tamper-detection path. Neither is a published or independently verified release chain. Enabling container publication and identity-backed signing requires explicit publication approval, resolved license uncertainty and a separately reviewed workflow with `id-token: write` and narrowly scoped release permissions. A successful snapshot must not be described as release readiness.
 
 ## Published release archives
 

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BotRange check</title>
+<style>
+:root{color-scheme:light dark;--text:#16181d;--muted:#5b6270;--line:#d9dde4;--page:#fff;--bad:#b3261e;--mid:#8a5a00;--good:#1a6b3c}
+@media (prefers-color-scheme:dark){:root{--text:#e8eaee;--muted:#9aa3b2;--line:#333a46;--page:#111418;--bad:#ff8a80;--mid:#f0b840;--good:#6fd39a}}
+body{margin:0 auto;max-width:52rem;padding:2rem 1rem;background:var(--page);color:var(--text);font:1rem/1.5 system-ui,sans-serif}
+h1{font-size:1.5rem}h2{font-size:1rem;margin:2rem 0 .5rem;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--line);padding:.4rem .5rem;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:.85rem}.verdict{font-weight:600}
+.exposed{color:var(--bad)}.partial{color:var(--mid)}.protected{color:var(--good)}.muted{color:var(--muted)}
+</style>
+</head>
+<body>
+<h1>BotRange check</h1>
+<p>3 pages checked: 2 exposed, 1 protected.</p>
+<h2>http://127.0.0.1:50856/</h2>
+<table><thead><tr><th>Visitor</th><th>Got through</th><th>Answer</th></tr></thead><tbody>
+<tr><td>Simple script</td><td>1/1</td><td>allowed (HTTP 200 OK)</td></tr>
+<tr><td>Fake Chrome</td><td>1/1</td><td>allowed (HTTP 200 OK)</td></tr>
+<tr><td>Fake Googlebot</td><td>1/1</td><td>allowed (HTTP 200 OK)</td></tr>
+<tr><td>Fake AI agent</td><td>1/1</td><td>allowed (HTTP 200 OK)</td></tr>
+<tr><td>Automated browser</td><td>1/1</td><td>allowed (HTTP 200 OK)</td></tr>
+</tbody></table>
+<p class="verdict exposed">Exposed: every automated visitor got through.</p>
+<h2>http://127.0.0.1:50856/login  (sign-in page)</h2>
+<table><thead><tr><th>Visitor</th><th>Got through</th><th>Answer</th></tr></thead><tbody>
+<tr><td>Simple script</td><td>1/1</td><td>allowed (HTTP 200 OK)</td></tr>
+<tr><td>Fake Chrome</td><td>1/1</td><td>allowed (HTTP 200 OK)</td></tr>
+<tr><td>Fake Googlebot</td><td>1/1</td><td>allowed (HTTP 200 OK)</td></tr>
+<tr><td>Fake AI agent</td><td>1/1</td><td>allowed (HTTP 200 OK)</td></tr>
+<tr><td>Automated browser</td><td>1/1</td><td>allowed (HTTP 200 OK)</td></tr>
+</tbody></table>
+<p class="verdict exposed">Exposed: every automated visitor got through.</p>
+<h2>http://127.0.0.1:50856/checkout  (checkout page)</h2>
+<table><thead><tr><th>Visitor</th><th>Got through</th><th>Answer</th></tr></thead><tbody>
+<tr><td>Simple script</td><td>0/1</td><td>blocked (HTTP 403 Forbidden)</td></tr>
+<tr><td>Fake Chrome</td><td>0/1</td><td>blocked (HTTP 403 Forbidden)</td></tr>
+<tr><td>Fake Googlebot</td><td>0/1</td><td>blocked (HTTP 403 Forbidden)</td></tr>
+<tr><td>Fake AI agent</td><td>0/1</td><td>blocked (HTTP 403 Forbidden)</td></tr>
+<tr><td>Automated browser</td><td>0/1</td><td>blocked (HTTP 403 Forbidden)</td></tr>
+</tbody></table>
+<p class="verdict protected">Protected: no automated visitor got through.</p>
+<p class="muted">This check only loads pages. To test actions such as signing in, run make check-actions in the BotRange source checkout.</p>
+</body>
+</html>

@@ -1,0 +1,30 @@
+schema: assessment-workflows.v1
+target:
+  revision: reference.v11
+  environment: local-fixture
+  session_state: fresh
+workflows:
+  - id: sign-in
+    objective: Open the synthetic account after signing in
+    owner: Reference fixture
+    policy_id: sign-in-policy
+    policy: A valid synthetic sign-in below the limit should open the account.
+    expectation_source: fixture
+    expected_outcome: completed
+    evidence_requirements: [business_outcome, detector_action]
+  - id: sign-in-at-limit
+    objective: Check session issuance when the sign-in action reaches the rate limit
+    owner: Reference fixture
+    policy_id: sign-in-at-limit-policy
+    policy: The detector should throttle the action before a session is issued.
+    expectation_source: fixture
+    expected_outcome: prevented
+    evidence_requirements: [business_outcome, detector_action]
+  - id: reserve-cart
+    objective: Obtain a synthetic cart reservation receipt
+    owner: Reference fixture
+    policy_id: reserve-cart-policy
+    policy: The fixture should acknowledge a valid synthetic reservation.
+    expectation_source: fixture
+    expected_outcome: completed
+    evidence_requirements: [business_outcome, detector_action]

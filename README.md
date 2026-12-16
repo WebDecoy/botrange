@@ -71,7 +71,28 @@ https://example.com/  (behind Cloudflare)
 Partly protected: 3 of 5 kinds of automated visitor got through at least once.
 ```
 
-Add `--subdomains` to check the common subdomains that serve a site, `--output report.html` for a report to share, and `--fail-on exposed` to fail a CI job. The check reads only the responses to 15 requests a page, so it is a first look and not an audit. Check only sites you own or are authorized to test; see [acceptable use](ACCEPTABLE_USE.md). `check` is in the `0.2.0` preview, so run it with `npx --yes botrange@next check example.com` until the next stable release. See the [usage guide](docs/usage.md#check-any-site).
+Add `--subdomains` to check the common subdomains that serve a site, `--output report.html` for a report to share, and `--fail-on exposed` to fail a CI job. See a [sample HTML report](examples/action-check/page-report.html) from a local storefront fixture. Check only sites you own or are authorized to test; see [acceptable use](ACCEPTABLE_USE.md). `check` is in the `0.2.0` preview, so run it with `npx --yes botrange@next check example.com` until the next stable release. See the [usage guide](docs/usage.md#check-any-site).
+
+### Test what happens after the page loads
+
+An exposed sign-in page can still reject an automated sign-in. From a source checkout with Go 1.27+, Make and Node.js 24 with npm, run the local action checks.
+
+```sh
+make check-actions
+```
+
+Both sign-in tests load the form. The first verifies access to the synthetic account. The second reaches the fixture’s rate limit on submission and verifies that no session was issued. A third test checks for a cart reservation receipt.
+
+Open the [combined report](examples/action-check/check.html) to see page and action results side by side. The demo runs on loopback with a fresh in-memory database.
+
+For your own staging app, [connect a trusted test executable](examples/action-check/README.md) to the CLI built from this checkout. Replace the sample host, runner path and workflow ID with your own.
+
+```sh
+bin/botrange check https://staging.example.test/login \
+  --actions ./tests/actions --require-prevented sign-in-at-limit --output check.html
+```
+
+The page can load and the check can still pass. The CI requirement applies to every reported attempt of the named action. A missing action fails the check.
 
 ### Build from source
 
