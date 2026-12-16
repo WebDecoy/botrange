@@ -85,6 +85,9 @@ func Classify(response Response) (Outcome, string) {
 	if action := header("x-amzn-waf-action"); action == "challenge" || action == "captcha" {
 		return Challenged, "AWS WAF " + action
 	}
+	if header("x-wd-clearance") == "challenged" {
+		return Challenged, "WebDecoy challenge"
+	}
 	body := strings.ToLower(response.Body)
 	thin := response.Status < 200 || response.Status >= 300 || len(body) < thinPageBytes
 	for _, candidate := range challengeMarkers {
@@ -168,6 +171,7 @@ var defenseEvidence = []struct {
 	{"HUMAN", nil, []string{"_px3", "_pxhd", "_pxvid"}, []string{"px-captcha", "/px/client/main.min.js", "px-cloud.net", "px-cdn.net", "window._pxappid"}},
 	{"Imperva", []string{"X-Iinfo"}, []string{"incap_ses_", "visid_incap_", "reese84"}, []string{"_incapsula_resource"}},
 	{"Kasada", []string{"X-Kpsdk-Ct", "X-Kpsdk-Cd", "X-Kpsdk-R", "X-Kpsdk-V"}, []string{"kp_uidz"}, []string{"ips.js?"}},
+	{"WebDecoy", []string{"X-Wd-Clearance"}, nil, []string{"cdn.webdecoy.com/bot-detection/"}},
 }
 
 // kasadaScript matches the address Kasada serves its scripts from: two
