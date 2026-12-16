@@ -11,11 +11,30 @@
 
 `botrange check` shows which automated visitors your site lets through, challenges or blocks. Give it a URL and see the result for each visitor on each page. No Docker, account or site changes required.
 
+## Install
+
+On macOS or Linux (ARM64 or x64):
+
 ```sh
-npx --yes botrange@latest check https://staging.example.test
+# Homebrew
+brew install webdecoy/tap/botrange
+
+# Install script: downloads the binary for your machine and verifies its checksum
+curl -fsSL https://raw.githubusercontent.com/WebDecoy/botrange/main/install.sh | sh
+
+# npm
+npm install -g botrange
 ```
 
-Replace the URL with a site you own or have permission to test. Use macOS or Linux with Node.js 18+ for npm. Install Chrome or Chromium to include the automated browser.
+Then check a site you own or have permission to test:
+
+```sh
+botrange check https://staging.example.test
+```
+
+To try it without installing, run `npx --yes botrange@latest check https://staging.example.test` (Node.js 18+). Install Chrome or Chromium to include the automated browser.
+
+The script installs to `~/.local/bin`. Set `BOTRANGE_INSTALL_DIR` to choose another directory and `BOTRANGE_VERSION` to choose a release. The [release archives](https://github.com/WebDecoy/botrange/releases) include checksums and an SBOM for each platform. For the legacy IP-range checker, pin `botrange@0.0.1`.
 
 <img src="docs/assets/check.gif" alt="BotRange checks a local store. All five visitors reach the homepage and receive HTTP 403 on the sign-in page." width="100%">
 
@@ -68,23 +87,6 @@ These verdicts cover page loads only. Use --actions with your application test r
 The demo shows how BotRange reads responses. An HTTP 403 alone cannot tell you why a request was refused. A page that loads can still block the next action.
 
 By default, `check` tries each visitor three times and follows up to two linked pages such as sign-in or checkout. Add `--output report.html` to save a report, `--json` for machine-readable results or `--fail-on exposed` to gate a CI job. See the [usage guide](docs/usage.md#check-any-site) and [acceptable use](ACCEPTABLE_USE.md).
-
-## Install
-
-The stable CLI supports macOS and Linux on ARM64 and x64. Choose one installation method.
-
-```sh
-# npm
-npm install -g botrange
-
-# Homebrew
-brew install webdecoy/tap/botrange
-
-# Install script with checksum verification
-curl -fsSL https://raw.githubusercontent.com/WebDecoy/botrange/main/install.sh | sh
-```
-
-The script installs to `~/.local/bin`. Set `BOTRANGE_INSTALL_DIR` to choose another directory and `BOTRANGE_VERSION` to choose a release. The [release archives](https://github.com/WebDecoy/botrange/releases) include checksums and an SBOM for each platform. The [npm package](https://www.npmjs.com/package/botrange) bundles the native binaries. For the legacy IP-range checker, pin `botrange@0.0.1`.
 
 ## Test what happens after the page loads
 
