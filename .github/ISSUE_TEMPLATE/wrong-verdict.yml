@@ -1,0 +1,27 @@
+name: Wrong check verdict
+description: botrange check misread how a site answered, or missed a defense it should have named.
+title: "verdict: "
+labels: [check, bug]
+body:
+  - type: markdown
+    attributes:
+      value: Only report results from sites you own or are authorized to test. Remove cookies, tokens and anything identifying a person before pasting.
+  - type: input
+    id: version
+    attributes: { label: BotRange version, description: Output of `botrange version`. }
+    validations: { required: true }
+  - type: textarea
+    id: output
+    attributes: { label: Output, description: The `botrange check` output, or the relevant part of `--json`., render: text }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: What you expected, description: For example which defense is in front of the site and how it should have answered each visitor. }
+    validations: { required: true }
+  - type: checkboxes
+    id: authorization
+    attributes:
+      label: Authorization
+      options:
+        - label: I own this site or am authorized to test it.
+          required: true
