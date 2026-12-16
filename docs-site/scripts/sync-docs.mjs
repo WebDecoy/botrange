@@ -104,6 +104,10 @@ await cp(
   path.join(assetRoot, 'botrange-banner.png'),
 );
 await cp(
+  path.join(repositoryRoot, 'docs', 'assets', 'botrange-hero.jpg'),
+  path.join(assetRoot, 'botrange-hero.jpg'),
+);
+await cp(
   path.join(repositoryRoot, 'docs', 'assets', 'botrange-banner.svg'),
   path.join(assetRoot, 'botrange-banner.svg'),
 );
