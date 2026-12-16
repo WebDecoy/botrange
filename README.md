@@ -3,9 +3,9 @@
 </h1>
 
 <p align="center">
-  <a href="https://github.com/WebDecoy/botrange/releases/tag/v0.2.0"><code>Release v0.2.0</code></a>
-  <a href="https://www.npmjs.com/package/botrange"><code>npm downloads</code></a>
-  <a href="https://github.com/WebDecoy/botrange/actions/workflows/ci.yml?query=branch%3Amain"><code>CI status</code></a>
+  <a href="https://github.com/WebDecoy/botrange/releases/tag/v0.2.0"><code>Release&nbsp;v0.2.0</code></a>
+  <a href="https://www.npmjs.com/package/botrange"><code>npm&nbsp;downloads</code></a>
+  <a href="https://github.com/WebDecoy/botrange/actions/workflows/ci.yml?query=branch%3Amain"><code>CI&nbsp;status</code></a>
   <a href="LICENSE"><code>Apache-2.0</code></a>
 </p>
 
