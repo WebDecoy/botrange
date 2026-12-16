@@ -29,6 +29,21 @@ jobs:
         with:
           node-version: '24.16.0'
           package-manager-cache: false
+      - name: Wait for the release archives
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          # The package records each archive's checksum, so it waits for the
+          # release-binaries workflow to attach them.
+          for attempt in $(seq 1 80); do
+            if curl -fsSL -o /dev/null "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/checksums.txt"; then
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "the release has no archives after 40 minutes" >&2
+          exit 1
       - id: version
         env:
           TAG: ${{ github.event.release.tag_name }}
