@@ -1,5 +1,7 @@
 # Contributing to BotRange
 
+Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md). Interface and report changes should follow [ACCESSIBILITY.md](ACCESSIBILITY.md).
+
 BotRange is an Apache-2.0 project in development preview. Contributions must preserve its target-ownership, containment, measurement, privacy, and unavailable-evidence semantics.
 
 ## Developer Certificate of Origin

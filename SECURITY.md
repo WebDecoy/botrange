@@ -1,14 +1,10 @@
 # Security policy
 
-Do not test a production target while BotRange is in private alpha. Use the purpose-built local fixture or a verified staging system you own and are authorized to test.
+Check only sites you own or are authorized to test. See [acceptable use](ACCEPTABLE_USE.md).
 
 ## Reporting a BotRange vulnerability
 
-The final security contact and first-response service level are launch gates and have not yet been approved. Until maintainers publish those details, use the repository's private security-reporting channel if one is enabled. Do not include secrets or live target evidence in a public issue.
-
-This missing named contact remains an explicit release gate and must be resolved before public release.
-
-The [security coverage template](docs/templates/security-coverage.md) keeps primary owner, backup owner, intake verification and response targets explicitly pending. It is not a contact list or commitment. Actual owners must accept and approve every field before publication.
+Email **hello@webdecoy.com** with `BotRange security` in the subject. Do not open a public issue for a vulnerability, and do not include secrets or evidence from a live site in any report.
 
 ## Detector bypass disclosure
 
