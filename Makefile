@@ -1,4 +1,4 @@
-.PHONY: build test ci docs-check image sbom release-check image-snapshot quickstart clean-local prerequisites offline-demo workbench-package
+.PHONY: build test ci docs-check image sbom release-check image-snapshot quickstart clean-local prerequisites offline-demo check-actions workbench-package
 
 build:
 	mkdir -p bin
@@ -67,6 +67,10 @@ clean-local:
 
 prerequisites:
 	scripts/check-prerequisites.sh --cli-only
+
+check-actions: build
+	cd reference-app && npm ci --ignore-scripts && npm run build
+	node examples/action-check/run.mjs
 
 offline-demo: build
 	scripts/offline-first-success.sh

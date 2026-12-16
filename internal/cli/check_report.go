@@ -18,6 +18,7 @@ type checkReport struct {
 	Schema           string             `json:"schema"`
 	RequestsPerProbe int                `json:"requests_per_probe"`
 	Results          []sitecheck.Result `json:"results"`
+	Actions          *checkActions      `json:"actions,omitempty"`
 	Summary          checkSummary       `json:"summary"`
 	Notes            []string           `json:"notes"`
 	Limitation       string             `json:"limitation"`
@@ -125,6 +126,14 @@ func checkMarkdown(report checkReport) string {
 		}
 		out.WriteString(cell(checkVerdict(result)) + "\n\n")
 	}
+	if a := report.Actions; a != nil {
+		fmt.Fprintf(&out, "## Application actions for %s\n\n", cell(a.Origin))
+		out.WriteString("| Workflow | Outcome | Evidence |\n| --- | --- | --- |\n")
+		for _, row := range a.Results {
+			fmt.Fprintf(&out, "| %s | %s | %s |\n", row.Workflow, row.Outcome, row.Answer())
+		}
+		out.WriteString("\n")
+	}
 	for _, note := range report.Notes {
 		out.WriteString("Note: " + note + "\n\n")
 	}
@@ -160,6 +169,10 @@ th{color:var(--muted);font-weight:600;font-size:.85rem}.verdict{font-weight:600}
 {{range .Probes}}<tr><td>{{.Probe.Name}}</td><td>{{count .}}</td><td>{{.Summary}}</td></tr>
 {{end}}</tbody></table>{{end}}
 <p class="verdict {{.Exposure}}">{{verdict .}}</p>
+{{end}}{{with .Actions}}<h2>Application actions for {{.Origin}}</h2>
+<table><thead><tr><th>Workflow</th><th>Outcome</th><th>Evidence</th></tr></thead><tbody>
+{{range .Results}}<tr><td>{{.Workflow}}</td><td>{{.Outcome}}</td><td>{{.Answer}}</td></tr>
+{{end}}</tbody></table>
 {{end}}{{range .Notes}}<p class="muted">Note: {{.}}</p>
 {{end}}<p class="muted">{{.Limitation}}</p>
 </body>

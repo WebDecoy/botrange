@@ -21,24 +21,29 @@ func newCheck() *cobra.Command {
 	var requests, maxSubdomains, linkedPages int
 	var pause time.Duration
 	var subdomains, certificateLog, noBrowser, asJSON bool
-	var output, failOn string
+	var output, failOn, runner string
+	var required []string
 	command := &cobra.Command{
 		Use:   "check <site>",
 		Short: "Send five kinds of automated visitor at a site and show which ones got through",
 		Long: `check asks for a page of a site as five kinds of automated visitor and
 reports how the site answered each: got through, challenged, or blocked. It
 then does the same for the sign-in, sign-up, checkout or search pages that
-page links to, because those are the pages bots go after.
+page links to.
 
-It needs no config file, container runtime or account, and nothing installed
-on the site. It reads only the responses, so it is a quick first look and
-not an audit: it shows how the site answered a handful of requests.
+With --actions, check also runs a trusted executable from your application
+test suite once for the original origin. It must print assessment-observations.v1
+JSON. See examples/action-check. The executable runs with your user privileges.
+
+The default page check needs no config file, container runtime or account.
+Its verdicts describe the responses to a handful of page requests.
 
 Check only sites you own or are authorized to test. See ACCEPTABLE_USE.md.`,
 		Example: `  botrange check example.com
   botrange check https://example.com/pricing --json
   botrange check example.com --subdomains --output report.html
-  botrange check example.com --fail-on exposed`,
+  botrange check example.com --fail-on exposed
+  botrange check https://staging.example.test --actions ./tests/actions --require-prevented sign-in-at-limit`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			target, err := sitecheck.NormalizeTarget(args[0])
@@ -61,11 +66,18 @@ Check only sites you own or are authorized to test. See ACCEPTABLE_USE.md.`,
 			if err != nil {
 				return err
 			}
+			if cmd.Flags().Changed("actions") && runner == "" {
+				return errors.New("--actions requires a trusted executable path")
+			}
+			if len(required) > 0 && runner == "" {
+				return errors.New("--require-prevented requires --actions")
+			}
+			origin := actionOrigin(target)
 			ctx := cmd.Context()
 			notes := []string{}
 			// A bare domain that serves only on www, or the reverse, is the
 			// same site to the person asking.
-			if sitecheck.Reachable(ctx, target) != nil {
+			if runner == "" && sitecheck.Reachable(ctx, target) != nil {
 				other := *target
 				if host, isWWW := strings.CutPrefix(target.Host, "www."); isWWW {
 					other.Host = host
@@ -179,6 +191,21 @@ Check only sites you own or are authorized to test. See ACCEPTABLE_USE.md.`,
 				}
 			}
 			report := checkReport{Schema: "botrange.check.v1", RequestsPerProbe: requests, Results: results, Summary: summarizeCheck(results), Notes: notes, Limitation: checkLimitation}
+			if runner != "" {
+				progress("Running application tests for %s ...", origin)
+				actions, err := runCheckActions(ctx, runner, origin)
+				if err != nil {
+					return err
+				}
+				report.Actions = actions
+				report.Limitation = "Page verdicts cover page loads. Action outcomes come from the application test runner and apply only to the workflows shown."
+				if !asJSON {
+					fmt.Fprintln(cmd.OutOrStdout(), "Application actions for "+actions.Origin)
+					for _, item := range actions.Results {
+						fmt.Fprintf(cmd.OutOrStdout(), "  %s  %s  (%s)\n", item.Workflow, item.Outcome, item.Answer())
+					}
+				}
+			}
 			if output != "" {
 				if err := writeCheckReport(output, format, report); err != nil {
 					return err
@@ -198,8 +225,13 @@ Check only sites you own or are authorized to test. See ACCEPTABLE_USE.md.`,
 				for _, note := range notes {
 					fmt.Fprintln(cmd.OutOrStdout(), "Note: "+note)
 				}
-				if _, err := fmt.Fprintln(cmd.OutOrStdout(), checkLimitation); err != nil {
+				if _, err := fmt.Fprintln(cmd.OutOrStdout(), report.Limitation); err != nil {
 					return err
+				}
+			}
+			for _, workflow := range required {
+				if !report.Actions.prevented(workflow) {
+					return &ExitError{Code: checkFailExitCode, Err: fmt.Errorf("prevention was not established for every attempt of %q", workflow)}
 				}
 			}
 			if failed := report.Summary.Exposed + map[bool]int{true: report.Summary.Partial}[failOn == "partial"]; failOn != "" && failed > 0 {
@@ -215,6 +247,8 @@ Check only sites you own or are authorized to test. See ACCEPTABLE_USE.md.`,
 	command.Flags().BoolVar(&certificateLog, "certificate-log", false, "also find subdomains in public certificate records; sends the domain name to crt.sh")
 	command.Flags().IntVar(&maxSubdomains, "max-subdomains", 10, "most hosts to check with --subdomains, 1..50")
 	command.Flags().BoolVar(&noBrowser, "no-browser", false, "skip the automated-browser visitor")
+	command.Flags().StringVar(&runner, "actions", "", "run this trusted local application test executable once and include action outcomes")
+	command.Flags().StringArrayVar(&required, "require-prevented", nil, "exit with status 2 unless every attempt of this workflow was prevented (repeatable)")
 	command.Flags().BoolVar(&asJSON, "json", false, "print the result as JSON")
 	command.Flags().StringVar(&output, "output", "", "also write a report to this file; .html, .md or .json")
 	command.Flags().StringVar(&failOn, "fail-on", "", "exit with status 2 when a page is exposed; partial also counts partly protected pages")
@@ -222,7 +256,7 @@ Check only sites you own or are authorized to test. See ACCEPTABLE_USE.md.`,
 }
 
 const (
-	checkLimitation    = "This shows how the site answered these requests. It is not an audit of its defenses."
+	checkLimitation    = "These verdicts cover page loads only. Use --actions with your application test runner to check what happens after a page loads."
 	checkParallelHosts = 4
 	checkFailExitCode  = 2
 )
