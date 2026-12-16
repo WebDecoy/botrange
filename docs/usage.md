@@ -339,6 +339,8 @@ bin/botrange agent-check resolve agent-check.json --output agent-directory-resol
 
 The local reference target verifies fresh signatures from its mounted public JWKS and reports identity independently from classification and policy action. The report keeps verified-agent recognition separate from legitimate-browser false positives. Signed R2 cells intercept only exact-target Chromium requests, replace any stale signature fields with a fresh per-request signature, and fail the request closed if signing or continuation fails. The signing key remains scoped to signed workers. This path has been exercised only against the purpose-built local fixture, not an external directory or target.
 
+### Model control
+
 Model control has two explicit modes. `prerecorded` replays a completed action trace and makes no claim that a model received live feedback. `botrange mcp serve` creates that fixed catalog, search, open-product, and finish trace over stdio.
 
 `interactive_oci` runs a user-supplied controller image pinned by immutable image ID or repository digest. The controller has only a dedicated internal network shared with its worker. It has no target, gateway, detector, host, or Internet network path and receives no mounts except a read-only per-cell session-token file. The worker exposes only the four fixed MCP tools. Each non-finish call executes immediately through the trusted worker and returns request count, response byte count, response statuses, execution state, and a bounded error category. It never returns response bodies, URLs, headers, detector signals, credentials, or target internals.

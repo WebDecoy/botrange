@@ -110,6 +110,17 @@ bin/botrange check https://staging.example.test/login \
 
 The page can load and the check can still pass. The CI requirement applies to every reported attempt of the named action. A missing action fails the check.
 
+## Test AI agents, not just scripts
+
+The fake AI agent in `check` is only a request that claims to be one. In the harness, a real model can choose what the visitor does instead. It picks each step (browse the catalog, search, open a product, finish) from what happened on its previous step, so you can see whether an agent that adapts as it goes gets further than a scripted bot.
+
+- **Providers:** OpenAI, or a local model served by LM Studio on loopback.
+- **Tightly scoped:** the model gets four MCP actions and short summaries of what happened (status codes, byte counts). It never sees page content, URLs, headers, credentials or detector signals.
+- **Bounded and recorded:** turn, token and time limits are enforced outside the provider, and the signed manifest records the provider, model and settings.
+- **Replay mode:** a prerecorded action trace runs the same steps without a model.
+
+Each model setup runs five independently seeded trials. The repository's tests use deterministic stand-ins, not a live model, so your first run against a real model is your own measurement. See [model control](docs/usage.md#model-control) in the usage guide.
+
 ## Build from source
 
 **Start with a saved checkout regression.** From a source checkout, this exercise needs Go 1.27+, Make, Python 3 and `shasum`. It runs offline after build dependencies are available.
@@ -175,7 +186,8 @@ For deeper testing, the open-source harness compares detector decisions with the
 | **Evidence you can inspect** | Redacted findings, encrypted private bundles, HAR captures, screenshots, signed manifests, and a local SQLite run index. |
 | **Replay and comparison** | Reconstruct a plan, rerun a finding, and compare results against an explicitly pinned baseline. |
 | **Portable outputs** | Offline HTML, JSON, SARIF, ZAP alerts, and Parquet traces. |
-| **Extension points** | Go, Python, and TypeScript adapter SDKs; scenario schemas; bounded prerecorded and interactive MCP action control. |
+| **LLM-driven agents** | A model (OpenAI or a local LM Studio model) chooses each step through four MCP actions, or a prerecorded trace replays them. |
+| **Extension points** | Go, Python, and TypeScript adapter SDKs, and scenario schemas. |
 
 Feature presence is not the same as completed validation. The [release-readiness checklist](docs/release-readiness.md) tracks remaining engineering and human review.
 
