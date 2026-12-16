@@ -34,7 +34,7 @@ import (
 	"github.com/webdecoy/botrange/internal/webbotauth"
 )
 
-const Version = "0.2.0-alpha.4"
+const Version = "0.2.0-alpha.5"
 
 func processExitError(name string, err error) error {
 	if err == nil {
