@@ -3,7 +3,7 @@
 `botrange check` shows which automated visitors your site lets through, challenges or blocks. Give it a URL and see the result for each visitor on each page. No Docker, account or site changes required.
 
 ```sh
-npx --yes botrange check https://staging.example.test
+npx --yes botrange@latest check https://staging.example.test
 ```
 
 Replace the URL with a site you own or have permission to test. Use macOS or Linux with Node.js 18+ for npm. Install Chrome or Chromium to include the automated browser.
@@ -188,7 +188,7 @@ Read the [scoring method](SCORING.md) before interpreting rates or comparing run
 
 ## Review a report locally
 
-Run `npx --yes botrange ui --read-only` to open the bundled workbench, or build the Angular workbench with Go 1.27 and Node 24.16+ in the 24.x line, or Node 26+. It opens with synthetic examples and needs no Docker service, API key or model. The [offline first-success guide](docs/first-success.md) also documents a CLI-only path and five-trial measurement rubric.
+Run `npx --yes botrange@latest ui --read-only` to open the bundled workbench, or build the Angular workbench with Go 1.27 and Node 24.16+ in the 24.x line, or Node 26+. It opens with synthetic examples and needs no Docker service, API key or model. The [offline first-success guide](docs/first-success.md) also documents a CLI-only path and five-trial measurement rubric.
 
 ```sh
 make ui
