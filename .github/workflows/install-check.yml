@@ -50,7 +50,9 @@ jobs:
         run: |
           site=$(mktemp -d)
           printf '<html><body><a href="/login">Sign in</a></body></html>' > "$site/index.html"
-          printf '<html><body><form method="post"></form></body></html>' > "$site/login"
+          # A directory, so the test server sends the page as HTML and not as a download.
+          mkdir "$site/login"
+          printf '<html><body><form method="post"></form></body></html>' > "$site/login/index.html"
           python3 -m http.server 8731 --bind 127.0.0.1 --directory "$site" >/dev/null 2>&1 &
           server=$!
           trap 'kill "$server"' EXIT
