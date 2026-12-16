@@ -33,7 +33,7 @@ Then check a site you own or have permission to test:
 botrange check https://staging.example.test
 ```
 
-To try it without installing, run `npx --yes botrange@latest check https://staging.example.test` (Node.js 18+). Install Chrome or Chromium to include the automated browser.
+To try it without installing, run `npx --yes botrange@latest check https://staging.example.test` (Node.js 18+). The npm package is a 15 kB launcher: on first run it downloads the binary for your machine from the GitHub release and checks it against the checksum published with the package. Install Chrome or Chromium to include the automated browser.
 
 The script installs to `~/.local/bin`. Set `BOTRANGE_INSTALL_DIR` to choose another directory and `BOTRANGE_VERSION` to choose a release. The [release archives](https://github.com/WebDecoy/botrange/releases) include checksums and an SBOM for each platform. For the legacy IP-range checker, pin `botrange@0.0.1`.
 
