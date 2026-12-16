@@ -158,6 +158,9 @@ func TestCheckSaysWhyLinkedPagesWereNotReadAndShowsWhatItSaw(t *testing.T) {
 			t.Fatalf("output or report lacks %q:\n%s\n%s", want, out, data)
 		}
 	}
+	if !strings.Contains(out, "pass one as the site to check it.\n") || !strings.Contains(string(data), "pass one as the site to check it.") {
+		t.Fatalf("the note does not end as a sentence:\n%s\n%s", out, data)
+	}
 	if !strings.Contains(out, "no visitor was served") || strings.Contains(out, "was linked from") {
 		t.Fatalf("the note misstates why no linked page was checked:\n%s", out)
 	}
