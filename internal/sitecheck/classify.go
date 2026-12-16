@@ -47,22 +47,32 @@ const bodyLimit = 256 << 10
 // challengeMarkers are strings that appear in the interstitial pages of
 // common bot defenses and not in ordinary pages. A CAPTCHA widget embedded in
 // a normal form does not match any of them.
-var challengeMarkers = []struct{ marker, vendor string }{
-	{"window._cf_chl_opt", "Cloudflare"},
-	{"cf-chl-", "Cloudflare"},
-	{`id="challenge-form"`, "Cloudflare"},
-	{"captcha-delivery.com", "DataDome"},
-	{"px-captcha", "HUMAN"},
-	{"access to this page has been denied", "HUMAN"},
-	{"_incapsula_resource", "Imperva"},
-	{"pardon our interruption", "Imperva"},
-	{"bm-verify", "Akamai"},
-	{"sec-if-cpt", "Akamai"},
-	{"awswafintegration", "AWS WAF"},
-	{"ips.js?", "Kasada"},
-	{"verify you are human", ""},
-	{"verifying you are human", ""},
+var challengeMarkers = []struct {
+	marker, vendor string
+	// thinOnly markers also appear on ordinary pages: Imperva adds its script
+	// to pages it serves, and a form with a CAPTCHA widget may ask the reader
+	// to verify they are human. They mean a challenge only on a thin page.
+	thinOnly bool
+}{
+	{"window._cf_chl_opt", "Cloudflare", false},
+	{"cf-chl-", "Cloudflare", false},
+	{`id="challenge-form"`, "Cloudflare", false},
+	{"captcha-delivery.com", "DataDome", false},
+	{"px-captcha", "HUMAN", false},
+	{"access to this page has been denied", "HUMAN", false},
+	{"_incapsula_resource", "Imperva", true},
+	{"pardon our interruption", "Imperva", false},
+	{"bm-verify", "Akamai", false},
+	{"sec-if-cpt", "Akamai", false},
+	{"awswafintegration", "AWS WAF", false},
+	{"ips.js?", "Kasada", false},
+	{"verify you are human", "", true},
+	{"verifying you are human", "", true},
 }
+
+// thinPageBytes bounds a thin page. A challenge page is a script and a
+// sentence or two; a page a site serves its visitors is much larger.
+const thinPageBytes = 4096
 
 // Classify decides how the site answered and gives a short reason. It reads
 // only the response: status, a few defense-specific headers, and challenge
@@ -76,7 +86,11 @@ func Classify(response Response) (Outcome, string) {
 		return Challenged, "AWS WAF " + action
 	}
 	body := strings.ToLower(response.Body)
+	thin := response.Status < 200 || response.Status >= 300 || len(body) < thinPageBytes
 	for _, candidate := range challengeMarkers {
+		if candidate.thinOnly && !thin {
+			continue
+		}
 		if strings.Contains(body, candidate.marker) {
 			if candidate.vendor == "" {
 				return Challenged, "challenge page"
@@ -129,7 +143,7 @@ func EdgeHint(header http.Header) string {
 		return "Amazon Web Services"
 	case header.Get("X-Served-By") != "" && strings.Contains(strings.ToLower(header.Get("Via")), "varnish"):
 		return "Fastly"
-	case strings.Contains(server, "akamai") || header.Get("X-Akamai-Transformed") != "":
+	case strings.Contains(server, "akamai") || header.Get("X-Akamai-Transformed") != "" || header.Get("Akamai-Grn") != "":
 		return "Akamai"
 	case header.Get("X-Datadome") != "" || header.Get("X-Dd-B") != "":
 		return "DataDome"
@@ -150,8 +164,8 @@ var defenseEvidence = []struct {
 	{"AWS WAF", []string{"X-Amzn-Waf-Action"}, []string{"aws-waf-token"}, []string{"awswafintegration", "awswaf.com/"}},
 	{"Cloudflare", []string{"Cf-Mitigated"}, []string{"__cf_bm", "cf_clearance"}, []string{"window._cf_chl_opt", "cf-chl-", "challenges.cloudflare.com/cdn-cgi/challenge-platform"}},
 	{"DataDome", []string{"X-Datadome", "X-Datadome-Cid", "X-Dd-B"}, []string{"datadome"}, []string{"captcha-delivery.com", "js.datadome.co"}},
-	{"Akamai", nil, []string{"_abck", "bm_sz", "ak_bmsc"}, []string{"bm-verify", "sec-if-cpt"}},
-	{"HUMAN", nil, []string{"_px3", "_pxhd", "_pxvid"}, []string{"px-captcha", "/px/client/main.min.js"}},
+	{"Akamai", nil, []string{"_abck", "bm_sz", "ak_bmsc"}, []string{"bm-verify", "sec-if-cpt", "errors.edgesuite.net", "errors&#46;edgesuite&#46;net"}},
+	{"HUMAN", nil, []string{"_px3", "_pxhd", "_pxvid"}, []string{"px-captcha", "/px/client/main.min.js", "px-cloud.net", "px-cdn.net", "window._pxappid"}},
 	{"Imperva", []string{"X-Iinfo"}, []string{"incap_ses_", "visid_incap_", "reese84"}, []string{"_incapsula_resource"}},
 	{"Kasada", []string{"X-Kpsdk-Ct", "X-Kpsdk-Cd", "X-Kpsdk-R", "X-Kpsdk-V"}, []string{"kp_uidz"}, []string{"ips.js?"}},
 }

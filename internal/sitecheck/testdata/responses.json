@@ -1,0 +1,303 @@
+{
+  "note": "Responses modelled on what each bot defense returns, reduced to the parts the check reads. Identifiers and cookie values are placeholders.",
+  "cases": [
+    {
+      "name": "Cloudflare managed challenge",
+      "status": 403,
+      "headers": {
+        "Server": [
+          "cloudflare"
+        ],
+        "Cf-Mitigated": [
+          "challenge"
+        ]
+      },
+      "body": "<!DOCTYPE html><html lang=\"en-US\"><head><title>Just a moment...</title></head><body><script>(function(){window._cf_chl_opt = {cH: 'x'};a.src = '/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1?ray=0000000000000000';}());</script></body></html>",
+      "outcome": "challenged",
+      "reason": "Cloudflare challenge",
+      "defenses": [
+        "Cloudflare"
+      ],
+      "edge": "Cloudflare"
+    },
+    {
+      "name": "AWS WAF challenge with an empty body",
+      "status": 202,
+      "headers": {
+        "Server": [
+          "awselb/2.0"
+        ],
+        "X-Amzn-Waf-Action": [
+          "challenge"
+        ]
+      },
+      "body": "",
+      "outcome": "challenged",
+      "reason": "AWS WAF challenge",
+      "defenses": [
+        "AWS WAF"
+      ],
+      "edge": "Amazon Web Services"
+    },
+    {
+      "name": "Akamai access denied",
+      "status": 403,
+      "headers": {
+        "Akamai-Grn": [
+          "0.00000000.0000000000.0000000"
+        ]
+      },
+      "body": "<HTML><HEAD>\n<TITLE>Access Denied</TITLE>\n</HEAD><BODY>\n<H1>Access Denied</H1>\n \nYou don't have permission to access \"http&#58;&#47;&#47;www&#46;example&#46;com&#47;\" on this server.<P>\nReference&#32;&#35;18&#46;00000000&#46;0000000000&#46;0000000\n<P>https&#58;&#47;&#47;errors&#46;edgesuite&#46;net&#47;18&#46;00000000&#46;0000000000&#46;0000000</P>\n</BODY>\n</HTML>",
+      "outcome": "blocked",
+      "reason": "HTTP 403",
+      "defenses": [
+        "Akamai"
+      ],
+      "edge": "Akamai"
+    },
+    {
+      "name": "HUMAN block page",
+      "status": 403,
+      "headers": {
+        "Server": [
+          "Varnish"
+        ],
+        "Set-Cookie": [
+          "_pxhd=redacted; Path=/"
+        ]
+      },
+      "body": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta name=\"description\" content=\"px-captcha\">\n    <title>Access to this page has been denied</title>\n</head>\n<body>\n    <script>\n        window._pxAppId = 'PX00000000';\n        script.src = 'https://captcha.px-cloud.net/PX00000000/captcha.js?a=c';\n    </script>\n</body>\n</html>",
+      "outcome": "challenged",
+      "reason": "HUMAN challenge",
+      "defenses": [
+        "HUMAN"
+      ],
+      "edge": ""
+    },
+    {
+      "name": "Imperva challenge page",
+      "status": 403,
+      "headers": {
+        "X-Iinfo": [
+          "0-0-0 2NNN RT(0 0) q(0 -1 -1 0) r(0 -1) B16"
+        ],
+        "Set-Cookie": [
+          "visid_incap_0000000=redacted; path=/",
+          "incap_ses_000_0000000=redacted; path=/"
+        ]
+      },
+      "body": "<html><head><META NAME=\"robots\" CONTENT=\"noindex,nofollow\"><script type=\"text/javascript\" src=\"/_Incapsula_Resource?SWJIYLWA=00000000000000000000000000000000\"></script></head><body></body></html>",
+      "outcome": "challenged",
+      "reason": "Imperva challenge",
+      "defenses": [
+        "Imperva"
+      ],
+      "edge": "Imperva"
+    },
+    {
+      "name": "Imperva challenge served with status 200",
+      "status": 200,
+      "headers": {
+        "X-Iinfo": [
+          "0-0-0"
+        ]
+      },
+      "body": "<html><head><script type=\"text/javascript\" src=\"/_Incapsula_Resource?SWJIYLWA=00000000000000000000000000000000\"></script></head><body><iframe src=\"/_Incapsula_Resource?CWUDNSAI=1\"></iframe></body></html>",
+      "outcome": "challenged",
+      "reason": "Imperva challenge",
+      "defenses": [
+        "Imperva"
+      ],
+      "edge": "Imperva"
+    },
+    {
+      "name": "Kasada challenge",
+      "status": 429,
+      "headers": {
+        "X-Kpsdk-Ct": [
+          "redacted"
+        ]
+      },
+      "body": "<html><head></head><body><script src=\"/149e9513-01fa-4fb0-aad4-566afd725d1b/2d206a39-8ed7-437e-a3be-862e0f06eea3/ips.js?tkrm_alpekz_s1.3=redacted\"></script></body></html>",
+      "outcome": "challenged",
+      "reason": "Kasada challenge",
+      "defenses": [
+        "Kasada"
+      ],
+      "edge": ""
+    },
+    {
+      "name": "DataDome captcha page",
+      "status": 403,
+      "headers": {
+        "X-Datadome": [
+          "protected"
+        ],
+        "Set-Cookie": [
+          "datadome=redacted; Path=/"
+        ]
+      },
+      "body": "<html><head><title>example.com</title></head><body><script>var dd={'rt':'c','cid':'redacted','host':'geo.captcha-delivery.com'}</script><script src=\"https://ct.captcha-delivery.com/c.js\"></script></body></html>",
+      "outcome": "challenged",
+      "reason": "DataDome challenge",
+      "defenses": [
+        "DataDome"
+      ],
+      "edge": "DataDome"
+    },
+    {
+      "name": "Generic interstitial on a small page",
+      "status": 200,
+      "headers": {},
+      "body": "<html><body><h1>One moment</h1><p>Verifying you are human. This may take a few seconds.</p><script src=\"/challenge.js\"></script></body></html>",
+      "outcome": "challenged",
+      "reason": "challenge page",
+      "defenses": [],
+      "edge": ""
+    },
+    {
+      "name": "Sign-in form with an embedded reCAPTCHA widget",
+      "status": 200,
+      "headers": {},
+      "body": "<html><head><script src=\"https://www.google.com/recaptcha/api.js\" async defer></script></head><body><p>Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. </p><form method=\"post\" action=\"/login\"><input name=\"email\"><input type=\"password\" name=\"password\"><p>Please verify you are human before signing in.</p><div class=\"g-recaptcha\" data-sitekey=\"0000\"></div><button>Sign in</button></form></body></html>",
+      "outcome": "allowed",
+      "reason": "HTTP 200",
+      "defenses": [],
+      "edge": ""
+    },
+    {
+      "name": "Form with an embedded Turnstile widget on a Cloudflare site",
+      "status": 200,
+      "headers": {
+        "Server": [
+          "cloudflare"
+        ],
+        "Cf-Ray": [
+          "0000000000000000-DFW"
+        ]
+      },
+      "body": "<html><head><script src=\"https://challenges.cloudflare.com/turnstile/v0/api.js\" async defer></script></head><body><p>Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. </p><form method=\"post\"><div class=\"cf-turnstile\" data-sitekey=\"0x0000\"></div><button>Send</button></form><script src=\"/cdn-cgi/challenge-platform/scripts/jsd/main.js\"></script></body></html>",
+      "outcome": "allowed",
+      "reason": "HTTP 200",
+      "defenses": [],
+      "edge": "Cloudflare"
+    },
+    {
+      "name": "Form with an embedded hCaptcha widget",
+      "status": 200,
+      "headers": {},
+      "body": "<html><head><script src=\"https://js.hcaptcha.com/1/api.js\" async defer></script></head><body><p>Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. </p><form><div class=\"h-captcha\" data-sitekey=\"0000\"></div></form></body></html>",
+      "outcome": "allowed",
+      "reason": "HTTP 200",
+      "defenses": [],
+      "edge": ""
+    },
+    {
+      "name": "Served page on an Imperva site",
+      "status": 200,
+      "headers": {
+        "X-Iinfo": [
+          "0-0-0"
+        ],
+        "Set-Cookie": [
+          "visid_incap_0000000=redacted; path=/"
+        ]
+      },
+      "body": "<html><head><title>Shop</title></head><body><p>Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. </p><script type=\"text/javascript\" src=\"/_Incapsula_Resource?SWJIYLWA=00000000000000000000000000000000\"></script></body></html>",
+      "outcome": "allowed",
+      "reason": "HTTP 200",
+      "defenses": [
+        "Imperva"
+      ],
+      "edge": "Imperva"
+    },
+    {
+      "name": "Served page on a DataDome site",
+      "status": 200,
+      "headers": {
+        "Set-Cookie": [
+          "datadome=redacted; Path=/"
+        ]
+      },
+      "body": "<html><head><script>window.ddjskey='000000';window.ddoptions={};</script><script src=\"https://js.datadome.co/tags.js\" async></script></head><body><p>Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. </p></body></html>",
+      "outcome": "allowed",
+      "reason": "HTTP 200",
+      "defenses": [
+        "DataDome"
+      ],
+      "edge": ""
+    },
+    {
+      "name": "Served page on a HUMAN site",
+      "status": 200,
+      "headers": {
+        "Set-Cookie": [
+          "_pxvid=redacted; Path=/"
+        ]
+      },
+      "body": "<html><head><script src=\"https://client.px-cloud.net/PX00000000/main.min.js\" async></script></head><body><p>Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. </p></body></html>",
+      "outcome": "allowed",
+      "reason": "HTTP 200",
+      "defenses": [
+        "HUMAN"
+      ],
+      "edge": ""
+    },
+    {
+      "name": "Served page on an Akamai site",
+      "status": 200,
+      "headers": {
+        "Akamai-Grn": [
+          "0.0.0.0"
+        ],
+        "Set-Cookie": [
+          "_abck=redacted; Path=/",
+          "bm_sz=redacted; Path=/"
+        ]
+      },
+      "body": "<html><body><p>Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. </p></body></html>",
+      "outcome": "allowed",
+      "reason": "HTTP 200",
+      "defenses": [
+        "Akamai"
+      ],
+      "edge": "Akamai"
+    },
+    {
+      "name": "Served page on a Kasada site",
+      "status": 200,
+      "headers": {},
+      "body": "<html><head><script src=\"/149e9513-01fa-4fb0-aad4-566afd725d1b/2d206a39-8ed7-437e-a3be-862e0f06eea3/p.js\"></script></head><body><p>Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. Ordinary page copy for a real site. </p></body></html>",
+      "outcome": "allowed",
+      "reason": "HTTP 200",
+      "defenses": [
+        "Kasada"
+      ],
+      "edge": ""
+    },
+    {
+      "name": "Plain rate limit",
+      "status": 429,
+      "headers": {
+        "Retry-After": [
+          "30"
+        ]
+      },
+      "body": "Too Many Requests",
+      "outcome": "blocked",
+      "reason": "HTTP 429",
+      "defenses": [],
+      "edge": ""
+    },
+    {
+      "name": "Application not-found page",
+      "status": 404,
+      "headers": {},
+      "body": "<html><body><h1>Not found</h1></body></html>",
+      "outcome": "allowed",
+      "reason": "HTTP 404",
+      "defenses": [],
+      "edge": ""
+    }
+  ]
+}
