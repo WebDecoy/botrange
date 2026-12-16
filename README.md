@@ -1,4 +1,13 @@
-# BotRange · Which bots get through?
+<h1 align="center">
+  <img src="docs/assets/botrange-hero.jpg" alt="BotRange by WebDecoy. Which bots get through?" width="100%">
+</h1>
+
+<p align="center">
+  <a href="https://github.com/WebDecoy/botrange/releases/latest"><img alt="Latest GitHub release" height="24" src="https://img.shields.io/github/v/release/WebDecoy/botrange?logo=github&amp;label=Release&amp;color=c7026e&amp;style=for-the-badge&amp;labelColor=151322&amp;logoColor=white"></a>
+  <a href="https://www.npmjs.com/package/botrange"><img alt="Monthly npm downloads" height="24" src="https://img.shields.io/npm/dm/botrange?logo=npm&amp;label=npm&amp;color=7843cb&amp;style=for-the-badge&amp;labelColor=151322&amp;logoColor=white"></a>
+  <a href="https://github.com/WebDecoy/botrange/actions/workflows/ci.yml"><img alt="CI on main" height="24" src="https://img.shields.io/github/actions/workflow/status/WebDecoy/botrange/ci.yml?branch=main&amp;logo=githubactions&amp;label=CI&amp;style=for-the-badge&amp;labelColor=151322&amp;logoColor=white"></a>
+  <a href="LICENSE"><img alt="Apache 2.0 license" height="24" src="https://img.shields.io/github/license/WebDecoy/botrange?label=License&amp;color=006b80&amp;style=for-the-badge&amp;labelColor=151322&amp;logoColor=white"></a>
+</p>
 
 `botrange check` shows which automated visitors your site lets through, challenges or blocks. Give it a URL and see the result for each visitor on each page. No Docker, account or site changes required.
 
