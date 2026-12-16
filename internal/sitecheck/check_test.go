@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -400,5 +401,52 @@ func TestATimeoutIsAStallOnlyWhenOtherVisitorsWereAnswered(t *testing.T) {
 	}
 	if !isTimeout(context.DeadlineExceeded) || isTimeout(errors.New("connection refused")) {
 		t.Fatal("timeouts are not told apart from other failures")
+	}
+}
+
+// TestRecordedResponsesAreReadTheSameWayOnEveryChange replays responses
+// modelled on what each bot defense returns, and ordinary pages that carry a
+// defense's script or a CAPTCHA widget without being a challenge.
+func TestRecordedResponsesAreReadTheSameWayOnEveryChange(t *testing.T) {
+	data, err := os.ReadFile("testdata/responses.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var recorded struct {
+		Cases []struct {
+			Name     string      `json:"name"`
+			Status   int         `json:"status"`
+			Headers  http.Header `json:"headers"`
+			Body     string      `json:"body"`
+			Outcome  Outcome     `json:"outcome"`
+			Reason   string      `json:"reason"`
+			Defenses []string    `json:"defenses"`
+			Edge     string      `json:"edge"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(data, &recorded); err != nil {
+		t.Fatal(err)
+	}
+	if len(recorded.Cases) < 15 {
+		t.Fatalf("only %d recorded responses were read", len(recorded.Cases))
+	}
+	for _, c := range recorded.Cases {
+		header := http.Header{}
+		for name, values := range c.Headers {
+			for _, value := range values {
+				header.Add(name, value)
+			}
+		}
+		response := Response{Status: c.Status, Header: header, Body: c.Body}
+		outcome, reason := Classify(response)
+		if outcome != c.Outcome || !strings.Contains(reason, c.Reason) {
+			t.Errorf("%s: read as %s (%s), want %s (%s)", c.Name, outcome, reason, c.Outcome, c.Reason)
+		}
+		if got := strings.Join(DefensesSeen(response), ","); got != strings.Join(c.Defenses, ",") {
+			t.Errorf("%s: defenses seen %q, want %q", c.Name, got, strings.Join(c.Defenses, ","))
+		}
+		if got := EdgeHint(header); got != c.Edge {
+			t.Errorf("%s: edge %q, want %q", c.Name, got, c.Edge)
+		}
 	}
 }
