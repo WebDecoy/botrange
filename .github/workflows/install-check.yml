@@ -80,6 +80,9 @@ jobs:
                   print(f"{name}: allowed")
           PY
       - name: Run from npm without installing
+        # From the checkout, npx can resolve the private source package with
+        # the same name and version. Only the published package has a bin.
+        working-directory: ${{ runner.temp }}
         run: |
           version=${TAG#v}
           for attempt in $(seq 1 40); do
