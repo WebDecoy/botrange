@@ -2,12 +2,13 @@
   <img src="docs/assets/botrange-hero.jpg" alt="BotRange by WebDecoy. Which bots get through?" width="100%">
 </h1>
 
-<p align="center">
-  <a href="https://github.com/WebDecoy/botrange/releases/tag/v0.2.0"><code>Release&nbsp;v0.2.0</code></a>
-  <a href="https://www.npmjs.com/package/botrange"><code>npm&nbsp;downloads</code></a>
-  <a href="https://github.com/WebDecoy/botrange/actions/workflows/ci.yml?query=branch%3Amain"><code>CI&nbsp;status</code></a>
-  <a href="LICENSE"><code>Apache-2.0</code></a>
-</p>
+[![Release](https://img.shields.io/github/v/release/WebDecoy/botrange?label=release&color=fc519a)](https://github.com/WebDecoy/botrange/releases/latest)
+[![npm](https://img.shields.io/npm/v/botrange?logo=npm)](https://www.npmjs.com/package/botrange)
+[![Homebrew](https://img.shields.io/badge/Homebrew-webdecoy%2Ftap-FBB040?logo=homebrew&logoColor=white)](https://github.com/WebDecoy/homebrew-tap)
+[![CI](https://img.shields.io/github/actions/workflow/status/WebDecoy/botrange/ci.yml?branch=main&event=push&label=CI&logo=githubactions&logoColor=white)](https://github.com/WebDecoy/botrange/actions/workflows/ci.yml?query=branch%3Amain)
+![Go](https://img.shields.io/badge/Go-1.27+-00ADD8?logo=go)
+![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-555)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 `botrange check` shows which automated visitors your site lets through, challenges or blocks. Give it a URL and see the result for each visitor on each page. No Docker, account or site changes required.
 
@@ -236,7 +237,7 @@ BotRange 0.2.0 is a stable CLI release. The GitHub Action and advanced assessmen
 
 Useful contributions include reproducible bugs, realistic local fixtures, scenario improvements, adapters, and reviews of measurement behavior. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [release-readiness checklist](docs/release-readiness.md).
 
-For a documentation issue or reproducible bug, [open an issue](https://github.com/WebDecoy/botrange/issues). Report security issues through [SECURITY.md](SECURITY.md).
+For a documentation issue or reproducible bug, [open an issue](https://github.com/WebDecoy/botrange/issues). Report security issues through [SECURITY.md](SECURITY.md). Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md), and [ACCESSIBILITY.md](ACCESSIBILITY.md) covers what is tested for accessibility and how to report a barrier.
 
 ## License
 

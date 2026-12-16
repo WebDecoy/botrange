@@ -26,8 +26,10 @@ const pages = [
   ['CONTRIBUTING.md', 'project/contributing.md', 'Contributing', 4],
   ['THIRD-PARTY.md', 'project/third-party.md', 'Third-party software', 5],
   ['TRADEMARK.md', 'project/trademark.md', 'Trademark policy', 6],
-  ['NOTICE', 'project/notice.md', 'Notices', 7],
-  ['docs/release-readiness.md', 'project/release-readiness.md', 'Open-source release readiness', 8],
+  ['CODE_OF_CONDUCT.md', 'project/code-of-conduct.md', 'Code of conduct', 7],
+  ['ACCESSIBILITY.md', 'project/accessibility.md', 'Accessibility', 8],
+  ['NOTICE', 'project/notice.md', 'Notices', 9],
+  ['docs/release-readiness.md', 'project/release-readiness.md', 'Open-source release readiness', 10],
 ];
 
 const routeBySource = new Map(
