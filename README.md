@@ -221,7 +221,7 @@ The default `compare` mode and local Docker modes `run` and `run-and-compare` re
 
 ## Project status
 
-BotRange 0.2.0 is a stable CLI release. The GitHub Action and advanced assessment workflows remain in preview. Hosted checks cover the local reference application, assessment Action, workbench and release packaging. Independent adapter validation, unaided user trials and third-party dependency license review are still open. See the [release checklist](docs/release-readiness.md) for details.
+BotRange 0.2 is a stable CLI release. The GitHub Action and advanced assessment workflows remain in preview. Hosted checks cover the local reference application, assessment Action, workbench and release packaging. Independent adapter validation, unaided user trials and third-party dependency license review are still open. See the [release checklist](docs/release-readiness.md) for details.
 
 ## Documentation
 

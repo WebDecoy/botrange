@@ -1,6 +1,6 @@
 {
   "name": "botrange",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Check which automated visitors your site allows, challenges or blocks. Test application actions and save the evidence.",
   "license": "Apache-2.0",
   "private": true,
