@@ -1,10 +1,6 @@
-# BotRange implementation status
+# BotRange implementation snapshot
 
-Last updated: 2026-12-11
-
-Branch: `build/botrange-harness`
-
-The user explicitly resumed the persistent entire-PRD implementation goal after the earlier hardware-key failure. The native goal service still reports the stale `blocked` state and exposes no resume transition; an attempted replacement was rejected because the unfinished goal still exists. This ledger therefore records the resumed objective and completion criteria without falsely claiming that tool state changed. It records completed behavior, validation evidence, failures, deviations, and remaining work. It does not treat a stub, an adapter contract, or an unavailable integration as complete.
+This record captures evidence and gaps on `build/botrange-harness` as of December 11, 2026. Its milestone labels are historical. See the [site defense roadmap](product/automation-and-site-defense.md) for release planning and the [usage guide](usage.md) for current commands.
 
 ## Authority and scope decisions
 

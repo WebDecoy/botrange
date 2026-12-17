@@ -1,12 +1,10 @@
-# BotRange spec
+# BotRange historical design notes
 
-Dec 9, 2026 · @Chris
+This December 2026 design records the original technical proposals. The [open-source PRD](PRD.md) defines current requirements. The [site defense roadmap](automation-and-site-defense.md) owns release planning. Phase labels in the historical catalog describe the original proposal only.
 
 ## Overview
 
-BotRange is an open-source test harness that fires real bot, scraper, crawler and vulnerability-scanning traffic at a bot defense the operator owns, then scores what the defense caught, what it missed and which real users it wrongly blocked. It is the defender-side counterpart to the stealth-automation benchmarks scraping vendors already publish.
-
-Where this spec and the [BotRange PRD](https://claude.ai/artifact/EsCoe2raqFGovP5GxEuqGv) differ, the PRD is current. It owns the traffic dimensions, verdict model, scoring semantics and architecture.
+BotRange is an open-source harness for measuring how a site treats automated traffic and legitimate visitors.
 
 - **Repo:** `webdecoy/botrange`, Apache 2.0, maintained by WebDecoy
 - **CLI:** `botrange`
@@ -81,7 +79,7 @@ The catalog covers 19 of the 21 OATs. OAT-012 is excluded and OAT-015 runs only 
 | OAT-018 | Footprinting | Probing for .env, .git and backups, source map and JS bundle harvesting, swagger.json and GraphQL introspection, out-of-band callbacks | CRS 913, API9 | v1 |
 | OAT-019 | Account Creation | Bulk signup, SMS pumping through OTP endpoints | API6, ASVS V11.1.3 | v1 |
 | OAT-020 | Account Aggregation | Intermediary apps logging in on behalf of many users | API2 | Later |
-| OAT-021 | Denial of Inventory | Holding carts or bookings without completing them | API6 | Later |
+| OAT-021 | Denial of Inventory | Taxonomy reference only | API6 | Outside current scope |
 
 ### Scenarios outside a single OAT
 
@@ -234,16 +232,7 @@ A GitHub Action runs a chosen matrix nightly against staging and fails the build
 
 Adapters for tools under copyleft or custom binary licenses are fetched and run as separate processes at runtime, never vendored into the repo.
 
-## Roadmap and open questions
-
-v1 ships the runner, the local reference target, the v1 scenarios in the catalog and the Web Bot Auth track; the hosted tier follows once the open-source project has outside users.
-
-1. **v0.1 private alpha:** runner, CLI, local target, OAT-007, OAT-008, OAT-011, OAT-014, OAT-018, CRS and BotD detector adapters
-2. **v0.5 public beta:** remaining v1 scenarios, Web Bot Auth track, OWASP report view, GitHub Action
-3. **v1.0:** `SCORING.md` frozen at 1.0, disclosure process live, first public scorecard for WebDecoy
-4. **After v1:** later-phase OATs, hosted tier, leaderboard open to vendor submissions
-
-### Open questions
+## Original open questions
 
 - [ ] Map ASVS 5.0 business-logic and anti-automation requirements to replace the 4.0.3 IDs
 - [ ] Approach the OWASP Automated Threats project about listing BotRange as a related tool

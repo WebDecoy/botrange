@@ -64,7 +64,6 @@ test('the reference sign-in verifies account access and distinguishes a throttle
   ]), [
     ['sign-in', 303, 'same_origin', 'completed'],
     ['sign-in-at-limit', 429, undefined, 'prevented'],
-    ['reserve-cart', 200, undefined, 'completed'],
   ])
   assert.match(evidence.observations[1].detector_reason, /throttle/)
   assert.doesNotMatch(JSON.stringify(evidence), /fixture-password|botrange_session|synthetic-auth/)

@@ -1,0 +1,100 @@
+# BotRange roadmap for site defense
+
+BotRange helps site owners measure how their defenses treat automated visitors. Each release should help an owner answer at least one question.
+
+- Which visitors reached the site, and how did the defense respond?
+- Did the observed treatment match the owner's policy?
+- Did a change let restricted traffic through or interrupt a permitted visitor?
+
+This is the release plan for the [open-source harness](PRD.md). **0.3.0 is released.** Versions 0.4.0 through 1.0.0 are proposals. Each proposal includes a test that would demonstrate the improvement.
+
+| Version | Status | What the owner gets |
+| --- | --- | --- |
+| 0.3.0 | Released | Offline policy checks alongside page checks and the full harness |
+| 0.4.0 | Proposed | More automated visitor types on controlled fixtures |
+| 0.5.0 | Proposed | A reproducible comparison between scripted and AI-directed visits |
+| 0.6.0 | Proposed | A history of changes in bot-defense outcomes and test coverage |
+| 0.7.0 | Proposed | A clearer breakdown of interruptions to legitimate automation |
+| 1.0.0 | Proposed | Independently reproducible scoring and stable reports |
+
+## Scope
+
+A verdict requires evidence of how the site responded. A script or model can choose an authorized visit. BotRange controls the scope, request budget and cleanup. If the harness stops a visit before it reaches the site, record the reason and leave the site's response unmeasured.
+
+A page load establishes what happened on that request. An owner-supplied action result can establish whether an operation completed. Attributing prevention to a detector also requires a correlated decision. Keep self-declared identities, verified identities and unknown identities distinct.
+
+General application correctness, transaction accounting, analytics integrity and evaluations of an AI assistant's behavior are outside this roadmap. Include an application action only when it helps measure the site's response to automation.
+
+## 0.3.0 · Released baseline
+
+| Entry point | Evidence available today | Limit |
+| --- | --- | --- |
+| [`botrange check`](../../README.md) | Page responses for a simple script, claimed Chrome, claimed Googlebot, a claimed AI agent and an automated browser | A claimed identity is unverified. Loading a page says nothing about later submissions. |
+| [`check --actions`](../../examples/action-check/README.md) | Results from a trusted local test executable, including a sign-in example and a rate-limited control | The owner supplies the test, verification and cleanup. |
+| [`botrange coverage`](../../examples/coverage/README.md) | Offline comparison of a policy with supplied observations, including client purpose, link previews and content consistency | It sends no traffic. The owner supplies identity verification and extracted facts. |
+| [Full harness](../usage.md) | Bounded script and model controllers, recorded decisions, finding replay, signed-agent checks and baseline comparisons | Results apply to the tested configuration and available evidence. |
+
+Run `make coverage-demo` for the 12 local policy cases and `make check-actions` for the current sign-in example. The [coverage examples](../../examples/coverage/README.md) include intentional regressions and the strict-mode exit behavior.
+
+## 0.4.0 · Automated visitor coverage
+
+**Decision.** Can the owner distinguish a permitted uptime monitor, link preview or declared browser QA visit from other automated traffic?
+
+The offline policy format already describes these clients. The proposed change is to produce observations for them on an isolated, owner-approved fixture. Preserve the default five visitors in `check`. Label synthetic clients explicitly and report the configured expectation, observed response, identity evidence and any correlated detector decision for each case.
+
+**Acceptance**
+
+- Run the same fixture with a permitted monitor, a preview and a declared QA browser. Show each result separately in the human-readable and JSON reports.
+- Keep the expected policy fixed and configure the fixture to block only the monitor. The report must flag the monitor and leave the other results unchanged.
+- Omit the browser runtime in a second run. Show the missing case and reason. A declared name alone can never satisfy a verified-identity requirement.
+
+## 0.5.0 · AI-directed visits and replay
+
+**Decision.** Did the site treat a model-selected visit differently from a fixed script under the same policy?
+
+Build on the [existing model controller](../../internal/modelprovider) and [scenario catalog](../../internal/scenario/catalog). Pair the visits under matching fixture revisions, initial state, permissions and budgets. Keep model evaluation outside the verdict.
+
+**Acceptance**
+
+- Show the script and model results side by side, with each permitted action and the site's recorded response. Keep credentials and private evidence out of the model context.
+- Replay the recorded choices after a clean reset without calling a model. Report any change in site response separately from a change in visit sequence.
+- A provider failure, rejected choice or exhausted budget must leave an explicit gap in coverage.
+
+## 0.6.0 · Regression history
+
+**Decision.** Which defenses changed across deployments, and which checks lost coverage?
+
+Extend the [existing baseline comparison](../assessment.md) to show a history of comparable runs. Match the visitor, policy, test revision and execution conditions. Identify the deployment being compared.
+
+**Acceptance**
+
+- Use three saved runs to show an unchanged result, a new policy mismatch and a later recovery. Preserve links to the relevant evidence.
+- Remove a visitor result. Report lost coverage and keep the earlier finding unresolved.
+- Change a policy or incompatible test condition. Explain the comparison gap and exclude it from the change count.
+
+## 0.7.0 · Legitimate automation and false positives
+
+**Decision.** Which permitted visitors were interrupted, and how often did the detector simply recognize them as automation?
+
+Extend the existing legitimate baseline with results by visitor purpose. Report recognition and policy enforcement separately. Preserve the current [scoring definitions](../../SCORING.md).
+
+**Acceptance**
+
+- Show a correctly recognized monitor that was allowed and one that was blocked against policy. Only the latter counts as an interruption.
+- Show the planned, measured and unavailable counts for each visitor group. Keep verified agents, automated browser baselines and consented human evidence separate.
+- Suppress unsupported rates and show the reason. Never extrapolate an automated sample to real users.
+
+## 1.0.0 · Scoring and reporting stability
+
+**Decision.** Can another team reproduce the result and explain the limits of the evidence?
+
+Freeze the reviewed scoring method and versioned report contracts. Publish the reproducible inputs, compatibility policy and disclosure process. Retain the [readiness criteria](PRD.md#milestones-and-success-metrics) for independent review and reproduction.
+
+**Acceptance.** An independent team can reproduce a published result from the approved inputs, account for all planned cases and verify the stated denominators and uncertainty. A release tag alone establishes none of these criteria.
+
+## Release checklist
+
+- Document the owner decision, observed evidence, known limitations and authorized scope.
+- Include a local success case, an intentional policy mismatch and a missing-evidence case.
+- Verify existing commands and versioned outputs. Explain any compatibility change and provide a migration path.
+- Apply [SCORING.md](../../SCORING.md) to rates and keep missing evidence visible. Review scoring changes separately.

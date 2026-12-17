@@ -1,38 +1,38 @@
-# BotRange PRD: open-source harness
+# BotRange open-source harness requirements
 
-Dec 9, 2026 · @Chris
+BotRange helps site owners measure how their bot defenses detect, challenge and mitigate automated traffic. It also measures when those defenses interrupt permitted visitors.
 
-This PRD covers the open-source BotRange harness only. Hosted and continuous bot inspection will get its own PRD.
-
-See the [automation and AI agent testing PRD](automation-and-agent-assurance.md) for the 0.3.0–0.6.0 feature plan and acceptance tests.
+This document defines requirements and readiness criteria. The [site defense roadmap](automation-and-site-defense.md) records what shipped in 0.3.0 and proposes the next releases. The [usage guide](../usage.md) describes current commands.
 
 ## Problem and goals
 
-Open bot-testing projects exist, but they are usually detector-specific, browser-evasion checks or offensive comparisons against public sites. There is no widely adopted, target-owned and vendor-neutral harness that combines OWASP Automated Threat (OAT) scenarios, policy-aware outcomes, legitimate-traffic baselines and reproducible evidence bundles. Teams buy bot detection on vendor claims, find gaps only after an incident, and have no regression test when they change rules or vendors.
+When a team changes a rule or switches vendors, it needs to know which automated visits got through, which permitted visits were interrupted and which cases were never measured. BotRange gives the owner a repeatable way to compare the same traffic under a stated policy.
 
 ### Goals
 
 1. Let a team measure its own bot defense against labeled automated traffic in under 15 minutes from install.
 2. Report classification, mitigation, business-effect and legitimate-traffic results per OWASP Automated Threat (OAT) ID, with uncertainty and coverage stated explicitly, in a format that can support audit evidence.
 3. Make every plan reproducible from a stored run manifest and every result attributable to a fully described environment. Repeated execution may produce a distribution rather than an identical outcome.
-4. Enforce target ownership and rate limits in the harness itself, so the tool cannot be pointed at third parties.
+4. Enforce ownership verification, scope and rate limits for external harness runs. Document the authorization requirements for the standalone page check and owner-supplied action runner.
 5. Give detection vendors, including WebDecoy, a neutral and open method they can adopt and contribute to.
 
 ### Non-goals for this PRD
 
-- Hosted runs, continuous inspection, residential and device-farm networks, team dashboards. These are covered in a follow-up PRD.
+- Hosted runs, continuous inspection, residential and device-farm networks, and team dashboards.
+- General application QA, transaction accounting and analytics validation. Use action outcomes only as evidence of the site’s treatment of automation.
+- Evaluating an AI assistant’s judgment or safety. A model can direct a visitor within the same controls as a script.
 - Framework or actor attribution. That stays in WebDecoy.
 - Volumetric denial of service, cashing out (OAT-012), and bundled CAPTCHA solvers.
 
 ## Users and jobs to be done
 
-The primary user is the AppSec or platform engineer who owns a site's bot defense; every other persona is served by the same core run.
+The primary user is the AppSec or platform engineer who owns a site's bot defense.
 
 | User | Job to be done | Entry point |
 | --- | --- | --- |
-| AppSec or platform engineer (primary) | Prove the bot defense catches the threats that matter to this site, and catch regressions before release | `botrange init`, then `botrange run` against staging |
+| AppSec or platform engineer (primary) | See which automated visitors reach a page and check a site policy before deployment | `botrange check` for pages, `botrange coverage` for offline evidence, or `botrange run` for a controlled harness run |
 | Detection engineer at a vendor | Benchmark the engine with a public method and find gaps before customers do | Detector adapter plus full matrix run |
-| AI agent builder | Confirm signed agents are recognized and handled according to the target's policy | `botrange agent-check` |
+| Site operator | Confirm signed agents are recognized and handled according to the site’s policy | `botrange agent-check` |
 | Contributor | Add a scenario or adapter and see it in the CI matrix | Scenario and adapter SDK |
 | Researcher | Run reproducible experiments and publish trace datasets | Run manifests and trace export |
 
@@ -69,7 +69,7 @@ Two baselines run beside attack scenarios:
 
 ## Functional requirements
 
-P0 is required for the v0.1 alpha, P1 for the v1.0 release, P2 is after v1.0.
+P0 covers foundational requirements. P1 adds requirements for 1.0. P2 covers later work. Priority describes the intended scope and carries no claim of completion.
 
 | ID | Requirement | Priority |
 | --- | --- | --- |
@@ -367,19 +367,15 @@ No telemetry in v1.0. Registry download counts measure distribution, not active 
 
 ## Milestones and success metrics
 
-Three releases take BotRange from a private alpha to a public v1.0 with a frozen scoring method. Dates are open until staffing is set.
+The [site defense roadmap](automation-and-site-defense.md) is the single release plan. Package versions and readiness reviews are tracked separately. Proposed versions carry no automatic beta or general availability designation.
 
-1. **v0.1 private alpha**
-   - Scope: safe local and verified-staging runs; deterministic planning; R0 to R2 script-driven cells; scenarios for OAT-008, OAT-011 and OAT-018; one HTTP and one browser runner; local BotD plus CRS only where its declared capabilities apply; the minimum legitimate baseline; unsigned complete manifests; JSON and basic offline HTML reports; FR-30 to FR-38 conformance
-   - Exit: 5 design partners complete a valid first run without help; containment, adapter, secret-leak and report-XSS suites pass; every unavailable cell has an explicit reason
-2. **v0.5 public beta**
-   - Scope: finding replay, signed manifests, GitHub Action, Web Bot Auth track, model-driven controller, preflight discovery, authenticated flows, release diff, exports, full legitimate and consented-human corpus, remaining v1 scenarios and adapter SDKs
-   - Exit: 3 detector adapters from parties other than WebDecoy; one independent adapter conformance implementation; no open P0 bugs; statistical review of `SCORING.md`
-3. **v1.0**
-   - Scope: `SCORING.md` 1.0 frozen, benchmark-publication and disclosure processes live, first public WebDecoy scorecard after legal review
-   - Exit: independent reproduction of the scorecard by an outside party
+| Readiness milestone | Evidence required |
+| --- | --- |
+| First run | Five design partners complete a valid first run without help. Containment, adapter, secret-leak and report-XSS suites pass. Every unavailable case has a reason. |
+| Public beta | Three detector adapters from parties other than WebDecoy, one independent adapter conformance implementation, no open P0 bugs and statistical review of [SCORING.md](../../SCORING.md). |
+| 1.0 | Reviewed scoring method frozen at 1.0, a working disclosure process and an independently reproduced WebDecoy scorecard after legal review. |
 
-**Alpha limitations (v0.1).** Design partners should expect three scenarios, no finding-level replay, no signed manifests, no Web Bot Auth track, no model-driven controller, no authenticated discovery and no production-human FPR claim. The alpha proves containment, the run pipeline, evidence provenance and scoring semantics, not breadth. It can reconstruct a plan from a manifest without promising identical external outcomes.
+Track review evidence in the [release readiness checklist](../release-readiness.md). Preserve the distinction between a working implementation and an independently validated result.
 
 ### Success metrics, 6 months after v1.0
 
@@ -412,7 +408,7 @@ The largest risk is misuse; the second is that BotRange is read as a WebDecoy ma
 ### Open questions
 
 - [ ] Confirm the no-telemetry default with design partners, and settle the opt-in survey mechanism
-- [ ] Set the minimum samples and confidence method for each published metric before the private alpha
+- [ ] Obtain statistical review of the minimum samples and confidence method for each published metric before public beta
 - [ ] Define governance, consent and device coverage for the human-operated corpus
 - [ ] Decide whether external blind runs must also send a non-scoring accountable identity at the network or operations layer, and document how that identity cannot become a detection shortcut
 - [ ] Complete the versioned ASVS 5.0 and API Security mapping registry before v1.0
