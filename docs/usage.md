@@ -71,6 +71,12 @@ Limits and options:
 - **What it is not.** The default page check reads responses only. It shows how the site answered these requests from this network address. It does not measure a detector that logs without blocking, and it is not an audit. For that, use `botrange run`.
 - **Whose site.** Check only sites you own or are authorized to test. See [acceptable use](../ACCEPTABLE_USE.md).
 
+## Compare automation policy offline
+
+In a source checkout, run `make coverage-demo` with Python 3 and Go 1.27+. The demo checks a synthetic store against [a reviewed policy](../examples/coverage/policy.json). It exercises separate expectations for search, training, user retrieval, shopping, browser agents, previews, scanners, monitors, QA, mobile clients and agent-readable content.
+
+Use `bin/botrange coverage POLICY OBSERVATIONS --json --strict` to check a local evidence file in CI. A failed, inconclusive or untested case returns status 2 after printing the full report. Malformed input returns 1. [The coverage guide](../examples/coverage/README.md) explains how to collect evidence, compare HTML with Markdown and reproduce three regressions.
+
 ## Local quickstart
 
 ```sh

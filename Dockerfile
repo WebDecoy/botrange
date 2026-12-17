@@ -9,6 +9,7 @@ RUN --mount=type=cache,id=botrange-go-mod,target=/go/pkg/mod,sharing=locked \
 COPY cmd ./cmd
 COPY internal ./internal
 COPY mappings ./mappings
+COPY schemas/coverage* ./schemas/
 COPY sdk/go ./sdk/go
 RUN --mount=type=cache,id=botrange-go-mod,target=/go/pkg/mod,sharing=locked \
     --mount=type=cache,id=botrange-go-build,target=/root/.cache/go-build,sharing=locked \

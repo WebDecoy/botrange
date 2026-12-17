@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://botrange.dev/schemas/coverage.v1.schema.json",
+  "title": "BotRange offline automation coverage",
+  "oneOf": [
+    {"$ref": "#/$defs/policy"},
+    {"$ref": "#/$defs/observations"},
+    {"$ref": "#/$defs/report"}
+  ],
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"},
+    "purpose": {"enum": [
+      "ai-search", "ai-training", "user-retrieval", "ai-shopping", "browser-agent",
+      "agent-reader", "link-preview", "email-scanner", "monitor", "qa-browser", "mobile-client"
+    ]},
+    "identity": {"enum": ["verified", "declared", "unverified", "unknown"]},
+    "expect": {"enum": ["served", "challenged", "blocked"]},
+    "observed": {"enum": ["served", "challenged", "blocked", "unknown"]},
+    "source": {"enum": ["synthetic", "owner"]},
+    "fields": {
+      "type": "array", "uniqueItems": true, "maxItems": 32, "items": {"$ref": "#/$defs/id"}
+    },
+    "context": {
+      "type": "object", "additionalProperties": false, "required": ["item", "role", "revision"],
+      "properties": {
+        "item": {"$ref": "#/$defs/id"}, "role": {"$ref": "#/$defs/id"}, "revision": {"$ref": "#/$defs/id"}
+      }
+    },
+    "policy": {
+      "type": "object", "additionalProperties": false, "required": ["schema", "suite", "cases"],
+      "properties": {
+        "schema": {"const": "coverage-policy.v1"},
+        "suite": {"$ref": "#/$defs/id"},
+        "cases": {"type": "array", "minItems": 1, "maxItems": 256, "items": {"$ref": "#/$defs/case"}}
+      }
+    },
+    "case": {
+      "type": "object", "additionalProperties": false, "required": ["id", "purpose", "identity", "expect"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "purpose": {"$ref": "#/$defs/purpose"},
+        "identity": {"enum": ["verified", "declared", "unverified"]},
+        "expect": {"$ref": "#/$defs/expect"},
+        "compare": {
+          "type": "object", "additionalProperties": false, "required": ["context", "required", "forbidden"],
+          "properties": {
+            "context": {"$ref": "#/$defs/context"},
+            "required": {"$ref": "#/$defs/fields", "minItems": 1},
+            "forbidden": {"$ref": "#/$defs/fields"}
+          }
+        }
+      },
+      "if": {"properties": {"purpose": {"const": "agent-reader"}, "expect": {"const": "served"}}},
+      "then": {"required": ["compare"]},
+      "else": {"not": {"required": ["compare"]}}
+    },
+    "observations": {
+      "type": "object", "additionalProperties": false, "required": ["schema", "suite", "source", "observations"],
+      "properties": {
+        "schema": {"const": "coverage-observations.v1"},
+        "suite": {"$ref": "#/$defs/id"},
+        "source": {"$ref": "#/$defs/source"},
+        "observations": {"type": "array", "maxItems": 256, "items": {"$ref": "#/$defs/observation"}}
+      }
+    },
+    "observation": {
+      "type": "object", "additionalProperties": false, "required": ["id", "purpose", "identity", "outcome"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "purpose": {"$ref": "#/$defs/purpose"},
+        "identity": {"$ref": "#/$defs/identity"},
+        "outcome": {"$ref": "#/$defs/observed"},
+        "invitation": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "session_created": {"type": "boolean"},
+            "consumed": {"type": "boolean"},
+            "user_confirmed": {"type": "boolean"}
+          }
+        },
+        "html": {"$ref": "#/$defs/view"},
+        "markdown": {"$ref": "#/$defs/view"}
+      },
+      "dependentSchemas": {
+        "invitation": {"properties": {"purpose": {"enum": ["link-preview", "email-scanner"]}}},
+        "html": {"properties": {"purpose": {"const": "agent-reader"}}},
+        "markdown": {"properties": {"purpose": {"const": "agent-reader"}}}
+      }
+    },
+    "view": {
+      "type": "object", "additionalProperties": false, "required": ["context", "facts"],
+      "properties": {
+        "context": {"$ref": "#/$defs/context"},
+        "facts": {
+          "type": "object", "maxProperties": 64,
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {"type": "string", "pattern": "^[a-zA-Z0-9._-]{1,128}$"}
+        }
+      }
+    },
+    "counts": {
+      "type": "object", "additionalProperties": false, "required": ["pass", "fail", "inconclusive", "untested"],
+      "properties": {
+        "pass": {"type": "integer", "minimum": 0},
+        "fail": {"type": "integer", "minimum": 0},
+        "inconclusive": {"type": "integer", "minimum": 0},
+        "untested": {"type": "integer", "minimum": 0}
+      }
+    },
+    "report": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema", "suite", "source", "total", "served_controls", "restrictions", "results"],
+      "properties": {
+        "schema": {"const": "coverage-report.v1"},
+        "suite": {"$ref": "#/$defs/id"},
+        "source": {"$ref": "#/$defs/source"},
+        "total": {"$ref": "#/$defs/counts"},
+        "served_controls": {"$ref": "#/$defs/counts"},
+        "restrictions": {"$ref": "#/$defs/counts"},
+        "results": {"type": "array", "minItems": 1, "maxItems": 256, "items": {"$ref": "#/$defs/result"}}
+      }
+    },
+    "result": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "purpose", "identity", "expect", "status", "reasons"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "purpose": {"$ref": "#/$defs/purpose"},
+        "identity": {"$ref": "#/$defs/identity"},
+        "observed_identity": {"$ref": "#/$defs/identity"},
+        "expect": {"$ref": "#/$defs/expect"},
+        "outcome": {"$ref": "#/$defs/observed"},
+        "status": {"enum": ["pass", "fail", "inconclusive", "untested"]},
+        "reasons": {"type": "array", "items": {"type": "string", "pattern": "^[a-z_]+([.][a-z0-9_-]+)*$"}}
+      }
+    }
+  }
+}

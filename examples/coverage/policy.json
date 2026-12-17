@@ -1,0 +1,25 @@
+{
+  "schema": "coverage-policy.v1",
+  "suite": "store-v1",
+  "cases": [
+    {"id": "index", "purpose": "ai-search", "identity": "verified", "expect": "served"},
+    {"id": "train", "purpose": "ai-training", "identity": "verified", "expect": "blocked"},
+    {"id": "read", "purpose": "user-retrieval", "identity": "verified", "expect": "served"},
+    {"id": "shopping", "purpose": "ai-shopping", "identity": "verified", "expect": "served"},
+    {"id": "shopping-unverified", "purpose": "ai-shopping", "identity": "unverified", "expect": "challenged"},
+    {"id": "browser", "purpose": "browser-agent", "identity": "declared", "expect": "served"},
+    {"id": "unfurl", "purpose": "link-preview", "identity": "declared", "expect": "served"},
+    {"id": "scan", "purpose": "email-scanner", "identity": "declared", "expect": "served"},
+    {"id": "uptime", "purpose": "monitor", "identity": "verified", "expect": "served"},
+    {"id": "regression", "purpose": "qa-browser", "identity": "declared", "expect": "served"},
+    {"id": "mobile", "purpose": "mobile-client", "identity": "declared", "expect": "served"},
+    {
+      "id": "catalog", "purpose": "agent-reader", "identity": "verified", "expect": "served",
+      "compare": {
+        "context": {"item": "ticket", "role": "guest", "revision": "r1"},
+        "required": ["price_minor", "currency", "unit", "availability", "restriction"],
+        "forbidden": ["staff_note"]
+      }
+    }
+  ]
+}
