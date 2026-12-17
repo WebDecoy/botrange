@@ -39,7 +39,7 @@ The script installs to `~/.local/bin`. Set `BOTRANGE_INSTALL_DIR` to choose anot
 
 <img src="docs/assets/check.gif" alt="BotRange checks a local store. All five visitors reach the homepage and receive HTTP 403 on the sign-in page." width="100%">
 
-[Run the demo](#quickstart) · [Install](#install) · [Test actions](#test-what-happens-after-the-page-loads) · [Workbench](#review-a-report-locally) · [Documentation](#documentation)
+[Run the demo](#quickstart) · [Client profiles](#client-profiles) · [Install](#install) · [Test actions](#test-what-happens-after-the-page-loads) · [Workbench](#review-a-report-locally) · [Documentation](#documentation)
 
 ## Quickstart
 
@@ -88,6 +88,24 @@ These verdicts cover page loads only. Use --actions with your application test r
 The demo shows how BotRange reads responses. An HTTP 403 alone cannot tell you why a request was refused. A page that loads can still block the next action.
 
 By default, `check` tries each visitor three times and follows up to two linked pages such as sign-in or checkout. Add `--output report.html` to save a report, `--json` for machine-readable results or `--fail-on exposed` to gate a CI job. See the [usage guide](docs/usage.md#check-any-site) and [acceptable use](ACCEPTABLE_USE.md).
+
+## Client profiles
+
+`botrange check` runs four HTTP probes and one automated browser. **Only the automated browser runs page JavaScript.** A block on the Simple script row tells you how the site treated that client. Read the Automated browser row to see how headless Chrome or Chromium fared.
+
+| Visitor | Client and claimed identity | TLS and HTTP/2 profile | Runs JavaScript |
+| --- | --- | --- | --- |
+| Simple script | Go’s `net/http` client identifying as curl | Go defaults | No |
+| Fake Chrome | Go HTTP client with Chrome-style headers | Chrome 150 profile | No |
+| Fake Googlebot | Go’s `net/http` client claiming Googlebot | Go defaults | No |
+| Fake AI agent | Go’s `net/http` client claiming `ChatGPT-User` | Go defaults | No |
+| Automated browser | Locally installed headless Chrome or Chromium | Installed browser’s network stack | Yes |
+
+**Browser version matters.** Both Chrome rows advertise Chrome 150 in the User-Agent. The installed browser version can differ. The table describes configured profiles. BotRange does not capture a wire fingerprint or verify an exact match. If the browser is unavailable or disabled, the report marks it as skipped and gives the reason.
+
+The Googlebot and AI rows test self-declared identities. They cannot establish how the site treats verified Google or OpenAI traffic.
+
+[WebDecoy](https://github.com/WebDecoy) builds and maintains BotRange. See the [usage guide](docs/usage.md#check-any-site) for how BotRange interprets responses.
 
 ## Test what happens after the page loads
 
