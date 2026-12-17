@@ -121,6 +121,12 @@ The fake AI agent in `check` is only a request that claims to be one. In the har
 
 Each model setup runs five independently seeded trials. The repository's tests use deterministic stand-ins, not a live model, so your first run against a real model is your own measurement. See [model control](docs/usage.md#model-control) in the usage guide.
 
+## Check automation policy offline
+
+Can an email scanner open an invitation without using it up? Does an AI reader see the same ticket price as a browser? Run `make coverage-demo` from this checkout with Go 1.27+, Make and Python 3. It checks 12 synthetic cases against a separate policy, including permitted clients and expected restrictions.
+
+[Try three regressions or supply your own evidence](examples/coverage/README.md). The source build of `botrange coverage` reads local files and sends no requests.
+
 ## Build from source
 
 **Start with a saved checkout regression.** From a source checkout, this exercise needs Go 1.27+, Make, Python 3 and `shasum`. It runs offline after build dependencies are available.

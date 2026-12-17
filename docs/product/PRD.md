@@ -4,6 +4,8 @@ Dec 9, 2026 · @Chris
 
 This PRD covers the open-source BotRange harness only. Hosted and continuous bot inspection will get its own PRD.
 
+See the [automation and AI agent testing PRD](automation-and-agent-assurance.md) for the 0.3.0–0.6.0 feature plan and acceptance tests.
+
 ## Problem and goals
 
 Open bot-testing projects exist, but they are usually detector-specific, browser-evasion checks or offensive comparisons against public sites. There is no widely adopted, target-owned and vendor-neutral harness that combines OWASP Automated Threat (OAT) scenarios, policy-aware outcomes, legitimate-traffic baselines and reproducible evidence bundles. Teams buy bot detection on vendor claims, find gaps only after an incident, and have no regression test when they change rules or vendors.

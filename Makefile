@@ -1,8 +1,13 @@
-.PHONY: build test ci docs-check image sbom release-check image-snapshot quickstart clean-local prerequisites offline-demo check-actions workbench-package
+.PHONY: build test ci docs-check image sbom release-check image-snapshot quickstart clean-local prerequisites offline-demo check-actions coverage-demo workbench-package
 
 build:
 	mkdir -p bin
 	go build -trimpath -o bin/botrange ./cmd/botrange
+
+coverage-demo: build
+	@set -eu; evidence=$$(mktemp); trap 'rm -f "$$evidence"' EXIT; \
+		python3 examples/coverage/demo.py > "$$evidence"; \
+		bin/botrange coverage examples/coverage/policy.json "$$evidence" --strict
 
 test:
 	go test ./...
