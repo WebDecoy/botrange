@@ -471,6 +471,24 @@ Each ordinary investigation writes:
 
 A completed paired evaluation also writes `evaluation.json`, `evaluation.html`, and ten ordinary trial directories below `pairs/`. If a trial fails, completed and failed trial reports remain under `pairs/`, the command prints `partial_trials_dir`, and no complete evaluation is emitted. Keep private evidence and provider credentials local. Provider values are resolved only from a named environment variable or macOS Keychain item when authentication is enabled; never put a credential value in YAML, CLI arguments, model settings or artifacts.
 
+**Paired visit comparison (source builds).** A paired run writes `visits.txt` and [`visits.json`](../schemas/visit-comparison.v1.schema.json) alongside the trial directories. Both show the script and model side by side. To regenerate either view from a completed evaluation, use the following commands from a source checkout.
+
+```sh
+make build
+bin/botrange investigate compare evaluation.json
+bin/botrange investigate compare evaluation.json --json
+```
+
+The reader takes one local `investigation-evaluation.v1` file up to 16 MiB. It uses the responses already in that file. It makes no site or provider requests and never opens linked evidence. This view cannot establish whether a fresh visit would get the same result.
+
+| Column | How to read it |
+| --- | --- |
+| Script and model | The step number, HTTP status and evaluation against the pinned expectation. An execution stop replaces the response when there was no observation. |
+| Sequence | The same action can appear at the same position, move, or appear in just one visit. Matching requires the same synthetic alias, variant, phase and occurrence. |
+| Response | `same` or `different` compares status and evaluation only. With an equal status and uncertain evidence the result is `inconclusive`. A missing response on either side gives `unavailable`. |
+
+An interrupted run preserves the available steps and marks remaining trials `not_run`. Inspect the partial visit reports directly. Provider failures, rejected choices and exhausted budgets leave explicit gaps. A policy rejection records a harness decision and provides no evidence of a site block. The comparison omits response bodies, provider explanations, account aliases and raw parameters.
+
 Validate the machine-readable outputs and cleanup after the run:
 
 ```sh

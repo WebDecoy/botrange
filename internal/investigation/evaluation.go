@@ -30,6 +30,10 @@ type EvaluationInput struct {
 }
 
 type Evaluation struct {
+	// Initialization can fail before there is an artifact. This is only
+	// needed for the partial report, never a completed evaluation.
+	providerFailurePair int
+
 	Schema         string              `json:"schema"`
 	EvaluationID   string              `json:"evaluation_id"`
 	ProfileID      string              `json:"profile_id"`
@@ -166,7 +170,10 @@ func RunPairedEvaluation(ctx context.Context, input EvaluationInput) (Evaluation
 				agent = &proposalAgent{proposals: append([]Proposal(nil), input.ScriptProposals...)}
 			}
 			if err != nil {
-				cleanup()
+				evaluation.providerFailurePair = pair
+				if cleanup != nil {
+					cleanup()
+				}
 				return evaluation, err
 			}
 			trialContext, cancelTrial := context.WithTimeout(ctx, time.Duration(input.Profile.Budget.Traffic.TimeoutSec)*time.Second)

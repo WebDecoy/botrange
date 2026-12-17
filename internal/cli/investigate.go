@@ -162,6 +162,11 @@ func newInvestigateWith(dependencies investigateDependencies) *cobra.Command {
 						return errors.Join(runErr, err)
 					}
 				}
+				if evaluation.Schema != "" {
+					if err := writeVisitReports(cmd, root, evaluation); err != nil {
+						return errors.Join(runErr, err)
+					}
+				}
 				if runErr != nil {
 					_, _ = fmt.Fprintf(cmd.OutOrStdout(), "partial_trials_dir=%s\n", filepath.Join(root, "pairs"))
 					return runErr
@@ -207,6 +212,7 @@ func newInvestigateWith(dependencies investigateDependencies) *cobra.Command {
 	cmd.Flags().StringVar(&confirmation, "confirm-escalate", "", "confirm standard posture when a managed profile permits mutations")
 	cmd.Flags().StringVar(&externalRevision, "target-revision", "", "explicit pinned revision for a generic local or external target, which must match the profile")
 	cmd.Flags().BoolVar(&pairedEvaluation, "paired-evaluation", false, "run five alternating matched script and model trials")
+	cmd.AddCommand(newCompareVisits())
 	modelOverrides.bind(cmd)
 	_ = cmd.MarkFlagRequired("profile")
 	return cmd

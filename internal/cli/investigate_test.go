@@ -15,6 +15,7 @@ import (
 	"github.com/webdecoy/botrange/internal/investigation"
 	"github.com/webdecoy/botrange/internal/investigationrun"
 	"github.com/webdecoy/botrange/internal/model"
+	"github.com/webdecoy/botrange/internal/schemaio"
 )
 
 type cliInvestigationAgent struct {
@@ -133,6 +134,47 @@ output_dir: runs
 	if _, err := os.Stat(fields["evaluation_html"]); err != nil {
 		t.Fatal(err)
 	}
+	checkVisits := func(path string, expected ...string) {
+		t.Helper()
+		if err := schemaio.ValidateFile("../../schemas/visit-comparison.v1.schema.json", filepath.Join(path, "visits.json")); err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range []string{"visits.txt", "visits.json"} {
+			data, err := os.ReadFile(filepath.Join(path, name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, want := range expected {
+				if !bytes.Contains(data, []byte(want)) {
+					t.Fatalf("%s missing %s: %s", name, want, data)
+				}
+			}
+			for _, secret := range []string{"fixture-secret", "secondary-subject", "business_state", "http://", "synthetic provider failure", "private", "scheduled"} {
+				if bytes.Contains(data, []byte(secret)) {
+					t.Fatalf("%s leaked private context", name)
+				}
+			}
+		}
+	}
+	checkVisits(filepath.Dir(fields["evaluation_json"]), "script_only", "same", "200", "trusted_reproduction")
+	// A saved comparison is reproducible with no config or provider.
+	for _, format := range []string{"text", "json"} {
+		offline := newRoot()
+		var rendered bytes.Buffer
+		offline.SetOut(&rendered)
+		args := []string{"investigate", "compare", fields["evaluation_json"]}
+		if format == "json" {
+			args = append(args, "--json")
+		}
+		offline.SetArgs(args)
+		if err := offline.Execute(); err != nil {
+			t.Fatal(err)
+		}
+		want, err := os.ReadFile(fields["visits_"+format])
+		if err != nil || !bytes.Equal(rendered.Bytes(), want) {
+			t.Fatalf("offline %s differed: %v", format, err)
+		}
+	}
 	for pair := 1; pair <= investigation.RequiredPairedTrials; pair++ {
 		for _, arm := range []string{"script", "model"} {
 			path := filepath.Join(filepath.Dir(fields["evaluation_json"]), "pairs", fmt.Sprintf("pair-%02d", pair), arm, "investigation.json")
@@ -159,6 +201,11 @@ output_dir: runs
 	if err != nil || len(partials) != 2 {
 		t.Fatalf("partial reports=%v err=%v", partials, err)
 	}
+	partialRoot, err := filepath.Glob(filepath.Join(temporary, "failed", "*", "visits.json"))
+	if err != nil || len(partialRoot) != 1 {
+		t.Fatalf("missing partial comparison %v", err)
+	}
+	checkVisits(filepath.Dir(partialRoot[0]), "provider_error", "not_run", "unavailable")
 	for _, filename := range partials {
 		data, err := os.ReadFile(filename)
 		if err != nil {
@@ -175,6 +222,21 @@ output_dir: runs
 	if len(evaluations) != 0 {
 		t.Fatal("failed comparison emitted a complete evaluation")
 	}
+
+	dependencies.newAgent = func(model.ModelConfig, uint64, investigation.Profile, []byte) (investigation.Agent, func(), error) {
+		return nil, nil, fmt.Errorf("private provider startup error")
+	}
+	startup := newInvestigateWith(dependencies)
+	startup.SetOut(&stdout)
+	startup.SetArgs([]string{"--config", configPath, "--profile", "../../testdata/investigation-profile.yaml", "--paired-evaluation", "--output-dir", filepath.Join(temporary, "startup")})
+	if err := startup.Execute(); err == nil {
+		t.Fatal("expected provider startup failure")
+	}
+	startupReports, err := filepath.Glob(filepath.Join(temporary, "startup", "*", "visits.json"))
+	if err != nil || len(startupReports) != 1 {
+		t.Fatalf("missing startup report %v", err)
+	}
+	checkVisits(filepath.Dir(startupReports[0]), "provider_error", "not_run")
 
 }
 
@@ -328,5 +390,25 @@ func TestResolveLocalInvestigationTargetUsesManagedStateAssertion(t *testing.T) 
 	}
 	if observerCalled || build != "generic-managed-v1" || state != "clean-managed-state" {
 		t.Fatalf("unexpected managed target provenance: build=%q state=%q", build, state)
+	}
+}
+
+func TestCompareVisitsRejectsInvalidSavedInput(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := readVisitEvaluation(dir); err == nil {
+		t.Fatal("accepted directory")
+	}
+	for _, input := range []string{`{}`, `{"private":"sensitive"}`, `{} {}`, `{"schema":"private","schema":"private"}`} {
+		path := filepath.Join(dir, "evaluation.json")
+		if err := os.WriteFile(path, []byte(input), 0600); err != nil {
+			t.Fatal(err)
+		}
+		cmd := newRoot()
+		var out bytes.Buffer
+		cmd.SetOut(&out)
+		cmd.SetArgs([]string{"investigate", "compare", path})
+		if err := cmd.Execute(); err == nil || out.Len() != 0 || strings.Contains(err.Error(), "private") {
+			t.Fatalf("invalid evidence accepted or exposed: %v", err)
+		}
 	}
 }

@@ -6,13 +6,13 @@ BotRange helps site owners measure how their defenses treat automated visitors. 
 - Did the observed treatment match the owner's policy?
 - Did a change let restricted traffic through or interrupt a permitted visitor?
 
-This is the release plan for the [open-source harness](PRD.md). **0.4.0 is released.** Later versions are proposals. Each proposal includes a test that would demonstrate the improvement.
+This is the release plan for the [open-source harness](PRD.md). **0.4.0 is released.** Work on 0.5.0 has started. Later versions are proposals. Each proposal includes a test that would demonstrate the improvement.
 
 | Version | Status | What the owner gets |
 | --- | --- | --- |
 | 0.3.0 | Released | Offline policy checks alongside page checks and the full harness |
 | 0.4.0 | Released | More automated visitor types on controlled fixtures |
-| 0.5.0 | Proposed | A reproducible comparison between scripted and AI-directed visits |
+| 0.5.0 | In development | A reproducible comparison between scripted and AI-directed visits |
 | 0.6.0 | Proposed | A history of changes in bot-defense outcomes and test coverage |
 | 0.7.0 | Proposed | A clearer breakdown of interruptions to legitimate automation |
 | 1.0.0 | Proposed | Independently reproducible scoring and stable reports |
@@ -53,6 +53,8 @@ The offline policy format already describes these clients. The [`botrange visito
 **Decision.** Did the site treat a model-selected visit differently from a fixed script under the same policy?
 
 Build on the [existing model controller](../../internal/modelprovider) and [scenario catalog](../../internal/scenario/catalog). Pair the visits under matching fixture revisions, initial state, permissions and budgets. Keep model evaluation outside the verdict.
+
+**Implementation status.** The [paired report](../usage.md#investigative-workflow) compares recorded visits and distinguishes missing evidence from a response difference. The offline reader reuses saved responses. Repeating the recorded choices against a freshly reset fixture remains open.
 
 **Acceptance**
 
