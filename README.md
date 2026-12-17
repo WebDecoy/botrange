@@ -123,12 +123,11 @@ Each model setup runs five independently seeded trials. The repository's tests u
 
 ### Compare saved visits offline
 
-**0.5.0 preview (source builds only).** Use one `evaluation.json` from a [paired evaluation](docs/usage.md#investigative-workflow) to see scripted and AI visits side by side. Supply two files in before-and-after order to count changed sequences, changed responses, and trials with missing evidence. Both commands work offline without a model.
+**New in 0.5.0.** Use one `evaluation.json` from a [paired evaluation](docs/usage.md#investigative-workflow) to see scripted and AI visits side by side. Supply two files in before-and-after order to count changed sequences, changed responses, and trials with missing evidence. Both commands work offline without a model.
 
 ```sh
-make build
-bin/botrange investigate compare evaluation.json
-bin/botrange investigate compare before/evaluation.json after/evaluation.json
+botrange investigate compare evaluation.json
+botrange investigate compare before/evaluation.json after/evaluation.json
 ```
 
 Add `--json` for machine-readable output. The two-run report compares responses only when both trials are complete and their step sequences match. A deviation from the expected result alone does not establish a vulnerability.
@@ -144,12 +143,11 @@ botrange visitors --block-monitor
 
 Chrome or Chromium runs the QA visit. If unavailable, that case stays untested. This [local demo](docs/usage.md#run-the-local-visitors) accepts no target URL and leaves the five visitors in `check` unchanged.
 
-**0.5.0 preview (source builds only).** [Replay the three local visitors](docs/usage.md#repeat-visits-on-a-fresh-fixture) on a fresh fixture to see whether their order or responses changed. Replay uses the saved visit order and collects new responses. The offline comparison above reads existing responses.
+**New in 0.5.0.** [Replay the three local visitors](docs/usage.md#repeat-visits-on-a-fresh-fixture) on a fresh fixture to see whether their order or responses changed. Replay uses the saved visit order and collects new responses. The offline comparison above reads existing responses.
 
 ```sh
-make build
-bin/botrange visitors --observations > visits.json
-bin/botrange visitors replay visits.json
+botrange visitors --observations > visits.json
+botrange visitors replay visits.json
 ```
 
 ## Check automation policy offline
@@ -270,7 +268,7 @@ The default `compare` mode and local Docker modes `run` and `run-and-compare` re
 
 ## Project status
 
-BotRange 0.4 is a stable CLI release. The GitHub Action and advanced assessment workflows remain in preview. Hosted checks cover the local reference application, assessment Action, workbench and release packaging. Independent adapter validation, unaided user trials and third-party dependency license review are still open. See the [release checklist](docs/release-readiness.md) for details.
+BotRange 0.5 is a stable CLI release. The GitHub Action and advanced assessment workflows remain in preview. Hosted checks cover the local reference application, assessment Action, workbench and release packaging. Independent adapter validation, unaided user trials and third-party dependency license review are still open. See the [release checklist](docs/release-readiness.md) for details.
 
 ## Documentation
 
