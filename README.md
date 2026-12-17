@@ -174,6 +174,19 @@ Can an email scanner open an invitation without using it up? Does an AI reader s
 
 [Try three regressions or supply your own evidence](examples/coverage/README.md). Run `botrange coverage policy.json observations.json --strict` with the installed CLI. It reads local files and sends no requests.
 
+### Track coverage across deployments
+
+**0.6.0 preview (source builds only).** Add `--record` to save a local snapshot for a deployment. Compare regressions, recoveries and missing evidence in the terminal or the read-only workbench.
+
+```sh
+make ui
+bin/botrange coverage policy.json observations.json --record build-231
+bin/botrange history
+bin/botrange history --ui
+```
+
+Snapshots stay in `.botrange/history/` by default. [Try the three-deployment demo](docs/usage.md#track-coverage-history) or use `history --json --fail-on-regression` in CI.
+
 ## Build from source
 
 **Start with a saved checkout regression.** From a source checkout, this exercise needs Go 1.27+, Make, Python 3 and `shasum`. It runs offline after build dependencies are available.

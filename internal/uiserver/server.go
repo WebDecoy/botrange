@@ -19,6 +19,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/webdecoy/botrange/internal/coverage"
 	"github.com/webdecoy/botrange/internal/evidencebundle"
 )
 
@@ -32,11 +33,22 @@ type viewer struct {
 	start                         time.Time
 	checks                        validators
 	library                       []libraryItem
+	coverageHistory               *coverage.History
 	samples                       bool
 	trustedPublicKey              string
 }
 
 func Run(ctx context.Context, out io.Writer, paths []string, trustedPublicKey, historyRoot string) error {
+	return run(ctx, out, paths, trustedPublicKey, historyRoot, nil)
+}
+
+// RunCoverage opens the aggregate snapshot view without loading sample
+// reports or exposing a path-based API.
+func RunCoverage(ctx context.Context, out io.Writer, h coverage.History) error {
+	return run(ctx, out, nil, "", "", &h)
+}
+
+func run(ctx context.Context, out io.Writer, paths []string, trustedPublicKey, historyRoot string, summary *coverage.History) error {
 	files, _ := fs.Sub(assets, "static/build/browser")
 	if _, err := fs.Stat(files, "index.html"); err != nil {
 		return errors.New("workbench assets missing. Run make ui in the source checkout, then use bin/botrange ui")
@@ -47,7 +59,7 @@ func Run(ctx context.Context, out io.Writer, paths []string, trustedPublicKey, h
 		return err
 	}
 	var reports []libraryItem
-	if len(paths) > 0 || historyRoot == "" {
+	if summary == nil && (len(paths) > 0 || historyRoot == "") {
 		reports, err = checks.load(files, paths, trustedPublicKey)
 	}
 	if err != nil {
@@ -67,7 +79,9 @@ func Run(ctx context.Context, out io.Writer, paths []string, trustedPublicKey, h
 		return err
 	}
 	defer ln.Close()
-	v := &viewer{trustedPublicKey: trustedPublicKey, host: ln.Addr().String(), files: files, checks: checks, library: library, samples: len(paths) == 0 && historyRoot == "",
+	v := &viewer{
+		trustedPublicKey: trustedPublicKey, host: ln.Addr().String(), files: files, checks: checks,
+		library: library, coverageHistory: summary, samples: summary == nil && len(paths) == 0 && historyRoot == "",
 		code: rand.Text(), key: rand.Text(), csrf: rand.Text(), cookie: "br_" + rand.Text(), start: time.Now()}
 	server := &http.Server{Handler: v, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 45 * time.Second, IdleTimeout: time.Minute, MaxHeaderBytes: 16384}
 	fmt.Fprintf(out, "Open this one-time link locally within five minutes. Keep it private.\nhttp://%s/#%s\n", v.host, v.code)
@@ -137,10 +151,14 @@ func (v *viewer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if name == "api/library" {
-		json.NewEncoder(w).Encode(map[string]any{"csrf": v.csrf, "samples": v.samples, "library": v.library})
+		payload := map[string]any{"csrf": v.csrf, "samples": v.samples, "library": v.library}
+		if v.coverageHistory != nil {
+			payload["coverageHistory"] = v.coverageHistory
+		}
+		json.NewEncoder(w).Encode(payload)
 		return
 	}
-	if !equal(r.Header.Get("X-CSRF"), v.csrf) {
+	if v.coverageHistory != nil || !equal(r.Header.Get("X-CSRF"), v.csrf) {
 		deny()
 		return
 	}

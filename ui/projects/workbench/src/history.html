@@ -1,0 +1,90 @@
+<header>
+  <div class="brand">
+    <img src="webdecoy-logo.png" alt="" width="32" height="34" />
+    <strong>BotRange<span>.</span></strong>
+  </div>
+  <span class="push"></span>
+  <button matButton="filled" (click)="download()">
+    <svg [lucideIcon]="icon.download"></svg>Export JSON
+  </button>
+</header>
+<main>
+  <div class="heading">
+    <h1>Coverage history</h1>
+    <span class="sample"><svg [lucideIcon]="icon.local"></svg>Local · Read-only</span>
+  </div>
+  <p>Select a deployment to review its results. Each comparison uses the preceding record.</p>
+  @if (current(); as run) {
+    <section class="panel summary" aria-live="polite" aria-label="Selected deployment">
+      <div class="heading">
+        <h2>{{run.deployment}}</h2>
+        <span class="tag info">{{selected() === 0 ? 'Latest' : 'Previous'}}</span>
+        <span class="sample">{{run.source === 'synthetic' ? 'Synthetic' : 'Owner supplied'}}</span>
+      </div>
+      <small>{{run.suite}} · {{run.recorded | date:'MMM d, y · HH:mm:ss':'UTC'}} UTC</small>
+      <div class="outcomes">
+        <span><i class="passed"></i>{{run.total.pass}} passed</span>
+        <span><i class="failed"></i>{{run.total.fail}} failed</span>
+        <span><i class="uncertain"></i>{{run.total.inconclusive}} inconclusive</span>
+        <span><i class="missing"></i>{{run.total.untested}} untested</span>
+      </div>
+      <div class="figures">
+        <div><span>Regressions</span><b [class.negative]="run.changes?.regressions">{{run.changes?.regressions ?? '—'}}</b></div>
+        <div><span>Recoveries</span><b [class.positive]="run.changes?.recoveries">{{run.changes?.recoveries ?? '—'}}</b></div>
+        <div><span>Unresolved</span><b [class.negative]="run.unresolved">{{run.unresolved}}</b></div>
+        <div><span>Coverage gaps</span><b [class.caution]="run.total.untested + run.total.inconclusive">{{run.total.untested + run.total.inconclusive}}</b></div>
+      </div>
+      @if (run.changes; as c) {
+        <small>Compared with {{runs()[selected()+1].deployment}} ·
+          @if (c.lost || c.restored) { {{c.lost}} lost coverage · {{c.restored}} regained coverage }
+          @else { No checks lost or regained coverage }
+        </small>
+      } @else {
+        <small>{{comparison[run.comparison]}}. This deployment starts a new baseline.</small>
+      }
+      <details>
+        <summary>Snapshot details</summary>
+        <small>File <code>{{run.file}}</code></small>
+        <small>Policy SHA-256 <code>{{run.policy_sha256}}</code></small>
+      </details>
+    </section>
+  }
+  <section class="panel">
+    <div class="sectiontitle"><h2>Deployment results</h2><small>Newest first</small></div>
+    <div class="scroll" role="region" tabindex="0" aria-label="Coverage by deployment">
+      <table aria-label="Deployment results">
+        <thead>
+          <tr><th scope="col">Deployment</th><th scope="col">Outcomes</th>
+            <th scope="col">Passed</th><th scope="col">Failed</th><th scope="col">Inconclusive</th>
+            <th scope="col">Untested</th><th scope="col">Regressions</th><th scope="col">Recoveries</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of runs(); track row.file; let i = $index) {
+            <tr [class.selected]="selected() === i">
+              <th scope="row">
+                <button matButton [attr.aria-pressed]="selected()===i" (click)="selected.set(i)">{{row.deployment}}</button>
+                <small>{{row.recorded | date:'MMM d, y · HH:mm':'UTC'}} UTC</small>
+                @if (!row.changes) {<small>{{comparison[row.comparison]}}</small>}
+              </th>
+              <td>
+                <div class="mix" aria-hidden="true">
+                  <span class="passed" [style.flex-grow]="row.total.pass"></span>
+                  <span class="failed" [style.flex-grow]="row.total.fail"></span>
+                  <span class="uncertain" [style.flex-grow]="row.total.inconclusive"></span>
+                  <span class="missing" [style.flex-grow]="row.total.untested"></span>
+                </div>
+              </td>
+              <td>{{row.total.pass}}</td>
+              <td [class.negative]="row.total.fail">{{row.total.fail}}</td>
+              <td>{{row.total.inconclusive}}</td><td>{{row.total.untested}}</td>
+              <td [class.negative]="row.changes?.regressions">{{row.changes?.regressions ?? '—'}}</td>
+              <td [class.positive]="row.changes?.recoveries">{{row.changes?.recoveries ?? '—'}}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <p>Inconclusive and untested checks leave gaps. A failed check stays unresolved until it passes under the same policy.</p>
+</main>

@@ -134,6 +134,45 @@ In a source checkout, run `make coverage-demo` with Python 3 and Go 1.27+. The d
 
 Use `botrange coverage POLICY OBSERVATIONS --json --strict` to check a local evidence file in CI. A failed, inconclusive or untested case returns status 2 after printing the full report. Malformed input returns 1. [The coverage guide](../examples/coverage/README.md) explains how to collect evidence, compare HTML with Markdown and reproduce three regressions.
 
+## Track coverage history
+
+The 0.6.0 source preview saves a compact JSON snapshot when you pass `--record DEPLOYMENT` to `coverage`. Recording is opt-in. A deployment label can contain up to 80 letters, digits, dots, dashes and underscores and must start with a letter or digit. Use a public build label or commit ID. Labels appear in reports.
+
+Try three synthetic deployments in an isolated history directory. Use `make build` for the CLI alone or `make ui` to include the workbench.
+
+```sh
+make ui
+mkdir -p .botrange
+demo=$(mktemp -d .botrange/history-demo.XXXXXX)
+python3 examples/coverage/demo.py > "$demo/normal.json"
+python3 examples/coverage/demo.py --broken > "$demo/changed.json"
+policy=examples/coverage/policy.json
+bin/botrange coverage "$policy" "$demo/normal.json" --record build-231 --history-dir "$demo/runs"
+bin/botrange coverage "$policy" "$demo/changed.json" --record build-232 --history-dir "$demo/runs"
+bin/botrange coverage "$policy" "$demo/normal.json" --record build-233 --history-dir "$demo/runs"
+bin/botrange history "$demo/runs"
+bin/botrange history "$demo/runs" --ui
+```
+
+The first run passes all 12 checks. The second records three regressions. The third records three recoveries. Select a deployment in the [workbench](workbench.md#coverage-history) to inspect its counts. The CLI prints the oldest record first. The workbench starts on the newest.
+
+| Term | Meaning |
+| --- | --- |
+| Regression | A previously passing case now fails. |
+| Recovery | A previously failing case now passes. |
+| Lost or restored | A measured case becomes inconclusive or untested, or a missing measurement returns. |
+| Unresolved | The last measured result was a failure. A gap cannot clear it. |
+
+Each snapshot contains the UTC recording time, deployment label, suite, source, policy fingerprint and case statuses in sorted case ID order. It omits raw observations and case names. Keep the original evidence separately if you need it. Records are unsigned. Changing the suite, policy or source starts a new baseline with no change counts. Mark changes in test conditions or test revision with a new suite ID. Use a separate directory per environment because the tool cannot detect changes outside the supplied files.
+
+**CI.** Restore the prior snapshot directory from your own artifact storage. Run `coverage` with `--record`, then retain the updated directory even on failure. The default directory is `.botrange/history/`. Use a dedicated directory with up to 1,000 timestamped JSON snapshots. Keep names intact and archive older records separately. The earliest retained record becomes the baseline.
+
+```sh
+bin/botrange history --json --fail-on-regression
+```
+
+The [JSON summary](../schemas/coverage-history.v1.schema.json) lists the source snapshot filename for each row. The gate checks the newest record. Exit 2 means a pass became a failure, coverage is incomplete, or there is no comparable prior record. A persistent failure alone does not trigger this gate. Use `coverage --strict` to reject any failed or incomplete case. Valid snapshots are saved before that strict check. Empty directories and malformed history return 1.
+
 ## Local quickstart
 
 ```sh

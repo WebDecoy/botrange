@@ -2,7 +2,7 @@ import { test as base, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { mkdtempSync, mkdirSync, copyFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, copyFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
@@ -155,5 +155,52 @@ test('explicit history omits samples and preserves retries after importing a rep
   } finally {
     server.kill();
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('review offline coverage history, select a deployment and export aggregate counts', async ({ page }) => {
+  const dir = mkdtempSync(join(tmpdir(), 'botrange-coverage-'));
+  const records = join(dir, 'snapshots');
+  const observed = join(dir, 'input.json');
+  for (const name of ['build-231', 'build-232', 'build-233']) {
+    const options = name === 'build-232' ? ['--broken'] : [];
+    writeFileSync(observed, execFileSync('python3', ['../examples/coverage/demo.py', ...options]));
+    execFileSync('../bin/botrange', ['coverage', '../examples/coverage/policy.json', observed,
+      '--record', name, '--history-dir', records]);
+  }
+  const server = spawn('../bin/botrange', ['history', records, '--ui'], { stdio: ['ignore', 'pipe', 'inherit'] });
+  try {
+    const url = (await once(server.stdout, 'data'))[0].toString().trim().split('\n').at(-1);
+    const outside: string[] = [];
+    page.on('request', (r) => {
+      if (new URL(r.url()).origin !== new URL(url).origin) outside.push(r.url());
+    });
+    await page.goto(url);
+    await expect(page.getByRole('heading', { name: 'Coverage history' })).toBeVisible();
+    const card = page.getByRole('region', { name: 'Selected deployment' });
+    await expect(card.getByRole('heading')).toHaveText('build-233');
+    await expect(card.getByText('Recoveries').locator('..').locator('b')).toHaveText('3');
+    await expect(page.getByRole('row')).toHaveCount(4);
+    for (const width of [1440, 768, 360]) {
+      await page.setViewportSize({ width, height: 960 });
+      await page.evaluate(() => document.fonts.ready);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await expect(page.getByRole('heading', { name: 'Coverage history' })).toHaveCount(1);
+      expect(await page.locator('thead').evaluate((head) => head.clientHeight)).toBeLessThan(100);
+      await accessible(page);
+    }
+    await page.getByRole('button', { name: 'build-232' }).press('Enter');
+    await expect(card.getByRole('heading')).toHaveText('build-232');
+    await expect(card.getByText('Regressions').locator('..').locator('b')).toHaveText('3');
+    await page.getByRole('button', { name: 'build-231' }).click();
+    await expect(card).toContainText('First record');
+    const [download] = await Promise.all([page.waitForEvent('download'),page.getByRole('button', { name: 'Export JSON' }).click()]);
+    const actual = JSON.parse(readFileSync(await download.path(),'utf8'));
+    const expected = JSON.parse(execFileSync('../bin/botrange',['history',records,'--json'],{encoding:'utf8'}));
+    expect(actual).toEqual(expected);
+    expect(outside).toEqual([]);
+  } finally {
+    server.kill();
+    rmSync(dir,{recursive:true,force:true});
   }
 });

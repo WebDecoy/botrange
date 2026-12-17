@@ -6,14 +6,14 @@ BotRange helps site owners measure how their defenses treat automated visitors. 
 - Did the observed treatment match the owner's policy?
 - Did a change let restricted traffic through or interrupt a permitted visitor?
 
-This is the release plan for the [open-source harness](PRD.md). **0.4.0 is released.** Work on 0.5.0 has started. Later versions are proposals. Each proposal includes a test that would demonstrate the improvement.
+This is the release plan for the [open-source harness](PRD.md). **0.4.0 is released.** The 0.5.0 comparisons are on main. Work on 0.6.0 has started. Later versions are proposals. Each proposal includes a test that would demonstrate the improvement.
 
 | Version | Status | What the owner gets |
 | --- | --- | --- |
 | 0.3.0 | Released | Offline policy checks alongside page checks and the full harness |
 | 0.4.0 | Released | More automated visitor types on controlled fixtures |
-| 0.5.0 | In development | A reproducible comparison between scripted and AI-directed visits |
-| 0.6.0 | Proposed | A history of changes in bot-defense outcomes and test coverage |
+| 0.5.0 | Source preview | A reproducible comparison between scripted and AI-directed visits |
+| 0.6.0 | In development | A history of changes in bot-defense outcomes and test coverage |
 | 0.7.0 | Proposed | A clearer breakdown of interruptions to legitimate automation |
 | 1.0.0 | Proposed | Independently reproducible scoring and stable reports |
 
@@ -66,7 +66,7 @@ Build on the [existing model controller](../../internal/modelprovider) and [scen
 
 **Decision.** Which defenses changed across deployments, and which checks lost coverage?
 
-Extend the [existing baseline comparison](../assessment.md) to show a history of comparable runs. Match the visitor, policy, test revision and execution conditions. Identify the deployment being compared.
+The [coverage history preview](../usage.md#track-coverage-history) compares locally recorded coverage by deployment. It tracks the policy fingerprint, suite and evidence source. The operator supplies the suite revision and separates environments. The [assessment comparison](../assessment.md) remains separate.
 
 **Acceptance**
 

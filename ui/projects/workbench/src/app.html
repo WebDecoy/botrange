@@ -1,4 +1,6 @@
-@if(current();as r){
+@if(coverageHistory(); as summary){
+<br-history [history]="summary" />
+} @else if(current();as r){
 <mat-sidenav-container>
   <mat-sidenav
     role="complementary"
