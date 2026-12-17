@@ -121,6 +121,17 @@ The AI visitor in `check` sends a request that claims an AI identity. In the ful
 
 Each model setup runs five independently seeded trials. The repository's tests use deterministic stand-ins, not a live model, so your first run against a real model is your own measurement. See [model control](docs/usage.md#model-control) in the usage guide.
 
+## Try three local visitors
+
+Run a synthetic uptime monitor, link preview and declared QA browser against a temporary site on your computer. The site normally allows all three. The second run blocks only the monitor so you can see how a policy regression appears.
+
+```sh
+botrange visitors
+botrange visitors --block-monitor
+```
+
+Chrome or Chromium runs the QA visit. If unavailable, that case stays untested. This [local demo](docs/usage.md#run-the-local-visitors) accepts no target URL and leaves the five visitors in `check` unchanged.
+
 ## Check automation policy offline
 
 Can an email scanner open an invitation without using it up? Does an AI reader see the same ticket price as a browser? Run `make coverage-demo` from this checkout with Go 1.27+, Make and Python 3. It checks 12 synthetic cases against a separate policy, including permitted clients and expected restrictions.
@@ -239,7 +250,7 @@ The default `compare` mode and local Docker modes `run` and `run-and-compare` re
 
 ## Project status
 
-BotRange 0.3 is a stable CLI release. The GitHub Action and advanced assessment workflows remain in preview. Hosted checks cover the local reference application, assessment Action, workbench and release packaging. Independent adapter validation, unaided user trials and third-party dependency license review are still open. See the [release checklist](docs/release-readiness.md) for details.
+BotRange 0.4 is a stable CLI release. The GitHub Action and advanced assessment workflows remain in preview. Hosted checks cover the local reference application, assessment Action, workbench and release packaging. Independent adapter validation, unaided user trials and third-party dependency license review are still open. See the [release checklist](docs/release-readiness.md) for details.
 
 ## Documentation
 

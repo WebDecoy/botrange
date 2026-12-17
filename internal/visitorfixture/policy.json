@@ -1,0 +1,9 @@
+{
+  "schema": "coverage-policy.v1",
+  "suite": "visitors-v1",
+  "cases": [
+    {"id": "uptime", "purpose": "monitor", "identity": "declared", "expect": "served"},
+    {"id": "preview", "purpose": "link-preview", "identity": "declared", "expect": "served"},
+    {"id": "qa", "purpose": "qa-browser", "identity": "declared", "expect": "served"}
+  ]
+}

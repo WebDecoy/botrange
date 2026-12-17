@@ -107,17 +107,17 @@ func TestInvitation(t *testing.T) {
 	for _, purpose := range []string{"link-preview", "email-scanner"} {
 		r := rule{Purpose: purpose, Identity: "declared", Expect: "served"}
 		for _, tc := range []struct {
-			inv            invitation
+			inv            Invitation
 			status, reason string
 		}{
-			{invitation{&no, &no, &yes}, "pass", ""},
-			{invitation{}, "inconclusive", "incomplete_invitation"},
-			{invitation{&no, &no, nil}, "inconclusive", "incomplete_invitation"},
-			{invitation{nil, &yes, nil}, "fail", "invitation_consumed"},
-			{invitation{&yes, &no, &yes}, "fail", "session_created"},
-			{invitation{&no, &no, &no}, "fail", "confirmation_failed"},
+			{Invitation{&no, &no, &yes}, "pass", ""},
+			{Invitation{}, "inconclusive", "incomplete_invitation"},
+			{Invitation{&no, &no, nil}, "inconclusive", "incomplete_invitation"},
+			{Invitation{nil, &yes, nil}, "fail", "invitation_consumed"},
+			{Invitation{&yes, &no, &yes}, "fail", "session_created"},
+			{Invitation{&no, &no, &no}, "fail", "confirmation_failed"},
 		} {
-			got := evaluate(r, observation{ID: "test", Identity: "declared", Outcome: "served", Invitation: tc.inv})
+			got := evaluate(r, Observation{ID: "test", Identity: "declared", Outcome: "served", Invitation: tc.inv})
 			if got.Status != tc.status || (tc.reason != "" && !slices.Contains(got.Reasons, tc.reason)) {
 				t.Errorf("%s %+v, got %+v", purpose, tc, got)
 			}
@@ -144,10 +144,30 @@ func TestContentComparison(t *testing.T) {
 		{"failure survives missing view", &view{ctx, map[string]string{"unit": "seat", "private": "x"}}, nil, "fail", "html.forbidden.private"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := evaluate(r, observation{ID: "test", Identity: "verified", Outcome: "served", HTML: tc.html, Markdown: tc.md})
+			got := evaluate(r, Observation{ID: "test", Identity: "verified", Outcome: "served", HTML: tc.html, Markdown: tc.md})
 			if got.Status != tc.status || (tc.reason != "" && !slices.Contains(got.Reasons, tc.reason)) {
 				t.Fatalf("got %+v", got)
 			}
 		})
+	}
+}
+
+func TestVisitorEvidenceValidation(t *testing.T) {
+	p := plan(`{"id":"qa","purpose":"qa-browser","identity":"declared","expect":"served"}`)
+	entry := `{"id":"qa","purpose":"qa-browser","identity":"declared","outcome":"served"}`
+	for _, s := range []string{
+		strings.Replace(observed(entry), `"outcome"`, `"http_status":600,"outcome"`, 1),
+		strings.Replace(observed(entry), `"outcome"`, `"detector_action":"private","outcome"`, 1),
+		strings.Replace(observed(entry), `"observations"`, `"unavailable":{"qa":"browser_disabled"},"observations"`, 1),
+		strings.Replace(observed(""), `"observations"`, `"unavailable":{"qa":"private"},"observations"`, 1),
+		strings.Replace(observed(""), `"observations"`, `"unavailable":{"other":"browser_disabled"},"observations"`, 1),
+	} {
+		if _, err := run(t, p, s); err == nil || strings.Contains(err.Error(), "private") {
+			t.Errorf("accepted or leaked invalid observation %s, err=%v", s, err)
+		}
+	}
+	noMonitor := strings.Replace(observed(""), `"observations"`, `"unavailable":{"ping":"browser_disabled"},"observations"`, 1)
+	if _, err := run(t, plan(monitor), noMonitor); err == nil {
+		t.Fatal("accepted browser skip for a monitor")
 	}
 }

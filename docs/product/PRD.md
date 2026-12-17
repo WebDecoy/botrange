@@ -2,7 +2,7 @@
 
 BotRange helps site owners measure how their bot defenses detect, challenge and mitigate automated traffic. It also measures when those defenses interrupt permitted visitors.
 
-This document defines requirements and readiness criteria. The [site defense roadmap](automation-and-site-defense.md) records what shipped in 0.3.0 and proposes the next releases. The [usage guide](../usage.md) describes current commands.
+This document defines requirements and readiness criteria. The [site defense roadmap](automation-and-site-defense.md) records what shipped through 0.4.0 and proposes the next releases. The [usage guide](../usage.md) describes current commands.
 
 ## Problem and goals
 

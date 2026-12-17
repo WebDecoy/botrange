@@ -43,26 +43,33 @@ type viewContext struct {
 	Revision string `json:"revision"`
 }
 
-type evidence struct {
-	Suite        string        `json:"suite"`
-	Source       string        `json:"source"`
-	Observations []observation `json:"observations"`
+// Evidence holds redacted observations for one policy revision.
+type Evidence struct {
+	Schema       string            `json:"schema"`
+	Unavailable  map[string]string `json:"unavailable,omitempty"`
+	Suite        string            `json:"suite"`
+	Source       string            `json:"source"`
+	Observations []Observation     `json:"observations"`
 }
 
-type observation struct {
-	ID         string     `json:"id"`
-	Purpose    string     `json:"purpose"`
-	Identity   string     `json:"identity"`
-	Outcome    string     `json:"outcome"`
-	Invitation invitation `json:"invitation"`
-	HTML       *view      `json:"html"`
-	Markdown   *view      `json:"markdown"`
+// Observation records one attempted visit. HTTP and detector evidence are
+// optional and independent of the policy outcome.
+type Observation struct {
+	HTTPStatus     int        `json:"http_status,omitempty"`
+	DetectorAction string     `json:"detector_action,omitempty"`
+	ID             string     `json:"id"`
+	Purpose        string     `json:"purpose"`
+	Identity       string     `json:"identity"`
+	Outcome        string     `json:"outcome"`
+	Invitation     Invitation `json:"invitation,omitzero"`
+	HTML           *view      `json:"html,omitempty"`
+	Markdown       *view      `json:"markdown,omitempty"`
 }
 
-type invitation struct {
-	SessionCreated *bool `json:"session_created"`
-	Consumed       *bool `json:"consumed"`
-	UserConfirmed  *bool `json:"user_confirmed"`
+type Invitation struct {
+	SessionCreated *bool `json:"session_created,omitempty"`
+	Consumed       *bool `json:"consumed,omitempty"`
+	UserConfirmed  *bool `json:"user_confirmed,omitempty"`
 }
 
 type view struct {
@@ -106,6 +113,10 @@ func read(path, kind string, dest any) error {
 	if err != nil {
 		return fmt.Errorf("cannot read %s", kind)
 	}
+	return decode(data, kind, dest)
+}
+
+func decode(data []byte, kind string, dest any) error {
 	if len(data) > maxBytes {
 		return fmt.Errorf("%s exceeds 1 MiB", kind)
 	}
@@ -141,13 +152,31 @@ func read(path, kind string, dest any) error {
 // EvaluateFiles rejects ambiguous joins before producing any results.
 func EvaluateFiles(policyPath, evidencePath string) (Report, error) {
 	var p policy
-	var e evidence
+	var e Evidence
 	if err := read(policyPath, "policy", &p); err != nil {
 		return Report{}, err
 	}
 	if err := read(evidencePath, "observations", &e); err != nil {
 		return Report{}, err
 	}
+	return compare(p, e)
+}
+
+// EvaluateJSON applies the same validation to in-memory fixture documents
+// as to files supplied to the offline coverage command.
+func EvaluateJSON(policyJSON, evidenceJSON []byte) (Report, error) {
+	var p policy
+	var e Evidence
+	if err := decode(policyJSON, "policy", &p); err != nil {
+		return Report{}, err
+	}
+	if err := decode(evidenceJSON, "observations", &e); err != nil {
+		return Report{}, err
+	}
+	return compare(p, e)
+}
+
+func compare(p policy, e Evidence) (Report, error) {
 	if p.Suite != e.Suite {
 		return Report{}, errors.New("coverage suite revisions differ")
 	}
@@ -165,7 +194,7 @@ func EvaluateFiles(policyPath, evidencePath string) (Report, error) {
 		}
 		rules[r.ID] = r
 	}
-	observations := make(map[string]observation)
+	observations := make(map[string]Observation)
 	for i, o := range e.Observations {
 		r, ok := rules[o.ID]
 		if !ok || r.Purpose != o.Purpose {
@@ -179,9 +208,20 @@ func EvaluateFiles(policyPath, evidencePath string) (Report, error) {
 		}
 		observations[o.ID] = o
 	}
+	for id := range e.Unavailable {
+		if r, ok := rules[id]; !ok || r.Purpose != "qa-browser" {
+			return Report{}, errors.New("browser unavailable reason requires a planned QA browser case")
+		}
+		if _, ok := observations[id]; ok {
+			return Report{}, fmt.Errorf("case %s cannot be both observed and unavailable", id)
+		}
+	}
 	report := Report{Schema: "coverage-report.v1", Suite: p.Suite, Source: e.Source}
 	for _, r := range p.Cases {
 		result := evaluate(r, observations[r.ID])
+		if reason := e.Unavailable[r.ID]; reason != "" {
+			result.Reasons = []string{reason}
+		}
 		report.Results = append(report.Results, result)
 		report.Total.add(result.Status)
 		if r.Expect == "served" {

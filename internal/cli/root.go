@@ -34,7 +34,7 @@ import (
 	"github.com/webdecoy/botrange/internal/webbotauth"
 )
 
-const Version = "0.3.0"
+const Version = "0.4.0"
 
 func processExitError(name string, err error) error {
 	if err == nil {
@@ -56,7 +56,7 @@ func newRoot() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.AddCommand(newCheck(), newCoverage(), newInit(), newReference(), newStop(), newPrune(), newRuns(), newEvidence(), newBundle(), newManifest(), newLeaderboard(), newAgentCheck(), newAdapter(), newCompatibility(), newScenario(), newMCP(), newCI(), newDiscover(), newAuth(), newCorpus(), newDiff(), newExport(), newConformance(), newPlan(), newRun(), newInvestigate(), newAssess(), newUI(), newReplay(), newVerify(), newVersion(), newInternal())
+	root.AddCommand(newCheck(), newCoverage(), newVisitors(), newInit(), newReference(), newStop(), newPrune(), newRuns(), newEvidence(), newBundle(), newManifest(), newLeaderboard(), newAgentCheck(), newAdapter(), newCompatibility(), newScenario(), newMCP(), newCI(), newDiscover(), newAuth(), newCorpus(), newDiff(), newExport(), newConformance(), newPlan(), newRun(), newInvestigate(), newAssess(), newUI(), newReplay(), newVerify(), newVersion(), newInternal())
 	return root
 }
 
