@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://botrange.dev/schemas/visitor-replay.v1.schema.json",
+  "title": "BotRange local visitor replay",
+  "type": "object", "additionalProperties": false,
+  "required": ["schema", "suite", "source", "results"],
+  "properties": {
+    "schema": {"const": "visitor-replay.v1"},
+    "suite": {"const": "visitors-v1"},
+    "source": {"const": "synthetic"},
+    "results": {
+      "type": "array", "minItems": 3, "maxItems": 3,
+      "prefixItems": [
+        {"properties": {"id": {"const": "uptime"}}},
+        {"properties": {"id": {"const": "preview"}}},
+        {"properties": {"id": {"const": "qa"}}}
+      ],
+      "allOf": [{"items": {"$ref": "#/$defs/row"}}]
+    }
+  },
+  "$defs": {
+    "row": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "recorded", "fresh", "sequence", "response"],
+      "properties": {
+        "id": {"enum": ["uptime", "preview", "qa"]},
+        "recorded_position": {"type": "integer", "minimum": 1, "maximum": 3},
+        "fresh_position": {"type": "integer", "minimum": 1, "maximum": 3},
+        "recorded": {"$ref": "coverage.v1.schema.json#/$defs/result"},
+        "fresh": {"$ref": "coverage.v1.schema.json#/$defs/result"},
+        "sequence": {"enum": ["same", "moved", "shifted", "unavailable"]},
+        "response": {"enum": ["same", "different", "inconclusive", "unavailable"]}
+      },
+      "if": {"properties": {"sequence": {"const": "unavailable"}}},
+      "then": {"properties": {"response": {"const": "unavailable"}}},
+      "else": {"required": ["recorded_position", "fresh_position"]}
+    }
+  }
+}

@@ -54,7 +54,7 @@ The offline policy format already describes these clients. The [`botrange visito
 
 Build on the [existing model controller](../../internal/modelprovider) and [scenario catalog](../../internal/scenario/catalog). Pair the visits under matching fixture revisions, initial state, permissions and budgets. Keep model evaluation outside the verdict.
 
-**Implementation status.** The [paired report](../usage.md#investigative-workflow) compares recorded visits and distinguishes missing evidence from a response difference. The offline reader reuses saved responses. Repeating the recorded choices against a freshly reset fixture remains open.
+**Implementation status.** The [paired report](../usage.md#investigative-workflow) compares recorded visits and distinguishes missing evidence from a response difference. The offline reader reuses saved responses. [Local visitor replay](../usage.md#repeat-visits-on-a-fresh-fixture) repeats a recorded schedule on a fresh synthetic site without a model. It supports only the three built-in visitors. Paired investigation files remain offline comparisons.
 
 **Acceptance**
 

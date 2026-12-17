@@ -104,6 +104,31 @@ botrange coverage .botrange/visitors-policy.json .botrange/visitors-observations
 
 Both report commands exit 2 in strict mode for any failed, inconclusive or untested case. Evaluating the saved files requires no browser or site access.
 
+### Repeat visits on a fresh fixture
+
+Source builds for 0.5.0 can repeat a saved local run. This starts a new loopback server with a fresh link and a new QA browser profile. The saved file supplies only the visit order and the earlier measurements. Replay never calls a model.
+
+```sh
+make build
+mkdir -p .botrange
+bin/botrange visitors --order qa,preview,uptime --observations > .botrange/visits.json
+bin/botrange visitors replay .botrange/visits.json --strict
+bin/botrange visitors replay .botrange/visits.json --order uptime,preview,qa
+bin/botrange visitors replay .botrange/visits.json --block-monitor
+```
+
+With Chrome available, the first replay should match all three visits. The second swaps the browser and monitor positions. The third keeps the recorded order and changes only the monitor from HTTP 200 to 403. Each fresh fixture uses its default policy unless you pass `--block-monitor` again.
+
+A person or a model can suggest a schedule. `--order` accepts exactly one occurrence each of `qa`, `preview` and `uptime`. The command accepts only synthetic `visitors-v1` observations from the built-in fixture. Use [investigate compare](#investigative-workflow) to inspect a saved `evaluation.json` offline.
+
+| Column | How to read it |
+| --- | --- |
+| Recorded and fresh | Each number counts observed visits in that run. A skipped browser has no position. |
+| Sequence | `moved` means the order of shared visits changed. `shifted` means a gap changed the position alone. A missing visit is `unavailable`. |
+| Response | Compares HTTP status, detector decision, outcome and policy result. A missing response is `unavailable`. Missing detector evidence with equal HTTP status is `inconclusive`. |
+
+If the original recording skipped QA, replay also skips it by default. Supply a full `--order` to try QA again. The original gap stays visible. Use `--json` for the [machine-readable comparison](../schemas/visitor-replay.v1.schema.json). With `--strict`, any change, gap or policy failure in either run exits 2 after printing the report.
+
 ## Compare automation policy offline
 
 In a source checkout, run `make coverage-demo` with Python 3 and Go 1.27+. The demo checks a synthetic store against [a reviewed policy](../examples/coverage/policy.json). It exercises separate expectations for search, training, user retrieval, shopping, browser agents, previews, scanners, monitors, QA, mobile clients and agent-readable content.

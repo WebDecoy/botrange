@@ -69,8 +69,8 @@ for the QA case. Missing cases remain untested.`,
 			return writeCoverage(cmd, report, asJSON, strict)
 		},
 	}
-	cmd.Flags().BoolVar(&opts.BlockMonitor, "block-monitor", false, "Have the fixture block the permitted monitor to demonstrate a regression")
-	cmd.Flags().BoolVar(&opts.NoBrowser, "no-browser", false, "Leave the QA browser case untested")
+	bindVisitorOptions(cmd, &opts)
+	cmd.AddCommand(newVisitorReplay())
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Print a coverage-report.v1 document")
 	cmd.Flags().BoolVar(&printPolicy, "print-policy", false, "Print the embedded coverage-policy.v1 without starting the fixture")
 	cmd.Flags().BoolVar(&observations, "observations", false, "Print redacted coverage-observations.v1 for offline evaluation")
@@ -79,7 +79,14 @@ for the QA case. Missing cases remain untested.`,
 	cmd.MarkFlagsMutuallyExclusive("print-policy", "observations", "strict")
 	cmd.MarkFlagsMutuallyExclusive("print-policy", "block-monitor")
 	cmd.MarkFlagsMutuallyExclusive("print-policy", "no-browser")
+	cmd.MarkFlagsMutuallyExclusive("print-policy", "order")
 	return cmd
+}
+
+func bindVisitorOptions(cmd *cobra.Command, opts *visitorfixture.Options) {
+	cmd.Flags().BoolVar(&opts.BlockMonitor, "block-monitor", false, "Have the fixture block the permitted monitor to demonstrate a regression")
+	cmd.Flags().BoolVar(&opts.NoBrowser, "no-browser", false, "Leave the QA browser case untested")
+	cmd.Flags().StringSliceVar(&opts.Order, "order", nil, "Order of the three local cases, e.g. qa,preview,uptime")
 }
 
 func writeCoverage(cmd *cobra.Command, report coverage.Report, asJSON, strict bool) error {
