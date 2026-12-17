@@ -4,7 +4,7 @@
 
 Start with `botrange check <site>` to see how your site responds to automated visitors. Only check sites you own or are authorized to test. The [local demo](../README.md#quickstart) shows the command and its output.
 
-**CLI 0.4 is stable.** The GitHub Action and advanced assessment workflows remain in preview. The [release checklist](release-readiness.md) tracks independent review, containment, accessibility and measurement work. A page check alone cannot establish whether an action such as signing in will succeed.
+**CLI 0.5 is stable.** The GitHub Action and advanced assessment workflows remain in preview. The [release checklist](release-readiness.md) tracks independent review, containment, accessibility and measurement work. A page check alone cannot establish whether an action such as signing in will succeed.
 
 ## Prerequisites
 
@@ -106,15 +106,14 @@ Both report commands exit 2 in strict mode for any failed, inconclusive or untes
 
 ### Repeat visits on a fresh fixture
 
-Source builds for 0.5.0 can repeat a saved local run. This starts a new loopback server with a fresh link and a new QA browser profile. The saved file supplies only the visit order and the earlier measurements. Replay never calls a model.
+BotRange 0.5.0 and later can repeat a saved local run. This starts a new loopback server with a fresh link and a new QA browser profile. The saved file supplies only the visit order and the earlier measurements. Replay never calls a model.
 
 ```sh
-make build
 mkdir -p .botrange
-bin/botrange visitors --order qa,preview,uptime --observations > .botrange/visits.json
-bin/botrange visitors replay .botrange/visits.json --strict
-bin/botrange visitors replay .botrange/visits.json --order uptime,preview,qa
-bin/botrange visitors replay .botrange/visits.json --block-monitor
+botrange visitors --order qa,preview,uptime --observations > .botrange/visits.json
+botrange visitors replay .botrange/visits.json --strict
+botrange visitors replay .botrange/visits.json --order uptime,preview,qa
+botrange visitors replay .botrange/visits.json --block-monitor
 ```
 
 With Chrome available, the first replay should match all three visits. The second swaps the browser and monitor positions. The third keeps the recorded order and changes only the monitor from HTTP 200 to 403. Each fresh fixture uses its default policy unless you pass `--block-monitor` again.
@@ -496,12 +495,11 @@ Each ordinary investigation writes:
 
 A completed paired evaluation also writes `evaluation.json`, `evaluation.html`, and ten ordinary trial directories below `pairs/`. If a trial fails, completed and failed trial reports remain under `pairs/`, the command prints `partial_trials_dir`, and no complete evaluation is emitted. Keep private evidence and provider credentials local. Provider values are resolved only from a named environment variable or macOS Keychain item when authentication is enabled; never put a credential value in YAML, CLI arguments, model settings or artifacts.
 
-**Paired visit comparison (source builds).** A paired run writes `visits.txt` and [`visits.json`](../schemas/visit-comparison.v1.schema.json) alongside the trial directories. Both show the script and model side by side. To regenerate either view from a completed evaluation, use the following commands from a source checkout.
+**Paired visit comparison.** A paired run writes `visits.txt` and [`visits.json`](../schemas/visit-comparison.v1.schema.json) alongside the trial directories. Both show the script and model side by side. To regenerate either view from a completed evaluation, use the following commands. They need only the installed CLI (0.5.0 or later).
 
 ```sh
-make build
-bin/botrange investigate compare evaluation.json
-bin/botrange investigate compare evaluation.json --json
+botrange investigate compare evaluation.json
+botrange investigate compare evaluation.json --json
 ```
 
 The reader takes one local `investigation-evaluation.v1` file up to 16 MiB. It uses the responses already in that file. It makes no site or provider requests and never opens linked evidence. This view cannot establish whether a fresh visit would get the same result.
@@ -514,11 +512,11 @@ The reader takes one local `investigation-evaluation.v1` file up to 16 MiB. It u
 
 An interrupted run preserves the available steps and marks remaining trials `not_run`. Inspect the partial visit reports directly. Provider failures, rejected choices and exhausted budgets leave explicit gaps. A policy rejection records a harness decision and provides no evidence of a site block. The comparison omits response bodies, provider explanations, account aliases and raw parameters.
 
-**Compare two saved runs (source builds).** Supply two complete evaluations in before-and-after order. Both files stay local.
+**Compare two saved runs.** Supply two complete evaluations in before-and-after order. Both files stay local.
 
 ```sh
-bin/botrange investigate compare before/evaluation.json after/evaluation.json
-bin/botrange investigate compare before/evaluation.json after/evaluation.json --json
+botrange investigate compare before/evaluation.json after/evaluation.json
+botrange investigate compare before/evaluation.json after/evaluation.json --json
 ```
 
 The [two-run report](../schemas/visit-audit.v1.schema.json) totals the recorded evidence separately for scripted and model visits. Each step counts once. A deviation means the recorded result differed from the expectation. It does not establish a vulnerability. A step with no response counts as unmeasured. An inconclusive observation has its own count. A trial with several gaps counts once in the final column.
