@@ -2,7 +2,7 @@
 
 An email scanner can receive a perfectly ordinary page and still consume a one-use invitation. A Markdown reader can see the correct item at the wrong price. `botrange coverage` evaluates the facts your tests collect about those outcomes. It reads two local files. It never connects to a target, starts a browser or calls a model.
 
-To collect observations over loopback with a source build, try the [three local visitors](../../docs/usage.md#run-the-local-visitors). The existing store example below runs entirely in memory.
+To collect observations over loopback with BotRange 0.4.0 or later, try the [three local visitors](../../docs/usage.md#run-the-local-visitors). The existing store example below runs entirely in memory.
 
 ## Run the store fixture
 
@@ -73,7 +73,7 @@ The [JSON Schema](../../schemas/coverage.v1.schema.json) covers both files and `
 
 **Outcome** is `served`, `challenged`, `blocked` or `unknown`. Select one of the first three as the expectation. Omit a case from observations when it was never attempted. Use `unknown` for an attempted case without a reliable result.
 
-**Optional evidence in source builds.** Each observation can include `http_status` (100–599) and a correlated `detector_action` (`allow`, `monitor`, `challenge`, `throttle` or `block`). Both appear in the report. The evaluator compares the supplied outcome with policy and never infers a decision from a status code.
+**Optional evidence since 0.4.0.** Each observation can include `http_status` (100–599) and a correlated `detector_action` (`allow`, `monitor`, `challenge`, `throttle` or `block`). Both appear in the report. The evaluator compares the supplied outcome with policy and never infers a decision from a status code.
 
 For an unattempted QA browser case, omit its observation. An optional top-level `unavailable` object can map its case ID to `browser_disabled`, `browser_not_found` or `browser_start_failed`. A case cannot appear in both places. Older evidence files remain valid. Version 0.3.0 rejects the new optional fields.
 

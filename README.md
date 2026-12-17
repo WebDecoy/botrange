@@ -123,12 +123,11 @@ Each model setup runs five independently seeded trials. The repository's tests u
 
 ## Try three local visitors
 
-In a source checkout, run a synthetic uptime monitor, link preview and declared QA browser against a temporary site on your computer. The site normally allows all three. The second run blocks only the monitor so you can see how a policy regression appears.
+Run a synthetic uptime monitor, link preview and declared QA browser against a temporary site on your computer. The site normally allows all three. The second run blocks only the monitor so you can see how a policy regression appears.
 
 ```sh
-make build
-bin/botrange visitors
-bin/botrange visitors --block-monitor
+botrange visitors
+botrange visitors --block-monitor
 ```
 
 Chrome or Chromium runs the QA visit. If unavailable, that case stays untested. This [local demo](docs/usage.md#run-the-local-visitors) accepts no target URL and leaves the five visitors in `check` unchanged.
@@ -251,7 +250,7 @@ The default `compare` mode and local Docker modes `run` and `run-and-compare` re
 
 ## Project status
 
-BotRange 0.3 is a stable CLI release. The GitHub Action and advanced assessment workflows remain in preview. Hosted checks cover the local reference application, assessment Action, workbench and release packaging. Independent adapter validation, unaided user trials and third-party dependency license review are still open. See the [release checklist](docs/release-readiness.md) for details.
+BotRange 0.4 is a stable CLI release. The GitHub Action and advanced assessment workflows remain in preview. Hosted checks cover the local reference application, assessment Action, workbench and release packaging. Independent adapter validation, unaided user trials and third-party dependency license review are still open. See the [release checklist](docs/release-readiness.md) for details.
 
 ## Documentation
 

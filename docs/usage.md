@@ -4,7 +4,7 @@
 
 Start with `botrange check <site>` to see how your site responds to automated visitors. Only check sites you own or are authorized to test. The [local demo](../README.md#quickstart) shows the command and its output.
 
-**CLI 0.3 is stable.** The GitHub Action and advanced assessment workflows remain in preview. The [release checklist](release-readiness.md) tracks independent review, containment, accessibility and measurement work. A page check alone cannot establish whether an action such as signing in will succeed.
+**CLI 0.4 is stable.** The GitHub Action and advanced assessment workflows remain in preview. The [release checklist](release-readiness.md) tracks independent review, containment, accessibility and measurement work. A page check alone cannot establish whether an action such as signing in will succeed.
 
 ## Prerequisites
 
@@ -73,7 +73,7 @@ Limits and options:
 
 ## Run the local visitors
 
-**Source checkout only.** Run `make build` with Go 1.27+ and Make. The 0.3.0 release predates this command. Each run starts a temporary HTTP server on IPv4 loopback with a fresh path, runs three declared visitors and closes the server. It accepts no URL. The decisions come from the fixture’s own policy.
+Run `botrange visitors` with the installed CLI (0.4.0 or later). Each run starts a temporary HTTP server on IPv4 loopback with a fresh path, runs three declared visitors and closes the server. It accepts no URL. The decisions come from the fixture’s own policy.
 
 | Visitor | What establishes a successful visit |
 | --- | --- |
@@ -82,9 +82,9 @@ Limits and options:
 | QA browser | A fresh headless Chrome or Chromium session declares its purpose and runs the page’s JavaScript. The rendered title confirms the page loaded. |
 
 ```sh
-bin/botrange visitors
-bin/botrange visitors --block-monitor --strict
-bin/botrange visitors --no-browser --json
+botrange visitors
+botrange visitors --block-monitor --strict
+botrange visitors --no-browser --json
 ```
 
 The first command expects three passes with Chrome available. The second keeps the expected policy fixed and makes the fixture block only the monitor. It intentionally exits 2 after printing the mismatch. The third reports the QA case as `untested` with reason `browser_disabled`. Missing and unusable browser installations produce `browser_not_found` and `browser_start_failed`. Set `BOTRANGE_CHROME` to the executable path if automatic discovery fails.
@@ -97,9 +97,9 @@ Use the same build for collection and evaluation. `--print-policy` prints the em
 
 ```sh
 mkdir -p .botrange
-bin/botrange visitors --print-policy > .botrange/visitors-policy.json
-bin/botrange visitors --observations > .botrange/visitors-observations.json
-bin/botrange coverage .botrange/visitors-policy.json .botrange/visitors-observations.json --json --strict
+botrange visitors --print-policy > .botrange/visitors-policy.json
+botrange visitors --observations > .botrange/visitors-observations.json
+botrange coverage .botrange/visitors-policy.json .botrange/visitors-observations.json --json --strict
 ```
 
 Both report commands exit 2 in strict mode for any failed, inconclusive or untested case. Evaluating the saved files requires no browser or site access.
