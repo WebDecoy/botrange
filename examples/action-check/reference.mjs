@@ -49,22 +49,6 @@ export async function measure(dispatch) {
   const items = [
     await signIn('sign-in', 0),
     await signIn('sign-in-at-limit', 5),
-    await observeAction({
-      id: 'reserve-cart', reset,
-      async load() {
-        const page = await request('/')
-        return page.ok && (await page.text()).includes('href="/catalog"')
-      },
-      submit: () => request('/cart/reserve', {
-        method: 'POST', body: new URLSearchParams({ sku: 'fixture-1' }),
-      }),
-      async verify(response) {
-        const receipt = response.ok ? await response.json() : null
-        // The fixture issues a receipt but has no persistent cart ledger.
-        const confirmed = receipt?.reserved === true && receipt.sku === 'fixture-1'
-        return { committed: confirmed || undefined, decision: decision(response) }
-      },
-    }),
   ]
   const target = { revision: 'reference.v11', environment: 'local-fixture', session_state: 'fresh' }
   return observations(target, items, requests)

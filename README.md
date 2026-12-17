@@ -97,7 +97,7 @@ An exposed sign-in page can still reject an automated sign-in. From a source che
 make check-actions
 ```
 
-Both sign-in tests load the form. The first verifies access to the synthetic account. The second reaches the fixture’s rate limit on submission and verifies that no session was issued. A third test checks for a cart reservation receipt.
+Both sign-in tests load the form. The first verifies access to the synthetic account. The second reaches the fixture’s rate limit on submission and verifies that no session was issued.
 
 Open the [combined report](examples/action-check/check.html) to see page and action results side by side. The demo runs on loopback with a fresh in-memory database.
 
@@ -110,9 +110,9 @@ bin/botrange check https://staging.example.test/login \
 
 The page can load and the check can still pass. The CI requirement applies to every reported attempt of the named action. A missing action fails the check.
 
-## Test AI agents, not just scripts
+## Test your site with AI-driven visitors
 
-The fake AI agent in `check` is only a request that claims to be one. In the harness, a real model can choose what the visitor does instead. It picks each step (browse the catalog, search, open a product, finish) from what happened on its previous step, so you can see whether an agent that adapts as it goes gets further than a scripted bot.
+The AI visitor in `check` sends a request that claims an AI identity. In the full harness, a model can choose each step based on the site's previous response. It can browse the catalog, search, open a product or finish. Compare how the site handles those visits with how it handles a fixed script.
 
 - **Providers:** OpenAI, or a local model served by LM Studio on loopback.
 - **Tightly scoped:** the model gets four MCP actions and short summaries of what happened (status codes, byte counts). It never sees page content, URLs, headers, credentials or detector signals.

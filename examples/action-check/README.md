@@ -6,7 +6,6 @@ Run `make check-actions` from the repository root with Go 1.27+, Make, Node.js 2
 | --- | --- | --- |
 | `sign-in` | The session issued on submit opens the synthetic account page. | Completed |
 | `sign-in-at-limit` | The form loads on request six. The fixture throttles request seven and issues no session. | Prevented |
-| `reserve-cart` | The app acknowledges the requested fixture SKU. The fixture has no persistent cart ledger. | Completed |
 
 The reference app limits all requests in a short window. The second case demonstrates how the page and action can differ. It does not establish an action-specific rule. The [sample page report](page-report.html) comes from a separate loopback storefront with an open sign-in page and a restricted checkout page.
 
@@ -35,9 +34,9 @@ The combined report keeps page verdicts separate from action outcomes. `--requir
 
 Use [observe.mjs](observe.mjs) in your test process. [reference.mjs](reference.mjs) shows the callbacks. Use an isolated test app and synthetic data. The helper accepts no target URL and executes your callbacks with the permissions of your test process.
 
-1. Give each case a short, unique `id` such as `reserve-cart`. In [workflows.yaml](workflows.yaml), use that ID and a policy ID ending in `-policy` appended to the case ID. Declare the expected outcome before running the test.
+1. Give each case a short, unique `id` such as `sign-in`. In [workflows.yaml](workflows.yaml), use that ID and a policy ID ending in `-policy` appended to the case ID. Declare the expected outcome before running the test.
 2. Have `load()` return `true` only after the expected page state appears. Otherwise the helper skips the action. The helper calls `submit()` once and passes its response to `verify(response)`.
-3. In `verify`, check a business result such as a newly created reservation in a clean test ledger. Return `{ committed, decision }`. Use `true` for a confirmed effect, `false` for a verified absence and `undefined` when uncertain. Supply a correlated detector decision when available (`allow`, `monitor`, `block`, `throttle` or `challenge`). For redirects, optionally include `redirect` as `same_origin` or `different_origin`.
+3. In `verify`, check whether the issued session opens the synthetic account page. Return `{ committed, decision }`. Use `true` for a confirmed effect, `false` for a verified absence and `undefined` when uncertain. Supply a correlated detector decision when available (`allow`, `monitor`, `block`, `throttle` or `challenge`). For redirects, optionally include `redirect` as `same_origin` or `different_origin`.
 4. Implement `reset()` to clean up and verify the fixture. It runs even if the test throws. Throw on cleanup failure to abort the run.
 5. Pass the results to `observations(target, items, requests)`. Use the same non-sensitive target metadata as your workflow file. For a separate policy assessment, also save the JSON to a file and run the following command with a fresh output directory.
 

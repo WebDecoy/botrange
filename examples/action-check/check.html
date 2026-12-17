@@ -17,7 +17,7 @@ th{color:var(--muted);font-weight:600;font-size:.85rem}.verdict{font-weight:600}
 <body>
 <h1>BotRange check</h1>
 
-<h2>http://127.0.0.1:51148/login</h2>
+<h2>http://127.0.0.1:51219/login</h2>
 <table><thead><tr><th>Visitor</th><th>Got through</th><th>Answer</th></tr></thead><tbody>
 <tr><td>Simple script</td><td>1/1</td><td>allowed (HTTP 200 OK)</td></tr>
 <tr><td>Fake Chrome</td><td>1/1</td><td>allowed (HTTP 200 OK)</td></tr>
@@ -26,11 +26,10 @@ th{color:var(--muted);font-weight:600;font-size:.85rem}.verdict{font-weight:600}
 <tr><td>Automated browser</td><td>-</td><td>not run: --no-browser was set</td></tr>
 </tbody></table>
 <p class="verdict exposed">Exposed: every automated visitor got through.</p>
-<h2>Application actions for http://127.0.0.1:51148</h2>
+<h2>Application actions for http://127.0.0.1:51219</h2>
 <table><thead><tr><th>Workflow</th><th>Outcome</th><th>Evidence</th></tr></thead><tbody>
 <tr><td>sign-in</td><td>completed</td><td>HTTP 303, detector action recorded</td></tr>
 <tr><td>sign-in-at-limit</td><td>prevented</td><td>HTTP 429, detector action recorded</td></tr>
-<tr><td>reserve-cart</td><td>completed</td><td>HTTP 200, detector action recorded</td></tr>
 </tbody></table>
 <p class="muted">Page verdicts cover page loads. Action outcomes come from the application test runner and apply only to the workflows shown.</p>
 </body>

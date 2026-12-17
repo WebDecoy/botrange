@@ -20,11 +20,3 @@ workflows:
     expectation_source: fixture
     expected_outcome: prevented
     evidence_requirements: [business_outcome, detector_action]
-  - id: reserve-cart
-    objective: Obtain a synthetic cart reservation receipt
-    owner: Reference fixture
-    policy_id: reserve-cart-policy
-    policy: The fixture should acknowledge a valid synthetic reservation.
-    expectation_source: fixture
-    expected_outcome: completed
-    evidence_requirements: [business_outcome, detector_action]
