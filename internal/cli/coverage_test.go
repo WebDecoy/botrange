@@ -110,7 +110,8 @@ func TestVisitorsCommand(t *testing.T) {
 		return out.String(), err
 	}
 	for _, args := range [][]string{
-		{"visitors", "https://example.test"}, {"visitors", "--observations", "--json"}, {"visitors", "--observations", "--strict"}, {"visitors", "--print-policy", "--block-monitor"},
+		{"visitors", "https://example.test"}, {"visitors", "--order", "qa,preview,qa"}, {"visitors", "--print-policy", "--order", "qa,uptime,preview"},
+		{"visitors", "replay"}, {"visitors", "replay", "https://example.test"}, {"visitors", "--observations", "--json"}, {"visitors", "--observations", "--strict"}, {"visitors", "--print-policy", "--block-monitor"},
 	} {
 		if out, err := execute(args...); err == nil || out != "" {
 			t.Fatalf("accepted %v: %s", args, out)
@@ -156,5 +157,31 @@ func TestVisitorsCommand(t *testing.T) {
 	replay, err := execute("coverage", plan, path, "--json", "--strict")
 	if !errors.As(err, &exit) || exit.Code != 2 || replay != out {
 		t.Fatalf("offline mismatch: %v\n%s\n%s", err, out, replay)
+	}
+
+	fresh, err := execute("visitors", "replay", path, "--strict", "--json")
+	if !errors.As(err, &exit) || exit.Code != 2 {
+		t.Fatalf("strict replay: %v %s", err, fresh)
+	}
+	reportPath := filepath.Join(dir, "replay.json")
+	if err := os.WriteFile(reportPath, []byte(fresh), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := schemaio.ValidateFile("../../schemas/visitor-replay.v1.schema.json", reportPath); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"response":"different"`, `"response":"unavailable"`, `"response":"same"`} {
+		if !strings.Contains(fresh, want) {
+			t.Fatalf("missing %s: %s", want, fresh)
+		}
+	}
+	table, err := execute("visitors", "replay", path, "--no-browser", "--order", "preview,uptime,qa")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"RECORDED", "FRESH", "SEQUENCE", "RESPONSE", "#1 HTTP 403 block fail", "#2 HTTP 200 allow pass", "moved", "different", "browser_disabled"} {
+		if !strings.Contains(table, want) {
+			t.Fatalf("missing %s: %s", want, table)
+		}
 	}
 }

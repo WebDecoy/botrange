@@ -104,6 +104,31 @@ botrange coverage .botrange/visitors-policy.json .botrange/visitors-observations
 
 Both report commands exit 2 in strict mode for any failed, inconclusive or untested case. Evaluating the saved files requires no browser or site access.
 
+### Repeat visits on a fresh fixture
+
+Source builds for 0.5.0 can repeat a saved local run. This starts a new loopback server with a fresh link and a new QA browser profile. The saved file supplies only the visit order and the earlier measurements. Replay never calls a model.
+
+```sh
+make build
+mkdir -p .botrange
+bin/botrange visitors --order qa,preview,uptime --observations > .botrange/visits.json
+bin/botrange visitors replay .botrange/visits.json --strict
+bin/botrange visitors replay .botrange/visits.json --order uptime,preview,qa
+bin/botrange visitors replay .botrange/visits.json --block-monitor
+```
+
+With Chrome available, the first replay should match all three visits. The second swaps the browser and monitor positions. The third keeps the recorded order and changes only the monitor from HTTP 200 to 403. Each fresh fixture uses its default policy unless you pass `--block-monitor` again.
+
+A person or a model can suggest a schedule. `--order` accepts exactly one occurrence each of `qa`, `preview` and `uptime`. The command accepts only synthetic `visitors-v1` observations from the built-in fixture. Use [investigate compare](#investigative-workflow) to inspect a saved `evaluation.json` offline.
+
+| Column | How to read it |
+| --- | --- |
+| Recorded and fresh | Each number counts observed visits in that run. A skipped browser has no position. |
+| Sequence | `moved` means the order of shared visits changed. `shifted` means a gap changed the position alone. A missing visit is `unavailable`. |
+| Response | Compares HTTP status, detector decision, outcome and policy result. A missing response is `unavailable`. Missing detector evidence with equal HTTP status is `inconclusive`. |
+
+If the original recording skipped QA, replay also skips it by default. Supply a full `--order` to try QA again. The original gap stays visible. Use `--json` for the [machine-readable comparison](../schemas/visitor-replay.v1.schema.json). With `--strict`, any change, gap or policy failure in either run exits 2 after printing the report.
+
 ## Compare automation policy offline
 
 In a source checkout, run `make coverage-demo` with Python 3 and Go 1.27+. The demo checks a synthetic store against [a reviewed policy](../examples/coverage/policy.json). It exercises separate expectations for search, training, user retrieval, shopping, browser agents, previews, scanners, monitors, QA, mobile clients and agent-readable content.
@@ -470,6 +495,35 @@ Each ordinary investigation writes:
 ```
 
 A completed paired evaluation also writes `evaluation.json`, `evaluation.html`, and ten ordinary trial directories below `pairs/`. If a trial fails, completed and failed trial reports remain under `pairs/`, the command prints `partial_trials_dir`, and no complete evaluation is emitted. Keep private evidence and provider credentials local. Provider values are resolved only from a named environment variable or macOS Keychain item when authentication is enabled; never put a credential value in YAML, CLI arguments, model settings or artifacts.
+
+**Paired visit comparison (source builds).** A paired run writes `visits.txt` and [`visits.json`](../schemas/visit-comparison.v1.schema.json) alongside the trial directories. Both show the script and model side by side. To regenerate either view from a completed evaluation, use the following commands from a source checkout.
+
+```sh
+make build
+bin/botrange investigate compare evaluation.json
+bin/botrange investigate compare evaluation.json --json
+```
+
+The reader takes one local `investigation-evaluation.v1` file up to 16 MiB. It uses the responses already in that file. It makes no site or provider requests and never opens linked evidence. This view cannot establish whether a fresh visit would get the same result.
+
+| Column | How to read it |
+| --- | --- |
+| Script and model | The step number, HTTP status and evaluation against the pinned expectation. An execution stop replaces the response when there was no observation. |
+| Sequence | The same action can appear at the same position, move, or appear in just one visit. Matching requires the same synthetic alias, variant, phase and occurrence. |
+| Response | `same` or `different` compares status and evaluation only. With an equal status and uncertain evidence the result is `inconclusive`. A missing response on either side gives `unavailable`. |
+
+An interrupted run preserves the available steps and marks remaining trials `not_run`. Inspect the partial visit reports directly. Provider failures, rejected choices and exhausted budgets leave explicit gaps. A policy rejection records a harness decision and provides no evidence of a site block. The comparison omits response bodies, provider explanations, account aliases and raw parameters.
+
+**Compare two saved runs (source builds).** Supply two complete evaluations in before-and-after order. Both files stay local.
+
+```sh
+bin/botrange investigate compare before/evaluation.json after/evaluation.json
+bin/botrange investigate compare before/evaluation.json after/evaluation.json --json
+```
+
+The [two-run report](../schemas/visit-audit.v1.schema.json) totals the recorded evidence separately for scripted and model visits. Each step counts once. A deviation means the recorded result differed from the expectation. It does not establish a vulnerability. A step with no response counts as unmeasured. An inconclusive observation has its own count. A trial with several gaps counts once in the final column.
+
+The comparison requires distinct run IDs and matching profile, target revision, runtime, scope, budget, script plan, controls, provider settings and seeds. It pairs trials by number and visitor type. Only complete trials contribute to the sequence comparison. Only identical sequences contribute to the response comparison, which checks HTTP status and recorded evaluation. Zero comparable responses means there is no evidence for a comparison. The report omits action names, URLs, model text and response bodies.
 
 Validate the machine-readable outputs and cleanup after the run:
 

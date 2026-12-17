@@ -152,14 +152,33 @@ func decode(data []byte, kind string, dest any) error {
 // EvaluateFiles rejects ambiguous joins before producing any results.
 func EvaluateFiles(policyPath, evidencePath string) (Report, error) {
 	var p policy
-	var e Evidence
 	if err := read(policyPath, "policy", &p); err != nil {
 		return Report{}, err
 	}
-	if err := read(evidencePath, "observations", &e); err != nil {
-		return Report{}, err
+	report, _, err := evaluateRecording(p, evidencePath)
+	return report, err
+}
+
+// EvaluateRecording checks a saved observation file against an embedded
+// policy, retaining the original observation order for fixture replay.
+func EvaluateRecording(policyJSON []byte, path string) (Report, Evidence, error) {
+	var p policy
+	if err := decode(policyJSON, "policy", &p); err != nil {
+		return Report{}, Evidence{}, err
 	}
-	return compare(p, e)
+	return evaluateRecording(p, path)
+}
+
+func evaluateRecording(p policy, path string) (Report, Evidence, error) {
+	var e Evidence
+	if err := read(path, "observations", &e); err != nil {
+		return Report{}, Evidence{}, err
+	}
+	report, err := compare(p, e)
+	if err != nil {
+		return Report{}, Evidence{}, err
+	}
+	return report, e, nil
 }
 
 // EvaluateJSON applies the same validation to in-memory fixture documents

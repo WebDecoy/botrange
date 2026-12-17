@@ -7,10 +7,12 @@ import (
 	"crypto/rand"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -27,6 +29,7 @@ type Options struct {
 	BlockMonitor bool
 	NoBrowser    bool
 	Chrome       string
+	Order        []string
 }
 
 const (
@@ -79,13 +82,41 @@ func (f *fixture) handler(prefix string) http.Handler {
 	return mux
 }
 
-// Run executes one fixed suite. The observations are returned for offline
-// reproduction using the same policy and coverage evaluator.
+// Run always starts a fresh fixture. The order may change, the set of
+// visitors and the operations they perform cannot.
 func Run(ctx context.Context, opts Options) (coverage.Report, []byte, error) {
+	e, err := collect(ctx, opts)
+	if err != nil {
+		return coverage.Report{}, nil, err
+	}
+	return evaluate(e)
+}
+
+func evaluate(e coverage.Evidence) (coverage.Report, []byte, error) {
+	data, err := json.Marshal(e)
+	if err != nil {
+		return coverage.Report{}, nil, err
+	}
+	report, err := coverage.EvaluateJSON(policy, data)
+	return report, data, err
+}
+
+func collect(ctx context.Context, opts Options) (coverage.Evidence, error) {
+	var e coverage.Evidence
+	order := opts.Order
+	if order == nil {
+		order = []string{"uptime", "preview", "qa"}
+	}
+	if len(order) != 3 || !slices.Contains(order, "uptime") || !slices.Contains(order, "preview") || !slices.Contains(order, "qa") {
+		return e, errors.New("order must contain uptime, preview and qa exactly once each")
+	}
+	if err := ctx.Err(); err != nil {
+		return e, err
+	}
 	server := &fixture{blockMonitor: opts.BlockMonitor}
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
-		return coverage.Report{}, nil, fmt.Errorf("start local visitors fixture: %w", err)
+		return e, fmt.Errorf("start local visitors fixture: %w", err)
 	}
 	prefix := "/" + rand.Text()
 	base := "http://" + listener.Addr().String() + prefix
@@ -96,14 +127,41 @@ func Run(ctx context.Context, opts Options) (coverage.Report, []byte, error) {
 	transport := &http.Transport{DisableKeepAlives: true}
 	client := &http.Client{Transport: transport, Timeout: 3 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	monitor, _ := visitHTTP(ctx, client, base+"/health", "uptime", "monitor", "ok")
+	e = coverage.Evidence{Schema: "coverage-observations.v1", Suite: "visitors-v1", Source: "synthetic"}
+	for _, id := range order {
+		var o coverage.Observation
+		switch id {
+		case "uptime":
+			o, _ = visitHTTP(ctx, client, base+"/health", "uptime", "monitor", "ok")
+		case "preview":
+			o, err = server.visitPreview(ctx, client, base)
+			if err != nil {
+				return coverage.Evidence{}, err
+			}
+		case "qa":
+			var reason string
+			o, reason = visitQA(ctx, base+"/qa", opts)
+			if reason != "" {
+				e.Unavailable = map[string]string{"qa": reason}
+				continue
+			}
+		}
+		e.Observations = append(e.Observations, o)
+	}
+	if err := ctx.Err(); err != nil {
+		return coverage.Evidence{}, err
+	}
+	return e, nil
+}
+
+func (server *fixture) visitPreview(ctx context.Context, client *http.Client, base string) (coverage.Observation, error) {
 	preview, previewed := visitHTTP(ctx, client, base+"/preview", "preview", "link-preview", previewPage)
 	if previewed {
 		consumed := server.consumed.Load()
 		preview.Invitation.Consumed = &consumed
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/confirm", nil)
 		if err != nil {
-			return coverage.Report{}, nil, err
+			return preview, err
 		}
 		if resp, err := client.Do(req); err == nil {
 			resp.Body.Close()
@@ -115,23 +173,7 @@ func Run(ctx context.Context, opts Options) (coverage.Report, []byte, error) {
 			}
 		}
 	}
-	e := coverage.Evidence{Schema: "coverage-observations.v1", Suite: "visitors-v1", Source: "synthetic",
-		Observations: []coverage.Observation{monitor, preview}}
-	qa, reason := visitQA(ctx, base+"/qa", opts)
-	if err := ctx.Err(); err != nil {
-		return coverage.Report{}, nil, err
-	}
-	if reason != "" {
-		e.Unavailable = map[string]string{"qa": reason}
-	} else {
-		e.Observations = append(e.Observations, qa)
-	}
-	data, err := json.Marshal(e)
-	if err != nil {
-		return coverage.Report{}, nil, err
-	}
-	report, err := coverage.EvaluateJSON(policy, data)
-	return report, data, err
+	return preview, nil
 }
 
 func observe(o *coverage.Observation, code int, action string, ready bool) {

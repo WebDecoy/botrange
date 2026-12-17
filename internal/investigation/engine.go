@@ -12,6 +12,8 @@ import (
 	"github.com/webdecoy/botrange/internal/model"
 )
 
+const policyBudgetGap = "investigation stopped at the configured policy budget"
+
 type Agent interface {
 	Next(context.Context, AgentContext) (AgentDecision, error)
 }
@@ -171,7 +173,7 @@ func Run(ctx context.Context, input EngineInput) (Artifact, error) {
 		turns := input.Profile.Budget.MaxTurns - agentTurns
 		_, followups, _ := policy.Remaining()
 		if turns <= 0 || followups <= 0 {
-			artifact.CoverageGaps = append(artifact.CoverageGaps, "investigation stopped at the configured policy budget")
+			artifact.CoverageGaps = append(artifact.CoverageGaps, policyBudgetGap)
 			break
 		}
 		decision, agentErr := input.Agent.Next(ctx, buildAgentContext(input.Profile, artifact.Observations, turns, followups))
