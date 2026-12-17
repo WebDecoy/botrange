@@ -19,16 +19,26 @@ import (
 func newCompareVisits() *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
-		Use:     "compare EVALUATION",
-		Short:   "Compare recorded script and model visits in a local evaluation.json",
-		Example: "  botrange investigate compare evaluation.json --json",
-		Args:    cobra.ExactArgs(1),
+		Use:   "compare EVALUATION [SECOND_EVALUATION]",
+		Short: "Compare recorded script and model visits or summarize changes across two runs",
+		Example: `  botrange investigate compare evaluation.json --json
+  botrange investigate compare before/evaluation.json after/evaluation.json`,
+		Args: cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			e, err := readVisitEvaluation(args[0])
 			if err != nil {
 				return err
 			}
-			report, err := investigation.CompareVisits(e)
+			var report interface{ Text() string }
+			if len(args) == 2 {
+				after, readErr := readVisitEvaluation(args[1])
+				if readErr != nil {
+					return readErr
+				}
+				report, err = investigation.CompareVisitRuns(e, after)
+			} else {
+				report, err = investigation.CompareVisits(e)
+			}
 			if err != nil {
 				return err
 			}
@@ -41,7 +51,7 @@ func newCompareVisits() *cobra.Command {
 			return err
 		},
 	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, "Print the visit-comparison.v1 report")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "Print visit-comparison.v1 for one run or visit-audit.v1 for two")
 	return cmd
 }
 

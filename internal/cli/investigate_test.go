@@ -3,11 +3,13 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -113,7 +115,10 @@ output_dir: runs
 	var stdout bytes.Buffer
 	command.SetOut(&stdout)
 	command.SetErr(&stdout)
-	command.SetArgs([]string{"--config", configPath, "--profile", filepath.Join("..", "..", "testdata", "investigation-profile.yaml"), "--output-dir", filepath.Join(temporary, "output"), "--paired-evaluation", "--model-provider", "codex", "--model", "gpt-daybreak-blue-latest", "--model-reasoning-effort", "medium"})
+	pairedArgs := func(name string) []string {
+		return []string{"--config", configPath, "--profile", filepath.Join("..", "..", "testdata", "investigation-profile.yaml"), "--output-dir", filepath.Join(temporary, name), "--paired-evaluation", "--model-provider", "codex", "--model", "gpt-daybreak-blue-latest", "--model-reasoning-effort", "medium"}
+	}
+	command.SetArgs(pairedArgs("output"))
 	if err := command.Execute(); err != nil {
 		t.Fatalf("paired evaluation failed: %v\n%s", err, stdout.String())
 	}
@@ -175,6 +180,22 @@ output_dir: runs
 			t.Fatalf("offline %s differed: %v", format, err)
 		}
 	}
+	// Compare two separate local mock runs with no access to provider settings
+	// or external evidence during the comparison itself.
+	now = now.Add(time.Minute)
+	executor = &cliInvestigationExecutor{}
+	second := newInvestigateWith(dependencies)
+	var secondOut bytes.Buffer
+	second.SetOut(&secondOut)
+	second.SetArgs(pairedArgs("second"))
+	if err := second.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	files, err := filepath.Glob(filepath.Join(temporary, "second", "*", "evaluation.json"))
+	if err != nil || len(files) != 1 {
+		t.Fatalf("second evaluation: %v %v", files, err)
+	}
+	checkOfflineAudit(t, fields["evaluation_json"], files[0])
 	for pair := 1; pair <= investigation.RequiredPairedTrials; pair++ {
 		for _, arm := range []string{"script", "model"} {
 			path := filepath.Join(filepath.Dir(fields["evaluation_json"]), "pairs", fmt.Sprintf("pair-%02d", pair), arm, "investigation.json")
@@ -410,5 +431,70 @@ func TestCompareVisitsRejectsInvalidSavedInput(t *testing.T) {
 		if err := cmd.Execute(); err == nil || out.Len() != 0 || strings.Contains(err.Error(), "private") {
 			t.Fatalf("invalid evidence accepted or exposed: %v", err)
 		}
+	}
+}
+
+func checkOfflineAudit(t *testing.T, first, second string) {
+	t.Helper()
+	run := func(path string, flags ...string) (string, error) {
+		cmd := newRoot()
+		var out bytes.Buffer
+		cmd.SetOut(&out)
+		cmd.SetArgs(append([]string{"investigate", "compare", first, path}, flags...))
+		err := cmd.Execute()
+		for _, private := range []string{"http://", "cross-account", "fixture-secret", "secondary-subject", "private", "codex", "account-summary", "investigation-"} {
+			if strings.Contains(out.String(), private) {
+				t.Fatal("audit exposed private details")
+			}
+		}
+		return out.String(), err
+	}
+	if text, err := run(first); err == nil || text != "" {
+		t.Fatal("compared a run with itself")
+	}
+	text, err := run(second)
+	if err != nil || !strings.Contains(text, "TRIALS WITH GAPS") {
+		t.Fatalf("text audit: %v %s", err, text)
+	}
+	t.Log(text)
+	data, err := run(second, "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "audit.json")
+	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := schemaio.ValidateFile("../../schemas/visit-audit.v1.schema.json", path); err != nil {
+		t.Fatal(err)
+	}
+	var audit investigation.VisitAudit
+	if err := json.Unmarshal([]byte(data), &audit); err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range []investigation.ArmAudit{audit.Script, audit.Model} {
+		if a.Before != a.After || a.SequencesChanged != 0 || a.ResponsesChanged != 0 || a.SequencesCompared != 5 || a.ResponsesCompared == 0 {
+			t.Fatalf("unexpected audit %+v", a)
+		}
+	}
+	e, err := readVisitEvaluation(second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Reverse(e.Trials)
+	ordered := filepath.Join(t.TempDir(), "reversed.json")
+	if err := investigation.WriteEvaluation(ordered, e); err != nil {
+		t.Fatal(err)
+	}
+	if reordered, err := run(ordered, "--json"); err != nil || reordered != data {
+		t.Fatal("array order changed audit", err)
+	}
+	e.Trials[0].Artifact.Provider.Model = "other-model"
+	other := filepath.Join(t.TempDir(), "other.json")
+	if err := investigation.WriteEvaluation(other, e); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := run(other); err == nil || data != "" {
+		t.Fatal("mismatched provider accepted")
 	}
 }

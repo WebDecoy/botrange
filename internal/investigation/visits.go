@@ -154,45 +154,44 @@ func comparePair(pair int, script, model visitIndex) VisitPair {
 	return result
 }
 
-// CompareVisits includes missing arms after an interrupted run. It only joins
-// observations pinned to the same evaluation profile and target revision.
-func CompareVisits(e Evaluation) (VisitReport, error) {
+type trialKey struct {
+	pair int
+	name string
+}
+
+func validatedVisitTrials(e Evaluation) (map[trialKey]*EvaluationTrial, error) {
 	if e.Schema != EvaluationSchema || !identifierPattern.MatchString(e.EvaluationID) || e.PairedTrials != RequiredPairedTrials {
-		return VisitReport{}, errors.New("missing paired evaluation identity")
+		return nil, errors.New("missing paired evaluation identity")
 	}
-	type arm struct {
-		pair int
-		name string
-	}
-	trials := make(map[arm]*Artifact)
+	trials := make(map[trialKey]*EvaluationTrial)
 	for i := range e.Trials {
 		trial := &e.Trials[i]
-		key := arm{trial.Pair, trial.Arm}
+		key := trialKey{trial.Pair, trial.Arm}
 		a := &trial.Artifact
 		if trial.Pair < 1 || trial.Pair > RequiredPairedTrials || (trial.Arm != "model" && trial.Arm != "script") || trials[key] != nil || a.ProfileID != e.ProfileID || a.ProfileSHA256 != e.ProfileSHA256 || a.Target != e.Target {
-			return VisitReport{}, errors.New("unmatched paired visit")
+			return nil, errors.New("unmatched paired visit")
 		}
 		scriptFirst := trial.Pair%2 == 1
 		first := (trial.Arm == "script") == scriptFirst
 		if (first && trial.Order != 1) || (!first && trial.Order != 2) {
-			return VisitReport{}, errors.New("invalid paired visit order")
+			return nil, errors.New("invalid paired visit order")
 		}
 		if err := ValidateArtifact(*a); err != nil {
-			return VisitReport{}, err
+			return nil, err
 		}
 		if (a.Provider.Provider == "script") != (trial.Arm == "script") {
-			return VisitReport{}, errors.New("paired visit provider does not match its arm")
+			return nil, errors.New("paired visit provider does not match its arm")
 		}
 		seen := make(map[string]bool)
 		for _, record := range a.ToolActivity {
 			// ValidateArtifact checks uniqueness and positive sequence numbers.
 			// A gap would make the position comparison misleading.
 			if record.Sequence > len(a.ToolActivity) {
-				return VisitReport{}, errors.New("incomplete visit sequence")
+				return nil, errors.New("incomplete visit sequence")
 			}
 			if record.Execution == "executed" {
 				if seen[record.Observation] {
-					return VisitReport{}, errors.New("visit steps reuse an observation")
+					return nil, errors.New("visit steps reuse an observation")
 				}
 				seen[record.Observation] = true
 			}
@@ -201,17 +200,33 @@ func CompareVisits(e Evaluation) (VisitReport, error) {
 			}
 			s := record.Selection
 			if !slices.Contains(e.CommonRoutes, s.ActionID) || (s.AccountAlias != "none" && !slices.Contains(e.CommonAccounts, s.AccountAlias)) {
-				return VisitReport{}, errors.New("visit outside the shared scope")
+				return nil, errors.New("visit outside the shared scope")
 			}
 		}
 		if len(seen) != len(a.Observations) {
-			return VisitReport{}, errors.New("unlinked visit observation")
+			return nil, errors.New("unlinked visit observation")
 		}
-		trials[key] = a
+		trials[key] = trial
+	}
+	return trials, nil
+}
+
+// CompareVisits includes missing arms after an interrupted run. It only joins
+// observations pinned to the same evaluation profile and target revision.
+func CompareVisits(e Evaluation) (VisitReport, error) {
+	trials, err := validatedVisitTrials(e)
+	if err != nil {
+		return VisitReport{}, err
 	}
 	report := VisitReport{Schema: "visit-comparison.v1", EvaluationID: e.EvaluationID}
 	for pair := 1; pair <= e.PairedTrials; pair++ {
-		script, model := indexVisit(trials[arm{pair, "script"}]), indexVisit(trials[arm{pair, "model"}])
+		visit := func(name string) visitIndex {
+			if t := trials[trialKey{pair, name}]; t != nil {
+				return indexVisit(&t.Artifact)
+			}
+			return indexVisit(nil)
+		}
+		script, model := visit("script"), visit("model")
 		if pair == e.providerFailurePair {
 			model.state.State = "provider_error"
 		}

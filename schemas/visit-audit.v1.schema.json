@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://botrange.dev/schemas/visit-audit.v1.schema.json",
+  "title": "Aggregate evidence from two paired evaluations",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "pairs", "script", "model"],
+  "properties": {
+    "schema": {"const": "visit-audit.v1"},
+    "pairs": {"const": 5},
+    "script": {"$ref": "#/$defs/arm"},
+    "model": {"$ref": "#/$defs/arm"}
+  },
+  "$defs": {
+    "count": {"type": "integer", "minimum": 0},
+    "trials": {"type": "integer", "minimum": 0, "maximum": 5},
+    "arm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["before", "after", "sequences_compared", "sequences_changed", "responses_compared", "responses_changed"],
+      "properties": {
+        "before": {"$ref": "#/$defs/evidence"},
+        "after": {"$ref": "#/$defs/evidence"},
+        "sequences_compared": {"$ref": "#/$defs/trials"},
+        "sequences_changed": {"$ref": "#/$defs/trials"},
+        "responses_compared": {"$ref": "#/$defs/count"},
+        "responses_changed": {"$ref": "#/$defs/count"}
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["matched", "deviated", "inconclusive", "unmeasured", "trials_with_gaps"],
+      "properties": {
+        "matched": {"$ref": "#/$defs/count"},
+        "deviated": {"$ref": "#/$defs/count"},
+        "inconclusive": {"$ref": "#/$defs/count"},
+        "unmeasured": {"$ref": "#/$defs/count"},
+        "trials_with_gaps": {"$ref": "#/$defs/trials"}
+      }
+    }
+  }
+}

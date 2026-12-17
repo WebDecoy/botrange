@@ -514,6 +514,17 @@ The reader takes one local `investigation-evaluation.v1` file up to 16 MiB. It u
 
 An interrupted run preserves the available steps and marks remaining trials `not_run`. Inspect the partial visit reports directly. Provider failures, rejected choices and exhausted budgets leave explicit gaps. A policy rejection records a harness decision and provides no evidence of a site block. The comparison omits response bodies, provider explanations, account aliases and raw parameters.
 
+**Compare two saved runs (source builds).** Supply two complete evaluations in before-and-after order. Both files stay local.
+
+```sh
+bin/botrange investigate compare before/evaluation.json after/evaluation.json
+bin/botrange investigate compare before/evaluation.json after/evaluation.json --json
+```
+
+The [two-run report](../schemas/visit-audit.v1.schema.json) totals the recorded evidence separately for scripted and model visits. Each step counts once. A deviation means the recorded result differed from the expectation. It does not establish a vulnerability. A step with no response counts as unmeasured. An inconclusive observation has its own count. A trial with several gaps counts once in the final column.
+
+The comparison requires distinct run IDs and matching profile, target revision, runtime, scope, budget, script plan, controls, provider settings and seeds. It pairs trials by number and visitor type. Only complete trials contribute to the sequence comparison. Only identical sequences contribute to the response comparison, which checks HTTP status and recorded evaluation. Zero comparable responses means there is no evidence for a comparison. The report omits action names, URLs, model text and response bodies.
+
 Validate the machine-readable outputs and cleanup after the run:
 
 ```sh
