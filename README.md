@@ -125,7 +125,7 @@ Each model setup runs five independently seeded trials. The repository's tests u
 
 Can an email scanner open an invitation without using it up? Does an AI reader see the same ticket price as a browser? Run `make coverage-demo` from this checkout with Go 1.27+, Make and Python 3. It checks 12 synthetic cases against a separate policy, including permitted clients and expected restrictions.
 
-[Try three regressions or supply your own evidence](examples/coverage/README.md). The source build of `botrange coverage` reads local files and sends no requests.
+[Try three regressions or supply your own evidence](examples/coverage/README.md). Run `botrange coverage policy.json observations.json --strict` with the installed CLI. It reads local files and sends no requests.
 
 ## Build from source
 
@@ -239,7 +239,7 @@ The default `compare` mode and local Docker modes `run` and `run-and-compare` re
 
 ## Project status
 
-BotRange 0.2 is a stable CLI release. The GitHub Action and advanced assessment workflows remain in preview. Hosted checks cover the local reference application, assessment Action, workbench and release packaging. Independent adapter validation, unaided user trials and third-party dependency license review are still open. See the [release checklist](docs/release-readiness.md) for details.
+BotRange 0.3 is a stable CLI release. The GitHub Action and advanced assessment workflows remain in preview. Hosted checks cover the local reference application, assessment Action, workbench and release packaging. Independent adapter validation, unaided user trials and third-party dependency license review are still open. See the [release checklist](docs/release-readiness.md) for details.
 
 ## Documentation
 

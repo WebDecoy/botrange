@@ -4,7 +4,7 @@
 
 Start with `botrange check <site>` to see how your site responds to automated visitors. Only check sites you own or are authorized to test. The [local demo](../README.md#quickstart) shows the command and its output.
 
-**CLI 0.2 is stable.** The GitHub Action and advanced assessment workflows remain in preview. The [release checklist](release-readiness.md) tracks independent review, containment, accessibility and measurement work. A page check alone cannot establish whether an action such as signing in will succeed.
+**CLI 0.3 is stable.** The GitHub Action and advanced assessment workflows remain in preview. The [release checklist](release-readiness.md) tracks independent review, containment, accessibility and measurement work. A page check alone cannot establish whether an action such as signing in will succeed.
 
 ## Prerequisites
 
@@ -75,7 +75,7 @@ Limits and options:
 
 In a source checkout, run `make coverage-demo` with Python 3 and Go 1.27+. The demo checks a synthetic store against [a reviewed policy](../examples/coverage/policy.json). It exercises separate expectations for search, training, user retrieval, shopping, browser agents, previews, scanners, monitors, QA, mobile clients and agent-readable content.
 
-Use `bin/botrange coverage POLICY OBSERVATIONS --json --strict` to check a local evidence file in CI. A failed, inconclusive or untested case returns status 2 after printing the full report. Malformed input returns 1. [The coverage guide](../examples/coverage/README.md) explains how to collect evidence, compare HTML with Markdown and reproduce three regressions.
+Use `botrange coverage POLICY OBSERVATIONS --json --strict` to check a local evidence file in CI. A failed, inconclusive or untested case returns status 2 after printing the full report. Malformed input returns 1. [The coverage guide](../examples/coverage/README.md) explains how to collect evidence, compare HTML with Markdown and reproduce three regressions.
 
 ## Local quickstart
 
