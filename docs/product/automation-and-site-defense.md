@@ -6,12 +6,12 @@ BotRange helps site owners measure how their defenses treat automated visitors. 
 - Did the observed treatment match the owner's policy?
 - Did a change let restricted traffic through or interrupt a permitted visitor?
 
-This is the release plan for the [open-source harness](PRD.md). **0.3.0 is released.** Versions 0.4.0 through 1.0.0 are proposals. Each proposal includes a test that would demonstrate the improvement.
+This is the release plan for the [open-source harness](PRD.md). **0.3.0 is released.** 0.4.0 is in development. Later versions are proposals. Each proposal includes a test that would demonstrate the improvement.
 
 | Version | Status | What the owner gets |
 | --- | --- | --- |
 | 0.3.0 | Released | Offline policy checks alongside page checks and the full harness |
-| 0.4.0 | Proposed | More automated visitor types on controlled fixtures |
+| 0.4.0 | In development | More automated visitor types on controlled fixtures |
 | 0.5.0 | Proposed | A reproducible comparison between scripted and AI-directed visits |
 | 0.6.0 | Proposed | A history of changes in bot-defense outcomes and test coverage |
 | 0.7.0 | Proposed | A clearer breakdown of interruptions to legitimate automation |
@@ -40,7 +40,7 @@ Run `make coverage-demo` for the 12 local policy cases and `make check-actions` 
 
 **Decision.** Can the owner distinguish a permitted uptime monitor, link preview or declared browser QA visit from other automated traffic?
 
-The offline policy format already describes these clients. The proposed change is to produce observations for them on an isolated, owner-approved fixture. Preserve the default five visitors in `check`. Label synthetic clients explicitly and report the configured expectation, observed response, identity evidence and any correlated detector decision for each case.
+The offline policy format already describes these clients. The [source-build visitors command](../usage.md#run-the-local-visitors) collects observations on an isolated loopback fixture. It preserves the five default visitors in `check`. Reports label the synthetic source and show the configured expectation, observed response, declared identity and any correlated detector decision for each case.
 
 **Acceptance**
 

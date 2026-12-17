@@ -71,6 +71,39 @@ Limits and options:
 - **What it is not.** The default page check reads responses only. It shows how the site answered these requests from this network address. It does not measure a detector that logs without blocking, and it is not an audit. For that, use `botrange run`.
 - **Whose site.** Check only sites you own or are authorized to test. See [acceptable use](../ACCEPTABLE_USE.md).
 
+## Run the local visitors
+
+**Source checkout only.** Run `make build` with Go 1.27+ and Make. The 0.3.0 release predates this command. Each run starts a temporary HTTP server on IPv4 loopback with a fresh path, runs three declared visitors and closes the server. It accepts no URL. The decisions come from the fixture’s own policy.
+
+| Visitor | What establishes a successful visit |
+| --- | --- |
+| Uptime monitor | The health endpoint returns HTTP 200 and its expected response. |
+| Link preview | The preview returns its metadata without a session cookie or consuming the test link. A separate confirmation still succeeds. |
+| QA browser | A fresh headless Chrome or Chromium session declares its purpose and runs the page’s JavaScript. The rendered title confirms the page loaded. |
+
+```sh
+bin/botrange visitors
+bin/botrange visitors --block-monitor --strict
+bin/botrange visitors --no-browser --json
+```
+
+The first command expects three passes with Chrome available. The second keeps the expected policy fixed and makes the fixture block only the monitor. It intentionally exits 2 after printing the mismatch. The third reports the QA case as `untested` with reason `browser_disabled`. Missing and unusable browser installations produce `browser_not_found` and `browser_start_failed`. Set `BOTRANGE_CHROME` to the executable path if automatic discovery fails.
+
+All three clients identify themselves as **declared**. No identity verification occurs. An HTTP status alone cannot establish detector intervention. The report includes the decision the fixture sent with each response. These results describe only this synthetic site.
+
+### Replay the evidence offline
+
+Use the same build for collection and evaluation. `--print-policy` prints the embedded policy without running the fixture. `--observations` runs the visitors and emits only the redacted input for `coverage`. Use `--json` for a report and `--strict` for a CI gate.
+
+```sh
+mkdir -p .botrange
+bin/botrange visitors --print-policy > .botrange/visitors-policy.json
+bin/botrange visitors --observations > .botrange/visitors-observations.json
+bin/botrange coverage .botrange/visitors-policy.json .botrange/visitors-observations.json --json --strict
+```
+
+Both report commands exit 2 in strict mode for any failed, inconclusive or untested case. Evaluating the saved files requires no browser or site access.
+
 ## Compare automation policy offline
 
 In a source checkout, run `make coverage-demo` with Python 3 and Go 1.27+. The demo checks a synthetic store against [a reviewed policy](../examples/coverage/policy.json). It exercises separate expectations for search, training, user retrieval, shopping, browser agents, previews, scanners, monitors, QA, mobile clients and agent-readable content.

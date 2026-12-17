@@ -31,6 +31,8 @@ func (c *Counts) add(status string) {
 }
 
 type Result struct {
+	HTTPStatus       int      `json:"http_status,omitempty"`
+	DetectorAction   string   `json:"detector_action,omitempty"`
 	ID               string   `json:"id"`
 	Purpose          string   `json:"purpose"`
 	Identity         string   `json:"identity"`
@@ -49,9 +51,9 @@ func (r *Result) issue(status, reason string) {
 	r.Reasons = append(r.Reasons, reason)
 }
 
-func evaluate(rule rule, o observation) Result {
+func evaluate(rule rule, o Observation) Result {
 	r := Result{ID: rule.ID, Purpose: rule.Purpose, Identity: rule.Identity, Expect: rule.Expect,
-		ObservedIdentity: o.Identity, Outcome: o.Outcome, Status: "pass", Reasons: []string{}}
+		HTTPStatus: o.HTTPStatus, DetectorAction: o.DetectorAction, ObservedIdentity: o.Identity, Outcome: o.Outcome, Status: "pass", Reasons: []string{}}
 	if o.ID == "" {
 		r.issue("untested", "missing_observation")
 		return r
