@@ -144,6 +144,14 @@ botrange visitors --block-monitor
 
 Chrome or Chromium runs the QA visit. If unavailable, that case stays untested. This [local demo](docs/usage.md#run-the-local-visitors) accepts no target URL and leaves the five visitors in `check` unchanged.
 
+**0.5.0 preview (source builds only).** [Replay the three local visitors](docs/usage.md#repeat-visits-on-a-fresh-fixture) on a fresh fixture to see whether their order or responses changed. Replay uses the saved visit order and collects new responses. The offline comparison above reads existing responses.
+
+```sh
+make build
+bin/botrange visitors --observations > visits.json
+bin/botrange visitors replay visits.json
+```
+
 ## Check automation policy offline
 
 Can an email scanner open an invitation without using it up? Does an AI reader see the same ticket price as a browser? Run `make coverage-demo` from this checkout with Go 1.27+, Make and Python 3. It checks 12 synthetic cases against a separate policy, including permitted clients and expected restrictions.
