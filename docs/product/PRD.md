@@ -324,7 +324,7 @@ The [roadmap](automation-and-site-defense.md) owns version planning. The [readin
 
 | Milestone | Evidence required |
 | --- | --- |
-| 0.9.0 · Compatibility | List stable and preview interfaces. Document supported platforms, output versions, exit codes, breaking changes and migration paths. Verify the documented examples against the supported versions. |
+| 0.9.0 · Compatibility | The [source preview](../../SUPPORT.md) documents supported platforms, interfaces and migration. Tests check version support, exit codes and preservation of incomplete evidence across report formats. |
 | 1.0.0-rc.1 · Usability and review | Five volunteers complete a valid first run without help. Record time to first report and any problems. Confirm containment, adapter, secret handling and report safety tests pass. Complete independent privacy, containment and statistical reviews, including sample minimums and confidence intervals. |
 | 1.0.0 · Stable CLI | Verify the documented report contracts and reviewed scoring method. Reproduce the local example, account for every case and check denominators and uncertainty. Confirm named maintainers, support and disclosure commitments, licensing review and zero open P0 defects after triage. |
 

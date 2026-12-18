@@ -2,7 +2,9 @@ package compatibility
 
 import (
 	"errors"
+	"fmt"
 	"slices"
+	"strings"
 )
 
 const Schema = "compatibility.v1"
@@ -40,6 +42,13 @@ func Current() Document {
 			schema("cleanup-conformance", "cleanup-conformance.v1", "successful artifacts require a real scoped OCI failure and complete fallback cleanup"),
 			schema("compatibility", "compatibility.v1", "the matrix describes implemented support and proposed policy separately"),
 			schema("config", "config.v1", "unknown fields and versions fail closed"),
+			schema("coverage-policy", "coverage-policy.v1", "a policy defines expected outcomes and a suite revision"),
+			schema("coverage-observations", "coverage-observations.v1", "observations must match the policy suite and case identities are evaluated separately"),
+			schema("coverage-report", "coverage-report.v1", "ordinary coverage output retains the original status and reason codes"),
+			schema("coverage-review", "coverage-review.v1", "a review records verdicts, input digests and permitted visit counts"),
+			schema("coverage-interruptions", "coverage-interruptions.v1", "service outcomes and detector flags use separate denominators"),
+			{Name: "coverage-snapshot", Kind: "schema", Readable: []string{"coverage-snapshot.v1"}, Writable: []string{"coverage-snapshot.v1"}, ExactForComparison: true, Policy: "history compares snapshots only within the same suite, source and policy digest"},
+			schema("coverage-history", "coverage-history.v1", "a history summary cannot replace a timestamped snapshot"),
 			schema("detector", "detector.v1", "capabilities and evidence planes must be declared explicitly"),
 			schema("discovery", "discovery.v1", "discovery remains non-scoring and retains route provenance"),
 			schema("egress-performance", "egress-performance.v1", "results identify the bounded local fixture and keep capture and adapter costs separate"),
@@ -66,6 +75,9 @@ func Current() Document {
 			schema("trace-parquet", "botrange.trace.parquet.v1", "cell rows preserve planned denominators and explicit failure states without request or response content"),
 			schema("traffic-adapter-declaration", "traffic-adapter.v1", "human-operated and fixture-only claims remain explicit and mutually exclusive"),
 			schema("verdict", "verdict.v1", "failure states are not converted"),
+			schema("visit-comparison", "visit-comparison.v1", "one saved evaluation with separate scripted and model-directed outcomes"),
+			schema("visit-audit", "visit-audit.v1", "two saved evaluations with explicit comparison denominators"),
+			schema("visitor-replay", "visitor-replay.v1", "replay results distinguish missing cases from changed outcomes"),
 			schema("zap-export", "zap-alerts.v1", "the local ZAP alert export profile is versioned independently"),
 			{Name: "detector-adapter", Kind: "protocol", Readable: []string{"botrange.adapter.v1"}, Writable: []string{"botrange.adapter.v1"}, Policy: "OCI images and declarations are pinned exactly per run"},
 			{Name: "traffic-adapter", Kind: "protocol", Readable: []string{"botrange.trafficadapter.v1"}, Writable: []string{"botrange.trafficadapter.v1"}, Policy: "challenge tokens remain memory-only and OCI images and declarations are pinned exactly per run"},
@@ -74,7 +86,9 @@ func Current() Document {
 		Limitations: []string{
 			"This pre-1.0 matrix is an implemented compatibility boundary, not a stable-release promise.",
 			"The proposed stable window requires named-maintainer approval and an end-of-life announcement process before release.",
-			"Security-fix service levels and third-party adapter support remain outstanding human operational gates.",
+			"Support for a document version does not establish that two results are comparable.",
+			"Read includes schema validation. A report is not necessarily accepted as command input.",
+			"Check SUPPORT.md for stable commands and preview features.",
 		},
 	}
 }
@@ -92,9 +106,9 @@ func Check(name, version, mode string) error {
 			versions = contract.Writable
 		}
 		if !slices.Contains(versions, version) {
-			return errors.New("version is outside the active pre-1.0 compatibility window")
+			return fmt.Errorf("version is outside the active pre-1.0 compatibility window for %s (%s supports %s)", name, mode, strings.Join(versions, ", "))
 		}
 		return nil
 	}
-	return errors.New("unknown compatibility contract")
+	return errors.New("unknown compatibility contract. Run botrange compatibility show to list supported names")
 }

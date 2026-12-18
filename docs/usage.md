@@ -676,7 +676,7 @@ Production runs can select `grpc-oci` with an adapter image pinned by immutable 
 
 OAT-009 uses the separate versioned [traffic-adapter gRPC contract](../proto/botrange/trafficadapter/v1/traffic_adapter.proto). The scenario remains `unavailable` unless `traffic_adapter.kind: challenge-token-oci` names an immutable image. The adapter runs on the internal worker network with the same restricted sidecar posture. Challenge tokens exist only in worker memory and are never added to observations or evidence. The bundled image recipe is a synthetic local fixture only. It does not represent a human CAPTCHA solver or third-party challenge-service compatibility.
 
-The pre-1.0 compatibility boundary is explicit and fail closed. Show the machine-readable matrix or check one schema, protocol, or scoring version without sending traffic:
+The 0.9.0 source preview adds coverage and saved visit formats to the compatibility matrix. [Check a build before upgrading](../SUPPORT.md#check-a-build-before-upgrading) for exit codes, migration examples and how to handle an unknown contract. These commands read local version metadata only.
 
 ```sh
 bin/botrange compatibility show

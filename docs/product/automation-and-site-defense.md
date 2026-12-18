@@ -6,7 +6,7 @@ BotRange helps site owners measure how their defenses treat automated visitors. 
 - Did the observed treatment match the owner's policy?
 - Did a change let restricted traffic through or interrupt a permitted visitor?
 
-This is the release plan for the [open-source harness](PRD.md). **0.5.0 is released.** Coverage history (0.6.0), permitted visitor reporting (0.7.0) and coverage reviews (0.8.0) are source previews. Each proposal includes a test that would demonstrate the improvement.
+This is the release plan for the [open-source harness](PRD.md). **0.5.0 is released.** Coverage history (0.6.0), permitted visitor reporting (0.7.0), coverage reviews (0.8.0) and compatibility checks for offline reports (0.9.0) are source previews. Each proposal includes a test that would demonstrate the improvement.
 
 | Version | Status | What the owner gets |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ This is the release plan for the [open-source harness](PRD.md). **0.5.0 is relea
 | 0.6.0 | Source preview | Review regressions, recoveries and missing measurements across deployments |
 | 0.7.0 | Source preview | Compare detector flags and actual service interruptions for permitted automation |
 | 0.8.0 | Source preview | Review the same local evidence in the terminal, HTML and JSON |
-| 0.9.0 | Proposed | A compatibility policy for commands, exit codes and reports |
+| 0.9.0 | Source preview | Check report versions before upgrading CI |
 | 1.0.0-rc.1 | Proposed | A feature freeze for usability testing and independent review |
 | 1.0.0 | Proposed | Stable documented interfaces, reproducible reports and clear support commitments |
 
@@ -107,9 +107,9 @@ The [coverage review](../usage.md#export-a-coverage-review) adds a versioned exp
 
 **Decision.** Can a user tell whether an upgrade will change their CI results?
 
-Document the stable commands, exit codes, output schemas and scoring versions in the [support policy](../../SUPPORT.md). Identify preview features and explain how to migrate when an interface changes.
+The [support policy](../../SUPPORT.md) distinguishes packaged commands from source previews. The matrix now includes the coverage inputs, reports and snapshots, saved visit comparisons and replay documents. Use [the upgrade examples](../../SUPPORT.md#check-a-build-before-upgrading) to match the writer and reader versions before changing CI.
 
-**Acceptance.** For each supported interface, verify its documented examples and compatibility behavior. Show users how to identify unsupported versions and interpret missing results.
+**Acceptance.** The examples verify that the writer accepts `coverage-review.v1` and rejects `coverage-review.v2` with exit 1. The six-case fixture produces identical JSON with and without strict mode, with exits 2 and 0 respectively. Its review export retains all six results and distinguishes a skipped visit from an untested one.
 
 ## 1.0.0-rc.1 · Usability and review
 
