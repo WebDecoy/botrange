@@ -371,6 +371,8 @@ No telemetry in v1.0. Registry download counts measure distribution, not active 
 
 **0.7.0** adds an [offline source preview](../usage.md#review-permitted-automation) for permitted visitors. Count detector flags separately from service interruptions. Preserve each group's planned and missing observations, and withhold rates below the published minimum.
 
+**0.8.0** adds [offline coverage reviews](../usage.md#export-a-coverage-review) as a source preview. Use one evaluation for terminal, HTML and JSON. Explain each verdict and identify the files, method and build behind it. Keep missing observations visible and preserve existing scoring definitions.
+
 The [site defense roadmap](automation-and-site-defense.md) is the single release plan. Package versions and readiness reviews are tracked separately. Proposed versions carry no automatic beta or general availability designation.
 
 | Readiness milestone | Evidence required |

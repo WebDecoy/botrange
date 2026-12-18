@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>{{.Permitted.Suite}} · BotRange coverage review</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--line:#333;--muted:#b0b0b0;--pink:#ff569c;--cyan:#4dd0e1;--surface:#1e1e1e}
+body{margin:0;background:#121212;color:#e0e0e0;font:1rem/1.5 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+main{max-width:72rem;margin:auto;padding:0 2rem 3rem}
+header,nav,.title,.brand{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+header,.title{justify-content:space-between}
+header{padding:1rem 0;border-bottom:1px solid var(--line)}
+.brand{gap:.5rem;font-size:1.125rem;font-weight:600}
+nav{font-size:.875rem}
+a{color:var(--pink);text-underline-offset:.25rem;display:inline-flex;align-items:center;min-height:2.75rem}
+a:hover{color:#ff9abc}
+:focus-visible{outline:.125rem solid #f90289;outline-offset:.125rem}
+h1,h2,h3,p,dl,dd{margin:0}
+h1{font-size:2rem;line-height:1.25;font-weight:600}
+h2{font-size:1.5rem;font-weight:600;margin-bottom:1rem}
+h3{font-size:1rem}
+p,small,dt,.meta{color:var(--muted);font-size:.875rem}
+.eyebrow{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;font-weight:600}
+.title{margin:2rem 0 1rem}
+.title>div{min-width:0}
+.title .eyebrow{color:var(--cyan);margin-bottom:.5rem}
+section{margin-top:2rem;scroll-margin:1rem}
+.panel{border:1px solid var(--line);border-radius:.75rem;background:var(--surface)}
+.summary,.notes{padding:1.5rem}
+.summary strong{font-size:1.5rem}
+.strip{display:flex;gap:.25rem;margin:1rem 0;height:.5rem;border-radius:.25rem;overflow:hidden}
+.strip i,.dot{background:var(--tone)}
+.pass{--tone:#81c784;--tint:#243225}
+.fail{--tone:#ff8a80;--tint:#3c2321}
+.inconclusive{--tone:#ffb74d;--tint:#3e2f1a}
+.skipped{--tone:var(--cyan);--tint:#1a3437}
+.untested{--tone:#b0b0b0;--tint:#333}
+.legend{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;font-size:.875rem}
+.dot{display:inline-block;height:.5rem;width:.5rem;border-radius:50%;margin-right:.5rem}
+.badge{display:inline-block;color:var(--tone);background:var(--tint);font-size:.75rem;font-weight:600;padding:.25rem .5rem;border-radius:100rem;text-transform:uppercase}
+article{padding:1rem 1.5rem}
+article+article{border-top:1px solid var(--line)}
+.case{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1.6fr);gap:1rem;align-items:start}
+.case h3{margin:.25rem 0}
+.case dt,.case dd{display:inline}
+.case dt{margin-right:.5rem}
+.case dd,.case div:last-child{font-size:.875rem}
+.case dl>div+div{margin-top:.25rem}
+.groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin-bottom:1rem}
+.groups article{border:1px solid var(--line)}
+.groups p{margin:.5rem 0 1rem}
+.groups dl>div,.notes dl>div{display:flex;gap:.5rem;justify-content:space-between;padding:.5rem 0;border-top:1px solid var(--line);font-size:.875rem}
+.groups dd{text-align:right}
+.notes dl{margin-top:1rem}
+.notes dt{flex-shrink:0}
+.notes p+p{margin-top:.5rem}
+code{font: .875rem/1.5 ui-monospace,monospace}
+@media(max-width:50rem){
+main{padding:0 1rem 2rem}
+.groups,.case{grid-template-columns:minmax(0,1fr)}
+.notes dl>div{display:block}
+.case{gap:.5rem}
+article,.summary,.notes{padding:1rem}
+header{gap:.25rem}
+}
+@media print{nav{display:none}body{print-color-adjust:exact}article,.summary{break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="brand"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="#f90289" stroke-width="2.5"><circle cx="14" cy="14" r="11"/><circle cx="14" cy="14" r="6"/><circle cx="14" cy="14" r="1"/></svg>BotRange</div>
+<nav aria-label="Sections"><a href="#cases">Cases</a><a href="#visits">Permitted visits</a><a href="#method">Method</a></nav>
+</header>
+<div class="title">
+<div><p class="eyebrow">{{.Permitted.Source}} evidence · {{.Permitted.Suite}}</p><h1>Coverage review</h1></div>
+<p>Generated <time datetime="{{stamp .}}">{{.Generated.Format "02 Jan 2006 · 15:04 UTC"}}</time></p>
+</div>
+{{with .Counts}}
+<div class="panel summary">
+<strong>Conclusive policy verdicts · {{.Measured}} of {{.Planned}}</strong>
+<div class="strip" aria-hidden="true">
+{{if .Passed}}<i class="pass" style="flex:{{.Passed}}"></i>{{end}}
+{{if .Failed}}<i class="fail" style="flex:{{.Failed}}"></i>{{end}}
+{{if .Inconclusive}}<i class="inconclusive" style="flex:{{.Inconclusive}}"></i>{{end}}
+{{if .Skipped}}<i class="skipped" style="flex:{{.Skipped}}"></i>{{end}}
+{{if .Untested}}<i class="untested" style="flex:{{.Untested}}"></i>{{end}}
+</div>
+<div class="legend">
+<span class="pass"><i class="dot"></i>{{.Passed}} passed</span>
+<span class="fail"><i class="dot"></i>{{.Failed}} failed</span>
+<span class="inconclusive"><i class="dot"></i>{{.Inconclusive}} inconclusive</span>
+<span class="skipped"><i class="dot"></i>{{.Skipped}} skipped</span>
+<span class="untested"><i class="dot"></i>{{.Untested}} untested</span>
+</div>
+</div>
+{{end}}
+<section id="cases">
+<h2>Case results</h2>
+<div class="panel">
+{{range .Cases}}
+<article class="case">
+<div><span class="badge {{verdict .}}">{{verdict .}}</span><h3>{{.Result.ID}}</h3><p>{{.Result.Purpose}}</p></div>
+<dl><div><dt>Expected</dt><dd>{{.Result.Identity}} / {{.Result.Expect}}</dd></div>
+<div><dt>Observed</dt><dd>{{observed .Result}}</dd></div></dl>
+<div>{{.Explanation}}</div>
+</article>
+{{end}}
+</div>
+</section>
+<section id="visits">
+<h2>Permitted visits</h2>
+<div class="groups">
+{{range .Permitted.Groups}}
+<article class="panel">
+<h3>{{.Purpose}} · {{.Identity}}</h3>
+<p>Observed service outcomes · {{.Measured}} of {{.Planned}} · {{.Unavailable}} unavailable<br>
+{{.Served}} served · {{.Challenged}} challenged · {{.Blocked}} blocked</p>
+<dl>
+<div><dt>Interrupted</dt><dd>{{metric .InterruptionRate}}</dd></div>
+<div><dt>Flagged</dt><dd>{{metric .FlagRate}}</dd></div>
+<div><dt>Flagged and served</dt><dd>{{.FlaggedAndServed}}</dd></div>
+</dl>
+</article>
+{{else}}<p>No policy cases expect service for permitted automation.</p>{{end}}
+</div>
+<p>{{.Rates}}</p>
+</section>
+<section id="method">
+<h2>Method and inputs</h2>
+<div class="panel notes">
+<p>{{.Scope}}</p><p>{{.Limits}}</p>
+<dl>
+<div><dt>BotRange</dt><dd>{{.Version}}</dd></div>
+<div><dt>Build revision</dt><dd><code>{{.Revision}}</code></dd></div>
+<div><dt>Report and policy</dt><dd>{{.Schema}} · {{.Method}}</dd></div>
+<div><dt>Generated</dt><dd>{{stamp .}}</dd></div>
+<div><dt>Policy SHA-256</dt><dd><code>{{.PolicyHash}}</code></dd></div>
+<div><dt>Observations SHA-256</dt><dd><code>{{.EvidenceHash}}</code></dd></div>
+</dl>
+</div>
+</section>
+</main>
+</body>
+</html>

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	jsonschema "github.com/santhosh-tekuri/jsonschema/v6"
+	"github.com/webdecoy/botrange/internal/coverage"
 )
 
 // ValidateFile validates one JSON document against a schema and resolves
@@ -70,6 +71,15 @@ func ValidateFile(schemaPath, documentPath string) error {
 	}
 	if err := compiled.Validate(document); err != nil {
 		return fmt.Errorf("validate %s: %w", documentPath, err)
+	}
+	if compiled.ID == "https://botrange.dev/schemas/coverage-review.v1.schema.json" {
+		var review coverage.Review
+		if err := json.Unmarshal(raw, &review); err != nil {
+			return fmt.Errorf("decode coverage review: %w", err)
+		}
+		if err := review.ValidateTotals(); err != nil {
+			return fmt.Errorf("validate %s: %w", documentPath, err)
+		}
 	}
 	return nil
 }

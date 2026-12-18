@@ -100,20 +100,28 @@ var contracts = sync.OnceValues(func() (map[string]*jsonschema.Schema, error) {
 })
 
 func read(path, kind string, dest any) error {
+	data, err := readInput(path, kind)
+	if err != nil {
+		return err
+	}
+	return decode(data, kind, dest)
+}
+
+func readInput(path, kind string) ([]byte, error) {
 	info, err := os.Stat(path)
 	if err != nil || !info.Mode().IsRegular() {
-		return fmt.Errorf("%s must be a readable local regular file", kind)
+		return nil, fmt.Errorf("%s must be a readable local regular file", kind)
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		return fmt.Errorf("cannot open %s", kind)
+		return nil, fmt.Errorf("cannot open %s", kind)
 	}
 	defer f.Close()
 	data, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
 	if err != nil {
-		return fmt.Errorf("cannot read %s", kind)
+		return nil, fmt.Errorf("cannot read %s", kind)
 	}
-	return decode(data, kind, dest)
+	return data, nil
 }
 
 func decode(data []byte, kind string, dest any) error {

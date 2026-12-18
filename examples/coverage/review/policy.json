@@ -1,0 +1,42 @@
+{
+  "schema": "coverage-policy.v1",
+  "suite": "store-review-v1",
+  "cases": [
+    {
+      "id": "morning",
+      "purpose": "monitor",
+      "identity": "verified",
+      "expect": "served"
+    },
+    {
+      "id": "midday",
+      "purpose": "monitor",
+      "identity": "verified",
+      "expect": "served"
+    },
+    {
+      "id": "evening",
+      "purpose": "monitor",
+      "identity": "verified",
+      "expect": "served"
+    },
+    {
+      "id": "overnight",
+      "purpose": "monitor",
+      "identity": "verified",
+      "expect": "served"
+    },
+    {
+      "id": "qa",
+      "purpose": "qa-browser",
+      "identity": "declared",
+      "expect": "served"
+    },
+    {
+      "id": "mobile",
+      "purpose": "mobile-client",
+      "identity": "declared",
+      "expect": "served"
+    }
+  ]
+}

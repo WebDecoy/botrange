@@ -32,7 +32,7 @@
         "purpose": {"$ref": "coverage.v1.schema.json#/$defs/purpose"},
         "identity": {"$ref": "coverage.v1.schema.json#/$defs/case/properties/identity"},
         "planned": {"$ref": "#/$defs/count", "minimum": 1},
-        "measured": {"$ref": "#/$defs/count"},
+        "measured": {"$ref": "#/$defs/count", "description": "Observed service outcomes for visits with the expected identity."},
         "unavailable": {"$ref": "#/$defs/count"},
         "served": {"$ref": "#/$defs/count"},
         "challenged": {"$ref": "#/$defs/count"},

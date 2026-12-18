@@ -6,7 +6,7 @@ BotRange helps site owners measure how their defenses treat automated visitors. 
 - Did the observed treatment match the owner's policy?
 - Did a change let restricted traffic through or interrupt a permitted visitor?
 
-This is the release plan for the [open-source harness](PRD.md). **0.5.0 is released.** Coverage history (0.6.0) and permitted visitor reporting (0.7.0) are source previews. Each proposal includes a test that would demonstrate the improvement.
+This is the release plan for the [open-source harness](PRD.md). **0.5.0 is released.** Coverage history (0.6.0), permitted visitor reporting (0.7.0) and coverage reviews (0.8.0) are source previews. Each proposal includes a test that would demonstrate the improvement.
 
 | Version | Status | What the owner gets |
 | --- | --- | --- |
@@ -15,6 +15,7 @@ This is the release plan for the [open-source harness](PRD.md). **0.5.0 is relea
 | 0.5.0 | Released | Compare saved visits offline and replay the three local visitors on a fresh fixture |
 | 0.6.0 | Source preview | Review regressions, recoveries and missing measurements across deployments |
 | 0.7.0 | Source preview | Compare detector flags and actual service interruptions for permitted automation |
+| 0.8.0 | Source preview | Review the same local evidence in the terminal, HTML and JSON |
 | 1.0.0 | Proposed | Independently reproducible scoring and stable reports |
 
 ## Scope
@@ -86,6 +87,19 @@ The [offline report](../usage.md#review-permitted-automation) groups permitted a
 - Show a correctly recognized monitor that was allowed and one that was blocked against policy. Only the latter counts as an interruption.
 - Show the planned, measured and unavailable counts for each visitor group. Keep verified agents, automated browser baselines and consented human evidence separate.
 - Suppress unsupported rates and show the reason. Never extrapolate an automated sample to real users.
+
+## 0.8.0 · Offline coverage reviews
+
+**Decision.** Can a reader explain each verdict, account for every planned case and reproduce the report from the original files?
+
+The [coverage review](../usage.md#export-a-coverage-review) adds a versioned export to the local policy evaluator. It uses the existing permitted visitor rates and confidence intervals. Independent review of scoring remains a 1.0 milestone.
+
+**Acceptance**
+
+- Compare the expected identity and outcome with the observations and explain the result for every planned case.
+- Count each case once. Separate explicit skips, untested cases and inconclusive evidence from passes and failures.
+- Check that the terminal, offline HTML and JSON agree on verdicts, counts, confidence intervals, missing evidence and input digests.
+- Preserve the original JSON contract when export is disabled. Retain all three files when strict checks fail.
 
 ## 1.0.0 · Scoring and reporting stability
 

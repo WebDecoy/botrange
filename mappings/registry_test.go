@@ -1,4 +1,4 @@
-package owaspmap
+package owaspmap_test
 
 import (
 	"path/filepath"
@@ -6,14 +6,15 @@ import (
 	"testing"
 
 	"github.com/webdecoy/botrange/internal/schemaio"
+	owaspmap "github.com/webdecoy/botrange/mappings"
 )
 
 func TestRegistryIsCompleteStrictAndPinsASVSFive(t *testing.T) {
-	registry, err := Current()
+	registry, err := owaspmap.Current()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if registry.Schema != Schema || registry.Version != "2026.12.10.1" || registry.SHA256 == "" || len(registry.Mappings) != 21 {
+	if registry.Schema != owaspmap.Schema || registry.Version != "2026.12.10.1" || registry.SHA256 == "" || len(registry.Mappings) != 21 {
 		t.Fatalf("incomplete registry metadata: %+v", registry)
 	}
 	for _, mapping := range registry.Mappings {
@@ -29,24 +30,24 @@ func TestRegistryIsCompleteStrictAndPinsASVSFive(t *testing.T) {
 }
 
 func TestRegistryRejectsMissingReviewGateAndOAT(t *testing.T) {
-	registry, err := Current()
+	registry, err := owaspmap.Current()
 	if err != nil {
 		t.Fatal(err)
 	}
 	registry.IndependentReview = "complete"
 	registry.Mappings = registry.Mappings[:20]
-	if err := Validate(registry); err == nil || !strings.Contains(err.Error(), "review") || !strings.Contains(err.Error(), "want 21") {
+	if err := owaspmap.Validate(registry); err == nil || !strings.Contains(err.Error(), "review") || !strings.Contains(err.Error(), "want 21") {
 		t.Fatalf("invalid registry accepted: %v", err)
 	}
 }
 
 func TestCurrentReturnsAnImmutableSnapshot(t *testing.T) {
-	first, err := Current()
+	first, err := owaspmap.Current()
 	if err != nil {
 		t.Fatal(err)
 	}
 	first.Mappings[0].ASVS[0] = "mutated"
-	second, err := Current()
+	second, err := owaspmap.Current()
 	if err != nil {
 		t.Fatal(err)
 	}

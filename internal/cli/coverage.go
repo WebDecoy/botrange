@@ -13,7 +13,7 @@ import (
 )
 
 func newCoverage() *cobra.Command {
-	var deployment, dir string
+	var deployment, dir, reviewDir string
 	var asJSON, strict, interruptions bool
 	cmd := &cobra.Command{
 		Use:   "coverage POLICY OBSERVATIONS",
@@ -21,9 +21,13 @@ func newCoverage() *cobra.Command {
 		Long: `Evaluate two local JSON files without sending requests. Observations
 come from your test suite or a synthetic fixture. The producer supplies
 identity evidence. BotRange does not authenticate clients in this command.`,
-		Example: `  botrange coverage examples/coverage/policy.json observations.json --strict`,
-		Args:    cobra.ExactArgs(2),
+		Example: `  botrange coverage examples/coverage/policy.json observations.json --strict
+  botrange coverage examples/coverage/review/policy.json examples/coverage/review/observations.json --report review`,
+		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if cmd.Flags().Changed("report") {
+				return exportReview(cmd.OutOrStdout(), args[0], args[1], reviewDir, asJSON, strict)
+			}
 			var report coverage.Report
 			var err error
 			if cmd.Flags().Changed("record") {
@@ -42,13 +46,15 @@ identity evidence. BotRange does not authenticate clients in this command.`,
 			return writeCoverage(cmd, report, asJSON, strict)
 		},
 	}
+	cmd.Flags().StringVar(&reviewDir, "report", "", "Write a coverage review as HTML, JSON and text in a new directory")
 	cmd.Flags().BoolVar(&interruptions, "interruptions", false, "Summarize service interruptions and detector flags for permitted automation")
 	cmd.Flags().StringVar(&deployment, "record", "", "Save local coverage history under this deployment label")
 	cmd.Flags().StringVar(&dir, "history-dir", defaultHistoryDir, "Local directory for --record snapshots")
-	cmd.Flags().BoolVar(&asJSON, "json", false, "Print coverage-report.v1 or coverage-interruptions.v1 with --interruptions")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "Print the selected report as JSON")
 	cmd.Flags().BoolVar(&strict, "strict", false, "Exit 2 on failed, inconclusive or untested cases")
 	cmd.MarkFlagsMutuallyExclusive("interruptions", "strict")
-	cmd.MarkFlagsMutuallyExclusive("interruptions", "record")
+	cmd.MarkFlagsMutuallyExclusive("report", "interruptions", "record")
+	cmd.MarkFlagsMutuallyExclusive("report", "history-dir")
 	return cmd
 }
 

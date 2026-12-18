@@ -1,0 +1,37 @@
+{
+  "schema": "coverage-observations.v1",
+  "suite": "store-review-v1",
+  "source": "synthetic",
+  "observations": [
+    {
+      "id": "morning",
+      "purpose": "monitor",
+      "identity": "verified",
+      "detector_action": "monitor",
+      "outcome": "served"
+    },
+    {
+      "id": "midday",
+      "purpose": "monitor",
+      "identity": "verified",
+      "detector_action": "block",
+      "outcome": "blocked"
+    },
+    {
+      "id": "evening",
+      "purpose": "monitor",
+      "identity": "verified",
+      "detector_action": "allow",
+      "outcome": "served"
+    },
+    {
+      "id": "mobile",
+      "purpose": "mobile-client",
+      "identity": "declared",
+      "outcome": "unknown"
+    }
+  ],
+  "unavailable": {
+    "qa": "browser_disabled"
+  }
+}

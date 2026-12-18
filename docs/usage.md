@@ -134,6 +134,40 @@ In a source checkout, run `make coverage-demo` with Python 3 and Go 1.27+. The d
 
 Use `botrange coverage POLICY OBSERVATIONS --json --strict` to check a local evidence file in CI. A failed, inconclusive or untested case returns status 2 after printing the full report. Malformed input returns 1. [The coverage guide](../examples/coverage/README.md) explains how to collect evidence, compare HTML with Markdown and reproduce three regressions.
 
+## Export a coverage review
+
+The 0.8.0 source preview adds `--report DIRECTORY` to offline `coverage`. Run the following from a source checkout using a fresh output directory. Its parent must already exist.
+
+```sh
+demo=examples/coverage/review
+bin/botrange coverage "$demo/policy.json" "$demo/observations.json" --report review
+```
+
+The command evaluates the files once and writes three views of that result.
+
+| File | Use |
+| --- | --- |
+| `report.html` | Open the self-contained file in a browser. It needs no scripts, network access or server. |
+| `report.txt` | Keep the terminal view as a build artifact. |
+| `report.json` | Read the [coverage-review.v1 contract](../schemas/coverage-review.v1.schema.json), including the original result codes, explanations and counts. |
+
+**Reading the example.** The [policy](../examples/coverage/review/policy.json) plans six visits. The [observations](../examples/coverage/review/observations.json) establish two passes and one failure. The midday monitor was blocked even though the policy expected service. The mobile outcome is unknown, the QA browser was explicitly disabled and the overnight monitor has no observation.
+
+| Evidence | Counting rule |
+| --- | --- |
+| Conclusive policy verdict | A pass or established failure. Incomplete evidence for a different check cannot erase a known failure. |
+| Inconclusive | Evidence exists but does not establish a verdict, for example when identities differ. |
+| Skipped | The producer explicitly recorded `browser_disabled`. The original result remains `untested` with that reason for compatibility. |
+| Untested | The observation is absent or the browser could not be found or started. |
+
+Conclusive, inconclusive, skipped and untested counts add up to the planned total. In JSON, `counts.measured` counts conclusive policy verdicts. The [permitted visitor section](#review-permitted-automation) uses `permitted.groups[].measured` for observed service outcomes. A link preview can receive service while missing the invitation evidence required for a verdict. That case contributes one observed service outcome and zero conclusive policy verdicts. Rates below the sample minimum show the count and reason. The report provides no overall security score.
+
+**CI and compatibility.** Use `--json` to print the same bytes as `report.json`. Without `--report`, the existing `coverage --json` contract remains `coverage-report.v1`. With `--strict`, all files are written before exit 2 if any case did not pass. A write or validation error returns 1. Use a new directory on each run. BotRange writes the files in a temporary directory alongside the destination and renames it once all three files close successfully. If a file write fails, you can retry with the same destination. An existing destination is never reused. Run recording or the standalone interruptions report separately.
+
+**Validation.** The JSON Schema checks each verdict against its evidence label and requires an explicitly disabled QA browser for a skip. BotRange also checks for duplicate case IDs and recalculates the totals and permitted visitor summary from the case rows. A standalone JSON Schema validator checks the row rules only.
+
+**Reproduction.** Keep the original files and source revision. Compare their SHA-256 digests with the report, then compare counts, cases and permitted groups. The UTC time describes when the report was generated. The CLI version can be shared across source builds, so check the revision when available. The report contains case IDs, field names and decision metadata. It omits raw fact values. Review labels before sharing. A digest alone cannot verify who produced the evidence.
+
 ## Track coverage history
 
 The 0.6.0 source preview saves a compact JSON snapshot when you pass `--record DEPLOYMENT` to `coverage`. Recording is opt-in. A deployment label can contain up to 80 letters, digits, dots, dashes and underscores and must start with a letter or digit. Use a public build label or commit ID. Labels appear in reports.
@@ -189,7 +223,7 @@ In the [synthetic example](../examples/coverage/interruptions/observations.json)
 | --- | --- |
 | Was service interrupted? | Divide challenges and blocks by known service outcomes. A content mismatch after successful delivery can fail the policy while still counting as served. |
 | Did the detector flag the visit? | Divide `monitor`, `challenge`, `throttle` and `block` actions by all known actions, including `allow`. The input format has no classifier labels, so this uses the [action fallback](../SCORING.md). |
-| What evidence is missing? | Planned minus measured gives unavailable service outcomes. A missing or mismatched identity excludes the case from both rates. With matching identity, a known action and a known outcome count independently. |
+| What evidence is missing? | Subtract observed service outcomes from planned visits to count unavailable outcomes. A missing or mismatched identity excludes the case from both rates. With matching identity, a known action and a known outcome count independently. |
 
 The producer supplies identity evidence. The report keeps verified, declared and unverified groups separate. It cannot establish the cause of an interruption or estimate rates for human users. Each rate requires at least three relevant observations within its group. Smaller samples show counts and an explanation. Available rates include 95% Wilson intervals.
 
