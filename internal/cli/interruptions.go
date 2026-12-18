@@ -14,6 +14,14 @@ func writeInterruptions(out io.Writer, report coverage.Interruptions, asJSON boo
 	if asJSON {
 		return json.NewEncoder(out).Encode(report)
 	}
+	if err := interruptionTable(out, report); err != nil || len(report.Groups) == 0 {
+		return err
+	}
+	_, err := fmt.Fprintf(out, "Rates require %d observations per group and include 95%% Wilson intervals.\nFlags use detector actions. These results describe automated visits only.\n", scoring.MinimumSamples)
+	return err
+}
+
+func interruptionTable(out io.Writer, report coverage.Interruptions) error {
 	if len(report.Groups) == 0 {
 		_, err := fmt.Fprintln(out, "No policy cases expect service for permitted automation.")
 		return err
@@ -28,8 +36,6 @@ func writeInterruptions(out io.Writer, report coverage.Interruptions, asJSON boo
 	for _, g := range report.Groups {
 		fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", g.Purpose, g.Identity, baselineMetric(g.InterruptionRate), baselineMetric(g.FlagRate))
 	}
-	fmt.Fprintf(w, "Rates require %d observations per group and include 95%% Wilson intervals.\n", scoring.MinimumSamples)
-	fmt.Fprintln(w, "Flags use detector actions. These results describe automated visits only.")
 	return w.Flush()
 }
 

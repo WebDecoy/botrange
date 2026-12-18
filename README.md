@@ -174,6 +174,17 @@ Can an email scanner open an invitation without using it up? Does an AI reader s
 
 [Try three regressions or supply your own evidence](examples/coverage/README.md). Run `botrange coverage policy.json observations.json --strict` with the installed CLI. It reads local files and sends no requests.
 
+### Review the evidence behind a result
+
+**0.8.0 preview (source builds only).** [Export a coverage review](docs/usage.md#export-a-coverage-review) from the same local inputs as `coverage`. Each case shows the expected result, what was observed and why it received its verdict.
+
+```sh
+demo=examples/coverage/review
+bin/botrange coverage "$demo/policy.json" "$demo/observations.json" --report review
+```
+
+Open `review/report.html` offline or use `review/report.json` in CI. The terminal summary and `review/report.txt` match. The [six-case example](examples/coverage/review) has two passes, one failure, one inconclusive result, one skipped visit and one untested case.
+
 ### Track coverage across deployments
 
 **0.6.0 preview (source builds only).** Save a snapshot of local policy results with `--record`. The history shows how many cases regressed, recovered or lost coverage. Missing evidence leaves earlier failures unresolved.
