@@ -106,6 +106,8 @@ func TestLoopbackSession(t *testing.T) {
 	request("api/open", v.host, local, "", 204)
 	request("api/open", v.host, local, "", 403)
 	request("api/library", v.host, local, "", 200)
+	request("api/models", v.host, local, "", 403)
+	request("api/models", v.host, local, v.csrf, 400) // no user-supplied input
 	request("api/check", v.host, local, "", 403)
 	request("api/check", v.host, local, v.csrf, 422)
 	request("api/start", v.host, local, v.csrf, 404)

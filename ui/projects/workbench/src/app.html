@@ -22,6 +22,9 @@
         <button matButton (click)="open('runs')" [attr.aria-current]="page()==='runs'?'page':null">
           <svg [lucideIcon]="icon.runs"></svg>Run library<span class="count">{{library().length}}</span>
         </button>
+        <button matButton (click)="openModels()" [attr.aria-current]="page()==='models'?'page':null">
+          <svg [lucideIcon]="icon.models"></svg>Local models
+        </button>
         <h2>Report</h2>
         @for(p of nav;track p){
         <button matButton (click)="open(p)" [attr.aria-current]="page()===p?'page':null">
@@ -69,7 +72,71 @@
           <svg [lucideIcon]="icon.close"></svg>
         </button>
       </div>
-      } @if(page()==='runs'){
+      } @if(page()==='models'){
+      <div class="heading">
+        <h1>Local models</h1>
+        <span class="push"></span>
+        <button matButton="outlined" [disabled]="checkingModels()" (click)="refreshModels()">
+          {{checkingModels()?'Checking…':'Refresh models'}}
+        </button>
+      </div>
+      <p>Select a model to inspect its details and copy its ID. Your choice lasts until reload. Reports stay in the workbench.</p>
+      @if(modelError()){<p role="alert">{{modelError()}}</p>}
+      <div class="columns">
+        <section class="panel pad model-picker" aria-labelledby="model-title">
+          <h2 id="model-title">AI model</h2>
+          <p role="status">
+            @if(checkingModels()){Reading local catalogs…}
+            @else if(models().length){ {{models().length}} {{models().length===1?'model':'models'}} available }
+            @else if(catalogs().length){No models found. Start a local server with a downloaded model and refresh.}
+            @else{Refresh to check the local servers on this computer.}
+          </p>
+          @if(models().length){
+          <mat-form-field appearance="outline">
+            <mat-label>Choose a model</mat-label>
+            <mat-select [value]="modelKey()" [disabled]="checkingModels()" panelClass="model-options"
+              (selectionChange)="modelKey.set($event.value);copied.set(false)">
+              <mat-select-trigger>
+                @if(selectedModel();as m){ {{m.id}} · {{m.provider}} }
+              </mat-select-trigger>
+              @for(m of models();track m.key){
+              <mat-option [value]="m.key">
+                {{m.id}}<small>{{m.provider}} @if(m.kind!=='Model'){ · {{m.kind}} }</small>
+              </mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          @if(selectedModel();as m){
+          <dl>
+            <dt>Model ID</dt><dd><code>{{m.id}}</code></dd>
+            <dt>Provider</dt><dd>{{m.provider}}</dd>
+            @if(m.kind!=='Model'){<dt>Type</dt><dd>{{m.kind}}</dd>}
+            @if(m.bytes>0){<dt>Size</dt><dd>{{(m.bytes/1e9).toFixed(2)}} GB</dd>}
+          </dl>
+          <button matButton (click)="copy(m.id)">
+            <svg [lucideIcon]="copied()?icon.check:icon.copy"></svg>{{copied()?'Copied':'Copy model ID'}}
+          </button>
+          <button matButton (click)="modelKey.set('')">Clear selection</button>
+          }
+          }
+        </section>
+        <section class="panel" aria-labelledby="server-title">
+          <h2 id="server-title">Local servers</h2>
+          @for(c of catalogs();track c.provider){
+          <div class="model-server">
+            <b>{{c.provider}}</b>
+            <small>127.0.0.1:{{c.provider==='LM Studio'?'1234':'11434'}}</small>
+            @if(c.status==='ready'){
+            <span class="tag good">{{c.models.length}} {{c.models.length===1?'model':'models'}}</span>
+            } @else {
+            <span class="tag">{{c.status==='restricted'?'Access restricted':'Unavailable'}}</span>
+            }
+          </div>
+          }
+          <small class="pad">Only model lists are requested. Selecting a model never loads it or runs a prompt.</small>
+        </section>
+      </div>
+      } @else if(page()==='runs'){
       <h1>Run library</h1>
       <p>Open a BotRange ZIP, evidence bundle or JSON report. Imports stay in this tab until reload.</p>
       <div class="panel">

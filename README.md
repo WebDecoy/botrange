@@ -303,14 +303,16 @@ Read the [scoring method](SCORING.md) before interpreting rates or comparing run
 
 ## Review a report locally
 
-Run `npx --yes botrange@latest ui --read-only` to open the bundled workbench, or build the Angular workbench with Go 1.27 and Node 24.16+ in the 24.x line, or Node 26+. It opens with synthetic examples and needs no Docker service, API key or model. The [offline first-success guide](docs/first-success.md) also documents a CLI-only path and five-trial measurement rubric.
+Run `botrange ui` or `npx --yes botrange@latest ui` and open the private link printed in your terminal. The workbench starts with synthetic examples. You can [review a report offline](docs/first-success.md) without Docker, an API key or a model.
+
+**0.9.0 source preview.** To launch the browser automatically, build once with Go 1.27 and Node 24.16+ in the 24.x line or Node 26+.
 
 ```sh
 make ui
-bin/botrange ui --read-only
+bin/botrange ui --open
 ```
 
-Open the one-time loopback link in your terminal. Select **Import report** to inspect a saved `assessment.json` or `report.json`. Open a finding to follow the evidence, or choose **Compare** to check two assessments with the same Go comparison engine as the CLI.
+Select **Import report** to inspect a saved `assessment.json` or `report.json`. Choose **Compare** to check two assessments with the CLI comparison engine. Open [**Local models**](docs/workbench.md#choose-a-local-model) to inspect models listed by LM Studio or Ollama and copy a model ID. Selection stays in this tab and leaves reports unchanged.
 
 [Workbench guide](docs/workbench.md) · [Design system](ui/DESIGN-SYSTEM.md)
 

@@ -4,18 +4,28 @@ The Angular workbench runs locally and reads saved results. Start with the bundl
 
 ## Build and start
 
-From the repository root, use Go 1.27 and Node 24.16 or newer in the 24.x series with npm. Node 24.14 is too old for this build. The viewer was also tested locally on Node 26.5. The build downloads pinned dependencies unless the pinned cache is already present. The viewer embeds its assets in the resulting binary.
+With the packaged CLI, run `botrange ui` and open the private link printed in the terminal. Read-only mode is the default.
+
+For the 0.9.0 source preview, `--open` also launches the default browser. From the repository root, use Go 1.27 and Node 24.16 or newer in the 24.x series with npm. Node 24.14 is too old for this build. The viewer was also tested locally on Node 26.5. The build downloads pinned dependencies unless the pinned cache is already present. The viewer embeds its assets in the resulting binary.
 
 ```sh
 make ui
-bin/botrange ui --read-only
+bin/botrange ui --open
 ```
 
 If an older Node version is on your path, you can run `npm exec --offline --yes --package=node@24.16.0 --call="make ui"` for this build without replacing the system installation. Run `scripts/check-prerequisites.sh --viewer` for actionable version diagnostics.
 
-Open the private one-time link from the terminal within five minutes. Only one browser session can redeem it. Reloading that tab keeps the original library. Stop the process with Ctrl+C. It also stops after eight hours. Run the command again for a fresh session.
+If the browser does not open, follow the private link in the terminal within five minutes. Omit `--open` to print the link only. Only one browser session can redeem it. Reloading that tab keeps the original library. Stop the process with Ctrl+C. It also stops after eight hours. Run the command again for a fresh session.
 
 A plain Go build in a clean checkout has a smaller CLI without the Angular assets. Rebuild with `make ui` to enable the viewer. The standard Action requires no UI build.
+
+## Choose a local model
+
+In the source preview, choose **Workspace → Local models**. On a narrow screen, open the navigation menu first. Select a model to see its provider, ID, size and type when available. **Copy model ID** copies the exact identifier. Switching views keeps your selection. Clearing it, reloading the tab or refreshing after the model disappears removes it.
+
+The workbench requests only the [LM Studio model list](https://lmstudio.ai/docs/developer/rest/list) at `127.0.0.1:1234` and the [Ollama model list](https://docs.ollama.com/api/tags) at `127.0.0.1:11434`. It checks when you first select **Local models** or click **Refresh models**. It never scans your disk, loads a model, submits a prompt or sends reports to either server. Choosing an ID here does not configure CLI runs.
+
+If a server is unavailable, start it on its default local port and refresh. A connected server can list zero models. **Access restricted** means the server declined the request. This viewer sends no credentials. You can use either server independently or continue reviewing reports with both offline.
 
 ## Follow the example
 

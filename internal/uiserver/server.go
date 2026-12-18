@@ -38,17 +38,17 @@ type viewer struct {
 	trustedPublicKey              string
 }
 
-func Run(ctx context.Context, out io.Writer, paths []string, trustedPublicKey, historyRoot string) error {
-	return run(ctx, out, paths, trustedPublicKey, historyRoot, nil)
+func Run(ctx context.Context, out io.Writer, paths []string, trustedPublicKey, historyRoot string, launch func(string) error) error {
+	return run(ctx, out, paths, trustedPublicKey, historyRoot, nil, launch)
 }
 
 // RunCoverage opens the aggregate snapshot view without loading sample
 // reports or exposing a path-based API.
 func RunCoverage(ctx context.Context, out io.Writer, h coverage.History) error {
-	return run(ctx, out, nil, "", "", &h)
+	return run(ctx, out, nil, "", "", &h, nil)
 }
 
-func run(ctx context.Context, out io.Writer, paths []string, trustedPublicKey, historyRoot string, summary *coverage.History) error {
+func run(ctx context.Context, out io.Writer, paths []string, trustedPublicKey, historyRoot string, summary *coverage.History, launch func(string) error) error {
 	files, _ := fs.Sub(assets, "static/build/browser")
 	if _, err := fs.Stat(files, "index.html"); err != nil {
 		return errors.New("workbench assets missing. Run make ui in the source checkout, then use bin/botrange ui")
@@ -84,7 +84,16 @@ func run(ctx context.Context, out io.Writer, paths []string, trustedPublicKey, h
 		library: library, coverageHistory: summary, samples: summary == nil && len(paths) == 0 && historyRoot == "",
 		code: rand.Text(), key: rand.Text(), csrf: rand.Text(), cookie: "br_" + rand.Text(), start: time.Now()}
 	server := &http.Server{Handler: v, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 45 * time.Second, IdleTimeout: time.Minute, MaxHeaderBytes: 16384}
-	fmt.Fprintf(out, "Open this one-time link locally within five minutes. Keep it private.\nhttp://%s/#%s\n", v.host, v.code)
+	link := "http://" + v.host + "/#" + v.code
+	fmt.Fprintf(out, "Open this one-time link locally within five minutes. Keep it private.\n%s\n", link)
+	if launch != nil {
+		// A desktop opener may wait for the browser to exit. Serve the link immediately.
+		go func() {
+			if launch(link) != nil {
+				fmt.Fprintln(out, "Could not open the browser. Use the link above.")
+			}
+		}()
+	}
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Hour)
 	defer cancel()
 	go func() { <-ctx.Done(); server.Close() }()
@@ -163,6 +172,13 @@ func (v *viewer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch name {
+	case "api/models":
+		if r.ContentLength != 0 {
+			http.Error(w, "Model listing takes no input", http.StatusBadRequest)
+			return
+		}
+		json.NewEncoder(w).Encode(localCatalogs(r.Context()))
+		return
 	case "api/bundle":
 		b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, evidencebundle.MaxArchiveBytes))
 		if err != nil {

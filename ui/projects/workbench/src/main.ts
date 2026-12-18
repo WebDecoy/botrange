@@ -40,6 +40,7 @@ import {
   LucideListChecks,
   LucideGlobe,
   LucideInfo,
+  LucideCpu,
 } from '@lucide/angular';
 import { HistoryView, type CoverageHistory } from './history';
 import { review, words, tone, type Entry, type Review, type Comparison } from './report';
@@ -76,10 +77,17 @@ const icons = {
   actions: LucideListChecks,
   globe: LucideGlobe,
   info: LucideInfo,
+  models: LucideCpu,
 };
-const pages = ['overview', 'workflows', 'findings', 'evidence', 'compare', 'runs'] as const;
+const pages = ['overview', 'workflows', 'findings', 'evidence', 'compare', 'runs', 'models'] as const;
 type Page = (typeof pages)[number];
 const size = 30;
+
+interface Catalog {
+  provider: string;
+  status: 'ready' | 'restricted' | 'unavailable';
+  models: { id: string; kind: string; bytes: number }[];
+}
 
 interface LibraryItem {
   report: string;
@@ -161,6 +169,16 @@ class App {
   error = signal('');
   busy = signal(false);
   copied = signal(false);
+  catalogs = signal<Catalog[]>([]);
+  checkingModels = signal(false);
+  modelError = signal('');
+  modelKey = signal('');
+  models = computed(() =>
+    this.catalogs().flatMap(({ provider, models }) =>
+      models.map((m) => ({ ...m, provider, key: provider + ':' + m.id })),
+    ),
+  );
+  selectedModel = computed(() => this.models().find((m) => m.key === this.modelKey()));
   private csrf = '';
   private request = 0;
   constructor() {
@@ -232,6 +250,7 @@ class App {
     );
   }
   title(p: Page) {
+    if (p === 'models') return 'Local models';
     return p === 'runs'
       ? 'Run library'
       : p === 'workflows' && !this.current()?.assessment
@@ -257,6 +276,26 @@ class App {
       document.querySelector('mat-sidenav-content')?.scrollTo(0, 0);
       document.querySelector<HTMLElement>('main')?.focus({ preventScroll: true });
     });
+  }
+  openModels() {
+    this.open('models');
+    if (!this.catalogs().length) void this.refreshModels();
+  }
+  async refreshModels() {
+    if (this.checkingModels()) return;
+    this.checkingModels.set(true);
+    this.modelError.set('');
+    this.copied.set(false);
+    try {
+      this.catalogs.set(await (await this.api('models')).json());
+      if (!this.selectedModel()) this.modelKey.set('');
+    } catch {
+      this.catalogs.set([]);
+      this.modelKey.set('');
+      this.modelError.set('Could not read local models. Try again or reopen the workbench.');
+    } finally {
+      this.checkingModels.set(false);
+    }
   }
   inspect(e: Entry, p: Page = this.page()) {
     const r = this.current();
@@ -372,12 +411,12 @@ class App {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   }
-  async copy() {
+  async copy(value = this.current().hash) {
     try {
-      await navigator.clipboard.writeText(this.current().hash);
+      await navigator.clipboard.writeText(value);
       this.copied.set(true);
     } catch {
-      this.error.set('Clipboard unavailable. Select the SHA-256 value to copy it.');
+      this.error.set('Clipboard unavailable. Select the value to copy it manually.');
     }
   }
 }
