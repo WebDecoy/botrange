@@ -116,3 +116,38 @@ func TestLoopbackSession(t *testing.T) {
 	v.start = time.Now().Add(-6 * time.Minute)
 	request("api/open", v.host, local, "", 403)
 }
+
+func TestHealthSessionIsSeparate(t *testing.T) {
+	v := &viewer{host: "127.0.0.1:12345", cookie: "br_test", key: "session", csrf: "check", files: os.DirFS("../../ui/public")}
+	v.used.Store(true)
+	request := func(name string, authenticated bool, want int) *httptest.ResponseRecorder {
+		t.Helper()
+		origin := "http://" + v.host
+		r := httptest.NewRequest("POST", origin+"/api/"+name, nil)
+		r.Header.Set("Origin", origin)
+		r.Header.Set("Content-Type", "application/json")
+		if authenticated {
+			r.AddCookie(&http.Cookie{Name: v.cookie, Value: v.key})
+			r.Header.Set("X-CSRF", v.csrf)
+		}
+		w := httptest.NewRecorder()
+		v.ServeHTTP(w, r)
+		if w.Code != want {
+			t.Fatalf("api/%s: got %d want %d", name, w.Code, want)
+		}
+		return w
+	}
+	normal := request("library", true, 200)
+	if !strings.Contains(normal.Header().Get("Content-Security-Policy"), "connect-src 'self';") {
+		t.Fatal("report viewer permits remote connections")
+	}
+	v.health = true
+	request("library", false, 403)
+	health := request("library", true, 200)
+	if !strings.Contains(health.Header().Get("Content-Security-Policy"), "connect-src 'self' https:;") || strings.TrimSpace(health.Body.String()) != `{"health":true}` {
+		t.Fatal("unexpected health session")
+	}
+	for _, name := range []string{"compare", "check", "bundle", "models", "health"} {
+		request(name, true, 403)
+	}
+}

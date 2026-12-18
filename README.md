@@ -314,6 +314,8 @@ bin/botrange ui --open
 
 Select **Import report** to inspect a saved `assessment.json` or `report.json`. Choose **Compare** to check two assessments with the CLI comparison engine. Open [**Local models**](docs/workbench.md#choose-a-local-model) to inspect models listed by LM Studio or Ollama and copy a model ID. Selection stays in this tab and leaves reports unchanged.
 
+To [check a live health feed](docs/workbench.md#check-a-live-health-feed), run `bin/botrange ui --health --open`. Paste a public HTTPS status feed URL and choose **Check now** to see the published service status and feed response time.
+
 [Workbench guide](docs/workbench.md) · [Design system](ui/DESIGN-SYSTEM.md)
 
 ## GitHub Actions

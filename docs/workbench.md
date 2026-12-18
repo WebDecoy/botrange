@@ -1,6 +1,6 @@
-# Review saved BotRange reports
+# BotRange workbench
 
-The Angular workbench runs locally and reads saved results. Start with the bundled synthetic assessments and a run matrix that includes all seven non-observed result states. No Docker service, model or cloud account is needed for review.
+The workbench opens saved reports by default. For live service status, [start a separate health dashboard](#check-a-live-health-feed). Start with the bundled synthetic assessments and a run matrix that includes all seven non-observed result states. No Docker service, model or cloud account is needed for review.
 
 ## Build and start
 
@@ -18,6 +18,30 @@ If an older Node version is on your path, you can run `npm exec --offline --yes 
 If the browser does not open, follow the private link in the terminal within five minutes. Omit `--open` to print the link only. Only one browser session can redeem it. Reloading that tab keeps the original library. Stop the process with Ctrl+C. It also stops after eight hours. Run the command again for a fresh session.
 
 A plain Go build in a clean checkout has a smaller CLI without the Angular assets. Rebuild with `make ui` to enable the viewer. The standard Action requires no UI build.
+
+## Check a live health feed
+
+In the 0.9.0 source preview, build once with `make ui` and start a health session.
+
+```sh
+bin/botrange ui --health --open
+```
+
+1. Paste a public HTTPS JSON feed URL, or choose **Use GitHub’s status feed** to fill in [GitHub’s published example](https://www.githubstatus.com/api#status).
+2. Select **Check now**. The browser reads that feed once. **Cancel** stops the request without adding a result.
+3. Review the service’s reported status and the elapsed time to read its feed. This measures the feed request from your browser. It cannot predict how fast a page will load for other users or how a bot defense will respond.
+
+Use a DNS hostname on the default HTTPS port and a path ending in `.json`, `/health`, `/healthz` or `/status`. Omit login details, query strings and fragments. The feed must permit cross-origin browser reads (CORS) and return JSON of at most 64 KiB. A regular HTML page cannot provide a health result.
+
+| Display | JSON `status` string | Statuspage `status.indicator` |
+| --- | --- | --- |
+| Operational | `ok`, `pass`, `healthy`, `up` | `none` |
+| Degraded | `warn`, `degraded`, `maintenance` | `minor`, `maintenance` |
+| Outage | `fail`, `unhealthy`, `down` | `major`, `critical` |
+
+An operational status also requires a successful HTTP response. **Unknown** means no usable status was available. Examples include unsupported documents, blocked cross-origin access, redirects and the 10-second timeout. The dashboard only shows a duration when it reads a recognized status.
+
+The browser contacts the feed directly without cookies or a referrer. The feed provider sees the request. The last 20 results stay in this tab until you clear history or reload. This mode has no access to saved reports, history directories or local model catalogs. Launch `bin/botrange ui --open` separately for report review.
 
 ## Choose a local model
 

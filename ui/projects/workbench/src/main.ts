@@ -42,6 +42,7 @@ import {
   LucideInfo,
   LucideCpu,
 } from '@lucide/angular';
+import { HealthView } from './health';
 import { HistoryView, type CoverageHistory } from './history';
 import { review, words, tone, type Entry, type Review, type Comparison } from './report';
 
@@ -103,6 +104,7 @@ interface LibraryItem {
   selector: 'br-workbench',
   standalone: true,
   imports: [
+    HealthView,
     HistoryView,
     MatButtonModule,
     MatSidenavModule,
@@ -124,6 +126,7 @@ class App {
   readonly nav = pages.slice(0, 5);
   mobile = signal(matchMedia('(max-width: 48rem)').matches);
   sidebar = signal(!this.mobile());
+  health = signal(false);
   coverageHistory = signal<CoverageHistory | null>(null);
   library = signal<Review[]>([]);
   page = signal<Page>('overview');
@@ -211,12 +214,17 @@ class App {
         history.replaceState(null, '', location.pathname);
         await this.api('open', '', fragment);
       }
-      const data: {
+      const data: { health: true } | {
         csrf: string;
         samples: boolean;
         library: LibraryItem[];
         coverageHistory?: CoverageHistory;
       } = await (await this.api('library')).json();
+      if ('health' in data) {
+        this.health.set(true);
+        document.title = 'Site health · BotRange';
+        return;
+      }
       if (data.coverageHistory) {
         this.coverageHistory.set(data.coverageHistory);
         document.title = 'Coverage history · BotRange';
@@ -239,7 +247,7 @@ class App {
     }
   }
   @HostListener('window:popstate') restore() {
-    if (this.coverageHistory()) return;
+    if (this.health() || this.coverageHistory()) return;
     const [, key, p, d] = location.hash.split('/');
     const index = this.library().findIndex((r) => r.key === key);
     this.open(

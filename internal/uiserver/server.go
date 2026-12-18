@@ -34,8 +34,18 @@ type viewer struct {
 	checks                        validators
 	library                       []libraryItem
 	coverageHistory               *coverage.History
-	samples                       bool
+	samples, health               bool
 	trustedPublicKey              string
+}
+
+// RunHealth serves only the status reader. No reports, samples or models
+// are available in a session whose browser can read public HTTPS feeds.
+func RunHealth(ctx context.Context, out io.Writer, launch func(string) error) error {
+	files, err := workbenchFiles()
+	if err != nil {
+		return err
+	}
+	return serve(ctx, out, &viewer{files: files, health: true}, launch)
 }
 
 func Run(ctx context.Context, out io.Writer, paths []string, trustedPublicKey, historyRoot string, launch func(string) error) error {
@@ -49,9 +59,9 @@ func RunCoverage(ctx context.Context, out io.Writer, h coverage.History) error {
 }
 
 func run(ctx context.Context, out io.Writer, paths []string, trustedPublicKey, historyRoot string, summary *coverage.History, launch func(string) error) error {
-	files, _ := fs.Sub(assets, "static/build/browser")
-	if _, err := fs.Stat(files, "index.html"); err != nil {
-		return errors.New("workbench assets missing. Run make ui in the source checkout, then use bin/botrange ui")
+	files, err := workbenchFiles()
+	if err != nil {
+		return err
 	}
 	dir, _ := fs.Sub(files, "schemas")
 	checks, err := compileSchemas(dir)
@@ -74,15 +84,28 @@ func run(ctx context.Context, out io.Writer, paths []string, trustedPublicKey, h
 		library = append(library, history...)
 	}
 	library = append(library, reports...)
+	return serve(ctx, out, &viewer{
+		files: files, trustedPublicKey: trustedPublicKey, checks: checks, library: library,
+		coverageHistory: summary, samples: summary == nil && len(paths) == 0 && historyRoot == "",
+	}, launch)
+}
+
+func workbenchFiles() (fs.FS, error) {
+	files, _ := fs.Sub(assets, "static/build/browser")
+	if _, err := fs.Stat(files, "index.html"); err != nil {
+		return nil, errors.New("workbench assets missing. Run make ui in the source checkout, then use bin/botrange ui")
+	}
+	return files, nil
+}
+
+func serve(ctx context.Context, out io.Writer, v *viewer, launch func(string) error) error {
 	ln, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		return err
 	}
 	defer ln.Close()
-	v := &viewer{
-		trustedPublicKey: trustedPublicKey, host: ln.Addr().String(), files: files, checks: checks,
-		library: library, coverageHistory: summary, samples: summary == nil && len(paths) == 0 && historyRoot == "",
-		code: rand.Text(), key: rand.Text(), csrf: rand.Text(), cookie: "br_" + rand.Text(), start: time.Now()}
+	v.host, v.start = ln.Addr().String(), time.Now()
+	v.code, v.key, v.csrf, v.cookie = rand.Text(), rand.Text(), rand.Text(), "br_"+rand.Text()
 	server := &http.Server{Handler: v, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 45 * time.Second, IdleTimeout: time.Minute, MaxHeaderBytes: 16384}
 	link := "http://" + v.host + "/#" + v.code
 	fmt.Fprintf(out, "Open this one-time link locally within five minutes. Keep it private.\n%s\n", link)
@@ -111,7 +134,11 @@ func (v *viewer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Cross-Origin-Resource-Policy", "same-origin")
-	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'none'")
+	connect := "'self'"
+	if v.health {
+		connect += " https:"
+	}
+	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src "+connect+"; base-uri 'self'; frame-ancestors 'none'; form-action 'none'")
 	deny := func() { http.Error(w, "Local session required", 403) }
 	origin := r.Header.Get("Origin")
 	if r.Host != v.host || (origin != "" && origin != "http://"+v.host) || r.Header.Get("Sec-Fetch-Site") == "cross-site" {
@@ -157,6 +184,14 @@ func (v *viewer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	c, err := r.Cookie(v.cookie)
 	if err != nil || !v.used.Load() || !equal(c.Value, v.key) {
 		deny()
+		return
+	}
+	if v.health {
+		if name != "api/library" {
+			deny()
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]bool{"health": true})
 		return
 	}
 	if name == "api/library" {
