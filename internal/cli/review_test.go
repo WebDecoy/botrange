@@ -129,3 +129,137 @@ func TestCoverageReviewRejectsInvalidInputBeforeWriting(t *testing.T) {
 		t.Fatal("partial report on input failure")
 	}
 }
+
+func TestCoverageReviewWriteFailureAndRetry(t *testing.T) {
+	parent := t.TempDir()
+	dir := filepath.Join(parent, "review")
+	stop := errors.New("simulated write failure")
+	err := publishReview(dir, func(stage string) error {
+		if err := os.WriteFile(filepath.Join(stage, "report.txt"), []byte("partial"), 0600); err != nil {
+			return err
+		}
+		if _, err := os.Stat(dir); !os.IsNotExist(err) {
+			t.Fatal("partial report was visible at destination")
+		}
+		return stop
+	})
+	if !errors.Is(err, stop) {
+		t.Fatalf("write error lost: %v", err)
+	}
+	if entries, err := os.ReadDir(parent); err != nil || len(entries) > 0 {
+		t.Fatalf("left partial export: %v, %v", entries, err)
+	}
+	if _, err := reviewCommand(dir); err != nil {
+		t.Fatalf("retry: %v", err)
+	}
+	for _, name := range []string{"report.txt", "report.html", "report.json"} {
+		if info, err := os.Stat(filepath.Join(dir, name)); err != nil || info.Size() == 0 {
+			t.Fatalf("invalid retry output %s: %v", name, err)
+		}
+	}
+}
+
+func TestCoverageReviewPreservesEmptyDirectory(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := reviewCommand(dir); err == nil {
+		t.Fatal("replaced existing directory")
+	}
+	if files, err := os.ReadDir(dir); err != nil || len(files) > 0 {
+		t.Fatalf("changed empty directory: %v %v", files, err)
+	}
+}
+
+func TestCoverageReviewRejectsContradictions(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "review")
+	raw, err := reviewCommand(dir, "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name   string
+		change func(*coverage.Review)
+		want   string
+	}{
+		{"pass marked skipped", func(r *coverage.Review) { r.Cases[0].Evidence = "skipped" }, "/cases/0"},
+		{"inconclusive marked measured", func(r *coverage.Review) { r.Cases[5].Evidence = "measured" }, "/cases/5"},
+		{"missing marked skipped", func(r *coverage.Review) { r.Cases[3].Evidence = "skipped" }, "/cases/3"},
+		{"skip marked untested", func(r *coverage.Review) { r.Cases[4].Evidence = "untested" }, "/cases/4"},
+		{"wrong pass fail split", func(r *coverage.Review) { r.Counts.Failed--; r.Counts.Passed++ }, "case totals"},
+		{"wrong conclusive count", func(r *coverage.Review) { r.Counts.Measured++ }, "case totals"},
+		{"wrong service count", func(r *coverage.Review) { r.Permitted.Groups[0].Measured++ }, "permitted"},
+		{"duplicate case", func(r *coverage.Review) { r.Cases[1].Result.ID = r.Cases[0].Result.ID }, "duplicate"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var r coverage.Review
+			if err := json.Unmarshal([]byte(raw), &r); err != nil {
+				t.Fatal(err)
+			}
+			test.change(&r)
+			bad, err := json.Marshal(r)
+			if err != nil {
+				t.Fatal(err)
+			}
+			file := filepath.Join(t.TempDir(), "invalid.json")
+			if err := os.WriteFile(file, bad, 0600); err != nil {
+				t.Fatal(err)
+			}
+			err = schemaio.ValidateFile("../../schemas/coverage-review.v1.schema.json", file)
+			if err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Fatalf("wanted %q, got %v", test.want, err)
+			}
+		})
+	}
+}
+
+func TestCoverageReviewDifferentDenominators(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "policy.json")
+	e := filepath.Join(dir, "observations.json")
+	if err := os.WriteFile(p, []byte(`{"schema":"coverage-policy.v1","suite":"share","cases":[{"id":"preview","purpose":"link-preview","identity":"declared","expect":"served"}]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(e, []byte(`{"schema":"coverage-observations.v1","suite":"share","source":"synthetic","observations":[{"id":"preview","purpose":"link-preview","identity":"declared","outcome":"served"}]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var text bytes.Buffer
+	dst := filepath.Join(dir, "review")
+	if err := exportReview(&text, p, e, dst, false, false); err != nil {
+		t.Fatal(err)
+	}
+	page, err := os.ReadFile(filepath.Join(dst, "report.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(page), "Observed service outcomes · 1 of 1") || !strings.Contains(strings.Join(strings.Fields(text.String()), " "), "link-preview declared 1 1 0 1 0 0 0") {
+		t.Fatal("missing observed service outcome for the inconclusive preview")
+	}
+	for _, output := range []string{text.String(), string(page)} {
+		if !strings.Contains(output, "Conclusive policy verdicts · 0 of 1") || !strings.Contains(strings.ToLower(output), "observed service outcomes") || strings.Contains(strings.ToLower(output), "measured") {
+			t.Errorf("ambiguous or missing denominator in report")
+		}
+	}
+}
+
+func TestCoverageReviewConcurrentDestination(t *testing.T) {
+	parent := t.TempDir()
+	dir := filepath.Join(parent, "review")
+	err := publishReview(dir, func(stage string) error {
+		// Another exporter finishes while this one is still writing.
+		if err := os.Mkdir(dir, 0700); err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(dir, "report.txt"), []byte("first"), 0600); err != nil {
+			return err
+		}
+		return os.WriteFile(filepath.Join(stage, "report.txt"), []byte("second"), 0600)
+	})
+	if err == nil {
+		t.Fatal("second writer replaced completed export")
+	}
+	if data, err := os.ReadFile(filepath.Join(dir, "report.txt")); err != nil || string(data) != "first" {
+		t.Fatalf("changed earlier report: %q %v", data, err)
+	}
+	if entries, err := os.ReadDir(parent); err != nil || len(entries) != 1 {
+		t.Fatalf("staging directory not cleaned up: %v %v", entries, err)
+	}
+}

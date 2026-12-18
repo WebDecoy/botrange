@@ -28,11 +28,11 @@ func interruptionTable(out io.Writer, report coverage.Interruptions) error {
 	}
 	w := tabwriter.NewWriter(out, 0, 2, 2, ' ', 0)
 	fmt.Fprintf(w, "Permitted automation for %s (%s evidence)\n", report.Suite, report.Source)
-	fmt.Fprintln(w, "PURPOSE\tIDENTITY\tPLANNED\tMEASURED\tUNAVAILABLE\tSERVED\tCHALLENGED\tBLOCKED\tFLAGGED + SERVED")
+	fmt.Fprintln(w, "PURPOSE\tIDENTITY\tPLANNED\tOBSERVED SERVICE OUTCOMES\tUNAVAILABLE\tSERVED\tCHALLENGED\tBLOCKED\tFLAGGED + SERVED")
 	for _, g := range report.Groups {
 		fmt.Fprintf(w, "%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\t%d\n", g.Purpose, g.Identity, g.Planned, g.Measured, g.Unavailable, g.Served, g.Challenged, g.Blocked, g.FlaggedAndServed)
 	}
-	fmt.Fprintln(w, "\nPURPOSE\tIDENTITY\tINTERRUPTED / MEASURED\tFLAGGED / KNOWN ACTIONS")
+	fmt.Fprintln(w, "\nPURPOSE\tIDENTITY\tINTERRUPTED / OBSERVED OUTCOMES\tFLAGGED / KNOWN ACTIONS")
 	for _, g := range report.Groups {
 		fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", g.Purpose, g.Identity, baselineMetric(g.InterruptionRate), baselineMetric(g.FlagRate))
 	}

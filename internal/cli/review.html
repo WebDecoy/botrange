@@ -81,7 +81,7 @@ header{gap:.25rem}
 </div>
 {{with .Counts}}
 <div class="panel summary">
-<strong>{{.Measured}} of {{.Planned}} cases measured</strong>
+<strong>Conclusive policy verdicts · {{.Measured}} of {{.Planned}}</strong>
 <div class="strip" aria-hidden="true">
 {{if .Passed}}<i class="pass" style="flex:{{.Passed}}"></i>{{end}}
 {{if .Failed}}<i class="fail" style="flex:{{.Failed}}"></i>{{end}}
@@ -103,7 +103,7 @@ header{gap:.25rem}
 <div class="panel">
 {{range .Cases}}
 <article class="case">
-<div><span class="badge {{verdict .}}">{{verdict .}}</span><h3>{{.Result.ID}}</h3><p>{{.Result.Purpose}}{{if eq .Evidence "measured"}} · measured{{end}}</p></div>
+<div><span class="badge {{verdict .}}">{{verdict .}}</span><h3>{{.Result.ID}}</h3><p>{{.Result.Purpose}}</p></div>
 <dl><div><dt>Expected</dt><dd>{{.Result.Identity}} / {{.Result.Expect}}</dd></div>
 <div><dt>Observed</dt><dd>{{observed .Result}}</dd></div></dl>
 <div>{{.Explanation}}</div>
@@ -117,7 +117,7 @@ header{gap:.25rem}
 {{range .Permitted.Groups}}
 <article class="panel">
 <h3>{{.Purpose}} · {{.Identity}}</h3>
-<p>{{.Planned}} planned · {{.Measured}} measured · {{.Unavailable}} unavailable<br>
+<p>Observed service outcomes · {{.Measured}} of {{.Planned}} · {{.Unavailable}} unavailable<br>
 {{.Served}} served · {{.Challenged}} challenged · {{.Blocked}} blocked</p>
 <dl>
 <div><dt>Interrupted</dt><dd>{{metric .InterruptionRate}}</dd></div>

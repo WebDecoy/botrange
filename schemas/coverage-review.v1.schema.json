@@ -20,7 +20,7 @@
       "required": ["planned", "measured", "passed", "failed", "inconclusive", "skipped", "untested"],
       "properties": {
         "planned": {"$ref": "#/$defs/count", "minimum": 1},
-        "measured": {"$ref": "#/$defs/count"},
+        "measured": {"$ref": "#/$defs/count", "description": "Conclusive policy verdicts (passed plus failed)."},
         "passed": {"$ref": "#/$defs/count"},
         "failed": {"$ref": "#/$defs/count"},
         "inconclusive": {"$ref": "#/$defs/count"},
@@ -34,10 +34,56 @@
         "type": "object", "additionalProperties": false,
         "required": ["result", "evidence", "explanation"],
         "properties": {
-          "result": {"$ref": "coverage.v1.schema.json#/$defs/result"},
+          "result": {
+            "$ref": "coverage.v1.schema.json#/$defs/result",
+            "if": {"properties": {"status": {"const": "untested"}}},
+            "then": {
+              "not": {"anyOf": [{"required": ["observed_identity"]}, {"required": ["outcome"]}, {"required": ["detector_action"]}, {"required": ["http_status"]}]}
+            },
+            "else": {
+              "required": ["observed_identity", "outcome"],
+              "properties": {"reasons": {"items": {"not": {"enum": ["browser_disabled", "browser_not_found", "browser_start_failed", "missing_observation"]}}}},
+              "if": {"properties": {"status": {"const": "pass"}}},
+              "then": {"properties": {"reasons": {"maxItems": 0}}},
+              "else": {"properties": {"reasons": {"minItems": 1}}}
+            }
+          },
           "evidence": {"enum": ["measured", "inconclusive", "skipped", "untested"]},
           "explanation": {"$ref": "#/$defs/text"}
-        }
+        },
+        "oneOf": [
+          {
+            "properties": {
+              "evidence": {"const": "measured"},
+              "result": {"properties": {"status": {"enum": ["pass", "fail"]}}}
+            }
+          },
+          {
+            "properties": {
+              "evidence": {"const": "inconclusive"},
+              "result": {"properties": {"status": {"const": "inconclusive"}}}
+            }
+          },
+          {
+            "properties": {
+              "evidence": {"const": "skipped"},
+              "result": {"properties": {
+                "purpose": {"const": "qa-browser"},
+                "status": {"const": "untested"},
+                "reasons": {"const": ["browser_disabled"]}
+              }}
+            }
+          },
+          {
+            "properties": {
+              "evidence": {"const": "untested"},
+              "result": {"properties": {
+                "status": {"const": "untested"},
+                "reasons": {"enum": [["missing_observation"], ["browser_not_found"], ["browser_start_failed"]]}
+              }}
+            }
+          }
+        ]
       }
     },
     "permitted": {"$ref": "coverage-interruptions.v1.schema.json"}

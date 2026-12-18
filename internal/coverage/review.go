@@ -3,6 +3,7 @@ package coverage
 import (
 	"crypto/sha256"
 	"fmt"
+	"reflect"
 	"runtime/debug"
 	"slices"
 	"strings"
@@ -92,7 +93,7 @@ func ReviewFiles(policyPath, evidencePath, version string) (Review, error) {
 		Generated:    time.Now().UTC(),
 		PolicyHash:   fmt.Sprintf("%x", sha256.Sum256(p)),
 		EvidenceHash: fmt.Sprintf("%x", sha256.Sum256(e)),
-		Scope:        "Each planned case counts once. Passes and failures are measured. Missing evidence cannot clear an established failure. Only an explicitly disabled browser counts as skipped.",
+		Scope:        "Each planned case counts once. Conclusive policy verdicts count passes and failures. Observed service outcomes count known outcomes for permitted visits with matching identities, even if another check lacks evidence. Missing evidence cannot clear an established failure. Only an explicitly disabled browser counts as skipped.",
 		Limits:       "Local observations describe these automated visits only. Identity comes from the producer. Detector actions alone cannot explain a service outcome. The timestamp records report generation.",
 		Permitted:    report.PermittedVisits(),
 	}
@@ -110,7 +111,51 @@ func ReviewFiles(policyPath, evidencePath, version string) (Review, error) {
 		}
 		out.Cases = append(out.Cases, row)
 	}
+	if err := out.ValidateTotals(); err != nil {
+		return Review{}, err
+	}
 	return out, nil
+}
+
+// ValidateTotals checks relationships across cases that JSON Schema cannot
+// express. Use the original observations on each row for the service counts.
+func (r Review) ValidateTotals() error {
+	var counts ReviewCounts
+	report := Report{Suite: r.Permitted.Suite, Source: r.Permitted.Source}
+	seen := make(map[string]bool, len(r.Cases))
+	for i, row := range r.Cases {
+		v := row.Result
+		if seen[v.ID] {
+			return fmt.Errorf("duplicate case at position %d", i+1)
+		}
+		seen[v.ID] = true
+		report.Results = append(report.Results, v)
+		counts.Planned++
+		switch v.Status {
+		case "pass":
+			counts.Passed++
+		case "fail":
+			counts.Failed++
+		case "inconclusive":
+			counts.Inconclusive++
+		case "untested":
+			if slices.Contains(v.Reasons, "browser_disabled") {
+				counts.Skipped++
+			} else {
+				counts.Untested++
+			}
+		default:
+			return fmt.Errorf("invalid status at position %d", i+1)
+		}
+	}
+	counts.Measured = counts.Passed + counts.Failed
+	if counts != r.Counts {
+		return fmt.Errorf("case totals disagree with the individual results")
+	}
+	if !reflect.DeepEqual(r.Permitted, report.PermittedVisits()) {
+		return fmt.Errorf("permitted visit summary disagrees with the individual results")
+	}
+	return nil
 }
 
 var reasonText = map[string]string{

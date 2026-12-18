@@ -9,6 +9,7 @@ import (
 	"html/template"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -49,7 +50,7 @@ func reviewText(r coverage.Review) []byte {
 	fmt.Fprintf(&b, "BotRange %s · %s · %s · %s evidence\n", r.Version, r.Schema, r.Permitted.Suite, r.Permitted.Source)
 	fmt.Fprintf(&b, "Generated %s · %s\n", reviewStamp(r), r.Method)
 	fmt.Fprintf(&b, "Build %s\n", r.Revision)
-	fmt.Fprintf(&b, "%d of %d measured · %d passed · %d failed · %d inconclusive · %d skipped · %d untested\n\n", c.Measured, c.Planned, c.Passed, c.Failed, c.Inconclusive, c.Skipped, c.Untested)
+	fmt.Fprintf(&b, "Conclusive policy verdicts · %d of %d · %d passed · %d failed · %d inconclusive · %d skipped · %d untested\n\n", c.Measured, c.Planned, c.Passed, c.Failed, c.Inconclusive, c.Skipped, c.Untested)
 	for _, row := range r.Cases {
 		v := row.Result
 		fmt.Fprintf(&b, "%s  %s (%s)\n  Expected %s / %s · Observed %s\n  %s\n", strings.ToUpper(verdict(row)), v.ID, v.Purpose, v.Identity, v.Expect, observed(v), row.Explanation)
@@ -82,11 +83,10 @@ func exportReview(out io.Writer, policy, evidence, dir string, asJSON, strict bo
 	if err := t.Execute(&page, r); err != nil {
 		return err
 	}
-	if err := os.Mkdir(dir, 0700); err != nil {
-		return fmt.Errorf("--report requires a new directory: %w", err)
-	}
 	files := map[string][]byte{"report.txt": text, "report.json": data, "report.html": page.Bytes()}
-	if err := writeReviewFiles(dir, files); err != nil {
+	if err := publishReview(dir, func(stage string) error {
+		return writeReviewFiles(stage, files)
+	}); err != nil {
 		return err
 	}
 	if asJSON {
@@ -99,6 +99,30 @@ func exportReview(out io.Writer, policy, evidence, dir string, asJSON, strict bo
 		return &ExitError{Code: 2, Err: errors.New("coverage requires every planned case to pass (--strict)")}
 	}
 	return nil
+}
+
+// Keep incomplete reports out of the requested directory. A sibling stage
+// puts the final directory rename on the same filesystem as the destination.
+func publishReview(dir string, write func(string) error) (err error) {
+	dir = filepath.Clean(dir)
+	if _, statErr := os.Lstat(dir); statErr == nil {
+		return fmt.Errorf("--report requires a new directory: %s: %w", dir, os.ErrExist)
+	} else if !os.IsNotExist(statErr) {
+		return statErr
+	}
+	stage, err := os.MkdirTemp(filepath.Dir(dir), ".botrange-review-*")
+	if err != nil {
+		return fmt.Errorf("stage coverage review: %w", err)
+	}
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, os.RemoveAll(stage))
+		}
+	}()
+	if err = write(stage); err != nil {
+		return err
+	}
+	return os.Rename(stage, dir)
 }
 
 func writeReviewFiles(dir string, files map[string][]byte) error {
