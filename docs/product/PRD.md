@@ -2,7 +2,7 @@
 
 BotRange helps site owners measure how their bot defenses detect, challenge and mitigate automated traffic. It also measures when those defenses interrupt permitted visitors.
 
-This document defines requirements and readiness criteria. The [site defense roadmap](automation-and-site-defense.md) records what shipped through 0.4.0 and proposes the next releases. The [usage guide](../usage.md) describes current commands.
+This document defines requirements and readiness criteria. The [site defense roadmap](automation-and-site-defense.md) tracks released features, source previews and proposals. The [usage guide](../usage.md) describes current commands.
 
 ## Problem and goals
 
@@ -366,6 +366,8 @@ No telemetry in v1.0. Registry download counts measure distribution, not active 
 - **Support and compatibility:** `SUPPORT.md` states supported host platforms, OCI runtimes, schema/scoring support windows, security-fix policy and the end-of-life process for adapters and scenario versions.
 
 ## Milestones and success metrics
+
+**0.5.0** shipped saved visit comparisons and local visitor replay. **0.6.0** is the source preview for [offline coverage history](../usage.md#track-coverage-history). It compares recorded policy outcomes across deployments. Missing measurements must stay visible, and a change of suite, policy or evidence source must start a new baseline.
 
 The [site defense roadmap](automation-and-site-defense.md) is the single release plan. Package versions and readiness reviews are tracked separately. Proposed versions carry no automatic beta or general availability designation.
 

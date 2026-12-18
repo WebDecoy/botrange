@@ -41,6 +41,7 @@ import {
   LucideGlobe,
   LucideInfo,
 } from '@lucide/angular';
+import { HistoryView, type CoverageHistory } from './history';
 import { review, words, tone, type Entry, type Review, type Comparison } from './report';
 
 const icons = {
@@ -94,6 +95,7 @@ interface LibraryItem {
   selector: 'br-workbench',
   standalone: true,
   imports: [
+    HistoryView,
     MatButtonModule,
     MatSidenavModule,
     MatFormFieldModule,
@@ -114,6 +116,7 @@ class App {
   readonly nav = pages.slice(0, 5);
   mobile = signal(matchMedia('(max-width: 48rem)').matches);
   sidebar = signal(!this.mobile());
+  coverageHistory = signal<CoverageHistory | null>(null);
   library = signal<Review[]>([]);
   page = signal<Page>('overview');
   selected = signal(0);
@@ -194,7 +197,13 @@ class App {
         csrf: string;
         samples: boolean;
         library: LibraryItem[];
+        coverageHistory?: CoverageHistory;
       } = await (await this.api('library')).json();
+      if (data.coverageHistory) {
+        this.coverageHistory.set(data.coverageHistory);
+        document.title = 'Coverage history · BotRange';
+        return;
+      }
       this.csrf = data.csrf;
       this.library.set(await Promise.all(data.library.map((item) => this.parseItem(item, data.samples))));
       this.restore();
@@ -212,6 +221,7 @@ class App {
     }
   }
   @HostListener('window:popstate') restore() {
+    if (this.coverageHistory()) return;
     const [, key, p, d] = location.hash.split('/');
     const index = this.library().findIndex((r) => r.key === key);
     this.open(

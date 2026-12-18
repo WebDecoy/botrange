@@ -13,6 +13,7 @@ import (
 )
 
 func newCoverage() *cobra.Command {
+	var deployment, dir string
 	var asJSON, strict bool
 	cmd := &cobra.Command{
 		Use:   "coverage POLICY OBSERVATIONS",
@@ -23,13 +24,23 @@ identity evidence. BotRange does not authenticate clients in this command.`,
 		Example: `  botrange coverage examples/coverage/policy.json observations.json --strict`,
 		Args:    cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			report, err := coverage.EvaluateFiles(args[0], args[1])
+			var report coverage.Report
+			var err error
+			if cmd.Flags().Changed("record") {
+				report, err = coverage.Record(args[0], args[1], dir, deployment)
+			} else if cmd.Flags().Changed("history-dir") {
+				return errors.New("--history-dir requires --record")
+			} else {
+				report, err = coverage.EvaluateFiles(args[0], args[1])
+			}
 			if err != nil {
 				return err
 			}
 			return writeCoverage(cmd, report, asJSON, strict)
 		},
 	}
+	cmd.Flags().StringVar(&deployment, "record", "", "Save local coverage history under this deployment label")
+	cmd.Flags().StringVar(&dir, "history-dir", defaultHistoryDir, "Local directory for --record snapshots")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Print a coverage-report.v1 document")
 	cmd.Flags().BoolVar(&strict, "strict", false, "Exit 2 on failed, inconclusive or untested cases")
 	return cmd

@@ -1,0 +1,66 @@
+:host { display: block; font-variant-numeric: tabular-nums; }
+.brand { height: 100%; padding: 0; font-size: 1.25rem; }
+.summary { padding: 1.5rem; }
+.summary small { margin-top: 0.5rem; }
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0;
+  font-size: 0.875rem;
+  color: var(--sub);
+}
+.figures b { display: block; color: var(--ink); font-size: 2rem; }
+.negative, .figures .negative { color: var(--bad); }
+.positive, .figures .positive { color: var(--ok); }
+.figures .caution { color: var(--amber); }
+.scroll { overflow: auto; }
+.scroll:focus-visible { outline: 0.125rem solid var(--brand); outline-offset: -0.125rem; }
+table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+th, td { padding: 1rem; text-align: right; white-space: nowrap; }
+th:nth-child(2) { text-align: left; }
+th:first-child { text-align: left; }
+thead { background: var(--raised); }
+tbody tr + tr { border-top: 0.0625rem solid var(--border); }
+tbody tr:hover { background: var(--hover); }
+tbody tr.selected { background: var(--tint); }
+tbody th { font-weight: 400; }
+tbody button { margin-left: -0.75rem; white-space: nowrap; min-height: 2.75rem; }
+.mix {
+  display: flex;
+  height: 0.75rem;
+  min-width: 8rem;
+  border-radius: 0.25rem;
+  overflow: hidden;
+}
+.passed { background: var(--ok); }
+.failed { background: var(--bad); }
+.uncertain { background: var(--amber); }
+.missing { background: var(--muted); }
+.outcomes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  font-size: 0.875rem;
+  margin-top: 1rem;
+}
+.outcomes i {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-right: 0.5rem;
+  border-radius: 0.125rem;
+}
+summary {
+  font-size: 0.875rem;
+  color: var(--pink);
+  margin-top: 0.5rem;
+  padding-block: 0.5rem;
+  width: fit-content;
+}
+@media (max-width: 48rem) {
+  th, td { padding: 0.5rem; }
+  .summary { padding: 1rem; }
+  .mix { min-width: 6rem; }
+  .figures { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}

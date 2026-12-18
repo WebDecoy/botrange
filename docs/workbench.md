@@ -37,6 +37,12 @@ Only import reports appropriate for local review. The viewer sends selected file
 
 The comparison uses the CLI's workflow rules. Revision changes require an explicit selection. For full run comparisons use the CLI with the corresponding manifests. A matrix covers the cells present in a saved report and checks their count against the declared plan. Signature verification requires an explicitly trusted public key. Raw evidence review and run control are outside this read-only viewer.
 
+## Coverage history
+
+In a 0.6.0 source build with the workbench embedded, run `bin/botrange history --ui` to review [locally recorded coverage](usage.md#track-coverage-history). For a different directory, use `bin/botrange history path/to/snapshots --ui`.
+
+The viewer reads the directory once at startup. Select a deployment to inspect its results, change counts and policy fingerprint. **Export JSON** saves the same aggregate summary as `history --json`. The summary contains deployment labels. Keep it outside the snapshot directory. Start a new session to pick up later runs.
+
 ## Opt-in workflow history
 
 Select a local history root explicitly when you want the run library to include saved attempts and interrupted records:
