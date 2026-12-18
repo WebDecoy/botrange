@@ -1,0 +1,11 @@
+{
+  "schema": "coverage-observations.v1",
+  "suite": "permitted-v1",
+  "source": "synthetic",
+  "observations": [
+    {"id": "one", "purpose": "monitor", "identity": "verified", "detector_action": "monitor", "outcome": "served"},
+    {"id": "two", "purpose": "monitor", "identity": "verified", "detector_action": "block", "outcome": "blocked"},
+    {"id": "three", "purpose": "monitor", "identity": "verified", "detector_action": "allow", "outcome": "served"},
+    {"id": "qa", "purpose": "qa-browser", "identity": "declared", "outcome": "served"}
+  ]
+}

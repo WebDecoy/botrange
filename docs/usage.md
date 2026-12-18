@@ -173,6 +173,28 @@ bin/botrange history --json --fail-on-regression
 
 The [JSON summary](../schemas/coverage-history.v1.schema.json) lists the source snapshot filename for each row. The gate checks the newest record. Exit 2 means a pass became a failure, coverage is incomplete, or there is no comparable prior record. A persistent failure alone does not trigger this gate. Use `coverage --strict` to reject any failed or incomplete case. Valid snapshots are saved before that strict check. Empty directories and malformed history return 1.
 
+## Review permitted automation
+
+The 0.7.0 source preview reads local policy and observation files. It groups cases that expect `served` by purpose and required identity. No cases expecting a challenge or block enter this report. The command sends no requests.
+
+```sh
+demo=examples/coverage/interruptions
+bin/botrange coverage "$demo/policy.json" "$demo/observations.json" --interruptions
+bin/botrange coverage "$demo/policy.json" "$demo/observations.json" --interruptions --json
+```
+
+In the [synthetic example](../examples/coverage/interruptions/observations.json), the policy permits four verified monitor visits. Three have results. Two triggered flags, one of those received service, and one was blocked. The fourth planned visit stays unavailable. The declared QA browser has one service outcome and no detector action.
+
+| Question | How the report counts it |
+| --- | --- |
+| Was service interrupted? | Divide challenges and blocks by known service outcomes. A content mismatch after successful delivery can fail the policy while still counting as served. |
+| Did the detector flag the visit? | Divide `monitor`, `challenge`, `throttle` and `block` actions by all known actions, including `allow`. The input format has no classifier labels, so this uses the [action fallback](../SCORING.md). |
+| What evidence is missing? | Planned minus measured gives unavailable service outcomes. A missing or mismatched identity excludes the case from both rates. With matching identity, a known action and a known outcome count independently. |
+
+The producer supplies identity evidence. The report keeps verified, declared and unverified groups separate. It cannot establish the cause of an interruption or estimate rates for human users. Each rate requires at least three relevant observations within its group. Smaller samples show counts and an explanation. Available rates include 95% Wilson intervals.
+
+The [JSON report](../schemas/coverage-interruptions.v1.schema.json) contains aggregate counts and rates. A policy with no permitted cases returns an empty groups array. Run ordinary `coverage` separately for case details, `--strict` or `--record`. A valid interruptions report exits successfully even when it shows blocked visitors.
+
 ## Local quickstart
 
 ```sh

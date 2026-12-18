@@ -190,6 +190,17 @@ bin/botrange history "$demo/runs"
 
 The second deployment shows three regressions across 12 synthetic cases. Add `--ui` to the last command to review both runs in the workbench. Without `--history-dir`, snapshots stay in `.botrange/history/`. [Try the three-deployment demo](docs/usage.md#track-coverage-history) or use `history --json --fail-on-regression` in CI.
 
+### Did permitted visitors get interrupted?
+
+**0.7.0 preview (source builds only).** A monitor can trigger a detector flag and still receive service. The [offline interruptions report](docs/usage.md#review-permitted-automation) shows both outcomes by visitor purpose and identity.
+
+```sh
+demo=examples/coverage/interruptions
+bin/botrange coverage "$demo/policy.json" "$demo/observations.json" --interruptions
+```
+
+Of four planned monitor visits in this synthetic example, three have results. The detector flagged two. One received service and one was blocked. The fourth stays unavailable.
+
 ## Build from source
 
 **Start with a saved checkout regression.** From a source checkout, this exercise needs Go 1.27+, Make, Python 3 and `shasum`. It runs offline after build dependencies are available.
