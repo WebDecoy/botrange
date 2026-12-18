@@ -1,6 +1,7 @@
 package coverage
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -106,5 +107,30 @@ func TestHistoryRejectsInvalidAndCollidingRecords(t *testing.T) {
 				t.Fatalf("unsafe result %+v %v", h, err)
 			}
 		})
+	}
+}
+
+func TestFullHistoryRemainsReadable(t *testing.T) {
+	dir := t.TempDir()
+	// Seed the first 999 records directly so setup does not repeatedly scan the directory.
+	for i := 1; i < maxSnapshots; i++ {
+		s := fixtureRecord(i, "pass")
+		data, err := json.Marshal(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, s.Recorded.Format(stamp)+".json"), data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := saveSnapshot(dir, fixtureRecord(maxSnapshots, "fail")); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveSnapshot(dir, fixtureRecord(maxSnapshots+1, "pass")); err == nil {
+		t.Fatal("accepted a snapshot that makes the history unreadable")
+	}
+	h, err := ReadHistory(dir)
+	if err != nil || len(h.Runs) != maxSnapshots || h.Runs[maxSnapshots-1].Unresolved != 1 {
+		t.Fatalf("saved history changed: %d runs, err=%v", len(h.Runs), err)
 	}
 }

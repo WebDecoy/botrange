@@ -176,16 +176,19 @@ Can an email scanner open an invitation without using it up? Does an AI reader s
 
 ### Track coverage across deployments
 
-**0.6.0 preview (source builds only).** Add `--record` to save a local snapshot for a deployment. Compare regressions, recoveries and missing evidence in the terminal or the read-only workbench.
+**0.6.0 preview (source builds only).** Save a snapshot of local policy results with `--record`. The history shows how many cases regressed, recovered or lost coverage. Missing evidence leaves earlier failures unresolved.
 
 ```sh
 make ui
-bin/botrange coverage policy.json observations.json --record build-231
-bin/botrange history
-bin/botrange history --ui
+demo=$(mktemp -d)
+python3 examples/coverage/demo.py > "$demo/first.json"
+python3 examples/coverage/demo.py --broken > "$demo/second.json"
+bin/botrange coverage examples/coverage/policy.json "$demo/first.json" --record build-231 --history-dir "$demo/runs"
+bin/botrange coverage examples/coverage/policy.json "$demo/second.json" --record build-232 --history-dir "$demo/runs"
+bin/botrange history "$demo/runs"
 ```
 
-Snapshots stay in `.botrange/history/` by default. [Try the three-deployment demo](docs/usage.md#track-coverage-history) or use `history --json --fail-on-regression` in CI.
+The second deployment shows three regressions across 12 synthetic cases. Add `--ui` to the last command to review both runs in the workbench. Without `--history-dir`, snapshots stay in `.botrange/history/`. [Try the three-deployment demo](docs/usage.md#track-coverage-history) or use `history --json --fail-on-regression` in CI.
 
 ## Build from source
 

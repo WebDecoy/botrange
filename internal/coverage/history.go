@@ -108,6 +108,9 @@ func saveSnapshot(dir string, s snapshot) error {
 	if err := historyDir(dir); err != nil {
 		return err
 	}
+	if _, err := snapshotNames(os.DirFS(dir), maxSnapshots-1); err != nil {
+		return err
+	}
 	// Link the finished file into place atomically without overwriting an
 	// existing snapshot or exposing half-written JSON to concurrent readers.
 	f, err := os.CreateTemp(dir, ".record-*")
@@ -159,6 +162,30 @@ func readSnapshot(root *os.Root, name string) (snapshot, error) {
 	return s, nil
 }
 
+// Use the same file rules for readers and writers. Reserve one slot before
+// saving so a successful append cannot push a full history past its read limit.
+func snapshotNames(dir fs.FS, limit int) ([]string, error) {
+	entries, err := fs.ReadDir(dir, ".")
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.HasSuffix(name, ".json") {
+			continue
+		}
+		if len(names) >= limit {
+			return nil, fmt.Errorf("history limit of %d snapshots reached, archive older records first", maxSnapshots)
+		}
+		if _, err := time.Parse(stamp+".json", name); err != nil {
+			return nil, errors.New("history contains an unexpected JSON filename, use a dedicated snapshot directory")
+		}
+		names = append(names, name)
+	}
+	return names, nil
+}
+
 // ReadHistory consumes only timestamped records. It never loads linked
 // evidence or treats an invalid record as a successful deployment.
 func ReadHistory(dir string) (History, error) {
@@ -171,23 +198,13 @@ func ReadHistory(dir string) (History, error) {
 		return h, err
 	}
 	defer root.Close()
-	entries, err := fs.ReadDir(root.FS(), ".")
+	names, err := snapshotNames(root.FS(), maxSnapshots)
 	if err != nil {
 		return h, err
 	}
 	var previous snapshot
 	var lastKnown []string
-	for _, entry := range entries {
-		name := entry.Name()
-		if !strings.HasSuffix(name, ".json") {
-			continue
-		}
-		if len(h.Runs) >= maxSnapshots {
-			return History{}, errors.New("history exceeds 1000 snapshots, archive older records first")
-		}
-		if _, err := time.Parse(stamp+".json", name); err != nil {
-			return History{}, errors.New("history contains an unexpected JSON filename, use a dedicated snapshot directory")
-		}
+	for _, name := range names {
 		s, err := readSnapshot(root, name)
 		if err != nil {
 			return History{}, fmt.Errorf("history %s: %w", name, err)

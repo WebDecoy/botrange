@@ -165,7 +165,7 @@ The first run passes all 12 checks. The second records three regressions. The th
 
 Each snapshot contains the UTC recording time, deployment label, suite, source, policy fingerprint and case statuses in sorted case ID order. It omits raw observations and case names. Keep the original evidence separately if you need it. Records are unsigned. Changing the suite, policy or source starts a new baseline with no change counts. Mark changes in test conditions or test revision with a new suite ID. Use a separate directory per environment because the tool cannot detect changes outside the supplied files.
 
-**CI.** Restore the prior snapshot directory from your own artifact storage. Run `coverage` with `--record`, then retain the updated directory even on failure. The default directory is `.botrange/history/`. Use a dedicated directory with up to 1,000 timestamped JSON snapshots. Keep names intact and archive older records separately. The earliest retained record becomes the baseline.
+**CI.** Restore the prior snapshot directory from your own artifact storage. Run `coverage` with `--record`, then retain the updated directory even on failure. The default directory is `.botrange/history/`. Use a dedicated directory with up to 1,000 timestamped JSON snapshots. Use one writer per directory. When the directory holds 1,000 snapshots, recording stops until you archive older records. Keep filenames intact. The earliest retained record becomes the baseline.
 
 ```sh
 bin/botrange history --json --fail-on-regression

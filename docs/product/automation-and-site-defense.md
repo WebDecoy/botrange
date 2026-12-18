@@ -6,14 +6,14 @@ BotRange helps site owners measure how their defenses treat automated visitors. 
 - Did the observed treatment match the owner's policy?
 - Did a change let restricted traffic through or interrupt a permitted visitor?
 
-This is the release plan for the [open-source harness](PRD.md). **0.4.0 is released.** The 0.5.0 comparisons are on main. Work on 0.6.0 has started. Later versions are proposals. Each proposal includes a test that would demonstrate the improvement.
+This is the release plan for the [open-source harness](PRD.md). **0.5.0 is released.** Offline coverage history is available from source for 0.6.0. Later versions are proposals. Each proposal includes a test that would demonstrate the improvement.
 
 | Version | Status | What the owner gets |
 | --- | --- | --- |
 | 0.3.0 | Released | Offline policy checks alongside page checks and the full harness |
 | 0.4.0 | Released | More automated visitor types on controlled fixtures |
-| 0.5.0 | Source preview | A reproducible comparison between scripted and AI-directed visits |
-| 0.6.0 | In development | A history of changes in bot-defense outcomes and test coverage |
+| 0.5.0 | Released | Compare saved visits offline and replay the three local visitors on a fresh fixture |
+| 0.6.0 | Source preview | Review regressions, recoveries and missing measurements across deployments |
 | 0.7.0 | Proposed | A clearer breakdown of interruptions to legitimate automation |
 | 1.0.0 | Proposed | Independently reproducible scoring and stable reports |
 
@@ -64,15 +64,16 @@ Build on the [existing model controller](../../internal/modelprovider) and [scen
 
 ## 0.6.0 · Regression history
 
-**Decision.** Which defenses changed across deployments, and which checks lost coverage?
+**Decision.** How many policy checks regressed, recovered or lost coverage since the last comparable deployment?
 
-The [coverage history preview](../usage.md#track-coverage-history) compares locally recorded coverage by deployment. It tracks the policy fingerprint, suite and evidence source. The operator supplies the suite revision and separates environments. The [assessment comparison](../assessment.md) remains separate.
+The [coverage history preview](../usage.md#track-coverage-history) compares locally recorded coverage by deployment. It tracks the policy fingerprint, suite and evidence source. The operator supplies the suite revision and separates environments. Each row identifies the source snapshot. Keep the original reports separately to identify individual cases or investigate causes. The [assessment comparison](../assessment.md) remains separate.
 
 **Acceptance**
 
-- Use three saved runs to show an unchanged result, a new policy mismatch and a later recovery. Preserve links to the relevant evidence.
+- Use three saved runs to show an unchanged result, a new policy mismatch and a later recovery. Identify the source snapshot for each deployment.
 - Remove a visitor result. Report lost coverage and keep the earlier finding unresolved.
 - Change a policy or incompatible test condition. Explain the comparison gap and exclude it from the change count.
+- At the 1,000-record limit, reject another snapshot and keep the existing history readable.
 
 ## 0.7.0 · Legitimate automation and false positives
 
