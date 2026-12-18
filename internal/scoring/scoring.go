@@ -669,6 +669,13 @@ func coverage(cells []model.Cell, results map[string]model.CellResult) Coverage 
 	}
 	return out
 }
+
+// BaselineRate applies the published minimum and confidence interval to a
+// single group of offline, permitted automation observations.
+func BaselineRate(numerator, denominator int) Metric {
+	return rate(numerator, denominator)
+}
+
 func rate(numerator, denominator int) Metric {
 	return rateWithMinimum(numerator, denominator, MinimumSamples)
 }

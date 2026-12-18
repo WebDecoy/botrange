@@ -369,6 +369,8 @@ No telemetry in v1.0. Registry download counts measure distribution, not active 
 
 **0.5.0** shipped saved visit comparisons and local visitor replay. **0.6.0** is the source preview for [offline coverage history](../usage.md#track-coverage-history). It compares recorded policy outcomes across deployments. Missing measurements must stay visible, and a change of suite, policy or evidence source must start a new baseline.
 
+**0.7.0** adds an [offline source preview](../usage.md#review-permitted-automation) for permitted visitors. Count detector flags separately from service interruptions. Preserve each group's planned and missing observations, and withhold rates below the published minimum.
+
 The [site defense roadmap](automation-and-site-defense.md) is the single release plan. Package versions and readiness reviews are tracked separately. Proposed versions carry no automatic beta or general availability designation.
 
 | Readiness milestone | Evidence required |

@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://botrange.dev/schemas/coverage-interruptions.v1.schema.json",
+  "title": "Service interruptions for permitted automation",
+  "type": "object", "additionalProperties": false,
+  "required": ["schema", "source", "suite", "groups"],
+  "properties": {
+    "schema": {"const": "coverage-interruptions.v1"},
+    "suite": {"$ref": "coverage.v1.schema.json#/$defs/id"},
+    "source": {"$ref": "coverage.v1.schema.json#/$defs/source"},
+    "groups": {"type": "array", "maxItems": 256, "items": {"$ref": "#/$defs/group"}}
+  },
+  "$defs": {
+    "count": {"type": "integer", "minimum": 0, "maximum": 256},
+    "rate": {
+      "$ref": "leaderboard-submission.v1.schema.json#/$defs/metric",
+      "properties": {"minimum_samples": {"const": 3}},
+      "if": {"properties": {"state": {"const": "observed"}}},
+      "then": {
+        "required": ["value", "interval"],
+        "properties": {"denominator": {"minimum": 3}, "reason": false}
+      },
+      "else": {
+        "required": ["reason"],
+        "properties": {"denominator": {"maximum": 2}, "value": false, "interval": false}
+      }
+    },
+    "group": {
+      "type": "object", "additionalProperties": false,
+      "required": ["purpose", "identity", "planned", "measured", "unavailable", "served", "challenged", "blocked", "known_actions", "flagged", "flagged_and_served", "interruption_rate", "flag_rate"],
+      "properties": {
+        "purpose": {"$ref": "coverage.v1.schema.json#/$defs/purpose"},
+        "identity": {"$ref": "coverage.v1.schema.json#/$defs/case/properties/identity"},
+        "planned": {"$ref": "#/$defs/count", "minimum": 1},
+        "measured": {"$ref": "#/$defs/count"},
+        "unavailable": {"$ref": "#/$defs/count"},
+        "served": {"$ref": "#/$defs/count"},
+        "challenged": {"$ref": "#/$defs/count"},
+        "blocked": {"$ref": "#/$defs/count"},
+        "known_actions": {"$ref": "#/$defs/count"},
+        "flagged": {"$ref": "#/$defs/count"},
+        "flagged_and_served": {"$ref": "#/$defs/count"},
+        "interruption_rate": {"$ref": "#/$defs/rate"},
+        "flag_rate": {"$ref": "#/$defs/rate"}
+      }
+    }
+  }
+}

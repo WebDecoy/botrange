@@ -6,7 +6,7 @@ BotRange helps site owners measure how their defenses treat automated visitors. 
 - Did the observed treatment match the owner's policy?
 - Did a change let restricted traffic through or interrupt a permitted visitor?
 
-This is the release plan for the [open-source harness](PRD.md). **0.5.0 is released.** Offline coverage history is available from source for 0.6.0. Later versions are proposals. Each proposal includes a test that would demonstrate the improvement.
+This is the release plan for the [open-source harness](PRD.md). **0.5.0 is released.** Coverage history (0.6.0) and permitted visitor reporting (0.7.0) are source previews. Each proposal includes a test that would demonstrate the improvement.
 
 | Version | Status | What the owner gets |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ This is the release plan for the [open-source harness](PRD.md). **0.5.0 is relea
 | 0.4.0 | Released | More automated visitor types on controlled fixtures |
 | 0.5.0 | Released | Compare saved visits offline and replay the three local visitors on a fresh fixture |
 | 0.6.0 | Source preview | Review regressions, recoveries and missing measurements across deployments |
-| 0.7.0 | Proposed | A clearer breakdown of interruptions to legitimate automation |
+| 0.7.0 | Source preview | Compare detector flags and actual service interruptions for permitted automation |
 | 1.0.0 | Proposed | Independently reproducible scoring and stable reports |
 
 ## Scope
@@ -79,7 +79,7 @@ The [coverage history preview](../usage.md#track-coverage-history) compares loca
 
 **Decision.** Which permitted visitors were interrupted, and how often did the detector simply recognize them as automation?
 
-Extend the existing legitimate baseline with results by visitor purpose. Report recognition and policy enforcement separately. Preserve the current [scoring definitions](../../SCORING.md).
+The [offline report](../usage.md#review-permitted-automation) groups permitted automation by purpose and required identity. The observations contain detector actions and service outcomes. The report uses the [scoring definitions](../../SCORING.md) for action flags and uncertainty. A flag alone cannot establish a classifier decision or explain a service interruption.
 
 **Acceptance**
 

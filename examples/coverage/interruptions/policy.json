@@ -1,0 +1,11 @@
+{
+  "schema": "coverage-policy.v1",
+  "suite": "permitted-v1",
+  "cases": [
+    {"id": "one", "purpose": "monitor", "identity": "verified", "expect": "served"},
+    {"id": "two", "purpose": "monitor", "identity": "verified", "expect": "served"},
+    {"id": "three", "purpose": "monitor", "identity": "verified", "expect": "served"},
+    {"id": "four", "purpose": "monitor", "identity": "verified", "expect": "served"},
+    {"id": "qa", "purpose": "qa-browser", "identity": "declared", "expect": "served"}
+  ]
+}

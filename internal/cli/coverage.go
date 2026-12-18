@@ -14,7 +14,7 @@ import (
 
 func newCoverage() *cobra.Command {
 	var deployment, dir string
-	var asJSON, strict bool
+	var asJSON, strict, interruptions bool
 	cmd := &cobra.Command{
 		Use:   "coverage POLICY OBSERVATIONS",
 		Short: "Compare automation policy with local, redacted observations",
@@ -36,13 +36,19 @@ identity evidence. BotRange does not authenticate clients in this command.`,
 			if err != nil {
 				return err
 			}
+			if interruptions {
+				return writeInterruptions(cmd.OutOrStdout(), report.PermittedVisits(), asJSON)
+			}
 			return writeCoverage(cmd, report, asJSON, strict)
 		},
 	}
+	cmd.Flags().BoolVar(&interruptions, "interruptions", false, "Summarize service interruptions and detector flags for permitted automation")
 	cmd.Flags().StringVar(&deployment, "record", "", "Save local coverage history under this deployment label")
 	cmd.Flags().StringVar(&dir, "history-dir", defaultHistoryDir, "Local directory for --record snapshots")
-	cmd.Flags().BoolVar(&asJSON, "json", false, "Print a coverage-report.v1 document")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "Print coverage-report.v1 or coverage-interruptions.v1 with --interruptions")
 	cmd.Flags().BoolVar(&strict, "strict", false, "Exit 2 on failed, inconclusive or untested cases")
+	cmd.MarkFlagsMutuallyExclusive("interruptions", "strict")
+	cmd.MarkFlagsMutuallyExclusive("interruptions", "record")
 	return cmd
 }
 
