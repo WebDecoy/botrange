@@ -1,8 +1,17 @@
 # Open-source release readiness
 
-This checklist prepares a reviewed migration and release. It does not change repository settings, publish artifacts, sign a release, approve licensing or clear a human gate.
+Use the [CLI milestones](product/PRD.md#milestones-and-success-metrics) to assess a specific version. Record the evidence, reviewer and unresolved issues for each applicable item. This document records requirements only. It grants no approvals.
+
+## CLI 1.0 evidence
+
+- Identify stable commands, exit codes, report versions, supported hosts and migration guidance in the [support policy](../SUPPORT.md). Label previews explicitly.
+- Verify a first local report, a policy failure and missing evidence with the [offline example](usage.md#export-a-coverage-review). Check that all report formats agree on counts and uncertainty.
+- Record the scoring method and its review. Confirm the scope of any claims made from automated evidence.
+- Retain test results for privacy, containment, adapter compatibility and report safety. Track unresolved issues and the [human reviews](#human-gates-that-local-tests-cannot-clear) below.
 
 ## Default-branch migration
+
+This section applies only to a repository migration or source export. Routine CLI updates do not require a new migration.
 
 1. Confirm the reviewed source export contains this Go harness README, expected local links, exactly the allowlisted workflows and no npm publishing trigger.
 2. Inventory the legacy default-branch npm package name, registry owner, tags, downloads, dependent repositories and automation. An actual registry owner must decide whether to deprecate, transfer, retain or archive each tag.
@@ -55,12 +64,19 @@ Use the [independent assurance review record](templates/independent-assurance-re
 
 - Actual primary and backup security ownership, intake access and response commitments
 - Privacy, containment, credential-handling and scoring review by independent reviewers
-- Consent and retention review for human evidence
 - Verification on each claimed supported host
-- Three external detector adapters and a separate independent conformance implementation
 - Five consented unaided user trials
 - Zero open P0 bugs based on an approved issue triage record
 - Rights, license and trademark decisions by actual owners and counsel where needed
-- Default-branch, protected-branch, release, provenance and Marketplace approvals
+- Repository protection, release and provenance approvals for the proposed distribution
 
 Track each gate as pending until a named authorized reviewer supplies evidence. Synthetic tests, first-party automation and this checklist cannot substitute for those decisions.
+
+## Separate activities
+
+These reviews apply only when the project undertakes the corresponding activity. A CLI release grants no permission to use human data or publish third-party comparisons.
+
+- **Human evidence.** Obtain consent and review collection, retention and deletion before using any human observations. Separate them from automated results.
+- **Comparative publication.** Follow [SECURITY.md](../SECURITY.md) for legal review and private disclosure. Require independent reproduction before publishing a comparative scorecard. Disclose the configuration, date, method, coverage, uncertainty and correction process.
+- **Independent adapter claims.** Require evidence from an external author before describing an implementation as independent. See the [conformance guide](independent-adapter-conformance.md).
+- **Marketplace listing.** Confirm listing approvals when updating the GitHub Action.

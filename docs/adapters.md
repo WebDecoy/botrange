@@ -71,4 +71,4 @@ The repository validates this path against a purpose-built local contract fixtur
 
 Classification must be `human`, `automation` or `unknown`. Identity must be `not_presented`, `verified`, `invalid` or `unresolved`. Action must be `allow`, `monitor`, `challenge`, `throttle`, `block` or `unknown`. Implementation identity and version are required for an observed result. Correlation requires a unique timestamp, method, path and user agent match. `token_env` is optional for a local unauthenticated fixture and otherwise has the same secret handling as `webdecoy-log`.
 
-The generic adapter has local contract, delay, missing-result, ambiguity, identity, error and gateway-containment regression coverage. It has not been validated against a third-party detector. That adoption and independent conformance gate remains outstanding.
+The generic adapter has local contract, delay, missing-result, ambiguity, identity, error and gateway-containment regression coverage. It has not been validated against a third-party detector.

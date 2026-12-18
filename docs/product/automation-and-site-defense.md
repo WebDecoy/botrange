@@ -16,7 +16,9 @@ This is the release plan for the [open-source harness](PRD.md). **0.5.0 is relea
 | 0.6.0 | Source preview | Review regressions, recoveries and missing measurements across deployments |
 | 0.7.0 | Source preview | Compare detector flags and actual service interruptions for permitted automation |
 | 0.8.0 | Source preview | Review the same local evidence in the terminal, HTML and JSON |
-| 1.0.0 | Proposed | Independently reproducible scoring and stable reports |
+| 0.9.0 | Proposed | A compatibility policy for commands, exit codes and reports |
+| 1.0.0-rc.1 | Proposed | A feature freeze for usability testing and independent review |
+| 1.0.0 | Proposed | Stable documented interfaces, reproducible reports and clear support commitments |
 
 ## Scope
 
@@ -85,7 +87,7 @@ The [offline report](../usage.md#review-permitted-automation) groups permitted a
 **Acceptance**
 
 - Show a correctly recognized monitor that was allowed and one that was blocked against policy. Only the latter counts as an interruption.
-- Show the planned, measured and unavailable counts for each visitor group. Keep verified agents, automated browser baselines and consented human evidence separate.
+- Show the planned, measured and unavailable counts for each visitor group. Keep verified agents and automated browser baselines separate. Exclude human observations from automation results.
 - Suppress unsupported rates and show the reason. Never extrapolate an automated sample to real users.
 
 ## 0.8.0 · Offline coverage reviews
@@ -101,13 +103,29 @@ The [coverage review](../usage.md#export-a-coverage-review) adds a versioned exp
 - Check that the terminal, offline HTML and JSON agree on verdicts, counts, confidence intervals, missing evidence and input digests.
 - Preserve the original JSON contract when export is disabled. Retain all three files when strict checks fail.
 
-## 1.0.0 · Scoring and reporting stability
+## 0.9.0 · Compatibility
 
-**Decision.** Can another team reproduce the result and explain the limits of the evidence?
+**Decision.** Can a user tell whether an upgrade will change their CI results?
 
-Freeze the reviewed scoring method and versioned report contracts. Publish the reproducible inputs, compatibility policy and disclosure process. Retain the [readiness criteria](PRD.md#milestones-and-success-metrics) for independent review and reproduction.
+Document the stable commands, exit codes, output schemas and scoring versions in the [support policy](../../SUPPORT.md). Identify preview features and explain how to migrate when an interface changes.
 
-**Acceptance.** An independent team can reproduce a published result from the approved inputs, account for all planned cases and verify the stated denominators and uncertainty. A release tag alone establishes none of these criteria.
+**Acceptance.** For each supported interface, verify its documented examples and compatibility behavior. Show users how to identify unsupported versions and interpret missing results.
+
+## 1.0.0-rc.1 · Usability and review
+
+**Decision.** Can new users produce and interpret a first report without a maintainer present?
+
+Freeze the proposed stable interfaces. Ask five volunteers to try the documented first run without help. Record completion, time to first report and where users got stuck. Keep participation voluntary and collect no usage telemetry.
+
+**Acceptance.** Five volunteers complete a valid first run. Verify that the documentation distinguishes failures from missing evidence. Record independent privacy, containment and statistical reviews and resolve outstanding P0 defects.
+
+## 1.0.0 · Stable CLI and reports
+
+**Decision.** Can users rely on the documented behavior and reproduce a result from saved evidence?
+
+Use the [PRD milestones](PRD.md#milestones-and-success-metrics) and [review checklist](../release-readiness.md) to assess the stable CLI. Record the supported versions of the scoring method and report formats. Confirm support, maintenance and disclosure responsibilities.
+
+**Acceptance.** A second reader can reproduce the [offline example](../usage.md#export-a-coverage-review) from the same inputs, account for every case and explain the rate denominators and uncertainty. The terminal, HTML and JSON views agree on the result. The report identifies its inputs and limitations.
 
 ## Release checklist
 

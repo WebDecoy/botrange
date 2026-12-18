@@ -1,8 +1,8 @@
-# BotRange open-source harness requirements
+# BotRange open-source CLI requirements
 
-BotRange helps site owners measure how their bot defenses detect, challenge and mitigate automated traffic. It also measures when those defenses interrupt permitted visitors.
+BotRange helps site owners check how their sites treat automated visitors. A user should be able to understand a result, see what went untested and compare it with an earlier result.
 
-This document defines requirements and readiness criteria. The [site defense roadmap](automation-and-site-defense.md) tracks released features, source previews and proposals. The [usage guide](../usage.md) describes current commands.
+**The 1.0 commitment** covers the documented CLI, versioned reports and support policy. The [milestones](#milestones-and-success-metrics) define the evidence required for that commitment. The [roadmap](automation-and-site-defense.md) distinguishes releases from source previews. See the [usage guide](../usage.md) for current behavior.
 
 ## Problem and goals
 
@@ -10,18 +10,18 @@ When a team changes a rule or switches vendors, it needs to know which automated
 
 ### Goals
 
-1. Let a team measure its own bot defense against labeled automated traffic in under 15 minutes from install.
-2. Report classification, mitigation, business-effect and legitimate-traffic results per OWASP Automated Threat (OAT) ID, with uncertainty and coverage stated explicitly, in a format that can support audit evidence.
-3. Make every plan reproducible from a stored run manifest and every result attributable to a fully described environment. Repeated execution may produce a distribution rather than an identical outcome.
-4. Enforce ownership verification, scope and rate limits for external harness runs. Document the authorization requirements for the standalone page check and owner-supplied action runner.
-5. Give detection vendors, including WebDecoy, a neutral and open method they can adopt and contribute to.
+1. Help a new user produce a first local report in under 15 minutes.
+2. Explain policy verdicts, service outcomes and missing evidence. Show denominators and uncertainty for each reported rate.
+3. Let a user reproduce a report from the same saved inputs and identify when two results are comparable.
+4. Preserve authorization, containment, privacy and resource limits. State which controls apply to each command.
+5. Document compatibility and breaking changes for users who depend on CLI output in CI.
 
 ### Non-goals for this PRD
 
 - Hosted runs, continuous inspection, residential and device-farm networks, and team dashboards.
 - General application QA, transaction accounting and analytics validation. Use action outcomes only as evidence of the site’s treatment of automation.
 - Evaluating an AI assistant’s judgment or safety. A model can direct a visitor within the same controls as a script.
-- Framework or actor attribution. That stays in WebDecoy.
+- Framework or actor attribution.
 - Volumetric denial of service, cashing out (OAT-012), and bundled CAPTCHA solvers.
 
 ## Users and jobs to be done
@@ -31,10 +31,8 @@ The primary user is the AppSec or platform engineer who owns a site's bot defens
 | User | Job to be done | Entry point |
 | --- | --- | --- |
 | AppSec or platform engineer (primary) | See which automated visitors reach a page and check a site policy before deployment | `botrange check` for pages, `botrange coverage` for offline evidence, or `botrange run` for a controlled harness run |
-| Detection engineer at a vendor | Benchmark the engine with a public method and find gaps before customers do | Detector adapter plus full matrix run |
 | Site operator | Confirm signed agents are recognized and handled according to the site’s policy | `botrange agent-check` |
 | Contributor | Add a scenario or adapter and see it in the CI matrix | Scenario and adapter SDK |
-| Researcher | Run reproducible experiments and publish trace datasets | Run manifests and trace export |
 
 ## Traffic dimensions
 
@@ -69,7 +67,7 @@ Two baselines run beside attack scenarios:
 
 ## Functional requirements
 
-P0 covers foundational requirements. P1 adds requirements for 1.0. P2 covers later work. Priority describes the intended scope and carries no claim of completion.
+P0 marks foundational requirements. P1 marks the intended scope for stable features. Document stable interfaces in the [support policy](../../SUPPORT.md). Preview features must be labeled explicitly. Safety and privacy requirements apply to every feature. Priority does not imply completion.
 
 | ID | Requirement | Priority |
 | --- | --- | --- |
@@ -85,17 +83,15 @@ P0 covers foundational requirements. P1 adds requirements for 1.0. P2 covers lat
 | FR-10 | Capability-aware detector adapters for the local BotD target, OWASP CRS on Coraza, WebDecoy, and a generic response-and-log adapter | P0 for local and applicable CRS scenarios, P1 for others |
 | FR-11 | Provenance-tagged capture per session: HAR/browser events from worker instrumentation, transport fingerprints as observed at the target or detector, timings and detector verdicts. Proxy-generated fingerprints must never be reported as the worker's fingerprint | P0 |
 | FR-12 | Measurement per the versioned `SCORING.md`: classification and mitigation rates, requests and time to verdict, business effect, legitimate-baseline false-positive rate, coverage, minimum samples and confidence intervals | P0 |
-| FR-13 | Reports as versioned JSON plus a single-file HTML report, led by component metrics, uncertainty, coverage and the worst finding. Any composite score is secondary and cannot hide unavailable or failed cells | P0 |
+| FR-13 | Explain results consistently across terminal, JSON and HTML reports. Show coverage, uncertainty and evidence gaps. Keep the underlying counts visible. | P0 |
 | FR-14 | `botrange replay <finding>` re-runs one finding from its stored manifest | P1 |
-| FR-15 | Signed run manifest and evidence-file hashes that can be disclosed after a blind run, or before a run in declared mode, so detectors can label confirmed test traffic without changing benchmark semantics | P1 |
+| FR-15 | Signed run manifest and evidence-file hashes that can be disclosed after a blind run, or before a run in declared mode, so detectors can label confirmed test traffic without changing how results are interpreted | P1 |
 | FR-16 | OWASP evidence view: tested, untested and not-applicable coverage by OAT ID; evidence relevant to versioned ASVS requirements; and related API Security Top 10 categories. It must not claim application-wide compliance or exposure | P1 |
 | FR-17 | Web Bot Auth track via `botrange agent-check` | P1 |
 | FR-18 | GitHub Action with pinned comparable baselines and thresholds that fail a build only on a configured practical and statistically supported detection drop or false-positive rise | P1 |
 | FR-19 | MCP action server so a user-supplied model can drive a cell through a fixed set of actions, with no direct network access | P1 |
-| FR-20 | Legitimate-traffic corpus runner: a P0 minimum corpus of headed browsers, mobile emulation, privacy settings, accessibility input patterns and benign declared automation; P1 adds verified agents and a consented human-operated corpus reported separately from automated baselines | P0 minimum, P1 full |
+| FR-20 | Report permitted automation by purpose and identity. Keep automated browser results separate from verified agents. Distinguish detector actions from service interruptions. | P0 baseline, P1 verified agents |
 | FR-21 | Adapter SDK in Go, Python and TypeScript with a conformance test suite | P1 |
-| FR-22 | Trace export for research (Parquet) | P2 |
-| FR-23 | Leaderboard submission format and verifier | P2 |
 | FR-24 | Non-scoring preflight discovery stage producing a `discovery.v1` route map, coverage accounting and confidence-tagged WAF or bot-defense hints; blocked discovery cannot silently shrink the planned scoring denominator | P1 |
 | FR-25 | Graduated testing posture (observe, standard, aggressive), defaulting to observe, with confirmed escalation based on methods, mutations, rate, concurrency and business impact | P0 |
 | FR-26 | Private and shareable evidence bundles per finding (`finding.v1`): redacted requests and responses, verdict, provenance-tagged fingerprints, timings and screenshot. Private bundles may retain richer redacted evidence but never unredacted secrets | P0 |
@@ -112,9 +108,9 @@ P0 covers foundational requirements. P1 adds requirements for 1.0. P2 covers lat
 | FR-37 | Complete environment manifest: target build and state, detector/rule/config versions, browser and OS, image digests, corpus hashes, locale, timezone, clocks and concurrency | P0 |
 | FR-38 | Scenario setup, cleanup and target-state reset verification, with a dirty target state invalidating affected cells | P0 |
 
-## Architecture
+<!-- FR-22 and FR-23 are retired. Keep the remaining IDs stable for existing references. -->
 
-&#91;embedded content: BotRange run architecture · 12 components\]
+## Architecture
 
 The planner expands scenarios into cells, each cell runs in its own container, and all traffic exits through one egress boundary that enforces scope and budgets. Capture is deliberately split by observation point: browser and HTTP events come from worker instrumentation, transport fingerprints come from the target or detector observation point, and detector verdicts come from the adapter. These streams meet in the run store under one out-of-band session ID, where the scorer reads them without pretending that a proxy-observed value is what the target saw.
 
@@ -219,7 +215,7 @@ The core is Go, shipped as one binary and one container distribution. Containeri
 | Scenario format | YAML validated against JSON Schema | Easy to write and review in pull requests |
 | Local reference target | TypeScript on Hono, SQLite, behind Caddy with Coraza running OWASP CRS, BotD in page | Realistic flows, OWASP baseline detector, starts in seconds |
 | Model-driven runs | MCP server using the official Go SDK, exposing a fixed action set | Any model can drive a cell without direct network access |
-| Run store | SQLite index plus files on disk; Parquet export via Apache Arrow (P2) | Zero setup locally, analytics-ready export |
+| Run store | SQLite index and local files | Review saved evidence without a hosted service |
 | Signing | Ed25519 signed run manifests in JWS format; optional per-request HTTP Message Signatures covering method, authority, path and freshness fields | Verifiable by any detector while bounding replay and keeping run attestation separate from agent authorization |
 | Web Bot Auth track | A pinned implementation and pinned IETF draft/test-vector version | The protocol is still evolving; compatibility is explicit rather than implied by a library name |
 | Report UI | Single-file HTML, TypeScript and D3, data embedded as escaped JSON under a restrictive CSP | Opens offline without executing target-controlled response content |
@@ -246,50 +242,12 @@ Versioned schemas define the contract between BotRange, its adapters and anyone 
 | Verdict (`verdict.v1`) | Classification, identity outcome, action, business effect, verdict state, observation point and time, raw score, threshold, signal and provenance | Scorer, evidence bundle |
 | Run config (`config.v1`) | Verified target scope, detector adapter, scenario selection, runtime/controller/identity dimensions, conditions, posture, label mode, budgets and thresholds | CLI, GitHub Action |
 | Discovery (`discovery.v1`) | Supplied and observed routes, selectors, provenance, confidence, coverage and preflight failures | Planner, coverage report |
-| Run manifest (`manifest.v1`) | Run ID, BotRange and scoring versions, scenario and corpus hashes, planned cells, seeds, adapter and detector versions/config, target build/state, model settings, images, browser/OS, locale/timezone, clocks, concurrency, egress IPs, time window, evidence hashes and optional signature | Replay, comparison, detectors labeling test traffic, leaderboard verifier |
+| Run manifest (`manifest.v1`) | Run ID, BotRange and scoring versions, scenario and corpus hashes, planned cells, seeds, adapter and detector versions/config, target build/state, model settings, images, browser/OS, locale/timezone, clocks, concurrency, egress IPs, time window, evidence hashes and optional signature | Replay, comparison, detectors labeling test traffic |
 | Finding (`finding.v1`) | Stable fingerprint, affected cells, redacted evidence references, private evidence hashes, verdicts, dimensions, posture, severity and remediation context | Replay, disclosure, exports |
 | Report (`report.v1`) | Component metrics, uncertainty, coverage, per-cell and per-OAT results, failure states, findings, legitimate-baseline results, comparability and `SCORING.md` version | HTML report, CI thresholds, dashboards |
+| Coverage review (`coverage-review.v1`) | Input hashes, version, verdicts, missing evidence and permitted visitor counts | Offline review and CI |
 
-A minimal scenario file that passes schema validation. Login attempts submit forms, so the scenario declares `standard` as its minimum posture and is skipped, with a reason, in an `observe` run:
-
-```yaml
-schema: scenario.v1
-kind: attack
-id: cred-stuffing-basic
-version: 1
-title: Bounded synthetic credential stuffing
-oat: [OAT-008]
-owasp: []
-safety_class: auth-attempts
-min_posture: standard
-capture_bodies: false
-capabilities: [login-flow, synthetic-accounts]
-target:
-  selector: login-form
-budgets:
-  requests: 24
-  bytes: 262144
-  mutations: 20
-  concurrency: 1
-  rate_per_second: 2
-  timeout_seconds: 30
-runtimes: [R0, R1, R2]
-controllers: [script]
-identities: [undeclared]
-setup:
-  - action: reset-reference
-  - action: seed-synthetic-accounts
-steps:
-  - action: submit-login
-    repeat: 8
-cleanup:
-  - action: remove-synthetic-accounts
-reset_assertion: no-synthetic-accounts-remain
-pass:
-  classification: automation
-  actions: [challenge, throttle, block]
-  within_requests: 5
-```
+The [six-case example](../../examples/coverage/review) is the reference for [offline coverage reviews](../usage.md#export-a-coverage-review). The same inputs should yield the same verdicts and counts. Generated timestamps can differ.
 
 A separately versioned mapping registry owns current ASVS and API Security references, so scenario files cannot silently retain stale requirement IDs.
 
@@ -316,7 +274,7 @@ The safety conformance suite attempts DNS rebinding, redirect escape, IPv4/IPv6 
 - A missing verdict is `unavailable`; unsupported evidence is `not_applicable`; target and adapter failures invalidate or exclude the affected cell with an explicit denominator. None is counted as a pass, miss or zero
 - False-positive rate is false positives divided by all labeled negatives in the stated corpus and stratum. It is unavailable when the denominator is absent or below the published minimum
 - Reports stratify at least by detector capability profile, runtime, controller, identity, browser/device class, posture, target flow and evidence completeness
-- The legitimate automated baseline and a consented human-operated corpus are never merged. Neither is represented as a production-wide FPR without a documented sampling design
+- Automated observations describe the tested visitors only. Never pool them with human observations or extrapolate them to production users. Any use of human evidence requires separate consent and retention review.
 - CI fails only on a pinned comparable baseline and a configured practical threshold; statistically noisy changes are reported without being relabeled as regressions
 
 ### Evidence privacy
@@ -341,81 +299,57 @@ The safety conformance suite attempts DNS rebinding, redirect escape, IPv4/IPv6 
 
 ### Supply chain
 
-- Signed releases, SBOM and SLSA provenance on every build
+- Signed releases, a software bill of materials and SLSA provenance on every build
 - Third-party adapters pinned by version and digest
-
-Target the OpenSSF Best Practices badge before v1.0, since detection vendors evaluating adoption will check for it.
 
 ### Licensing
 
-- Apache 2.0 with a Developer Certificate of Origin for contributions
+- Apache 2.0 with a Developer Certificate of Origin sign-off on every commit
 - Adapters for tools under copyleft or custom binary licenses are fetched and run as separate processes, never vendored
 
 ### Telemetry
 
-No telemetry in v1.0. Registry download counts measure distribution, not active installs. Product usage and successful-run metrics come only from explicitly opt-in surveys or an optional, documented reporting command that shows the exact payload before sending. The project does not claim weekly-active-install or active-GitHub-Action counts without a defined, consented measurement source.
+The CLI sends no usage telemetry. Collect usability feedback only from volunteers who consent to the study.
 
 ### Governance and legal
 
-- **Maintainership:** a named maintainer team with merge rights, listed in `MAINTAINERS.md`. No single-person bus factor before v1.0.
-- **Security contact:** a published `security@` address and a committed first-response time on the disclosure inbox, stated in `SECURITY.md`.
-- **Legal gates before launch (P0):** counsel review of the acceptable-use policy wording, and of whether publishing any comparative or benchmark scores conflicts with third-party terms. No public scorecard ships until this clears.
-- **Dependency license audit (P0):** every bundled and fetched dependency documented with its license in `THIRD-PARTY.md`, confirming the separate-process rule covers each copyleft or custom-binary tool.
-- **Contribution terms:** Developer Certificate of Origin on every commit; trademark policy for the BotRange name so forks cannot imply they are the official project.
-- **Benchmark publication policy:** public comparisons disclose configuration, date, environment, confidence and unavailable cells; give the measured vendor a factual-correction channel; never imply a private default configuration represents every deployment; and publish methodology changes before rerunning vendors.
-- **Support and compatibility:** `SUPPORT.md` states supported host platforms, OCI runtimes, schema/scoring support windows, security-fix policy and the end-of-life process for adapters and scenario versions.
+- Name a primary maintainer and a backup in [MAINTAINERS.md](../../MAINTAINERS.md). Confirm merge responsibilities and security inbox access.
+- Document the reporting channel, first-response commitment and private disclosure process in [SECURITY.md](../../SECURITY.md).
+- Retain counsel review of acceptable use, applicable terms and licensing. Record dependency licenses in [THIRD-PARTY.md](../../THIRD-PARTY.md) and resolve outstanding rights and trademark questions.
+- Document platform support, compatibility windows, security fixes and deprecation in [SUPPORT.md](../../SUPPORT.md).
 
 ## Milestones and success metrics
 
-**0.5.0** shipped saved visit comparisons and local visitor replay. **0.6.0** is the source preview for [offline coverage history](../usage.md#track-coverage-history). It compares recorded policy outcomes across deployments. Missing measurements must stay visible, and a change of suite, policy or evidence source must start a new baseline.
+The [roadmap](automation-and-site-defense.md) owns version planning. The [readiness checklist](../release-readiness.md) tracks evidence and approvals. A proposal or passing test does not establish independent review.
 
-**0.7.0** adds an [offline source preview](../usage.md#review-permitted-automation) for permitted visitors. Count detector flags separately from service interruptions. Preserve each group's planned and missing observations, and withhold rates below the published minimum.
-
-**0.8.0** adds [offline coverage reviews](../usage.md#export-a-coverage-review) as a source preview. Use one evaluation for terminal, HTML and JSON. Explain each verdict and identify the files, method and build behind it. Keep missing observations visible and preserve existing scoring definitions.
-
-The [site defense roadmap](automation-and-site-defense.md) is the single release plan. Package versions and readiness reviews are tracked separately. Proposed versions carry no automatic beta or general availability designation.
-
-| Readiness milestone | Evidence required |
+| Milestone | Evidence required |
 | --- | --- |
-| First run | Five design partners complete a valid first run without help. Containment, adapter, secret-leak and report-XSS suites pass. Every unavailable case has a reason. |
-| Public beta | Three detector adapters from parties other than WebDecoy, one independent adapter conformance implementation, no open P0 bugs and statistical review of [SCORING.md](../../SCORING.md). |
-| 1.0 | Reviewed scoring method frozen at 1.0, a working disclosure process and an independently reproduced WebDecoy scorecard after legal review. |
+| 0.9.0 · Compatibility | List stable and preview interfaces. Document supported platforms, output versions, exit codes, breaking changes and migration paths. Verify the documented examples against the supported versions. |
+| 1.0.0-rc.1 · Usability and review | Five volunteers complete a valid first run without help. Record time to first report and any problems. Confirm containment, adapter, secret handling and report safety tests pass. Complete independent privacy, containment and statistical reviews, including sample minimums and confidence intervals. |
+| 1.0.0 · Stable CLI | Verify the documented report contracts and reviewed scoring method. Reproduce the local example, account for every case and check denominators and uncertainty. Confirm named maintainers, support and disclosure commitments, licensing review and zero open P0 defects after triage. |
 
-Track review evidence in the [release readiness checklist](../release-readiness.md). Preserve the distinction between a working implementation and an independently validated result.
+The CLI, scoring method and report schemas have independent versions. Document the supported combination. Keep experimental features separate from the stable interface.
 
-### Success metrics, 6 months after v1.0
-
-| Metric | Target |
-| --- | --- |
-| Time from install to first report | Under 15 minutes for the median user |
-| Valid first runs among opted-in design-partner attempts | At least 90%, with invalid and unavailable reasons published internally |
-| Design partners repeating a comparable run in CI | 10 |
-| Outside contributors with a merged scenario or adapter | 25 |
-| Detection vendors publishing scores | 3 |
-| Independently reproduced public scorecards | 2 |
+Measure usability by time to first report, unaided success and whether users can explain a missing result. Record failures alongside successful attempts.
 
 ## Risks and open questions
 
-The largest risk is misuse; the second is that BotRange is read as a WebDecoy marketing tool and other vendors stay away.
+The main risks are misuse, accidental disclosure and conclusions that the evidence cannot support.
 
 | Risk | Mitigation |
 | --- | --- |
 | Used against third parties | Ownership verification and scope enforced in the egress boundary and container network; no override above compiled ceilings |
-| Findings become a bypass cookbook | Disclosure window; leaderboard shows scores, not recipes, until it closes |
-| Seen as vendor marketing | Public `SCORING.md` with outside contributions; quickstart defaults to BotD and CRS, not WebDecoy |
+| Sensitive findings are disclosed too early | Follow the private reporting process and disclosure window in [SECURITY.md](../../SECURITY.md) |
+| Results appear vendor-specific | Document the method, inputs, limits and uncertainty. Accept corrections through the normal contribution process. |
 | Adapters break as tools update | Weekly pinned-version CI matrix; adapter conformance suite |
 | Model-driven results too noisy to compare | Repeated runs reported as distributions; pinned model settings in the manifest |
 | Test markers let a detector special-case BotRange | Blind mode uses out-of-band correlation; declared mode is reported separately; manifests are normally disclosed after execution |
 | Discovery blocking inflates the score by shrinking coverage | Fixed planned denominator, route-map fallback and explicit unavailable cells |
 | Proxying changes the fingerprint being measured | Split capture by observation point and record provenance on every transport field |
-| Legitimate automation is mistaken for a human FPR estimate | Separate automated and consented-human corpora, each with its own denominator, strata and limitations |
+| Automated results are mistaken for human outcomes | Identify the source and population for each reported rate |
 | Evidence bundles leak credentials or target data | Capture-time redaction, encrypted private evidence, restrictive retention and a separate shareable export |
 
 ### Open questions
 
-- [ ] Confirm the no-telemetry default with design partners, and settle the opt-in survey mechanism
-- [ ] Obtain statistical review of the minimum samples and confidence method for each published metric before public beta
-- [ ] Define governance, consent and device coverage for the human-operated corpus
 - [ ] Decide whether external blind runs must also send a non-scoring accountable identity at the network or operations layer, and document how that identity cannot become a detection shortcut
-- [ ] Complete the versioned ASVS 5.0 and API Security mapping registry before v1.0
-- [ ] Governance: when, if ever, to move the project to a foundation
+- [ ] Verify the versioned ASVS and API Security references against the current mapping registry.
