@@ -1,19 +1,19 @@
 # Support and compatibility
 
-**0.5.0 is the current packaged CLI.** This checkout includes the 0.6–0.9 source previews. A source build may print the same CLI version as the last package. Use its compatibility matrix to check the formats it understands. Record the source revision alongside the CLI version when comparing builds.
+**0.9.0 is the current packaged CLI.** A source build may print the same CLI version as the last package. Use its compatibility matrix to check the formats it understands. Record the source revision alongside the CLI version when comparing builds.
 
 ## Interface status
 
 | Interface | Status | Output contract |
 | --- | --- | --- |
 | `version` | Released | One CLI version on stdout |
-| `compatibility show` and `compatibility check` | Released, expanded matrix in the 0.9 preview | [compatibility.v1](schemas/compatibility.v1.schema.json) and a supported-version confirmation |
+| `compatibility show` and `compatibility check` | Released, expanded matrix in 0.9.0 | [compatibility.v1](schemas/compatibility.v1.schema.json) and a supported-version confirmation |
 | `coverage` | Released | [coverage-report.v1](schemas/coverage.v1.schema.json) from `coverage-policy.v1` and `coverage-observations.v1` |
 | `visitors` and local replay | Released | The same coverage documents and [visitor-replay.v1](schemas/visitor-replay.v1.schema.json) for replay |
 | Saved visit comparison | Released | One evaluation produces [visit-comparison.v1](schemas/visit-comparison.v1.schema.json). Two produce [visit-audit.v1](schemas/visit-audit.v1.schema.json). |
-| `coverage --record` and `history` | 0.6 preview | [coverage-snapshot.v1](schemas/coverage-snapshot.v1.schema.json) on disk and [coverage-history.v1](schemas/coverage-history.v1.schema.json) for the summary |
-| `coverage --interruptions` | 0.7 preview | [coverage-interruptions.v1](schemas/coverage-interruptions.v1.schema.json) |
-| `coverage --report` | 0.8 preview | [coverage-review.v1](schemas/coverage-review.v1.schema.json), HTML and text |
+| `coverage --record` and `history` | Released in 0.9.0 | [coverage-snapshot.v1](schemas/coverage-snapshot.v1.schema.json) on disk and [coverage-history.v1](schemas/coverage-history.v1.schema.json) for the summary |
+| `coverage --interruptions` | Released in 0.9.0 | [coverage-interruptions.v1](schemas/coverage-interruptions.v1.schema.json) |
+| `coverage --report` | Released in 0.9.0 | [coverage-review.v1](schemas/coverage-review.v1.schema.json), HTML and text |
 
 The released page check identifies its JSON as `botrange.check.v1`. It has a separate output format outside this offline matrix. The GitHub Action, advanced assessments and experimental workbench views remain in preview. Preview behavior may change before 1.0. The supported machine interface for reports is the versioned JSON document. Terminal wording, column positions and HTML layout can change.
 

@@ -6,7 +6,7 @@ The workbench opens saved reports by default. For live service status, [start a 
 
 With the packaged CLI, run `botrange ui` and open the private link printed in the terminal. Read-only mode is the default.
 
-For the 0.9.0 source preview, `--open` also launches the default browser. From the repository root, use Go 1.27 and Node 24.16 or newer in the 24.x series with npm. Node 24.14 is too old for this build. The viewer was also tested locally on Node 26.5. The build downloads pinned dependencies unless the pinned cache is already present. The viewer embeds its assets in the resulting binary.
+From 0.9.0, `--open` also launches the default browser. To build from source, from the repository root, use Go 1.27 and Node 24.16 or newer in the 24.x series with npm. Node 24.14 is too old for this build. The viewer was also tested locally on Node 26.5. The build downloads pinned dependencies unless the pinned cache is already present. The viewer embeds its assets in the resulting binary.
 
 ```sh
 make ui
@@ -21,7 +21,7 @@ A plain Go build in a clean checkout has a smaller CLI without the Angular asset
 
 ## Check a live health feed
 
-In the 0.9.0 source preview, build once with `make ui` and start a health session.
+From 0.9.0, start a health session. In a source checkout, build once with `make ui` first.
 
 ```sh
 bin/botrange ui --health --open
@@ -73,7 +73,7 @@ The comparison uses the CLI's workflow rules. Revision changes require an explic
 
 ## Coverage history
 
-In a 0.6.0 source build with the workbench embedded, run `bin/botrange history --ui` to review [locally recorded coverage](usage.md#track-coverage-history). For a different directory, use `bin/botrange history path/to/snapshots --ui`.
+From 0.9.0, or in a source build with the workbench embedded, run `bin/botrange history --ui` to review [locally recorded coverage](usage.md#track-coverage-history). For a different directory, use `bin/botrange history path/to/snapshots --ui`.
 
 The viewer reads the directory once at startup. Select a deployment to inspect its results, change counts and policy fingerprint. **Export JSON** saves the same aggregate summary as `history --json`. The summary contains deployment labels. Keep it outside the snapshot directory. Start a new session to pick up later runs.
 

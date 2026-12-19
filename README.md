@@ -176,7 +176,7 @@ Can an email scanner open an invitation without using it up? Does an AI reader s
 
 ### Review the evidence behind a result
 
-**0.8.0 preview (source builds only).** [Export a coverage review](docs/usage.md#export-a-coverage-review) from the same local inputs as `coverage`. Each case shows the expected result, what was observed and why it received its verdict.
+**New in 0.9.0.** [Export a coverage review](docs/usage.md#export-a-coverage-review) from the same local inputs as `coverage`. Each case shows the expected result, what was observed and why it received its verdict.
 
 ```sh
 demo=examples/coverage/review
@@ -187,7 +187,7 @@ Open `review/report.html` offline or use `review/report.json` in CI. The termina
 
 ### Track coverage across deployments
 
-**0.6.0 preview (source builds only).** Save a snapshot of local policy results with `--record`. The history shows how many cases regressed, recovered or lost coverage. Missing evidence leaves earlier failures unresolved.
+**New in 0.9.0.** Save a snapshot of local policy results with `--record`. The history shows how many cases regressed, recovered or lost coverage. Missing evidence leaves earlier failures unresolved.
 
 ```sh
 make ui
@@ -203,7 +203,7 @@ The second deployment shows three regressions across 12 synthetic cases. Add `--
 
 ### Did permitted visitors get interrupted?
 
-**0.7.0 preview (source builds only).** A monitor can trigger a detector flag and still receive service. The [offline interruptions report](docs/usage.md#review-permitted-automation) shows both outcomes by visitor purpose and identity.
+**New in 0.9.0.** A monitor can trigger a detector flag and still receive service. The [offline interruptions report](docs/usage.md#review-permitted-automation) shows both outcomes by visitor purpose and identity.
 
 ```sh
 demo=examples/coverage/interruptions
@@ -305,7 +305,7 @@ Read the [scoring method](SCORING.md) before interpreting rates or comparing run
 
 Run `botrange ui` or `npx --yes botrange@latest ui` and open the private link printed in your terminal. The workbench starts with synthetic examples. You can [review a report offline](docs/first-success.md) without Docker, an API key or a model.
 
-**0.9.0 source preview.** To launch the browser automatically, build once with Go 1.27 and Node 24.16+ in the 24.x line or Node 26+.
+**New in 0.9.0.** Add `--open` to launch the browser automatically. To build from source instead, use Go 1.27 and Node 24.16+ in the 24.x line or Node 26+.
 
 ```sh
 make ui
@@ -328,7 +328,7 @@ The default `compare` mode and local Docker modes `run` and `run-and-compare` re
 
 ## Project status
 
-BotRange 0.5.0 is the stable CLI release. The **0.9.0 source preview** adds offline report formats to the compatibility matrix. [Check supported versions and exit codes](SUPPORT.md#check-a-build-before-upgrading) before upgrading CI. The GitHub Action and advanced assessment workflows remain in preview. Hosted checks cover the local reference application, assessment Action, workbench and release packaging. Independent adapter validation, unaided user trials and third-party dependency license review are still open. See the [release checklist](docs/release-readiness.md) for details.
+BotRange 0.9.0 is the stable CLI release. It adds coverage history, the permitted automation report, coverage reviews and offline report formats in the compatibility matrix. [Check supported versions and exit codes](SUPPORT.md#check-a-build-before-upgrading) before upgrading CI. The GitHub Action and advanced assessment workflows remain in preview. Hosted checks cover the local reference application, assessment Action, workbench and release packaging. Independent adapter validation, unaided user trials and third-party dependency license review are still open. See the [release checklist](docs/release-readiness.md) for details.
 
 ## Documentation
 

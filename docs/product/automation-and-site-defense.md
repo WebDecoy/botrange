@@ -6,17 +6,17 @@ BotRange helps site owners measure how their defenses treat automated visitors. 
 - Did the observed treatment match the owner's policy?
 - Did a change let restricted traffic through or interrupt a permitted visitor?
 
-This is the release plan for the [open-source harness](PRD.md). **0.5.0 is released.** Coverage history (0.6.0), permitted visitor reporting (0.7.0), coverage reviews (0.8.0) and compatibility checks for offline reports (0.9.0) are source previews. Each proposal includes a test that would demonstrate the improvement.
+This is the release plan for the [open-source harness](PRD.md). **0.9.0 is released.** It packages coverage history, permitted visitor reporting, coverage reviews and compatibility checks for offline reports, which were planned as 0.6.0 to 0.9.0 and shipped together. Each proposal includes a test that would demonstrate the improvement.
 
 | Version | Status | What the owner gets |
 | --- | --- | --- |
 | 0.3.0 | Released | Offline policy checks alongside page checks and the full harness |
 | 0.4.0 | Released | More automated visitor types on controlled fixtures |
 | 0.5.0 | Released | Compare saved visits offline and replay the three local visitors on a fresh fixture |
-| 0.6.0 | Source preview | Review regressions, recoveries and missing measurements across deployments |
-| 0.7.0 | Source preview | Compare detector flags and actual service interruptions for permitted automation |
-| 0.8.0 | Source preview | Review the same local evidence in the terminal, HTML and JSON |
-| 0.9.0 | Source preview | Check report versions before upgrading CI |
+| 0.6.0 | Released in 0.9.0 | Review regressions, recoveries and missing measurements across deployments |
+| 0.7.0 | Released in 0.9.0 | Compare detector flags and actual service interruptions for permitted automation |
+| 0.8.0 | Released in 0.9.0 | Review the same local evidence in the terminal, HTML and JSON |
+| 0.9.0 | Released | Check report versions before upgrading CI |
 | 1.0.0-rc.1 | Proposed | A feature freeze for usability testing and independent review |
 | 1.0.0 | Proposed | Stable documented interfaces, reproducible reports and clear support commitments |
 

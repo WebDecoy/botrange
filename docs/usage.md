@@ -136,7 +136,7 @@ Use `botrange coverage POLICY OBSERVATIONS --json --strict` to check a local evi
 
 ## Export a coverage review
 
-The 0.8.0 source preview adds `--report DIRECTORY` to offline `coverage`. Run the following from a source checkout using a fresh output directory. Its parent must already exist.
+From 0.9.0, offline `coverage` takes `--report DIRECTORY`. Run the following using a fresh output directory. Its parent must already exist.
 
 ```sh
 demo=examples/coverage/review
@@ -170,7 +170,7 @@ Conclusive, inconclusive, skipped and untested counts add up to the planned tota
 
 ## Track coverage history
 
-The 0.6.0 source preview saves a compact JSON snapshot when you pass `--record DEPLOYMENT` to `coverage`. Recording is opt-in. A deployment label can contain up to 80 letters, digits, dots, dashes and underscores and must start with a letter or digit. Use a public build label or commit ID. Labels appear in reports.
+From 0.9.0, `coverage` saves a compact JSON snapshot when you pass `--record DEPLOYMENT`. Recording is opt-in. A deployment label can contain up to 80 letters, digits, dots, dashes and underscores and must start with a letter or digit. Use a public build label or commit ID. Labels appear in reports.
 
 Try three synthetic deployments in an isolated history directory. Use `make build` for the CLI alone or `make ui` to include the workbench.
 
@@ -209,7 +209,7 @@ The [JSON summary](../schemas/coverage-history.v1.schema.json) lists the source 
 
 ## Review permitted automation
 
-The 0.7.0 source preview reads local policy and observation files. It groups cases that expect `served` by purpose and required identity. No cases expecting a challenge or block enter this report. The command sends no requests.
+From 0.9.0, the interruptions report reads local policy and observation files. It groups cases that expect `served` by purpose and required identity. No cases expecting a challenge or block enter this report. The command sends no requests.
 
 ```sh
 demo=examples/coverage/interruptions
@@ -676,7 +676,7 @@ Production runs can select `grpc-oci` with an adapter image pinned by immutable 
 
 OAT-009 uses the separate versioned [traffic-adapter gRPC contract](../proto/botrange/trafficadapter/v1/traffic_adapter.proto). The scenario remains `unavailable` unless `traffic_adapter.kind: challenge-token-oci` names an immutable image. The adapter runs on the internal worker network with the same restricted sidecar posture. Challenge tokens exist only in worker memory and are never added to observations or evidence. The bundled image recipe is a synthetic local fixture only. It does not represent a human CAPTCHA solver or third-party challenge-service compatibility.
 
-The 0.9.0 source preview adds coverage and saved visit formats to the compatibility matrix. [Check a build before upgrading](../SUPPORT.md#check-a-build-before-upgrading) for exit codes, migration examples and how to handle an unknown contract. These commands read local version metadata only.
+0.9.0 adds coverage and saved visit formats to the compatibility matrix. [Check a build before upgrading](../SUPPORT.md#check-a-build-before-upgrading) for exit codes, migration examples and how to handle an unknown contract. These commands read local version metadata only.
 
 ```sh
 bin/botrange compatibility show
