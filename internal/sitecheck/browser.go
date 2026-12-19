@@ -114,10 +114,12 @@ func NewBrowserProbe(ctx context.Context, chrome string) (BrowserProbe, func(), 
 		if outcome, _ := Classify(response); outcome == Challenged {
 			// Give the challenge time to run, then ask again with whatever
 			// it set. A real browser that passes ends up on the page.
-			response, err = navigate(attempt, target, challengeSettle)
+			next, err := navigate(attempt, target, challengeSettle)
 			if err != nil {
-				return Response{}, err
+				next.browserAPI = []BrowserAPISnapshot{{Status: "unavailable"}}
 			}
+			next.browserAPI = append(response.browserAPI, next.browserAPI...)
+			return next, err
 		}
 		return response, nil
 	}
@@ -140,5 +142,5 @@ func navigate(ctx context.Context, target string, settle time.Duration) (Respons
 	for name, value := range main.Headers {
 		header.Set(name, fmt.Sprint(value))
 	}
-	return Response{Status: int(main.Status), Header: header, Body: html, URL: main.URL}, nil
+	return Response{browserAPI: []BrowserAPISnapshot{browserAPISnapshot(ctx)}, Status: int(main.Status), Header: header, Body: html, URL: main.URL}, nil
 }
