@@ -610,7 +610,7 @@ func matchGeneric(events []genericLogEvent, observations []model.HTTPObservation
 }
 
 func genericLogVerdict(base model.Verdict, event genericLogEvent, observations []model.HTTPObservation, implementation, version string, matched int) model.Verdict {
-	if !validClassification(event.Classification) || !validIdentity(event.Identity) || !validAction(event.Action) {
+	if !validClassification(event.Classification) || !validIdentity(event.Identity) || !model.ValidDetectorAction(event.Action) {
 		base.State, base.Reason = "adapter_error", "generic log event used an unsupported classification, identity, or action value"
 		return base
 	}
@@ -724,9 +724,6 @@ func validClassification(value string) bool {
 }
 func validIdentity(value string) bool {
 	return value == "not_presented" || value == "verified" || value == "invalid" || value == "unresolved"
-}
-func validAction(value string) bool {
-	return value == "allow" || value == "monitor" || value == "challenge" || value == "throttle" || value == "block" || value == "unknown"
 }
 
 func value(pointer *string) string {

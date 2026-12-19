@@ -1,0 +1,3 @@
+{"site":"store-staging","request_id":"req-001","integration_id":"edge","action":"allow"}
+{"site":"store-staging","request_id":"req-001","integration_id":"login","action":"challenge"}
+{"site":"store-staging","request_id":"req-002","action":"block"}
