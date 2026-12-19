@@ -1,6 +1,6 @@
 # Open-source release readiness
 
-Use the [CLI milestones](product/PRD.md#milestones-and-success-metrics) to assess a specific version. Record the evidence, reviewer and unresolved issues for each applicable item. This document records requirements only. It grants no approvals.
+Use the CLI milestones to assess a specific version. Record the evidence, reviewer and unresolved issues for each applicable item. This document records requirements only. It grants no approvals.
 
 ## CLI 1.0 evidence
 

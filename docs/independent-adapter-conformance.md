@@ -27,4 +27,4 @@ Then start the implementation only on loopback or a local Unix socket and run `b
 
 An independent implementation must be authored and operated by an identified external owner under their own review process. Copying the bundled SDK example or changing its name is not independent. BotRange maintainers may supply the contract and answer public technical questions, but must not fill in the independent result. Use one of the three blank templates in `docs/templates/` only after replacing its placeholder, recording a real owner, and attaching digest-pinned evidence. Keep `independent_implementation` false until that owner attests to the boundary. Keep human review `not_requested` or `pending` until consented review actually occurs.
 
-The templates are blank records. Only claim independent conformance for an implementation with evidence from its external owner. The [CLI milestones](product/PRD.md#milestones-and-success-metrics) set no adoption quota.
+The templates are blank records. Only claim independent conformance for an implementation with evidence from its external owner. The CLI milestones set no adoption quota.
