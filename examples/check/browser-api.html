@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Browser API counter demo</title>
+<h1>Browser API counter demo</h1>
+<p id="description"></p>
+<button id="refresh">Refresh the description</button>
+<script type="application/json" data-botrange-api="v1">[]</script>
+<script>
+  // These counters belong to this script. Declare a zero before the first use.
+  const declaration = document.querySelector("script[data-botrange-api]");
+  const titleReads = {script: "description", api: "Document.title", operation: "read", count: 0};
+  const clicks = {script: "description", api: "Element.getAttribute", operation: "call", count: 0};
+  function publishCounts() {
+    declaration.textContent = JSON.stringify([titleReads, clicks]);
+  }
+  function showTitle() {
+    titleReads.count++;
+    document.getElementById("description").textContent = document.title;
+    publishCounts();
+  }
+  showTitle();
+  document.getElementById("refresh").addEventListener("click", event => {
+    clicks.count++;
+    const label = event.currentTarget.getAttribute("id");
+    showTitle();
+    document.getElementById("description").textContent += " (" + label + ")";
+  });
+</script>
+</html>

@@ -76,9 +76,10 @@ func probeHeaders(probe Probe) http.Header {
 
 // Attempt is one request and how the site answered it.
 type Attempt struct {
-	Outcome Outcome `json:"outcome"`
-	Reason  string  `json:"reason"`
-	Status  int     `json:"status,omitempty"`
+	BrowserAPI []BrowserAPISnapshot `json:"browser_api_interactions,omitempty"`
+	Outcome    Outcome              `json:"outcome"`
+	Reason     string               `json:"reason"`
+	Status     int                  `json:"status,omitempty"`
 	// timedOut marks a request that got no answer before the deadline.
 	timedOut bool
 }
@@ -378,11 +379,15 @@ func Check(ctx context.Context, target string, options Options) (Result, error) 
 			default:
 				response, fetchErr = follow(ctx, parsed, probeHeaders(probe), plainFetcher)
 			}
+			snapshots := response.browserAPI
+			if probe.ID == ProbeBrowser.ID && len(snapshots) == 0 {
+				snapshots = []BrowserAPISnapshot{{Status: "unavailable"}}
+			}
 			if fetchErr != nil {
 				if ctx.Err() != nil {
 					return probeResult, ctx.Err()
 				}
-				probeResult.Attempts = append(probeResult.Attempts, Attempt{Outcome: Inconclusive, Reason: "request failed: " + shortError(fetchErr), timedOut: isTimeout(fetchErr)})
+				probeResult.Attempts = append(probeResult.Attempts, Attempt{BrowserAPI: snapshots, Outcome: Inconclusive, Reason: "request failed: " + shortError(fetchErr), timedOut: isTimeout(fetchErr)})
 				break
 			}
 			for _, headers := range append(append([]http.Header{}, response.Earlier...), response.Header) {
@@ -398,7 +403,7 @@ func Check(ctx context.Context, target string, options Options) (Result, error) 
 			if outcome == Allowed && seen.body == "" && response.Status < 300 {
 				seen.body = response.Body
 			}
-			probeResult.Attempts = append(probeResult.Attempts, Attempt{Outcome: outcome, Reason: reason, Status: response.Status})
+			probeResult.Attempts = append(probeResult.Attempts, Attempt{BrowserAPI: snapshots, Outcome: outcome, Reason: reason, Status: response.Status})
 		}
 		return probeResult, nil
 	}

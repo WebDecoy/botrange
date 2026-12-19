@@ -71,6 +71,28 @@ Limits and options:
 - **What it is not.** The default page check reads responses only. It shows how the site answered these requests from this network address. It does not measure a detector that logs without blocking, and it is not an audit. For that, use `botrange run`.
 - **Whose site.** Check only sites you own or are authorized to test. See [acceptable use](../ACCEPTABLE_USE.md).
 
+### Browser API interactions
+
+Every automated-browser attempt includes browser API coverage in the terminal, JSON, Markdown and HTML reports. The script label, API, operation and count come from the page's instrumentation. A count of zero means that the script monitored that operation and recorded no uses. An unlisted API is unmonitored. Merely loading a script supplies no evidence about the APIs it used.
+
+To try it, serve the included example from the repository root:
+
+```sh
+python3 -m http.server 8731 --bind 127.0.0.1 --directory examples/check
+```
+
+In another terminal with Chrome or Chromium installed:
+
+```sh
+go run ./cmd/botrange check http://127.0.0.1:8731/browser-api.html --requests 1 --linked-pages 0
+```
+
+The example's description script reads the page title on load. Its button handler calls a second API only after a click. A page-load check therefore reports one read and zero calls. [Example instrumentation](../examples/check/browser-api.html)
+
+**Adding counters to your own scripts.** Declare each monitored operation before use, increment its counter at the call site and publish the current list in one top-level `<script type="application/json" data-botrange-api="v1">` element. Use stable script labels, dotted API names and the operation `call`, `read` or `write`. Publish counts only. The snapshot accepts up to 64 unique script/API/operation rows and 16 KiB of JSON.
+
+In JSON, `browser_api_interactions` is an ordered list of snapshots for that attempt. Each BotRange navigation samples its settled document separately, including an explicit challenge retry. `reported` means the page supplied valid counters; `unmonitored` means it supplied none; `unavailable` means collection failed; `invalid` means the declaration could not be accepted. A skipped browser has no attempts. These observations describe the top-level document at sampling time. They do not establish what happened in other frames, between navigations, or inside a third-party script without instrumentation.
+
 ## Run the local visitors
 
 Run `botrange visitors` with the installed CLI (0.4.0 or later). Each run starts a temporary HTTP server on IPv4 loopback with a fresh path, runs three declared visitors and closes the server. It accepts no URL. The decisions come from the fixture’s own policy.

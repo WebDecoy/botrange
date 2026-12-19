@@ -32,8 +32,9 @@ const (
 
 // Response is what a probe observed, reduced to what classification reads.
 type Response struct {
-	Status int
-	Header http.Header
+	browserAPI []BrowserAPISnapshot
+	Status     int
+	Header     http.Header
 	// Body is at most the first bodyLimit bytes of the response.
 	Body string
 	// URL is the page that answered, after redirects within the site.
