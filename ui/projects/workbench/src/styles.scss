@@ -624,3 +624,23 @@ header button.mdc-button:not(.crumb),
   background: var(--track);
   overflow-wrap: anywhere;
 }
+
+.model-picker dl {
+  padding: 0 0 1rem;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.model-options .mat-mdc-option {
+  overflow-wrap: anywhere;
+  padding-block: calc(2 * var(--space));
+}
+.model-server {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--space);
+  padding: 1rem;
+  border-bottom: 0.0625rem solid var(--border);
+  .tag {
+    grid-area: 1 / 2 / 3;
+  }
+}

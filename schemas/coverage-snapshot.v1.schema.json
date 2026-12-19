@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://botrange.dev/schemas/coverage-snapshot.v1.schema.json",
+  "title": "BotRange local coverage snapshot",
+  "description": "One record in a history directory. The reader also checks the file size and the UTC timestamp in the filename.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "recorded", "deployment", "suite", "source", "policy_sha256", "statuses"],
+  "properties": {
+    "schema": {"const": "coverage-snapshot.v1"},
+    "recorded": {"type": "string", "format": "date-time"},
+    "deployment": {"type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$"},
+    "suite": {"$ref": "coverage.v1.schema.json#/$defs/id"},
+    "source": {"$ref": "coverage.v1.schema.json#/$defs/source"},
+    "policy_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "statuses": {
+      "description": "One verdict per case, sorted by case ID before the IDs are omitted.",
+      "type": "array", "minItems": 1, "maxItems": 256,
+      "items": {"$ref": "coverage.v1.schema.json#/$defs/result/properties/status"}
+    }
+  }
+}

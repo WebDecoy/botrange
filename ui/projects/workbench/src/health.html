@@ -1,0 +1,96 @@
+<header>
+  <div class="brand">
+    <img src="webdecoy-logo.png" alt="" width="32" height="34" />
+    <strong>BotRange<span>.</span></strong>
+  </div>
+  <span class="push"></span>
+  <span class="sample"><svg [lucideIcon]="icon.activity"></svg>Site health</span>
+</header>
+<main>
+  <h1>Check site health</h1>
+  <p>Read a service’s published status and measure how long its feed takes to respond.</p>
+  <section class="panel pad" aria-label="Live health check">
+    <form (submit)="$event.preventDefault(); check(feed.value)" novalidate>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Health feed URL</mat-label>
+        <svg matPrefix [lucideIcon]="icon.globe"></svg>
+        <input
+          matInput
+          #feed
+          type="url"
+          placeholder="https://status.example.org/health.json"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          maxlength="2048"
+          [readOnly]="!!pending()"
+          [attr.aria-invalid]="invalid()"
+          aria-describedby="guidance"
+          (input)="invalid.set(false);cancelled.set(false)"
+        />
+      </mat-form-field>
+      @if (pending()) {
+      <button type="button" matButton="outlined" (click)="pending()?.abort()">Cancel</button>
+      } @else {
+      <button type="submit" matButton="filled"><svg [lucideIcon]="icon.activity"></svg>Check now</button>
+      }
+    </form>
+    <div id="guidance">
+      @if (invalid()) {
+      <small role="alert"
+        >Use a public HTTPS address ending in .json, /health, /healthz or /status. Omit credentials, custom
+        ports, queries and fragments.</small
+      >
+      } @else {
+      <small
+        >Use a public HTTPS JSON feed that permits browser access. Each check sends one request without
+        cookies.</small
+      >
+      }
+    </div>
+    <button
+      matButton
+      [disabled]="!!pending()"
+      (click)="feed.value=example;invalid.set(false);cancelled.set(false);feed.focus()"
+    >
+      Use GitHub’s status feed
+    </button>
+  </section>
+  <div role="status">
+    @if (pending()) {
+    <p>Reading the live feed…</p>
+    } @else if (cancelled()) {
+    <p>Check cancelled.</p>
+    }
+  </div>
+  <section class="panel" aria-labelledby="recent-heading">
+    <div class="sectiontitle">
+      <h2 id="recent-heading">Recent checks</h2>
+      @if (recent().length) {
+      <button matButton (click)="recent.set([]);cancelled.set(false)">Clear history</button>
+      }
+    </div>
+    <div aria-live="polite">
+      @for (row of recent(); track row) {
+      <article>
+        <div>
+          <b>{{row.url}}</b>
+          <small>{{row.at | date:'MMM d, HH:mm:ss'}}</small>
+        </div>
+        <span class="tag {{tone[row.state]}}">{{row.state}}</span>
+        <span class="duration">{{row.duration === undefined ? '—' : row.duration + ' ms'}}</span>
+        @if (row.detail) {<small class="detail">{{row.detail}}</small>}
+      </article>
+      } @empty {
+      <div class="empty">
+        <svg [lucideIcon]="icon.clock"></svg>
+        <small>Your last 20 checks will appear here until you reload this tab.</small>
+      </div>
+      }
+    </div>
+  </section>
+  <small
+    >Timing covers the feed request from this browser. An unknown result leaves the service’s availability
+    unconfirmed.</small
+  >
+</main>

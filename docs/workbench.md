@@ -1,21 +1,55 @@
-# Review saved BotRange reports
+# BotRange workbench
 
-The Angular workbench runs locally and reads saved results. Start with the bundled synthetic assessments and a run matrix that includes all seven non-observed result states. No Docker service, model or cloud account is needed for review.
+The workbench opens saved reports by default. For live service status, [start a separate health dashboard](#check-a-live-health-feed). Start with the bundled synthetic assessments and a run matrix that includes all seven non-observed result states. No Docker service, model or cloud account is needed for review.
 
 ## Build and start
 
-From the repository root, use Go 1.27 and Node 24.16 or newer in the 24.x series with npm. Node 24.14 is too old for this build. The viewer was also tested locally on Node 26.5. The build downloads pinned dependencies unless the pinned cache is already present. The viewer embeds its assets in the resulting binary.
+With the packaged CLI, run `botrange ui` and open the private link printed in the terminal. Read-only mode is the default.
+
+From 0.9.0, `--open` also launches the default browser. To build from source, from the repository root, use Go 1.27 and Node 24.16 or newer in the 24.x series with npm. Node 24.14 is too old for this build. The viewer was also tested locally on Node 26.5. The build downloads pinned dependencies unless the pinned cache is already present. The viewer embeds its assets in the resulting binary.
 
 ```sh
 make ui
-bin/botrange ui --read-only
+bin/botrange ui --open
 ```
 
 If an older Node version is on your path, you can run `npm exec --offline --yes --package=node@24.16.0 --call="make ui"` for this build without replacing the system installation. Run `scripts/check-prerequisites.sh --viewer` for actionable version diagnostics.
 
-Open the private one-time link from the terminal within five minutes. Only one browser session can redeem it. Reloading that tab keeps the original library. Stop the process with Ctrl+C. It also stops after eight hours. Run the command again for a fresh session.
+If the browser does not open, follow the private link in the terminal within five minutes. Omit `--open` to print the link only. Only one browser session can redeem it. Reloading that tab keeps the original library. Stop the process with Ctrl+C. It also stops after eight hours. Run the command again for a fresh session.
 
 A plain Go build in a clean checkout has a smaller CLI without the Angular assets. Rebuild with `make ui` to enable the viewer. The standard Action requires no UI build.
+
+## Check a live health feed
+
+From 0.9.0, start a health session. In a source checkout, build once with `make ui` first.
+
+```sh
+bin/botrange ui --health --open
+```
+
+1. Paste a public HTTPS JSON feed URL, or choose **Use GitHub’s status feed** to fill in [GitHub’s published example](https://www.githubstatus.com/api#status).
+2. Select **Check now**. The browser reads that feed once. **Cancel** stops the request without adding a result.
+3. Review the service’s reported status and the elapsed time to read its feed. This measures the feed request from your browser. It cannot predict how fast a page will load for other users or how a bot defense will respond.
+
+Use a DNS hostname on the default HTTPS port and a path ending in `.json`, `/health`, `/healthz` or `/status`. Omit login details, query strings and fragments. The feed must permit cross-origin browser reads (CORS) and return JSON of at most 64 KiB. A regular HTML page cannot provide a health result.
+
+| Display | JSON `status` string | Statuspage `status.indicator` |
+| --- | --- | --- |
+| Operational | `ok`, `pass`, `healthy`, `up` | `none` |
+| Degraded | `warn`, `degraded`, `maintenance` | `minor`, `maintenance` |
+| Outage | `fail`, `unhealthy`, `down` | `major`, `critical` |
+
+An operational status also requires a successful HTTP response. **Unknown** means no usable status was available. Examples include unsupported documents, blocked cross-origin access, redirects and the 10-second timeout. The dashboard only shows a duration when it reads a recognized status.
+
+The browser contacts the feed directly without cookies or a referrer. The feed provider sees the request. The last 20 results stay in this tab until you clear history or reload. This mode has no access to saved reports, history directories or local model catalogs. Launch `bin/botrange ui --open` separately for report review.
+
+## Choose a local model
+
+In the source preview, choose **Workspace → Local models**. On a narrow screen, open the navigation menu first. Select a model to see its provider, ID, size and type when available. **Copy model ID** copies the exact identifier. Switching views keeps your selection. Clearing it, reloading the tab or refreshing after the model disappears removes it.
+
+The workbench requests only the [LM Studio model list](https://lmstudio.ai/docs/developer/rest/list) at `127.0.0.1:1234` and the [Ollama model list](https://docs.ollama.com/api/tags) at `127.0.0.1:11434`. It checks when you first select **Local models** or click **Refresh models**. It never scans your disk, loads a model, submits a prompt or sends reports to either server. Choosing an ID here does not configure CLI runs.
+
+If a server is unavailable, start it on its default local port and refresh. A connected server can list zero models. **Access restricted** means the server declined the request. This viewer sends no credentials. You can use either server independently or continue reviewing reports with both offline.
 
 ## Follow the example
 
@@ -39,7 +73,7 @@ The comparison uses the CLI's workflow rules. Revision changes require an explic
 
 ## Coverage history
 
-In a 0.6.0 source build with the workbench embedded, run `bin/botrange history --ui` to review [locally recorded coverage](usage.md#track-coverage-history). For a different directory, use `bin/botrange history path/to/snapshots --ui`.
+From 0.9.0, or in a source build with the workbench embedded, run `bin/botrange history --ui` to review [locally recorded coverage](usage.md#track-coverage-history). For a different directory, use `bin/botrange history path/to/snapshots --ui`.
 
 The viewer reads the directory once at startup. Select a deployment to inspect its results, change counts and policy fingerprint. **Export JSON** saves the same aggregate summary as `history --json`. The summary contains deployment labels. Keep it outside the snapshot directory. Start a new session to pick up later runs.
 

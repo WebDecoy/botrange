@@ -25,17 +25,24 @@ For each row choose `pending`, `pass`, `fail`, or `inconclusive`. A pass require
 | Runtime containment and cleanup | pending | pending | Independent containment review required |
 | Credential sourcing, redaction and non-retention | pending | pending | Independent credential-handling review required |
 | Scoring, uncertainty and comparison semantics | pending | pending | Independent scoring review required |
-| Consented-human evidence and retention | pending | pending | Privacy and consent approval required |
 | Supported host and architecture claims | pending | pending | Test every claimed host independently |
-| Three third-party detector adapters | pending | pending | Actual external implementations required |
-| Separately owned conformance implementation | pending | pending | Independent implementation required |
 | Five unaided first-success trials | pending | pending | Consented participants required |
 | Zero open P0 defects | pending | pending | Authorized issue-triage record required |
 | Rights, dependency license and trademark | pending | pending | Actual owner and legal decisions required |
 | Security primary, backup and response commitments | pending | pending | Accepted ownership required |
 | Protected branch, secret and dependency settings | pending | pending | Redacted remote-settings receipt required |
 | Release, provenance and rollback approval | pending | pending | Authorized release decision required |
-| Marketplace requirements and listing approval | pending | pending | Marketplace review required |
+
+## Activity-specific reviews
+
+Use only the rows that apply to the [activities under review](../release-readiness.md#separate-activities). Record exclusions in the closeout. An excluded activity receives no approval.
+
+| Activity | Status | Digest-pinned evidence | Required decision |
+| --- | --- | --- | --- |
+| Human observation data | pending | pending | Consent, privacy and retention review |
+| Independent adapter claim | pending | pending | Evidence from the external implementation owner |
+| Comparative scorecard | pending | pending | Legal review, disclosure process and independent reproduction |
+| Marketplace listing | pending | pending | Listing review and approval |
 
 ## Closeout
 

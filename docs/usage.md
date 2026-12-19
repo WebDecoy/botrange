@@ -136,7 +136,7 @@ Use `botrange coverage POLICY OBSERVATIONS --json --strict` to check a local evi
 
 ## Export a coverage review
 
-The 0.8.0 source preview adds `--report DIRECTORY` to offline `coverage`. Run the following from a source checkout using a fresh output directory. Its parent must already exist.
+From 0.9.0, offline `coverage` takes `--report DIRECTORY`. Run the following using a fresh output directory. Its parent must already exist.
 
 ```sh
 demo=examples/coverage/review
@@ -170,7 +170,7 @@ Conclusive, inconclusive, skipped and untested counts add up to the planned tota
 
 ## Track coverage history
 
-The 0.6.0 source preview saves a compact JSON snapshot when you pass `--record DEPLOYMENT` to `coverage`. Recording is opt-in. A deployment label can contain up to 80 letters, digits, dots, dashes and underscores and must start with a letter or digit. Use a public build label or commit ID. Labels appear in reports.
+From 0.9.0, `coverage` saves a compact JSON snapshot when you pass `--record DEPLOYMENT`. Recording is opt-in. A deployment label can contain up to 80 letters, digits, dots, dashes and underscores and must start with a letter or digit. Use a public build label or commit ID. Labels appear in reports.
 
 Try three synthetic deployments in an isolated history directory. Use `make build` for the CLI alone or `make ui` to include the workbench.
 
@@ -209,7 +209,7 @@ The [JSON summary](../schemas/coverage-history.v1.schema.json) lists the source 
 
 ## Review permitted automation
 
-The 0.7.0 source preview reads local policy and observation files. It groups cases that expect `served` by purpose and required identity. No cases expecting a challenge or block enter this report. The command sends no requests.
+From 0.9.0, the interruptions report reads local policy and observation files. It groups cases that expect `served` by purpose and required identity. No cases expecting a challenge or block enter this report. The command sends no requests.
 
 ```sh
 demo=examples/coverage/interruptions
@@ -670,13 +670,13 @@ Artifacts record the actual model, `codex-cli-v1` adapter and requested reasonin
 
 A generic read-only local target requires zero mutations and no reset hook. A managed target requires configured reset and state-assertion hooks, and BotRange fails closed if they fail or the final state is dirty. The command must never target production, use real accounts or credentials, or exercise payments, filings, email or customer data. Record the exact local target revision, LM Studio and model versions, commands, results, cleanup and limitations outside the public distribution. Negative results are valid. Earlier private-application experiments are not evidence for this standard workflow.
 
-The versioned detector-adapter contract is [adapter.proto](../proto/botrange/adapter/v1/adapter.proto). Go, Python, and TypeScript SDKs and loopback conformance tests live under [sdk](../sdk). A first-party pass does not satisfy the independent-adapter gate.
+The versioned detector-adapter contract is [adapter.proto](../proto/botrange/adapter/v1/adapter.proto). Go, Python, and TypeScript SDKs and loopback conformance tests live under [sdk](../sdk). These tests cover the bundled SDKs. An [independent conformance claim](independent-adapter-conformance.md) requires separate evidence.
 
 Production runs can select `grpc-oci` with an adapter image pinned by immutable image ID or repository digest. BotRange validates the live declaration on a temporary internal-only network, then runs the adapter with a read-only root filesystem, dropped capabilities, fixed resource limits, and only the internal worker network. Workers send bounded response status, filtered response headers, and timestamps. Request headers, URLs, bodies, cookies, tokens, and secret-like response headers are not sent. See [the adapter SDK contract](../sdk/README.md) for the container requirements.
 
 OAT-009 uses the separate versioned [traffic-adapter gRPC contract](../proto/botrange/trafficadapter/v1/traffic_adapter.proto). The scenario remains `unavailable` unless `traffic_adapter.kind: challenge-token-oci` names an immutable image. The adapter runs on the internal worker network with the same restricted sidecar posture. Challenge tokens exist only in worker memory and are never added to observations or evidence. The bundled image recipe is a synthetic local fixture only. It does not represent a human CAPTCHA solver or third-party challenge-service compatibility.
 
-The pre-1.0 compatibility boundary is explicit and fail closed. Show the machine-readable matrix or check one schema, protocol, or scoring version without sending traffic:
+0.9.0 adds coverage and saved visit formats to the compatibility matrix. [Check a build before upgrading](../SUPPORT.md#check-a-build-before-upgrading) for exit codes, migration examples and how to handle an unknown contract. These commands read local version metadata only.
 
 ```sh
 bin/botrange compatibility show
@@ -777,10 +777,10 @@ HTTPS workers trust only a per-run CA shared by the enforcement boundary. TLS te
 - The local reference-response, BotD, Coraza CRS, WebDecoy contract and generic-log integrations are implemented against purpose-built fixtures. The WebDecoy adapter has not contacted a production WebDecoy endpoint, and the generic-log adapter has not been adopted by a third party. Adapters still return `unavailable`, `not_applicable` or `adapter_error` when their real evidence, unique correlation or declared capability is absent. The generic-response adapter can infer actions from target HTTP status; this is not evidence of a vendor classification.
 - R0 uses Go HTTP automation. R1 uses the pinned `chrome-150-non-psk` profile from `github.com/bogdanfinn/tls-client` 1.18.1 for the gateway-owned target connection, with HTTP/3 disabled. Local TLS instrumentation verifies the ClientHello, HTTP/2 SETTINGS, pseudo-header order, and target-visible absence of control labels. Evidence names the subject `egress-r1-transport-driver`; it never attributes that fingerprint to the worker. The profile is browser-like, not proof of exact Chrome equivalence, and JA4 remains unavailable unless a real target or detector supplies it.
 - R2 uses headed stock Chromium and records the installed Chromium version plus worker-observed browser state. R3 uses the documented `hardened-browser-automation-v1` profile, removes the standard automation switch, makes `navigator.webdriver` consistently unavailable before page scripts, and records behavior and session-history state. This is a bounded test profile, not a promise of stealth or detector evasion. Every R3 stratum expands to five independently seeded trials and remains below the scoring minimum if fewer than five produce measurable evidence.
-- The default baseline is automated fixture traffic. It is not a production-human false-positive estimate. Human-corpus reporting support exists, but the actual consented corpus and its review remain outstanding.
+- The default baseline is automated fixture traffic. It is not a production-human false-positive estimate. Human evidence requires separate consent and review.
 - Docker and the local Caddy topology are validated on macOS arm64. Rootless Podman 4.9.3 execution is validated on hosted Ubuntu 24.04 with a preloaded exact image; Podman machine networking on macOS and SELinux-enabled Linux hosts remain unvalidated.
 - Finding replay, signed manifests, bounded Web Bot Auth verification and directory resolution, signed HTTP-worker and headed-browser traffic, prerecorded and isolated interactive model control, authenticated discovery without MFA, Recorder replay with local terminal MFA, authenticated R2 attack-cell session handoff, macOS Keychain secret lookup, release diff, regression gates, SARIF, ZAP, three detector-adapter SDKs, and the synthetic OAT-009 traffic-adapter path are implemented and locally exercised. No real external Web Bot Auth directory or target was contacted. Non-Keychain pluggable secret providers, production-human collection, human-operated challenge solving, third-party adapters, and public scorecards remain unavailable or gated.
-- Counsel review, design-partner completion, independent conformance, statistical review, and public benchmark gates remain outstanding.
+- The CLI milestones describe usability and independent review requirements. The [separate review requirements](release-readiness.md#separate-activities) apply to human evidence, public comparisons and independent adapter claims.
 
 See [release readiness](release-readiness.md), [scoring](../SCORING.md), [security policy](../SECURITY.md), [acceptable use](../ACCEPTABLE_USE.md), and [contribution requirements](../CONTRIBUTING.md).
 

@@ -6,17 +6,19 @@ BotRange helps site owners measure how their defenses treat automated visitors. 
 - Did the observed treatment match the owner's policy?
 - Did a change let restricted traffic through or interrupt a permitted visitor?
 
-This is the release plan for the [open-source harness](PRD.md). **0.5.0 is released.** Coverage history (0.6.0), permitted visitor reporting (0.7.0) and coverage reviews (0.8.0) are source previews. Each proposal includes a test that would demonstrate the improvement.
+This is the release plan for the [open-source harness](PRD.md). **0.9.0 is released.** It packages coverage history, permitted visitor reporting, coverage reviews and compatibility checks for offline reports, which were planned as 0.6.0 to 0.9.0 and shipped together. Each proposal includes a test that would demonstrate the improvement.
 
 | Version | Status | What the owner gets |
 | --- | --- | --- |
 | 0.3.0 | Released | Offline policy checks alongside page checks and the full harness |
 | 0.4.0 | Released | More automated visitor types on controlled fixtures |
 | 0.5.0 | Released | Compare saved visits offline and replay the three local visitors on a fresh fixture |
-| 0.6.0 | Source preview | Review regressions, recoveries and missing measurements across deployments |
-| 0.7.0 | Source preview | Compare detector flags and actual service interruptions for permitted automation |
-| 0.8.0 | Source preview | Review the same local evidence in the terminal, HTML and JSON |
-| 1.0.0 | Proposed | Independently reproducible scoring and stable reports |
+| 0.6.0 | Released in 0.9.0 | Review regressions, recoveries and missing measurements across deployments |
+| 0.7.0 | Released in 0.9.0 | Compare detector flags and actual service interruptions for permitted automation |
+| 0.8.0 | Released in 0.9.0 | Review the same local evidence in the terminal, HTML and JSON |
+| 0.9.0 | Released | Check report versions before upgrading CI |
+| 1.0.0-rc.1 | Proposed | A feature freeze for usability testing and independent review |
+| 1.0.0 | Proposed | Stable documented interfaces, reproducible reports and clear support commitments |
 
 ## Scope
 
@@ -85,7 +87,7 @@ The [offline report](../usage.md#review-permitted-automation) groups permitted a
 **Acceptance**
 
 - Show a correctly recognized monitor that was allowed and one that was blocked against policy. Only the latter counts as an interruption.
-- Show the planned, measured and unavailable counts for each visitor group. Keep verified agents, automated browser baselines and consented human evidence separate.
+- Show the planned, measured and unavailable counts for each visitor group. Keep verified agents and automated browser baselines separate. Exclude human observations from automation results.
 - Suppress unsupported rates and show the reason. Never extrapolate an automated sample to real users.
 
 ## 0.8.0 · Offline coverage reviews
@@ -101,13 +103,29 @@ The [coverage review](../usage.md#export-a-coverage-review) adds a versioned exp
 - Check that the terminal, offline HTML and JSON agree on verdicts, counts, confidence intervals, missing evidence and input digests.
 - Preserve the original JSON contract when export is disabled. Retain all three files when strict checks fail.
 
-## 1.0.0 · Scoring and reporting stability
+## 0.9.0 · Compatibility
 
-**Decision.** Can another team reproduce the result and explain the limits of the evidence?
+**Decision.** Can a user tell whether an upgrade will change their CI results?
 
-Freeze the reviewed scoring method and versioned report contracts. Publish the reproducible inputs, compatibility policy and disclosure process. Retain the [readiness criteria](PRD.md#milestones-and-success-metrics) for independent review and reproduction.
+The [support policy](../../SUPPORT.md) distinguishes packaged commands from source previews. The matrix now includes the coverage inputs, reports and snapshots, saved visit comparisons and replay documents. Use [the upgrade examples](../../SUPPORT.md#check-a-build-before-upgrading) to match the writer and reader versions before changing CI.
 
-**Acceptance.** An independent team can reproduce a published result from the approved inputs, account for all planned cases and verify the stated denominators and uncertainty. A release tag alone establishes none of these criteria.
+**Acceptance.** The examples verify that the writer accepts `coverage-review.v1` and rejects `coverage-review.v2` with exit 1. The six-case fixture produces identical JSON with and without strict mode, with exits 2 and 0 respectively. Its review export retains all six results and distinguishes a skipped visit from an untested one.
+
+## 1.0.0-rc.1 · Usability and review
+
+**Decision.** Can new users produce and interpret a first report without a maintainer present?
+
+Freeze the proposed stable interfaces. Ask five volunteers to try the documented first run without help. Record completion, time to first report and where users got stuck. Keep participation voluntary and collect no usage telemetry.
+
+**Acceptance.** Five volunteers complete a valid first run. Verify that the documentation distinguishes failures from missing evidence. Record independent privacy, containment and statistical reviews and resolve outstanding P0 defects.
+
+## 1.0.0 · Stable CLI and reports
+
+**Decision.** Can users rely on the documented behavior and reproduce a result from saved evidence?
+
+Use the [PRD milestones](PRD.md#milestones-and-success-metrics) and [review checklist](../release-readiness.md) to assess the stable CLI. Record the supported versions of the scoring method and report formats. Confirm support, maintenance and disclosure responsibilities.
+
+**Acceptance.** A second reader can reproduce the [offline example](../usage.md#export-a-coverage-review) from the same inputs, account for every case and explain the rate denominators and uncertainty. The terminal, HTML and JSON views agree on the result. The report identifies its inputs and limitations.
 
 ## Release checklist
 

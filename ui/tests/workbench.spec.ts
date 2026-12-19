@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { mkdtempSync, mkdirSync, copyFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 
 const test = base.extend<{ app: Page }>({
   app: async ({ page }, use) => {
@@ -202,5 +202,119 @@ test('review offline coverage history, select a deployment and export aggregate 
   } finally {
     server.kill();
     rmSync(dir,{recursive:true,force:true});
+  }
+});
+
+test('select a local model, refresh the catalog and retain no selection after reload', async ({ app }) => {
+  const lm = {
+    provider: 'LM Studio',
+    status: 'ready',
+    models: [{ id: 'demo', kind: 'Language model', bytes: 3200000000 }],
+  };
+  const ollama = {
+    provider: 'Ollama',
+    status: 'ready',
+    models: [{ id: 'demo', kind: 'Model', bytes: 900000000 }],
+  };
+  let requests = 0;
+  await app.route('**/api/models', async (route) => {
+    expect(route.request().method()).toBe('POST');
+    expect(route.request().postData() || '').toBe('');
+    requests++;
+    await route.fulfill({
+      json:
+        requests === 2
+          ? [
+              { ...lm, models: [] },
+              { ...ollama, status: 'unavailable', models: [] },
+            ]
+          : [lm, ollama],
+    });
+  });
+  const nav = app.getByRole('button', { name: 'Local models' });
+  await nav.click();
+  const picker = app.getByRole('combobox', { name: 'Choose a model' });
+  await picker.click();
+  await app.getByRole('option', { name: /demo.*LM Studio.*Language model/ }).click();
+  await expect(app.getByText('Language model', { exact: true })).toBeVisible();
+  await expect(app.getByText('3.20 GB')).toBeVisible();
+  await app.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: async (id: string) => { document.body.dataset['clipboard'] = id; } },
+    });
+  });
+  await app.getByRole('button', { name: 'Copy model ID' }).click();
+  await expect(app.locator('body')).toHaveAttribute('data-clipboard', 'demo');
+  await expect(app.getByRole('button', { name: 'Copied' })).toBeVisible();
+  await app.locator('nav').getByText('Overview').click();
+  await nav.click();
+  await expect(picker).toContainText('demo · LM Studio');
+  await picker.click();
+  await app.getByRole('option', { name: /demo.*Ollama/ }).click();
+  await expect(app.getByText('0.90 GB')).toBeVisible();
+  expect(requests).toBe(1);
+  await accessible(app);
+  await app.getByRole('button', { name: 'Refresh models' }).click();
+  await expect(app.getByText(/No models found/)).toBeVisible();
+  await expect(picker).toHaveCount(0);
+  await app.getByRole('button', { name: 'Refresh models' }).click();
+  await picker.click();
+  await app.keyboard.press('ArrowDown');
+  await app.keyboard.press('Enter');
+  await expect(app.getByRole('button', { name: 'Copy model ID' })).toBeVisible();
+  await app.reload();
+  await expect(app.getByText(/Refresh to check/)).toBeVisible();
+  expect(requests).toBe(3);
+  await expect(app.getByRole('button', { name: 'Copy model ID' })).toHaveCount(0);
+});
+
+test('local models on a small screen with a restricted server', async ({ app }) => {
+  await app.setViewportSize({ width: 360, height: 820 });
+  await app.route('**/api/models', (route) =>
+    route.fulfill({
+      json: [
+        { provider: 'LM Studio', status: 'restricted', models: [] },
+        {
+          provider: 'Ollama',
+          status: 'ready',
+          models: [{ id: 'local/'.repeat(30), kind: 'Model', bytes: 0 }],
+        },
+      ],
+    }),
+  );
+  await app.getByRole('button', { name: 'Toggle navigation' }).click();
+  await app.getByRole('button', { name: 'Local models' }).click();
+  await expect(app.getByText('Access restricted')).toBeVisible();
+  await app.getByRole('combobox').click();
+  await app.getByRole('option').click();
+  await expect(app.getByText('Model ID', { exact: true })).toBeVisible();
+  expect(await app.locator('mat-sidenav-content').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  await accessible(app);
+});
+
+test('ui --open hands the printed link to the browser and survives a launcher error', async ({ page }) => {
+  test.skip(!['darwin', 'linux'].includes(process.platform));
+  const dir = mkdtempSync(join(tmpdir(), 'botrange-launch-'));
+  const file = join(dir, 'link');
+  const tool = process.platform === 'darwin' ? 'open' : 'xdg-open';
+  writeFileSync(join(dir, tool), '#!/bin/sh\nprintf "%s" "$1" > "$LINK_FILE"\nexit 1\n', { mode: 0o700 });
+  const server = spawn('../bin/botrange', ['ui', '--open'], {
+    env: { ...process.env, PATH: dir, LINK_FILE: file },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  try {
+    let stdout = '';
+    server.stdout.on('data', (chunk) => (stdout += chunk));
+    await expect.poll(() => stdout.includes('Could not open the browser.')).toBe(true);
+    expect(existsSync(file)).toBe(true);
+    const link = readFileSync(file, 'utf8');
+    expect(link === stdout.split('\n')[1]).toBe(true);
+    await page.goto(link);
+    await expect(page.locator('h1')).toHaveText('commerce.example.test');
+  } finally {
+    server.kill();
+    rmSync(dir, { recursive: true, force: true });
   }
 });
