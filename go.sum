@@ -26,6 +26,8 @@ github.com/chromedp/chromedp v0.24.8 h1:4G5nbRfAwyd77xBn9W0xstMOBUlWjzeE6q6APQDm
 github.com/chromedp/chromedp v0.24.8/go.mod h1:hbK42YeL5ZGITwaX49ro9A1DEWaE3wIPkcHvkKv9Kfo=
 github.com/corazawaf/coraza-coreruleset/coraza/v3 v3.8.1 h1:Cd5JFZKRA22dh5coq5cBK/0mMEBvAkYjSvaxy+nkXYA=
 github.com/corazawaf/coraza-coreruleset/coraza/v3 v3.8.1/go.mod h1:NJ9zTdyOf9Cfmlerw1IGz4fiigwrrxuHMepWruwUKd0=
+github.com/corazawaf/coraza-coreruleset/coraza/v3 v3.8.2 h1:rk6FZL+/qjUDqNS17uxdiGqqo5iA88QE2JSPtFh0I88=
+github.com/corazawaf/coraza-coreruleset/coraza/v3 v3.8.2/go.mod h1:NJ9zTdyOf9Cfmlerw1IGz4fiigwrrxuHMepWruwUKd0=
 github.com/corazawaf/coraza-coreruleset/crs/tests/v4 v4.30.0 h1:ZX0xWXpQgRXV/4sdfw21mOZBmmzQSb1+JiR51YOLv8I=
 github.com/corazawaf/coraza-coreruleset/crs/tests/v4 v4.30.0/go.mod h1:yf3Gc7mGKBR1wchr4EXZHG10En6WQ4W4MJCg3ix91wQ=
 github.com/corazawaf/coraza-coreruleset/crs/v4 v4.31.0 h1:aDNFD6+n84a7TdFF8yfWD8IUr9BsNC485130Mif9r78=
