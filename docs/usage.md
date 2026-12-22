@@ -41,7 +41,7 @@ How an answer is read:
 
 - **Got through.** The site served the page, or the application itself answered, for example with 404 or 401. A defense in front of the application would have refused the request first.
 - **Challenged.** The response is a CAPTCHA or browser challenge: a defense-specific header, or the interstitial page of a known defense. A CAPTCHA widget embedded in an ordinary form does not count. Neither does a defense's script on a page the site served: a marker that also appears on ordinary pages counts only on a thin page, one with an error status or under 4 KB. The automated browser gives a challenge five seconds to finish and asks again, because a real browser that passes ends up on the page.
-- **Blocked.** HTTP 403, 406, 429 or 451. A visitor left waiting until it timed out while other visitors were answered also counts: the site is holding it, which is a way of refusing it.
+- **Blocked.** HTTP 403, 406, 429 or 451. A short page that opens with a known refusal, such as “Request blocked” or “The requested URL was rejected”, also counts even when the site sends it with HTTP 200. A visitor left waiting until it timed out while other visitors were answered also counts: the site is holding it, which is a way of refusing it.
 - **Inconclusive.** The request failed, the server errored, or the site redirected to another site, which the answer names. A request that fails ends that visitor's turn instead of being repeated.
 
 Under each page's address the check also shows what else the responses said:
@@ -84,6 +84,28 @@ The offline command reads a deployment inventory and an optional JSON Lines expo
 Export one row per **actual enforcement decision**, with `site`, `request_id`, `action`, and the deciding component's `integration_id` when known. Use `allow`, `monitor`, `challenge`, `throttle`, `block`, or `unknown`. Exclude secrets, visitor identifiers and request bodies. Keep detector recommendations separate from actions your application took. For example, a failed widget validation alone does not show that your application blocked the request.
 
 The report lists decisions in log order for the selected site. An edge allow and an application challenge can appear under the same request ID. Missing or unmapped integration IDs stay unattributed. Omit `--events` for an inventory-only report, or add `--json` for machine-readable output. Input limits are 1 MiB for configuration, 16 MiB per log file, and less than 64 KiB per log line. [Example inventory](../examples/owner-integrations/config.json) · [Example enforcement export](../examples/owner-integrations/events.jsonl) · [File formats](../schemas/owner-integrations.v1.schema.json)
+
+### Browser API interactions
+
+Every automated-browser attempt includes browser API coverage in the terminal, JSON, Markdown and HTML reports. The script label, API, operation and count come from the page's instrumentation. A count of zero means that the script monitored that operation and recorded no uses. An unlisted API is unmonitored. Merely loading a script supplies no evidence about the APIs it used.
+
+To try it, serve the included example from the repository root:
+
+```sh
+python3 -m http.server 8731 --bind 127.0.0.1 --directory examples/check
+```
+
+In another terminal with Chrome or Chromium installed:
+
+```sh
+go run ./cmd/botrange check http://127.0.0.1:8731/browser-api.html --requests 1 --linked-pages 0
+```
+
+The example's description script reads the page title on load. Its button handler calls a second API only after a click. A page-load check therefore reports one read and zero calls. [Example instrumentation](../examples/check/browser-api.html)
+
+**Adding counters to your own scripts.** Declare each monitored operation before use, increment its counter at the call site and publish the current list in one top-level `<script type="application/json" data-botrange-api="v1">` element. Use stable script labels, dotted API names and the operation `call`, `read` or `write`. Publish counts only. The snapshot accepts up to 64 unique script/API/operation rows and 16 KiB of JSON.
+
+In JSON, `browser_api_interactions` is an ordered list of snapshots for that attempt. Each BotRange navigation samples its settled document separately, including an explicit challenge retry. `reported` means the page supplied valid counters; `unmonitored` means it supplied none; `unavailable` means collection failed; `invalid` means the declaration could not be accepted. A skipped browser has no attempts. These observations describe the top-level document at sampling time. They do not establish what happened in other frames, between navigations, or inside a third-party script without instrumentation.
 
 ## Run the local visitors
 

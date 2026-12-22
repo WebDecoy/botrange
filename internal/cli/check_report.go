@@ -124,6 +124,14 @@ func checkMarkdown(report checkReport) string {
 			}
 			out.WriteString("\n")
 		}
+		if rows := browserAPIRows(result); len(rows) > 0 {
+			fmt.Fprintf(&out, "### %s\n\n", browserAPIHeading)
+			out.WriteString("| Attempt | Load | Script | API | Operation | Count / status |\n| --- | --- | --- | --- | --- | --- |\n")
+			for _, r := range rows {
+				fmt.Fprintf(&out, "| %s | %s | %s | %s | %s | %s |\n", r.Attempt, r.Load, r.Script, r.API, r.Operation, r.Count)
+			}
+			out.WriteString("\n" + browserAPINote + "\n\n")
+		}
 		out.WriteString(cell(checkVerdict(result)) + "\n\n")
 	}
 	if a := report.Actions; a != nil {
@@ -142,6 +150,7 @@ func checkMarkdown(report checkReport) string {
 }
 
 var checkHTML = template.Must(template.New("check").Funcs(template.FuncMap{
+	"apiRows": browserAPIRows, "apiHeading": func() string { return browserAPIHeading }, "apiNote": func() string { return browserAPINote },
 	"noteLine": noteLine,
 	"title":    checkTitle, "details": checkDetails, "count": checkCount, "verdict": checkVerdict,
 	"many": func(results []sitecheck.Result) bool { return len(results) > 1 },
@@ -169,6 +178,10 @@ th{color:var(--muted);font-weight:600;font-size:.85rem}.verdict{font-weight:600}
 {{end}}{{if .Probes}}<table><thead><tr><th>Visitor</th><th>Got through</th><th>Answer</th></tr></thead><tbody>
 {{range .Probes}}<tr><td>{{.Probe.Name}}</td><td>{{count .}}</td><td>{{.Summary}}</td></tr>
 {{end}}</tbody></table>{{end}}
+{{with apiRows .}}<h3>{{apiHeading}}</h3>
+<table><thead><tr><th>Attempt</th><th>Load</th><th>Script</th><th>API</th><th>Operation</th><th>Count / status</th></tr></thead><tbody>
+{{range .}}<tr><td>{{.Attempt}}</td><td>{{.Load}}</td><td>{{.Script}}</td><td>{{.API}}</td><td>{{.Operation}}</td><td>{{.Count}}</td></tr>{{end}}
+</tbody></table><p class="muted">{{apiNote}}</p>{{end}}
 <p class="verdict {{.Exposure}}">{{verdict .}}</p>
 {{end}}{{with .Actions}}<h2>Application actions for {{.Origin}}</h2>
 <table><thead><tr><th>Workflow</th><th>Outcome</th><th>Evidence</th></tr></thead><tbody>
