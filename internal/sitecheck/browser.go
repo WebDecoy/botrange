@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -131,14 +132,18 @@ func NewBrowserProbe(ctx context.Context, chrome string) (BrowserProbe, func(), 
 
 func navigate(ctx context.Context, target string, settle time.Duration) (Response, error) {
 	// RunResponse reports the first navigation. A script challenge can load the
-	// storefront during settle, so keep document responses by loader and use
-	// the one belonging to the main frame that is actually on screen.
+	// storefront during settle, so keep the document responses and use the one
+	// belonging to the main frame that is actually on screen.
+	site, err := url.Parse(target)
+	if err != nil {
+		return Response{}, err
+	}
 	var mu sync.Mutex
-	responses := make(map[cdp.LoaderID]*network.Response)
+	var documents []*network.EventResponseReceived
 	if err := chromedp.Listen(ctx, func(event any) {
-		if received, ok := event.(*network.EventResponseReceived); ok && received.Type == network.ResourceTypeDocument && received.LoaderID != "" {
+		if received, ok := event.(*network.EventResponseReceived); ok && received.Type == network.ResourceTypeDocument && received.LoaderID != "" && received.Response != nil {
 			mu.Lock()
-			responses[received.LoaderID] = received.Response
+			documents = append(documents, received)
 			mu.Unlock()
 		}
 	}); err != nil {
@@ -159,8 +164,16 @@ func navigate(ctx context.Context, target string, settle time.Duration) (Respons
 		return Response{}, errors.New("the browser reported no main frame")
 	}
 	frame := frameTree.FrameTree.Frame
+	var final, onSite *network.Response
 	mu.Lock()
-	final := responses[frame.LoaderID]
+	for _, document := range documents {
+		if document.LoaderID == frame.LoaderID {
+			final = document.Response
+		}
+		if document.FrameID == frame.ID && isOnSite(site, document.Response.URL) {
+			onSite = document.Response
+		}
+	}
 	mu.Unlock()
 	if final == nil {
 		if frame.URL != main.URL {
@@ -168,13 +181,41 @@ func navigate(ctx context.Context, target string, settle time.Duration) (Respons
 		}
 		final = main
 	}
+	if !isOnSite(site, final.URL) {
+		return leftSite(ctx, target, final, onSite), nil
+	}
 	html, err := chromedp.Run(ctx, chromedp.Evaluate[string](`document.documentElement ? document.documentElement.outerHTML.slice(0, 262144) : ""`))
 	if err != nil {
 		html = ""
 	}
+	return Response{browserAPI: []BrowserAPISnapshot{browserAPISnapshot(ctx)}, Status: int(final.Status), Header: responseHeader(final), Body: html, URL: final.URL}, nil
+}
+
+// leftSite is the answer when the browser ended up on another site. That page
+// says nothing about the site being checked, so only the site's own last
+// response counts: an error status stands, and anything else is a redirect.
+func leftSite(ctx context.Context, target string, final, onSite *network.Response) Response {
+	response := Response{browserAPI: []BrowserAPISnapshot{browserAPISnapshot(ctx)}, Status: int(final.Status), Header: http.Header{}, URL: target}
+	if onSite != nil {
+		response.Status, response.Header, response.URL = int(onSite.Status), responseHeader(onSite), onSite.URL
+	}
+	if onSite == nil || onSite.Status < 400 {
+		if destination, err := url.Parse(final.URL); err == nil {
+			response.leftFor = destination.Hostname()
+		}
+	}
+	return response
+}
+
+func isOnSite(site *url.URL, address string) bool {
+	parsed, err := url.Parse(address)
+	return err == nil && sameSite(site, parsed)
+}
+
+func responseHeader(response *network.Response) http.Header {
 	header := http.Header{}
-	for name, value := range final.Headers {
+	for name, value := range response.Headers {
 		header.Set(name, fmt.Sprint(value))
 	}
-	return Response{browserAPI: []BrowserAPISnapshot{browserAPISnapshot(ctx)}, Status: int(final.Status), Header: header, Body: html, URL: final.URL}, nil
+	return header
 }

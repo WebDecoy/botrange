@@ -41,6 +41,8 @@ type Response struct {
 	Body string
 	// URL is the page that answered, after redirects within the site.
 	URL string
+	// leftFor is the other site the browser was sent to, when it did not stay.
+	leftFor string
 	// Earlier holds the headers of the redirects that led to this response.
 	Earlier []http.Header
 }
@@ -69,8 +71,8 @@ var challengeMarkers = []struct {
 	{"sec-if-cpt", "Akamai", false},
 	{"awswafintegration", "AWS WAF", false},
 	{"ips.js?", "Kasada", false},
-	{"/hcdn-cgi/jschallenge", "HCDN", false},
-	{"window.hashcash_config", "Hashcash", false},
+	{"/hcdn-cgi/jschallenge", "HCDN", true},
+	{"window.hashcash_config", "Hashcash", true},
 	{"verify you are human", "", true},
 	{"verifying you are human", "", true},
 }
@@ -143,6 +145,9 @@ func Classify(response Response) (Outcome, string) {
 	}
 	if header("x-wd-clearance") == "challenged" {
 		return Challenged, "WebDecoy challenge"
+	}
+	if response.leftFor != "" {
+		return Inconclusive, "redirected to another site (" + response.leftFor + ")"
 	}
 	body := strings.ToLower(response.Body)
 	thin := response.Status < 200 || response.Status >= 300 || len(body) < thinPageBytes

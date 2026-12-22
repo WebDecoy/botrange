@@ -29,6 +29,9 @@ func TestClassifyReadsStatusHeadersAndChallengePages(t *testing.T) {
 		{"interstitial", Response{Status: 503, Body: "<title>Just a moment...</title><script>window._cf_chl_opt={}</script>"}, Challenged, "Cloudflare"},
 		{"HCDN interstitial", Response{Status: 403, Body: `<script src="/hcdn-cgi/jschallenge"></script>`}, Challenged, "HCDN"},
 		{"Hashcash interstitial", Response{Status: 403, Body: `<script>window.HASHCASH_CONFIG={}</script>`}, Challenged, "Hashcash"},
+		// A page that was served can keep the challenge's script.
+		{"Hashcash script on a served page", Response{Status: 200, Body: "<script>window.HASHCASH_CONFIG={}</script>" + strings.Repeat("<p>catalog</p>", 400)}, Allowed, "HTTP 200"},
+		{"HCDN script on a served page", Response{Status: 200, Body: `<script src="/hcdn-cgi/jschallenge"></script>` + strings.Repeat("<p>catalog</p>", 400)}, Allowed, "HTTP 200"},
 		// The application answered, so nothing in front of it refused the bot.
 		{"missing page", Response{Status: 404}, Allowed, "not blocked"},
 		{"sign-in required", Response{Status: 401}, Allowed, "not blocked"},
@@ -84,6 +87,61 @@ func TestBrowserReportsTheFinalDocumentAfterChallengeNavigation(t *testing.T) {
 	}
 	if outcome, reason := Classify(response); response.Status != 200 || response.URL != server.URL+"/passed" || !strings.Contains(response.Body, "Catalog") || outcome != Allowed {
 		t.Fatalf("final document: status=%d url=%q body=%q outcome=%s reason=%s", response.Status, response.URL, response.Body, outcome, reason)
+	}
+}
+
+func TestBrowserDoesNotJudgeTheSiteByAnotherSitesPage(t *testing.T) {
+	chrome := FindChrome()
+	if chrome == "" {
+		t.Skip("Chrome unavailable")
+	}
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		w.Header().Set("X-Datadome", "protected")
+		_, _ = w.Write([]byte(`<html><title>Elsewhere</title><main>Another site</main></html>`))
+	}))
+	defer other.Close()
+	// The same server under a different host name is a different site.
+	elsewhere := strings.Replace(other.URL, "127.0.0.1", "localhost", 1)
+	script := `<html><script>location.href="` + elsewhere + `"</script></html>`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		switch r.URL.Path {
+		case "/redirect":
+			http.Redirect(w, r, elsewhere, http.StatusFound)
+		case "/refused":
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(script))
+		default:
+			_, _ = w.Write([]byte(script))
+		}
+	}))
+	defer server.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 40*time.Second)
+	defer cancel()
+	probe, stop, err := NewBrowserProbe(ctx, chrome)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	for path, want := range map[string]struct {
+		outcome Outcome
+		reason  string
+	}{
+		"/redirect": {Inconclusive, "redirected to another site (localhost)"},
+		"/script":   {Inconclusive, "redirected to another site (localhost)"},
+		"/refused":  {Blocked, "HTTP 403"},
+	} {
+		response, err := probe(ctx, server.URL+path)
+		if err != nil {
+			t.Fatal(path, err)
+		}
+		if outcome, reason := Classify(response); outcome != want.outcome || !strings.Contains(reason, want.reason) {
+			t.Errorf("%s: got %s (%s), want %s (%s)", path, outcome, reason, want.outcome, want.reason)
+		}
+		if response.URL != server.URL+path || len(DefensesSeen(response)) != 0 {
+			t.Errorf("%s: reported the other site: url=%s defenses=%v", path, response.URL, DefensesSeen(response))
+		}
 	}
 }
 
