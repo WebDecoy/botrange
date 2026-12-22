@@ -471,6 +471,11 @@ type Provenance struct {
 	TransportAttribution string        `json:"transport_attribution"`
 }
 
+// ValidDetectorAction reports whether an action belongs to the detector.v1 vocabulary.
+func ValidDetectorAction(value string) bool {
+	return value == "allow" || value == "monitor" || value == "challenge" || value == "throttle" || value == "block" || value == "unknown"
+}
+
 type Verdict struct {
 	Schema          string           `json:"schema"`
 	CellID          string           `json:"cell_id"`

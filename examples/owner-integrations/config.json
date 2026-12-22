@@ -1,0 +1,11 @@
+{
+  "schema": "owner-integrations.v1",
+  "site": "store-staging",
+  "integrations": {
+    "account-recovery": "arkose-labs",
+    "contact-form": "cloudflare-turnstile",
+    "checkout": "vercel-botid",
+    "edge": "fastly-bot-management",
+    "login": "f5-bot-defense"
+  }
+}

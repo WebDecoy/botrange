@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://botrange.dev/schemas/owner-integrations.v1.schema.json",
+  "oneOf": [
+    { "$ref": "#/$defs/inventory" },
+    { "$ref": "#/$defs/event" },
+    { "$ref": "#/$defs/report" }
+  ],
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,255}$" },
+    "action": { "enum": ["allow", "monitor", "challenge", "throttle", "block", "unknown"] },
+    "provider": { "enum": ["Arkose Labs", "Cloudflare Turnstile", "Vercel BotID", "Fastly Bot Management", "F5 Distributed Cloud Bot Defense"] },
+    "inventory": {
+      "type": "object", "additionalProperties": false, "required": ["schema", "site", "integrations"],
+      "properties": {
+        "schema": { "const": "owner-integrations.v1" },
+        "site": { "$ref": "#/$defs/id" },
+        "integrations": {
+          "type": "object", "propertyNames": { "$ref": "#/$defs/id" },
+          "additionalProperties": { "enum": ["arkose-labs", "cloudflare-turnstile", "vercel-botid", "fastly-bot-management", "f5-bot-defense"] }
+        }
+      }
+    },
+    "event": {
+      "type": "object", "additionalProperties": false, "required": ["site", "request_id", "action"],
+      "properties": {
+        "site": { "$ref": "#/$defs/id" },
+        "request_id": { "$ref": "#/$defs/id" },
+        "integration_id": { "anyOf": [{ "$ref": "#/$defs/id" }, { "enum": [null, ""] }] },
+        "action": { "$ref": "#/$defs/action" }
+      }
+    },
+    "report": {
+      "type": "object", "additionalProperties": false, "required": ["schema", "site", "configured", "log_supplied", "decisions"],
+      "properties": {
+        "schema": { "const": "owner-integration-report.v1" },
+        "site": { "$ref": "#/$defs/id" },
+        "configured": { "type": "object", "propertyNames": { "$ref": "#/$defs/id" }, "additionalProperties": { "$ref": "#/$defs/provider" } },
+        "log_supplied": { "type": "boolean" },
+        "decisions": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["request_id", "action"],
+            "properties": {
+              "request_id": { "$ref": "#/$defs/id" },
+              "integration_id": { "$ref": "#/$defs/id" },
+              "action": { "$ref": "#/$defs/action" },
+              "provider": { "$ref": "#/$defs/provider" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

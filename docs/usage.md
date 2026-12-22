@@ -71,6 +71,20 @@ Limits and options:
 - **What it is not.** The default page check reads responses only. It shows how the site answered these requests from this network address. It does not measure a detector that logs without blocking, and it is not an audit. For that, use `botrange run`.
 - **Whose site.** Check only sites you own or are authorized to test. See [acceptable use](../ACCEPTABLE_USE.md).
 
+### Check your configured integrations and enforcement logs
+
+From the repository root, try the included synthetic example:
+
+```sh
+go run ./cmd/botrange integrations --config examples/owner-integrations/config.json --events examples/owner-integrations/events.jsonl
+```
+
+The offline command reads a deployment inventory and an optional JSON Lines export from your enforcement logs. Use the same stable site ID and integration IDs in both files. In the inventory, map each deployed integration ID to one of `arkose-labs`, `cloudflare-turnstile`, `vercel-botid`, `fastly-bot-management`, or `f5-bot-defense`. The inventory describes what the operator configured. It does not verify installation or discover products from a URL.
+
+Export one row per **actual enforcement decision**, with `site`, `request_id`, `action`, and the deciding component's `integration_id` when known. Use `allow`, `monitor`, `challenge`, `throttle`, `block`, or `unknown`. Exclude secrets, visitor identifiers and request bodies. Keep detector recommendations separate from actions your application took. For example, a failed widget validation alone does not show that your application blocked the request.
+
+The report lists decisions in log order for the selected site. An edge allow and an application challenge can appear under the same request ID. Missing or unmapped integration IDs stay unattributed. Omit `--events` for an inventory-only report, or add `--json` for machine-readable output. Input limits are 1 MiB for configuration, 16 MiB per log file, and less than 64 KiB per log line. [Example inventory](../examples/owner-integrations/config.json) · [Example enforcement export](../examples/owner-integrations/events.jsonl) · [File formats](../schemas/owner-integrations.v1.schema.json)
+
 ### Browser API interactions
 
 Every automated-browser attempt includes browser API coverage in the terminal, JSON, Markdown and HTML reports. The script label, API, operation and count come from the page's instrumentation. A count of zero means that the script monitored that operation and recorded no uses. An unlisted API is unmonitored. Merely loading a script supplies no evidence about the APIs it used.
