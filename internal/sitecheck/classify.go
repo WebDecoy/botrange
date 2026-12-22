@@ -75,9 +75,14 @@ var challengeMarkers = []struct {
 // sentence or two; a page a site serves its visitors is much larger.
 const thinPageBytes = 4096
 
+// blockNotice matches a refusal that opens the document or one of its title,
+// heading or body elements. Some firewalls send their block page with HTTP
+// 200. An article or script that only mentions the wording does not match.
+var blockNotice = regexp.MustCompile(`(?:^|<(?:title|h1|h2|body)\b[^>]*>)\s*(?:request (?:blocked|rejected)|your request (?:has been|was) blocked|the requested url was rejected|sorry, you have been blocked)\s*(?:[.!<]|$)`)
+
 // Classify decides how the site answered and gives a short reason. It reads
-// only the response: status, a few defense-specific headers, and challenge
-// page markers.
+// only the response: status, a few defense-specific headers, and the
+// wording of challenge and block pages.
 func Classify(response Response) (Outcome, string) {
 	header := func(name string) string { return strings.ToLower(strings.TrimSpace(response.Header.Get(name))) }
 	if header("cf-mitigated") == "challenge" {
@@ -104,6 +109,9 @@ func Classify(response Response) (Outcome, string) {
 	}
 	switch {
 	case response.Status >= 200 && response.Status < 300:
+		if thin && blockNotice.MatchString(body) {
+			return Blocked, "block page served with " + statusReason(response.Status)
+		}
 		return Allowed, statusReason(response.Status)
 	case response.Status == http.StatusForbidden, response.Status == http.StatusTooManyRequests, response.Status == http.StatusNotAcceptable, response.Status == http.StatusUnavailableForLegalReasons:
 		return Blocked, statusReason(response.Status)

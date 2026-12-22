@@ -34,6 +34,15 @@ func TestClassifyReadsStatusHeadersAndChallengePages(t *testing.T) {
 		{"redirect off site", Response{Status: 302}, Inconclusive, "redirected"},
 		// A CAPTCHA widget on an ordinary page is not a challenge page.
 		{"embedded widget", Response{Status: 200, Body: `<form><div class="g-recaptcha"></div><script src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script></form>`}, Allowed, "HTTP 200"},
+		// Some firewalls send their block page with a success status.
+		{"F5 block page with 200", Response{Status: 200, Body: `<html><head><title>Request Rejected</title></head><body>The requested URL was rejected. Please consult with your administrator.<br><br>Your support ID is: 0000000000</body></html>`}, Blocked, "block page served with HTTP 200"},
+		{"untitled block page", Response{Status: 200, Body: `<html><body>The requested URL was rejected. Please consult with your administrator.</body></html>`}, Blocked, "block page"},
+		{"block heading", Response{Status: 200, Body: `<title>Shop</title><h1 class="headline">Sorry, you have been blocked</h1>`}, Blocked, "block page"},
+		{"plain text block", Response{Status: 200, Body: "Request blocked."}, Blocked, "block page"},
+		// Ordinary pages that mention the wording were still served.
+		{"article about block pages", Response{Status: 200, Body: `<title>Request blocked: what it means</title><h1>Fixing a blocked request</h1><p>You may see "The requested URL was rejected."</p>`}, Allowed, "HTTP 200"},
+		{"message in a script", Response{Status: 200, Body: `<title>Shop</title><script>const errors = {blocked: "Request blocked."}</script>`}, Allowed, "HTTP 200"},
+		{"full page with the wording", Response{Status: 200, Body: "<title>Request blocked</title>" + strings.Repeat("<p>catalog</p>", 400)}, Allowed, "HTTP 200"},
 	} {
 		got, reason := Classify(tc.response)
 		if got != tc.want || !strings.Contains(reason, tc.reason) {
