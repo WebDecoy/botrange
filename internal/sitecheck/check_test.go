@@ -39,15 +39,44 @@ func TestClassifyReadsStatusHeadersAndChallengePages(t *testing.T) {
 		{"untitled block page", Response{Status: 200, Body: `<html><body>The requested URL was rejected. Please consult with your administrator.</body></html>`}, Blocked, "block page"},
 		{"block heading", Response{Status: 200, Body: `<title>Shop</title><h1 class="headline">Sorry, you have been blocked</h1>`}, Blocked, "block page"},
 		{"plain text block", Response{Status: 200, Body: "Request blocked."}, Blocked, "block page"},
+		{"browser-rendered plain text block", Response{Status: 200, Body: `<html><head><meta name="color-scheme" content="light dark"></head><body><pre style="word-wrap: break-word; white-space: pre-wrap;">Request blocked.</pre></body></html>`}, Blocked, "block page"},
 		// Ordinary pages that mention the wording were still served.
 		{"article about block pages", Response{Status: 200, Body: `<title>Request blocked: what it means</title><h1>Fixing a blocked request</h1><p>You may see "The requested URL was rejected."</p>`}, Allowed, "HTTP 200"},
 		{"message in a script", Response{Status: 200, Body: `<title>Shop</title><script>const errors = {blocked: "Request blocked."}</script>`}, Allowed, "HTTP 200"},
+		{"block markup in a script string", Response{Status: 200, Body: `<html><head><title>Shop</title></head><body><script>const errorTemplate = "<title>Request blocked</title>";</script><main>Catalog</main></body></html>`}, Allowed, "HTTP 200"},
+		{"block markup in a comment", Response{Status: 200, Body: `<html><head><title>Shop</title></head><body><!-- <h1>Request blocked</h1> --><main>Catalog</main></body></html>`}, Allowed, "HTTP 200"},
 		{"full page with the wording", Response{Status: 200, Body: "<title>Request blocked</title>" + strings.Repeat("<p>catalog</p>", 400)}, Allowed, "HTTP 200"},
 	} {
 		got, reason := Classify(tc.response)
 		if got != tc.want || !strings.Contains(reason, tc.reason) {
 			t.Errorf("%s: got %s (%s), want %s (%s)", tc.name, got, reason, tc.want, tc.reason)
 		}
+	}
+}
+
+func TestBrowserClassifiesPlainTextBlockPage(t *testing.T) {
+	chrome := FindChrome()
+	if chrome == "" {
+		t.Skip("Chrome unavailable")
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = w.Write([]byte("Request blocked."))
+	}))
+	defer server.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
+	defer cancel()
+	probe, stop, err := NewBrowserProbe(ctx, chrome)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	response, err := probe(ctx, server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if outcome, reason := Classify(response); outcome != Blocked {
+		t.Fatalf("browser classified plain-text refusal as %s (%s); DOM: %q", outcome, reason, response.Body)
 	}
 }
 

@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"golang.org/x/net/html"
 )
 
 // Outcome is how the site answered one request.
@@ -75,10 +77,56 @@ var challengeMarkers = []struct {
 // sentence or two; a page a site serves its visitors is much larger.
 const thinPageBytes = 4096
 
-// blockNotice matches a refusal that opens the document or one of its title,
-// heading or body elements. Some firewalls send their block page with HTTP
-// 200. An article or script that only mentions the wording does not match.
-var blockNotice = regexp.MustCompile(`(?:^|<(?:title|h1|h2|body)\b[^>]*>)\s*(?:request (?:blocked|rejected)|your request (?:has been|was) blocked|the requested url was rejected|sorry, you have been blocked)\s*(?:[.!<]|$)`)
+// Some firewalls send a short refusal page with HTTP 200. Match only text
+// that opens the document or a title, heading, or body; script strings and
+// comments can contain the same wording on a page that was served.
+var blockNotice = regexp.MustCompile(`^\s*(?:request (?:blocked|rejected)|your request (?:has been|was) blocked|the requested url was rejected|sorry, you have been blocked)\s*(?:[.!]|$)`)
+
+func isBlockPage(body string) bool {
+	if blockNotice.MatchString(body) {
+		return true // A plain-text refusal has no HTML elements.
+	}
+	document, err := html.Parse(strings.NewReader(body))
+	if err != nil {
+		return false
+	}
+	var visit func(*html.Node) bool
+	visit = func(node *html.Node) bool {
+		if node.Type == html.ElementNode {
+			switch node.Data {
+			case "title", "h1", "h2", "body":
+				if blockNotice.MatchString(firstVisibleText(node)) {
+					return true
+				}
+			}
+		}
+		for child := node.FirstChild; child != nil; child = child.NextSibling {
+			if visit(child) {
+				return true
+			}
+		}
+		return false
+	}
+	return visit(document)
+}
+
+func firstVisibleText(node *html.Node) string {
+	if node.Type == html.TextNode && strings.TrimSpace(node.Data) != "" {
+		return node.Data
+	}
+	if node.Type == html.ElementNode {
+		switch node.Data {
+		case "script", "style", "template", "noscript":
+			return ""
+		}
+	}
+	for child := node.FirstChild; child != nil; child = child.NextSibling {
+		if text := firstVisibleText(child); text != "" {
+			return text
+		}
+	}
+	return ""
+}
 
 // Classify decides how the site answered and gives a short reason. It reads
 // only the response: status, a few defense-specific headers, and the
@@ -109,7 +157,7 @@ func Classify(response Response) (Outcome, string) {
 	}
 	switch {
 	case response.Status >= 200 && response.Status < 300:
-		if thin && blockNotice.MatchString(body) {
+		if thin && isBlockPage(body) {
 			return Blocked, "block page served with " + statusReason(response.Status)
 		}
 		return Allowed, statusReason(response.Status)
