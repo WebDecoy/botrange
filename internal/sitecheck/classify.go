@@ -69,6 +69,8 @@ var challengeMarkers = []struct {
 	{"sec-if-cpt", "Akamai", false},
 	{"awswafintegration", "AWS WAF", false},
 	{"ips.js?", "Kasada", false},
+	{"/hcdn-cgi/jschallenge", "HCDN", false},
+	{"window.hashcash_config", "Hashcash", false},
 	{"verify you are human", "", true},
 	{"verifying you are human", "", true},
 }
@@ -228,6 +230,8 @@ var defenseEvidence = []struct {
 	{"HUMAN", nil, []string{"_px3", "_pxhd", "_pxvid"}, []string{"px-captcha", "/px/client/main.min.js", "px-cloud.net", "px-cdn.net", "window._pxappid"}},
 	{"Imperva", []string{"X-Iinfo"}, []string{"incap_ses_", "visid_incap_", "reese84"}, []string{"_incapsula_resource"}},
 	{"Kasada", []string{"X-Kpsdk-Ct", "X-Kpsdk-Cd", "X-Kpsdk-R", "X-Kpsdk-V"}, []string{"kp_uidz"}, []string{"ips.js?"}},
+	{"HCDN", nil, nil, []string{"/hcdn-cgi/jschallenge"}},
+	{"Hashcash", nil, nil, []string{"window.hashcash_config"}},
 	{"WebDecoy", []string{"X-Wd-Clearance"}, nil, []string{"cdn.webdecoy.com/bot-detection/"}},
 }
 

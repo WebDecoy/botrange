@@ -10,8 +10,11 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/chromedp/cdproto/cdp"
+	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
 )
@@ -127,6 +130,20 @@ func NewBrowserProbe(ctx context.Context, chrome string) (BrowserProbe, func(), 
 }
 
 func navigate(ctx context.Context, target string, settle time.Duration) (Response, error) {
+	// RunResponse reports the first navigation. A script challenge can load the
+	// storefront during settle, so keep document responses by loader and use
+	// the one belonging to the main frame that is actually on screen.
+	var mu sync.Mutex
+	responses := make(map[cdp.LoaderID]*network.Response)
+	if err := chromedp.Listen(ctx, func(event any) {
+		if received, ok := event.(*network.EventResponseReceived); ok && received.Type == network.ResourceTypeDocument && received.LoaderID != "" {
+			mu.Lock()
+			responses[received.LoaderID] = received.Response
+			mu.Unlock()
+		}
+	}); err != nil {
+		return Response{}, err
+	}
 	main, err := chromedp.RunResponse(ctx, chromedp.Navigate(target), chromedp.Sleep(settle))
 	if err != nil {
 		return Response{}, err
@@ -134,13 +151,30 @@ func navigate(ctx context.Context, target string, settle time.Duration) (Respons
 	if main == nil {
 		return Response{}, errors.New("the browser reported no response for the page")
 	}
+	frameTree, err := chromedp.Call(ctx, page.GetFrameTree, cdp.Empty{})
+	if err != nil {
+		return Response{}, err
+	}
+	if frameTree.FrameTree == nil || frameTree.FrameTree.Frame == nil {
+		return Response{}, errors.New("the browser reported no main frame")
+	}
+	frame := frameTree.FrameTree.Frame
+	mu.Lock()
+	final := responses[frame.LoaderID]
+	mu.Unlock()
+	if final == nil {
+		if frame.URL != main.URL {
+			return Response{}, errors.New("the browser reported no response for the final page")
+		}
+		final = main
+	}
 	html, err := chromedp.Run(ctx, chromedp.Evaluate[string](`document.documentElement ? document.documentElement.outerHTML.slice(0, 262144) : ""`))
 	if err != nil {
 		html = ""
 	}
 	header := http.Header{}
-	for name, value := range main.Headers {
+	for name, value := range final.Headers {
 		header.Set(name, fmt.Sprint(value))
 	}
-	return Response{browserAPI: []BrowserAPISnapshot{browserAPISnapshot(ctx)}, Status: int(main.Status), Header: header, Body: html, URL: main.URL}, nil
+	return Response{browserAPI: []BrowserAPISnapshot{browserAPISnapshot(ctx)}, Status: int(final.Status), Header: header, Body: html, URL: final.URL}, nil
 }

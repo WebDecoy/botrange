@@ -27,6 +27,8 @@ func TestClassifyReadsStatusHeadersAndChallengePages(t *testing.T) {
 		{"aws waf", Response{Status: 405, Header: http.Header{"X-Amzn-Waf-Action": {"captcha"}}}, Challenged, "AWS WAF"},
 		{"challenge page served with 200", Response{Status: 200, Body: `<script src="https://geo.captcha-delivery.com/captcha/"></script>`}, Challenged, "DataDome"},
 		{"interstitial", Response{Status: 503, Body: "<title>Just a moment...</title><script>window._cf_chl_opt={}</script>"}, Challenged, "Cloudflare"},
+		{"HCDN interstitial", Response{Status: 403, Body: `<script src="/hcdn-cgi/jschallenge"></script>`}, Challenged, "HCDN"},
+		{"Hashcash interstitial", Response{Status: 403, Body: `<script>window.HASHCASH_CONFIG={}</script>`}, Challenged, "Hashcash"},
 		// The application answered, so nothing in front of it refused the bot.
 		{"missing page", Response{Status: 404}, Allowed, "not blocked"},
 		{"sign-in required", Response{Status: 401}, Allowed, "not blocked"},
@@ -51,6 +53,37 @@ func TestClassifyReadsStatusHeadersAndChallengePages(t *testing.T) {
 		if got != tc.want || !strings.Contains(reason, tc.reason) {
 			t.Errorf("%s: got %s (%s), want %s (%s)", tc.name, got, reason, tc.want, tc.reason)
 		}
+	}
+}
+
+func TestBrowserReportsTheFinalDocumentAfterChallengeNavigation(t *testing.T) {
+	chrome := FindChrome()
+	if chrome == "" {
+		t.Skip("Chrome unavailable")
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		if r.URL.Path == "/passed" {
+			_, _ = w.Write([]byte(`<html><title>Storefront</title><main>Catalog</main></html>`))
+			return
+		}
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`<html><script>window.HASHCASH_CONFIG={};setTimeout(()=>location.href='/passed',2100)</script></html>`))
+	}))
+	defer server.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	probe, stop, err := NewBrowserProbe(ctx, chrome)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	response, err := probe(ctx, server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if outcome, reason := Classify(response); response.Status != 200 || response.URL != server.URL+"/passed" || !strings.Contains(response.Body, "Catalog") || outcome != Allowed {
+		t.Fatalf("final document: status=%d url=%q body=%q outcome=%s reason=%s", response.Status, response.URL, response.Body, outcome, reason)
 	}
 }
 
