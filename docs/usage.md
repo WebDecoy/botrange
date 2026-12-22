@@ -41,7 +41,7 @@ How an answer is read:
 
 - **Got through.** The site served the page, or the application itself answered, for example with 404 or 401. A defense in front of the application would have refused the request first.
 - **Challenged.** The response is a CAPTCHA or browser challenge: a defense-specific header, or the interstitial page of a known defense. A CAPTCHA widget embedded in an ordinary form does not count. Neither does a defense's script on a page the site served: a marker that also appears on ordinary pages counts only on a thin page, one with an error status or under 4 KB. The automated browser gives a challenge five seconds to finish and asks again, because a real browser that passes ends up on the page.
-- **Blocked.** HTTP 403, 406, 429 or 451. A visitor left waiting until it timed out while other visitors were answered also counts: the site is holding it, which is a way of refusing it.
+- **Blocked.** HTTP 403, 406, 429 or 451. A short page that opens with a known refusal, such as “Request blocked” or “The requested URL was rejected”, also counts even when the site sends it with HTTP 200. A visitor left waiting until it timed out while other visitors were answered also counts: the site is holding it, which is a way of refusing it.
 - **Inconclusive.** The request failed, the server errored, or the site redirected to another site, which the answer names. A request that fails ends that visitor's turn instead of being repeated.
 
 Under each page's address the check also shows what else the responses said:

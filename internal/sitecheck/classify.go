@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"golang.org/x/net/html"
 )
 
 // Outcome is how the site answered one request.
@@ -67,6 +69,8 @@ var challengeMarkers = []struct {
 	{"sec-if-cpt", "Akamai", false},
 	{"awswafintegration", "AWS WAF", false},
 	{"ips.js?", "Kasada", false},
+	{"/hcdn-cgi/jschallenge", "HCDN", false},
+	{"window.hashcash_config", "Hashcash", false},
 	{"verify you are human", "", true},
 	{"verifying you are human", "", true},
 }
@@ -75,9 +79,60 @@ var challengeMarkers = []struct {
 // sentence or two; a page a site serves its visitors is much larger.
 const thinPageBytes = 4096
 
+// Some firewalls send a short refusal page with HTTP 200. Match only text
+// that opens the document or a title, heading, or body; script strings and
+// comments can contain the same wording on a page that was served.
+var blockNotice = regexp.MustCompile(`^\s*(?:request (?:blocked|rejected)|your request (?:has been|was) blocked|the requested url was rejected|sorry, you have been blocked)\s*(?:[.!]|$)`)
+
+func isBlockPage(body string) bool {
+	if blockNotice.MatchString(body) {
+		return true // A plain-text refusal has no HTML elements.
+	}
+	document, err := html.Parse(strings.NewReader(body))
+	if err != nil {
+		return false
+	}
+	var visit func(*html.Node) bool
+	visit = func(node *html.Node) bool {
+		if node.Type == html.ElementNode {
+			switch node.Data {
+			case "title", "h1", "h2", "body":
+				if blockNotice.MatchString(firstVisibleText(node)) {
+					return true
+				}
+			}
+		}
+		for child := node.FirstChild; child != nil; child = child.NextSibling {
+			if visit(child) {
+				return true
+			}
+		}
+		return false
+	}
+	return visit(document)
+}
+
+func firstVisibleText(node *html.Node) string {
+	if node.Type == html.TextNode && strings.TrimSpace(node.Data) != "" {
+		return node.Data
+	}
+	if node.Type == html.ElementNode {
+		switch node.Data {
+		case "script", "style", "template", "noscript":
+			return ""
+		}
+	}
+	for child := node.FirstChild; child != nil; child = child.NextSibling {
+		if text := firstVisibleText(child); text != "" {
+			return text
+		}
+	}
+	return ""
+}
+
 // Classify decides how the site answered and gives a short reason. It reads
-// only the response: status, a few defense-specific headers, and challenge
-// page markers.
+// only the response: status, a few defense-specific headers, and the
+// wording of challenge and block pages.
 func Classify(response Response) (Outcome, string) {
 	header := func(name string) string { return strings.ToLower(strings.TrimSpace(response.Header.Get(name))) }
 	if header("cf-mitigated") == "challenge" {
@@ -104,6 +159,9 @@ func Classify(response Response) (Outcome, string) {
 	}
 	switch {
 	case response.Status >= 200 && response.Status < 300:
+		if thin && isBlockPage(body) {
+			return Blocked, "block page served with " + statusReason(response.Status)
+		}
 		return Allowed, statusReason(response.Status)
 	case response.Status == http.StatusForbidden, response.Status == http.StatusTooManyRequests, response.Status == http.StatusNotAcceptable, response.Status == http.StatusUnavailableForLegalReasons:
 		return Blocked, statusReason(response.Status)
@@ -172,6 +230,8 @@ var defenseEvidence = []struct {
 	{"HUMAN", nil, []string{"_px3", "_pxhd", "_pxvid"}, []string{"px-captcha", "/px/client/main.min.js", "px-cloud.net", "px-cdn.net", "window._pxappid"}},
 	{"Imperva", []string{"X-Iinfo"}, []string{"incap_ses_", "visid_incap_", "reese84"}, []string{"_incapsula_resource"}},
 	{"Kasada", []string{"X-Kpsdk-Ct", "X-Kpsdk-Cd", "X-Kpsdk-R", "X-Kpsdk-V"}, []string{"kp_uidz"}, []string{"ips.js?"}},
+	{"HCDN", nil, nil, []string{"/hcdn-cgi/jschallenge"}},
+	{"Hashcash", nil, nil, []string{"window.hashcash_config"}},
 	{"WebDecoy", []string{"X-Wd-Clearance"}, nil, []string{"cdn.webdecoy.com/bot-detection/"}},
 }
 
