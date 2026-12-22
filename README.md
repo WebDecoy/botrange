@@ -328,7 +328,7 @@ The default `compare` mode and local Docker modes `run` and `run-and-compare` re
 
 ## Project status
 
-BotRange 0.91.0 is the stable CLI release. It adds owner-supplied integration reports and script-reported browser API interactions, and corrects block and challenge page classification in `check`. The 0.9.0 coverage and compatibility commands remain available. [Check supported versions and exit codes](SUPPORT.md#check-a-build-before-upgrading) before upgrading CI. The GitHub Action and advanced assessment workflows remain in preview. Hosted checks cover the local reference application, assessment Action, workbench and release packaging. Independent adapter validation, unaided user trials and third-party dependency license review are still open. See the [release checklist](docs/release-readiness.md) for details.
+BotRange 0.91.1 is the stable CLI release. It corrects how `check` reads a browser that a site sends to another site. Version 0.91.0 added owner-supplied integration reports and script-reported browser API interactions, and corrected block and challenge page classification in `check`. The 0.9.0 coverage and compatibility commands remain available. [Check supported versions and exit codes](SUPPORT.md#check-a-build-before-upgrading) before upgrading CI. The GitHub Action and advanced assessment workflows remain in preview. Hosted checks cover the local reference application, assessment Action, workbench and release packaging. Independent adapter validation, unaided user trials and third-party dependency license review are still open. See the [release checklist](docs/release-readiness.md) for details.
 
 ## Documentation
 
