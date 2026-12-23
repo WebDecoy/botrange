@@ -1,0 +1,18 @@
+:host { display: block; }
+:host([hidden]) { display: none; }
+form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1rem;
+}
+mat-form-field { flex: 1 1 20rem; min-width: 0; margin: 0; }
+button { white-space: nowrap; }
+.result { margin-top: 1rem; }
+ol { margin: 1rem 0 0; padding-left: 1.5rem; }
+li { padding: 0.5rem; }
+li + li { border-top: 1px solid var(--border); }
+.tag { margin-left: 0.5rem; }
+.page { display: block; overflow-wrap: anywhere; color: var(--muted); font-size: 0.875rem; }
+.analysis { white-space: pre-line; }
+h3 { margin: 1rem 0 0.5rem; }

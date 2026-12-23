@@ -303,7 +303,7 @@ Read the [scoring method](SCORING.md) before interpreting rates or comparing run
 
 ## Review a report locally
 
-Run `botrange ui` or `npx --yes botrange@latest ui` and open the private link printed in your terminal. The workbench starts with synthetic examples. You can [review a report offline](docs/first-success.md) without Docker, an API key or a model.
+Run `botrange ui` or `npx --yes botrange@latest ui` and open the private link printed in your terminal. The run library starts empty. You can [review a report offline](docs/first-success.md) without Docker, an API key or a model.
 
 **New in 0.9.0.** Add `--open` to launch the browser automatically. To build from source instead, use Go 1.27 and Node 24.16+ in the 24.x line or Node 26+.
 
@@ -314,7 +314,7 @@ bin/botrange ui --open
 
 Select **Import report** to inspect a saved `assessment.json` or `report.json`. Choose **Compare** to check two assessments with the CLI comparison engine. Open [**Local models**](docs/workbench.md#choose-a-local-model) to inspect models listed by LM Studio or Ollama and copy a model ID. Selection stays in this tab and leaves reports unchanged.
 
-To [check a live health feed](docs/workbench.md#check-a-live-health-feed), run `bin/botrange ui --health --open`. Paste a public HTTPS status feed URL and choose **Check now** to see the published service status and feed response time.
+To [run a live site check](docs/workbench.md#check-a-live-health-feed), run `bin/botrange ui --open`. Open **Site checks → Bot check**, enter a site URL and choose **Run bot check** to see the CLI’s page and visitor results. Open **Site checks → AI visitor** for a model-guided visit to the built-in store, or **Site health** to read a public HTTPS status feed.
 
 [Workbench guide](docs/workbench.md) · [Design system](ui/DESIGN-SYSTEM.md)
 

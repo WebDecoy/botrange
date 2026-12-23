@@ -42,7 +42,9 @@ import {
   LucideInfo,
   LucideCpu,
 } from '@lucide/angular';
-import { HealthView } from './health';
+import { InvestigationView, type Investigation } from './investigation';
+import { VisitorView } from './visitor';
+import { HealthView, type CheckMode } from './health';
 import { HistoryView, type CoverageHistory } from './history';
 import { review, words, tone, type Entry, type Review, type Comparison } from './report';
 
@@ -80,7 +82,8 @@ const icons = {
   info: LucideInfo,
   models: LucideCpu,
 };
-const pages = ['overview', 'workflows', 'findings', 'evidence', 'compare', 'runs', 'models'] as const;
+const reportPages = ['overview', 'findings', 'evidence', 'workflows', 'compare'] as const;
+const pages = [...reportPages, 'runs', 'models', 'checks', 'investigations'] as const;
 type Page = (typeof pages)[number];
 const size = 30;
 
@@ -105,6 +108,8 @@ interface LibraryItem {
   standalone: true,
   imports: [
     HealthView,
+    InvestigationView,
+    VisitorView,
     HistoryView,
     MatButtonModule,
     MatSidenavModule,
@@ -123,10 +128,13 @@ class App {
   readonly words = words;
   readonly tone = tone;
   readonly size = size;
-  readonly nav = pages.slice(0, 5);
+  readonly nav = reportPages.filter(p => p !== 'overview');
   mobile = signal(matchMedia('(max-width: 48rem)').matches);
   sidebar = signal(!this.mobile());
-  health = signal(false);
+  retest = signal<Investigation | null>(null);
+  investigation = signal<Investigation | null>(null);
+  checkMode = signal<CheckMode>('bot');
+  checksOpened = signal(false);
   coverageHistory = signal<CoverageHistory | null>(null);
   library = signal<Review[]>([]);
   page = signal<Page>('overview');
@@ -168,7 +176,7 @@ class App {
       (r) => r.assessment && r.key !== this.current()?.key && r.hash !== this.current()?.hash,
     ),
   );
-  loading = signal(true);
+  ready = signal(false);
   error = signal('');
   busy = signal(false);
   copied = signal(false);
@@ -176,13 +184,25 @@ class App {
   checkingModels = signal(false);
   modelError = signal('');
   modelKey = signal('');
+  customModel = signal('');
   models = computed(() =>
     this.catalogs().flatMap(({ provider, models }) =>
       models.map((m) => ({ ...m, provider, key: provider + ':' + m.id })),
     ),
   );
+  visitorModels = computed(() => this.models().filter(m => m.provider === 'LM Studio' && m.kind === 'Language model').map(m => m.id));
   selectedModel = computed(() => this.models().find((m) => m.key === this.modelKey()));
-  private csrf = '';
+  modelID = computed(() => this.selectedModel()?.id ?? this.customModel().trim());
+  chooseModel(key: string, custom = '') {
+    this.modelKey.set(key);
+    this.customModel.set(custom);
+    this.copied.set(false);
+  }
+  chooseVisitorModel(id: string) {
+    const model = this.models().find(m => m.provider === 'LM Studio' && m.kind === 'Language model' && m.id === id);
+    this.chooseModel(model?.key ?? '', model ? '' : id);
+  }
+  protected csrf = '';
   private request = 0;
   constructor() {
     void this.start();
@@ -201,6 +221,7 @@ class App {
       throw Error(
         response.status === 403
           ? 'Session unavailable. Open a fresh one-time link from botrange ui.'
+          : path === 'investigation' ? 'Invalid investigation. Check the schema and recorded evidence links.'
           : path === 'bundle'
             ? 'Could not verify the bundle. Check the download, contents and trusted key.'
             : 'Use a valid BotRange assessment.json or report.json. Check its schema and integrity.',
@@ -211,32 +232,27 @@ class App {
     const fragment = location.hash.slice(1);
     try {
       if (fragment && !fragment.startsWith('/')) {
-        history.replaceState(null, '', location.pathname);
-        await this.api('open', '', fragment);
+        // The one-time code can carry the page to start on.
+        const [code, view] = fragment.split('/');
+        history.replaceState(null, '', location.pathname + (view === 'health' ? '#/workspace/checks/health' : ''));
+        await this.api('open', '', code);
       }
-      const data: { health: true } | {
+      const data: {
         csrf: string;
-        samples: boolean;
         library: LibraryItem[];
         coverageHistory?: CoverageHistory;
       } = await (await this.api('library')).json();
-      if ('health' in data) {
-        this.health.set(true);
-        document.title = 'Site health · BotRange';
-        return;
-      }
       if (data.coverageHistory) {
         this.coverageHistory.set(data.coverageHistory);
         document.title = 'Coverage history · BotRange';
         return;
       }
       this.csrf = data.csrf;
-      this.library.set(await Promise.all(data.library.map((item) => this.parseItem(item, data.samples))));
+      this.library.set(await Promise.all(data.library.map((item) => this.parseItem(item))));
       this.restore();
+      this.ready.set(true);
     } catch (e) {
       this.error.set((e as Error).message);
-    } finally {
-      this.loading.set(false);
     }
   }
   @HostListener('window:resize') resize() {
@@ -247,17 +263,25 @@ class App {
     }
   }
   @HostListener('window:popstate') restore() {
-    if (this.health() || this.coverageHistory()) return;
+    if (this.coverageHistory()) return;
     const [, key, p, d] = location.hash.split('/');
     const index = this.library().findIndex((r) => r.key === key);
+    const legacyVisitor = p === 'visitor';
+    const destination = legacyVisitor ? 'checks' : (pages as readonly string[]).includes(p) ? p as Page : 'overview';
+    if (destination === 'checks') {
+      this.checkMode.set(legacyVisitor || d === 'visitor' ? 'visitor' : d === 'health' ? 'health' : 'bot');
+    }
+    if (legacyVisitor) history.replaceState(null, '', '#/' + key + '/checks/visitor');
     this.open(
-      (pages as readonly string[]).includes(p) ? (p as Page) : 'overview',
+      destination,
       Math.max(0, index),
       Number(d),
       true,
     );
   }
   title(p: Page) {
+    if (p === 'investigations') return 'Investigation review';
+    if (p === 'checks') return 'Site checks';
     if (p === 'models') return 'Local models';
     return p === 'runs'
       ? 'Run library'
@@ -266,6 +290,7 @@ class App {
         : words(p);
   }
   open(p: Page, index = this.selected(), item = NaN, restore = false) {
+    if (!this.library()[index] && this.nav.some(reportPage => reportPage === p)) p = 'runs';
     this.page.set(p);
     this.selected.set(index);
     this.filter.set('');
@@ -278,12 +303,29 @@ class App {
     this.error.set('');
     this.copied.set(false);
     if (this.mobile()) this.sidebar.set(false);
-    if (!restore)
-      history.pushState(null, '', '#/' + this.current().key + '/' + p + (this.detail() ? '/' + item : ''));
+    if (p === 'checks') {
+      this.checksOpened.set(true);
+      this.loadCheckModels();
+    }
+    if (!restore) {
+      const path = p === 'checks' ? this.checkPath() : p + (this.detail() ? '/' + item : '');
+      history.pushState(null, '', '#/' + (this.current()?.key ?? 'workspace') + '/' + path);
+    }
     requestAnimationFrame(() => {
       document.querySelector('mat-sidenav-content')?.scrollTo(0, 0);
-      document.querySelector<HTMLElement>('main')?.focus({ preventScroll: true });
+      document.querySelector<HTMLElement>('br-health:not([hidden]) main, mat-sidenav-content > main')?.focus({ preventScroll: true });
     });
+  }
+  selectCheck(mode: CheckMode) {
+    this.checkMode.set(mode);
+    this.loadCheckModels();
+    history.pushState(null, '', '#/' + (this.current()?.key ?? 'workspace') + '/' + this.checkPath());
+  }
+  private checkPath() {
+    return 'checks/' + this.checkMode();
+  }
+  private loadCheckModels() {
+    if (this.checkMode() === 'visitor' && !this.catalogs().length) void this.refreshModels();
   }
   openModels() {
     this.open('models');
@@ -354,8 +396,8 @@ class App {
       if (token === this.request) this.busy.set(false);
     }
   }
-  private async parseItem(item: LibraryItem, sample = false) {
-    const r = await review(item.report, sample);
+  private async parseItem(item: LibraryItem) {
+    const r = await review(item.report);
     r.bundleIntegrity = item.bundle_integrity;
     r.bundleAuthentication = item.bundle_authentication;
     r.bundleIdentity = item.bundle_identity;
@@ -365,8 +407,7 @@ class App {
       r.label = words(item.history_position) + ' · ' + item.history_id + ' · ' + r.hash.slice(0, 8);
     } else if (item.bundle_authentication) {
       r.key = r.hash + ':bundle:' + item.bundle_authentication + ':' + (item.bundle_identity || '');
-    } else if (sample) {
-      r.key = r.hash + ':sample';
+
     }
     return r;
   }
@@ -378,9 +419,9 @@ class App {
     this.importing.set(true);
     try {
       const MiB = 1024 * 1024;
-      const existing = this.library().filter((r) => !r.sample && !r.key.includes(':history:'));
+      const existing = this.library().filter((r) => !r.key.includes(':history:'));
       let bytes = existing.reduce((n, r) => n + new Blob([r.raw]).size, 0);
-      if (files.length + existing.length > 20) throw Error('Open up to 20 standalone reports.');
+
       const added: Review[] = [];
       for (const file of files) {
         const archive = /[.](brbundle|zip)$/i.test(file.name);
@@ -393,9 +434,19 @@ class App {
           const raw = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
             await file.arrayBuffer(),
           );
+          const parsed = JSON.parse(raw);
+          if (parsed?.schema === 'investigation.v1') {
+            if (files.length !== 1) throw Error('Open one investigation, then use Import retest to compare a later run.');
+            await this.api('investigation', raw);
+            this.retest.set(null);
+            this.investigation.set(parsed);
+            this.open('investigations');
+            return;
+          }
           await this.api('check', raw);
           item = { report: raw };
         }
+        if (existing.length + files.length > 20) throw Error('Open up to 20 standalone reports.');
         bytes += new Blob([item.report]).size;
         if (bytes > 48 * MiB) throw Error('Standalone reports must total 48 MiB or less.');
         added.push(await this.parseItem(item));

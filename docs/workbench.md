@@ -1,6 +1,6 @@
 # BotRange workbench
 
-The workbench opens saved reports by default. For live service status, [start a separate health dashboard](#check-a-live-health-feed). Start with the bundled synthetic assessments and a run matrix that includes all seven non-observed result states. No Docker service, model or cloud account is needed for review.
+The workbench opens on **Overview**. Import a report to see its coverage, findings and evidence. A preloaded report or history directory opens directly on the selected report’s dashboard. **Site checks** contains **Bot check**, **AI visitor** and **Site health**. No Docker service, model or cloud account is needed for review.
 
 ## Build and start
 
@@ -21,13 +21,13 @@ A plain Go build in a clean checkout has a smaller CLI without the Angular asset
 
 ## Check a live health feed
 
-From 0.9.0, start a health session. In a source checkout, build once with `make ui` first.
+In a source checkout, build once with `make ui`, then open the workbench.
 
 ```sh
-bin/botrange ui --health --open
+bin/botrange ui --open
 ```
 
-1. Paste a public HTTPS JSON feed URL, or choose **Use GitHub’s status feed** to fill in [GitHub’s published example](https://www.githubstatus.com/api#status).
+1. Choose **Site checks → Site health** and paste a public HTTPS JSON feed URL. To start on this page, run `bin/botrange ui --health --open`.
 2. Select **Check now**. The browser reads that feed once. **Cancel** stops the request without adding a result.
 3. Review the service’s reported status and the elapsed time to read its feed. This measures the feed request from your browser. It cannot predict how fast a page will load for other users or how a bot defense will respond.
 
@@ -41,26 +41,56 @@ Use a DNS hostname on the default HTTPS port and a path ending in `.json`, `/hea
 
 An operational status also requires a successful HTTP response. **Unknown** means no usable status was available. Examples include unsupported documents, blocked cross-origin access, redirects and the 10-second timeout. The dashboard only shows a duration when it reads a recognized status.
 
-The browser contacts the feed directly without cookies or a referrer. The feed provider sees the request. The last 20 results stay in this tab until you clear history or reload. This mode has no access to saved reports, history directories or local model catalogs. Launch `bin/botrange ui --open` separately for report review.
+The browser contacts the feed directly without cookies or a referrer. The feed provider sees the request. The last 20 results stay in this tab until you clear history or reload. Use the sidebar to switch between **Site checks** and **Local models**. On narrow screens, select **Toggle navigation** in the header. Your current site check stays available when you return.
+
+## Run a bot check
+
+Choose **Site checks → Bot check**, enter a site you own or have permission to test, and select **Run bot check**. You can switch modes with a URL already in the field. The local BotRange process runs the default `botrange check <site>`, including up to two linked pages and the automated browser when available. Each page shows its verdict and the outcome of each visitor’s attempts. **Cancel** stops the check.
+
+### Review a recorded investigation
+
+From **Bot check**, choose **Review a saved investigation** and import the CLI’s `investigation.json` (`investigation.v1`). **Import report** also opens this file directly. Use **Next** and **Previous** to inspect the recorded decisions, policy outcomes, responses and evidence. Expand a finding to read its remediation and inspect the supporting decision.
+
+Use **Import retest** to compare a later run from the same target origin, source and profile ID. Revisions can differ. Steps are paired by action, account, variant, phase and occurrence. **Now meets expectation** means the retest recorded the expected behavior for a previously deviating step with the same assertion. Missing responses, changed expectations and incomplete coverage remain visible. Both runs stay in this tab until reload or replacement. Review reads the files locally and makes no requests to the target or model.
+
+### Run the AI visitor
+
+Open **Site checks → AI visitor**, choose an LM Studio language model or enter its ID, and select **Start visit**. The visitor uses the CLI’s model broker and its catalog, search, open-product and finish tools. Each run shows its model, outcome, actions, HTTP statuses and token usage. It has an eight-turn, two-minute budget.
+
+Leave **Address to visit** empty to run against an in-process BotRange reference store. Enter the address of a site you own or have permission to test to run the same four actions there:
+
+- **Browse catalog** requests the page you entered.
+- **Search catalog** submits that page’s own search form when it has one that uses GET. Otherwise it adds `q=` to the address you entered.
+- **Open product** requests one of the pages the entered page links to on the same site. The product number the model picks selects the link.
+
+Every request is a GET with Chrome’s headers and TLS handshake and no AI name in the User-Agent, so a block shows that the site recognized the behavior. Redirects are followed only within the site. The model still receives only status codes and byte counts, never an address or page content. The results list the page each action reached and how the site answered it: allowed, challenged or blocked, with any bot defense the response showed. The bot check’s **Site URL** field is separate.
+
+When the visit ends, the same model writes a short **Analysis** of it. It reads only a summary of the actions, status codes and how each answer was classified, with no address, page content or tools. Its tokens are added to the visit’s total. If the model returns nothing, the visit’s results still appear.
+
+### Run the next test
+
+On a site you entered, the first visit uses Chrome’s headers. After it, BotRange offers further tests, each changing one thing from that first visit:
+
+| Test | What changes |
+|---|---|
+| Named AI agent | A plain HTTP client whose User-Agent names ChatGPT’s browsing agent |
+| Plain script | A plain HTTP client that says it is curl |
+| Burst of requests | Each action’s request is sent five times in a row |
+| Deep link first | The visit starts on an inner page an earlier test reached and never requests the page you entered |
+
+The model’s analysis ends by choosing one of the tests still available. It can only choose from this list: if it names anything else, BotRange offers the next test in the order above. Select **Run next test** to run it. The model then reads the results of the earlier tests as well, still without addresses or page content, and says what the one change did. Each test runs once, so a series ends after at most five visits. Every request is still a GET. **Start visit** begins a new series. All tests come from your address, so a site that starts refusing it during one test may still refuse it in the next. When a test is refused from its first request, start a new series later to check that test alone.
 
 ## Choose a local model
 
-In the source preview, choose **Workspace → Local models**. On a narrow screen, open the navigation menu first. Select a model to see its provider, ID, size and type when available. **Copy model ID** copies the exact identifier. Switching views keeps your selection. Clearing it, reloading the tab or refreshing after the model disappears removes it.
+Choose **Settings → Local models**. On a narrow screen, open the navigation menu first. Select a discovered model to see its provider, ID, size and type when available, or enter a **Custom model ID** even when both catalogs are offline. **Copy model ID** copies the exact identifier. Switching views keeps your selection. Clearing it, reloading the tab or refreshing after a selected catalog model disappears removes that selection. A custom ID survives catalog refreshes.
 
-The workbench requests only the [LM Studio model list](https://lmstudio.ai/docs/developer/rest/list) at `127.0.0.1:1234` and the [Ollama model list](https://docs.ollama.com/api/tags) at `127.0.0.1:11434`. It checks when you first select **Local models** or click **Refresh models**. It never scans your disk, loads a model, submits a prompt or sends reports to either server. Choosing an ID here does not configure CLI runs.
+For discovery the workbench requests the [LM Studio model list](https://lmstudio.ai/docs/developer/rest/list) at `127.0.0.1:1234` and the [Ollama model list](https://docs.ollama.com/api/tags) at `127.0.0.1:11434`. It checks when you first select **Local models** or click **Refresh models**. Starting an AI visit sends tool definitions and bounded feedback to the LM Studio Responses endpoint on port 1234. Choosing an ID here does not configure CLI runs.
 
 If a server is unavailable, start it on its default local port and refresh. A connected server can list zero models. **Access restricted** means the server declined the request. This viewer sends no credentials. You can use either server independently or continue reviewing reports with both offline.
 
-## Follow the example
-
-1. Open **Findings** in the sample commerce assessment and select **Place a synthetic order**. Check the recorded outcome, recommended fix, retest condition and two linked evidence summaries.
-2. Open **Compare**. Select the other commerce report and choose **Compare reports**. One issue is new. The untested catalog workflow still lacks evidence. Select the scheduling example to see why an unrelated report is incomparable.
-3. Use **Run library** to open the matrix sample. Choose **Cell matrix**, search for `missing`, then open its source record. Unknown, missing and failed outcomes remain distinct.
-4. Select **Export JSON** to download the original input bytes. Copy the report digest in **Report details** to check the export independently.
-
 ## Open saved results
 
-Select **Import report** to open a GitHub Action ZIP, a standalone `.brbundle`, or `assessment.json`. The ZIP must contain exactly one file named `assessment.brbundle`. The verifier checks that bundle in memory without opening archived HTML. To authenticate a signed bundle, start the viewer with `--trusted-public-key` and a public key obtained independently. An unsigned or untrusted bundle does not establish who produced it. Full runs use `report.json`. Select more than one JSON file to populate the library. Browser imports last only until reload. To preload specific reports instead of the examples, pass one or more explicit paths.
+Select **Import report** to open a GitHub Action ZIP, a standalone `.brbundle`, or `assessment.json`. The ZIP must contain exactly one file named `assessment.brbundle`. The verifier checks that bundle in memory without opening archived HTML. To authenticate a signed bundle, start the viewer with `--trusted-public-key` and a public key obtained independently. An unsigned or untrusted bundle does not establish who produced it. Full runs use `report.json`. Select more than one JSON file to populate the library. Browser imports last only until reload. To preload reports, pass one or more explicit paths.
 
 ```sh
 bin/botrange ui --report current/assessment.json --report prior/assessment.json

@@ -2,7 +2,6 @@ export interface Review {
   raw: string;
   hash: string;
   key: string;
-  sample: boolean;
   id: string;
   origin: string;
   date: string;
@@ -356,11 +355,11 @@ function history(h: HistoryRecord) {
     anomalies: [h.reason],
   };
 }
-export async function review(raw: string, sample = false): Promise<Review> {
+export async function review(raw: string): Promise<Review> {
   const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw)))]
     .map((n) => n.toString(16).padStart(2, '0'))
     .join('');
   const report = JSON.parse(raw);
   const data = report.schema === 'assessment.v1' ? assessment(report) : report.schema === 'botrange-history-record.v1' ? history(report) : matrix(report);
-  return { ...data, raw, hash, key: hash, sample, label: data.origin + ' · ' + hash.slice(0, 8) };
+  return { ...data, raw, hash, key: hash, label: data.origin + ' · ' + hash.slice(0, 8) };
 }

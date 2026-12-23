@@ -72,7 +72,10 @@ nav .mdc-button__label {
 }
 nav button.mat-mdc-button.mdc-button:not(:disabled)[aria-current] {
   background: var(--tint);
-  color: var(--pink);
+  color: var(--ink);
+  svg {
+    color: var(--pink);
+  }
 }
 .count,
 .number {
@@ -491,6 +494,11 @@ pre {
   }
 }
 @media (max-width: 48rem) {
+  // The mobile drawer overlays the page, including during the desktop-to-mobile transition.
+  mat-sidenav-container.mat-drawer-container mat-sidenav-content.mat-drawer-content {
+    margin-inline: 0 !important;
+    transition: none;
+  }
   header {
     padding: 0 1rem;
   }
@@ -644,3 +652,5 @@ header button.mdc-button:not(.crumb),
     grid-area: 1 / 2 / 3;
   }
 }
+
+.overview-start { margin-top: var(--gap); }

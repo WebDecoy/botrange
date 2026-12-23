@@ -1,8 +1,6 @@
-@if(health()){
-<br-health />
-} @else if(coverageHistory(); as summary){
+@if(coverageHistory(); as summary){
 <br-history [history]="summary" />
-} @else if(current();as r){
+} @else if(ready()){
 <mat-sidenav-container>
   <mat-sidenav
     role="complementary"
@@ -21,13 +19,20 @@
       </div>
       <nav aria-label="Workbench">
         <h2>Workspace</h2>
+        <button matButton (click)="open('overview')" [attr.aria-current]="page()==='overview'?'page':null">
+          <svg [lucideIcon]="icon.overview"></svg>Overview
+        </button>
+        <button matButton (click)="open('checks')" [attr.aria-current]="page()==='checks'?'page':null">
+          <svg [lucideIcon]="icon.activity"></svg>Site checks
+        </button>
+        <h2>Reports</h2>
         <button matButton (click)="open('runs')" [attr.aria-current]="page()==='runs'?'page':null">
           <svg [lucideIcon]="icon.runs"></svg>Run library<span class="count">{{library().length}}</span>
         </button>
-        <button matButton (click)="openModels()" [attr.aria-current]="page()==='models'?'page':null">
-          <svg [lucideIcon]="icon.models"></svg>Local models
+        <button matButton (click)="open('investigations')" [attr.aria-current]="page()==='investigations'?'page':null">
+          <svg [lucideIcon]="icon.actions"></svg>Investigation review
         </button>
-        <h2>Report</h2>
+        @if(current(); as r){
         @for(p of nav;track p){
         <button matButton (click)="open(p)" [attr.aria-current]="page()===p?'page':null">
           <svg [lucideIcon]="icon[p]"></svg>{{title(p)}} @if(p==='findings'&&r.issues.length){<span
@@ -36,12 +41,17 @@
           >}
         </button>
         }
+        }
+        <h2>Settings</h2>
+        <button matButton (click)="openModels()" [attr.aria-current]="page()==='models'?'page':null">
+          <svg [lucideIcon]="icon.models"></svg>Local models
+        </button>
       </nav>
       <div class="sidefoot">
         <svg [lucideIcon]="icon.disk"></svg>
         <div>
           <b>Local workspace</b
-          ><small>Read-only · <a href="notices.txt" rel="noopener" target="_blank">Licenses</a></small>
+          ><small><a href="notices.txt" rel="noopener" target="_blank">Licenses</a></small>
         </div>
       </div>
     </div>
@@ -51,9 +61,11 @@
       <button matIconButton aria-label="Toggle navigation" (click)="sidebar.set(!sidebar())">
         <svg [lucideIcon]="icon.nav"></svg>
       </button>
+      @if(page() !== 'checks' && page() !== 'models' && page() !== 'runs' && current() && page() !== 'investigations'){
       <button matButton class="crumb" (click)="open('runs')">Run library</button>
       <svg class="small crumb" [lucideIcon]="icon.next"></svg>
-      <strong class="trail">{{page()==='runs'?'All reports':title(page())}}</strong>
+      }
+      <strong class="trail">{{title(page())}}</strong>
       <span class="push"></span>
       <button matButton="filled" [disabled]="importing()" (click)="file.click()">
         <svg [lucideIcon]="icon.upload"></svg>Import report
@@ -67,14 +79,31 @@
         (change)="importFiles(file)"
       />
     </header>
-    <main tabindex="-1">
       @if(error()){
       <div role="alert" class="notice">
         {{error()}}<button matIconButton aria-label="Dismiss" (click)="error.set('')">
           <svg [lucideIcon]="icon.close"></svg>
         </button>
       </div>
-      } @if(page()==='models'){
+      }
+    @if(checksOpened()){
+      @defer (on immediate) {
+      <br-health (reviewInvestigation)="open('investigations')" [mode]="checkMode()" (modeChange)="selectCheck($event)"
+        [hidden]="page()!=='checks'" [csrf]="csrf">
+        <br-visitor [hidden]="checkMode()!=='visitor'" [csrf]="csrf" [models]="visitorModels()"
+            [modelID]="selectedModel() && !visitorModels().includes(modelID()) ? '' : modelID()"
+            (selectModel)="chooseVisitorModel($event)" [loadingModels]="checkingModels()" />
+      </br-health>
+      }
+    }
+    @if(page()!=='checks'){
+    <main tabindex="-1">
+      @if(page()==='investigations'){
+        @defer (on immediate) {
+          <br-investigation [baseline]="investigation()" [csrf]="csrf" [retest]="retest()"
+            (replaceRetest)="retest.set($event)" (importBaseline)="file.click()" />
+        }
+      } @else if(page()==='models'){
       <div class="heading">
         <h1>Local models</h1>
         <span class="push"></span>
@@ -82,7 +111,7 @@
           {{checkingModels()?'Checking…':'Refresh models'}}
         </button>
       </div>
-      <p>Select a model to inspect its details and copy its ID. Your choice lasts until reload. Reports stay in the workbench.</p>
+      <p>Choose an LM Studio language model or enter its ID to run the AI visitor in the workspace. You can also copy any model ID for the CLI. This tab keeps your choice until reload.</p>
       @if(modelError()){<p role="alert">{{modelError()}}</p>}
       <div class="columns">
         <section class="panel pad model-picker" aria-labelledby="model-title">
@@ -90,14 +119,14 @@
           <p role="status">
             @if(checkingModels()){Reading local catalogs…}
             @else if(models().length){ {{models().length}} {{models().length===1?'model':'models'}} available }
-            @else if(catalogs().length){No models found. Start a local server with a downloaded model and refresh.}
+            @else if(catalogs().length){No models found. Enter a model ID below or start a local server and refresh.}
             @else{Refresh to check the local servers on this computer.}
           </p>
           @if(models().length){
           <mat-form-field appearance="outline">
             <mat-label>Choose a model</mat-label>
             <mat-select [value]="modelKey()" [disabled]="checkingModels()" panelClass="model-options"
-              (selectionChange)="modelKey.set($event.value);copied.set(false)">
+              (selectionChange)="chooseModel($event.value)">
               <mat-select-trigger>
                 @if(selectedModel();as m){ {{m.id}} · {{m.provider}} }
               </mat-select-trigger>
@@ -108,6 +137,12 @@
               }
             </mat-select>
           </mat-form-field>
+          }
+          <mat-form-field appearance="outline">
+            <mat-label>Custom model ID</mat-label>
+            <input matInput #custom [value]="customModel()" (input)="chooseModel('', custom.value)"
+              maxlength="256" autocomplete="off" autocapitalize="off" spellcheck="false" />
+          </mat-form-field>
           @if(selectedModel();as m){
           <dl>
             <dt>Model ID</dt><dd><code>{{m.id}}</code></dd>
@@ -115,11 +150,12 @@
             @if(m.kind!=='Model'){<dt>Type</dt><dd>{{m.kind}}</dd>}
             @if(m.bytes>0){<dt>Size</dt><dd>{{(m.bytes/1e9).toFixed(2)}} GB</dd>}
           </dl>
-          <button matButton (click)="copy(m.id)">
+          }
+          @if(modelID(); as id){
+          <button matButton (click)="copy(id)">
             <svg [lucideIcon]="copied()?icon.check:icon.copy"></svg>{{copied()?'Copied':'Copy model ID'}}
           </button>
-          <button matButton (click)="modelKey.set('')">Clear selection</button>
-          }
+          <button matButton (click)="chooseModel('')">Clear selection</button>
           }
         </section>
         <section class="panel" aria-labelledby="server-title">
@@ -138,6 +174,14 @@
           <small class="pad">Only model lists are requested. Selecting a model never loads it or runs a prompt.</small>
         </section>
       </div>
+      } @else if(page()==='overview' && !current()){
+      <h1>Overview</h1>
+      <section class="panel pad overview-start">
+        <h2>No report loaded</h2>
+        <p>Import a run report to see its coverage, findings and evidence.</p>
+        <button matButton="filled" [disabled]="importing()" (click)="file.click()">Choose report</button>
+        <button matButton (click)="open('checks')">Open site checks</button>
+      </section>
       } @else if(page()==='runs'){
       <h1>Run library</h1>
       <p>Open a BotRange ZIP, evidence bundle or JSON report. Imports stay in this tab until reload.</p>
@@ -151,7 +195,7 @@
               >@if(item.assessment){ {{item.issues.length}} confirmed {{item.issues.length===1?'issue':'issues'}} ·
                 @if(item.comparison?.comparable){ {{item.comparison?.resolved}} resolved on retest · }
               }{{item.date|date:'MMM d, y · HH:mm'}} · {{item.hash.slice(0,8)}}
-              @if(item.key.includes(':history:')){ · {{item.label}} } @if(item.sample){· Sample}
+              @if(item.key.includes(':history:')){ · {{item.label}} }
               @if(item.bundleAuthentication){· Bundle {{words(item.bundleIntegrity)}} ·
               {{words(item.bundleAuthentication)}}} @if(item.historyManifest){· Manifest
               {{words(item.historyManifest)}}}</small
@@ -160,9 +204,12 @@
           <span class="tag {{tone(item.state)}}">{{words(item.state)}}</span
           ><svg [lucideIcon]="icon.next"></svg>
         </button>
+        } @empty {
+          <p class="pad">No reports in this workspace.</p>
         }
       </div>
-      }@else if(detail();as d){
+      } @else if(current(); as r){
+      @if(detail();as d){
       <button matButton (click)="open(page())"><svg [lucideIcon]="icon.back"></svg>{{title(page())}}</button>
       <div class="heading">
         <h1>{{d.name}}</h1>
@@ -209,7 +256,6 @@
       }@else{
       <div class="heading">
         <h1>{{page()==='overview'?r.origin:title(page())}}</h1>
-        @if(r.sample){<span class="sample">Sample</span>}
         <span class="push"></span>
         <button matButton="outlined" (click)="download()">
           <svg [lucideIcon]="icon.download"></svg>Export JSON
@@ -436,13 +482,14 @@
         <p class="pad">No matching records in this report.</p>
         }
       </section>
-      } }
+      } } }
     </main>
+    }
   </mat-sidenav-content>
 </mat-sidenav-container>
 }@else{
 <main>
   <h1>BotRange</h1>
-  <p role="status">{{loading()?'Opening local reports…':error()}}</p>
+  <p role="status">{{error() || 'Opening workbench…'}}</p>
 </main>
 }

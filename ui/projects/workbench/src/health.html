@@ -1,24 +1,27 @@
-<header>
-  <div class="brand">
-    <img src="webdecoy-logo.png" alt="" width="32" height="34" />
-    <strong>BotRange<span>.</span></strong>
-  </div>
-  <span class="push"></span>
-  <span class="sample"><svg [lucideIcon]="icon.activity"></svg>Site health</span>
-</header>
-<main>
-  <h1>Check site health</h1>
+<main tabindex="-1">
+  <mat-button-toggle-group aria-label="Check type" [value]="mode()" [disabled]="!!pending()"
+    (change)="modeChange.emit($event.value); invalid.set(false); cancelled.set(false); botError.set('')">
+    <mat-button-toggle value="bot">Bot check</mat-button-toggle>
+    <mat-button-toggle value="visitor">AI visitor</mat-button-toggle>
+    <mat-button-toggle value="health">Site health</mat-button-toggle>
+  </mat-button-toggle-group>
+  <ng-content />
+  <div [hidden]="mode()==='visitor'">
+  <h1>{{ mode() === 'bot' ? 'Check bot access' : 'Check site health' }}</h1>
+  @if (mode() === 'bot') {
+  <p>See which automated visitors can load a page on a site you own or have permission to test.</p>
+  } @else {
   <p>Read a service’s published status and measure how long its feed takes to respond.</p>
-  <section class="panel pad" aria-label="Live health check">
-    <form (submit)="$event.preventDefault(); check(feed.value)" novalidate>
+  }
+  <section class="panel pad" aria-label="Live site check">
+    <form (submit)="$event.preventDefault(); mode() === 'bot' ? checkBot(feed.value) : check(feed.value)" novalidate>
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-label>Health feed URL</mat-label>
+        <mat-label>{{ mode() === 'bot' ? 'Site URL' : 'Health feed URL' }}</mat-label>
         <svg matPrefix [lucideIcon]="icon.globe"></svg>
         <input
           matInput
           #feed
           type="url"
-          placeholder="https://status.example.org/health.json"
           autocomplete="off"
           autocapitalize="off"
           spellcheck="false"
@@ -26,17 +29,19 @@
           [readOnly]="!!pending()"
           [attr.aria-invalid]="invalid()"
           aria-describedby="guidance"
-          (input)="invalid.set(false);cancelled.set(false)"
+          (input)="invalid.set(false);cancelled.set(false);botError.set('')"
         />
       </mat-form-field>
       @if (pending()) {
       <button type="button" matButton="outlined" (click)="pending()?.abort()">Cancel</button>
       } @else {
-      <button type="submit" matButton="filled"><svg [lucideIcon]="icon.activity"></svg>Check now</button>
+      <button type="submit" matButton="filled"><svg [lucideIcon]="icon.activity"></svg>{{ mode() === 'bot' ? 'Run bot check' : 'Check now' }}</button>
       }
     </form>
     <div id="guidance">
-      @if (invalid()) {
+      @if (mode() === 'bot') {
+      <small>BotRange checks this page and up to two linked pages from your machine.</small>
+      } @else if (invalid()) {
       <small role="alert"
         >Use a public HTTPS address ending in .json, /health, /healthz or /status. Omit credentials, custom
         ports, queries and fragments.</small
@@ -48,21 +53,47 @@
       >
       }
     </div>
-    <button
-      matButton
-      [disabled]="!!pending()"
-      (click)="feed.value=example;invalid.set(false);cancelled.set(false);feed.focus()"
-    >
-      Use GitHub’s status feed
-    </button>
   </section>
+  @if (mode() === 'bot') {
+    <button matButton (click)="reviewInvestigation.emit()">Review a saved investigation</button>
+  }
   <div role="status">
     @if (pending()) {
-    <p>Reading the live feed…</p>
+    <p>{{ mode() === 'bot' ? 'Checking automated visitors…' : 'Reading the live feed…' }}</p>
     } @else if (cancelled()) {
     <p>Check cancelled.</p>
     }
   </div>
+  @if (mode() === 'bot') {
+    @if (botError()) { <p role="alert">{{ botError() }}</p> }
+    @if (report(); as result) {
+      <section aria-label="Bot check results">
+        <h2>Bot check complete</h2>
+        @for (page of result.results; track page.target) {
+          <section class="panel bot-result">
+            <h3>{{ page.target }}</h3>
+            <p>Page verdict <strong>{{ page.exposure }}</strong></p>
+            @if (page.reason) { <p>{{ page.reason }}</p> }
+            @for (visitor of page.probes; track visitor.probe.id) {
+              <article>
+                <b>{{ visitor.probe.name }}</b>
+                @if (visitor.skipped) { <span>Skipped · {{ visitor.skipped }}</span> }
+                @else {
+                  <ul>
+                    @for (attempt of visitor.attempts; track $index) {
+                      <li>{{ attempt.outcome }} ({{ attempt.reason }})</li>
+                    }
+                  </ul>
+                }
+              </article>
+            }
+          </section>
+        }
+        @for (note of result.notes; track $index) { <p>{{ note }}</p> }
+        <small>{{ result.limitation }}</small>
+      </section>
+    }
+  } @else {
   <section class="panel" aria-labelledby="recent-heading">
     <div class="sectiontitle">
       <h2 id="recent-heading">Recent checks</h2>
@@ -93,4 +124,6 @@
     >Timing covers the feed request from this browser. An unknown result leaves the service’s availability
     unconfirmed.</small
   >
+  }
+  </div>
 </main>

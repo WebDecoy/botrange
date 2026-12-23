@@ -18,8 +18,16 @@ const test = base.extend<{ app: Page }>({
         if (new URL(r.url()).origin !== new URL(url).origin) errors.push(r.url());
       });
       await page.goto(url);
-      await expect(page.locator('h1')).toHaveText('commerce.example.test');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
       expect(page.url()).not.toContain('#');
+      const nav = page.getByRole('navigation');
+      await nav.getByRole('button', { name: 'Run library' }).click();
+      await expect(page.getByText('No reports in this workspace.')).toBeVisible();
+      await expect(nav.getByRole('button', { name: 'Overview' })).toBeVisible();
+      await page.locator('input[type=file]').setInputFiles(
+        ['commerce', 'commerce-prior', 'scheduling-prior', 'matrix'].map(name => 'public/samples/' + name + '.json'),
+      );
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('commerce.example.test');
       await use(page);
       expect(errors).toEqual([]);
     } finally {
@@ -91,8 +99,11 @@ for (const width of [1440, 768, 360]) {
     );
     await accessible(app);
     if (width <= 768) await app.getByRole('button', { name: 'Toggle navigation' }).click();
+    await expect(nav.getByRole('button')).toHaveText([
+      'Overview', 'Site checks', /Run library/, 'Investigation review', /Findings/, 'Evidence', 'Workflows', 'Compare', 'Local models',
+    ]);
     await nav.getByRole('button', { name: 'Workflows' }).press('Enter');
-    await expect(app.locator('h1')).toHaveText('Workflows');
+    await expect(app.getByRole('heading', { level: 1 })).toHaveText('Workflows');
     await accessible(app);
   });
 }
@@ -115,7 +126,7 @@ test('open Action ZIP and portable bundle without losing integrity state', async
       await input.setInputFiles(path);
       await expect(app.getByRole('status')).toContainText('Authentication: Unsigned');
       await expect(app.locator('main .sample')).toHaveCount(0);
-      await expect(app.locator('main')).not.toContainText('Trusted identity');
+      await expect(app.getByRole('main')).not.toContainText('Trusted identity');
       await expect(app.locator('main .finding')).toHaveCount(1);
       await expect(app.getByText('Import report')).toBeEnabled();
     }
@@ -312,9 +323,99 @@ test('ui --open hands the printed link to the browser and survives a launcher er
     const link = readFileSync(file, 'utf8');
     expect(link === stdout.split('\n')[1]).toBe(true);
     await page.goto(link);
-    await expect(page.locator('h1')).toHaveText('commerce.example.test');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
   } finally {
     server.kill();
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+function recordedInvestigation(later = false) {
+  const digest = 'a'.repeat(64);
+  const day = later ? '02' : '01';
+  const steps = (later ? ['initial'] : ['initial', 'trusted_reproduction']).map((kind, i) => {
+    const sequence = i + 1;
+    const selection = {action_id: 'catalog', account_alias: 'primary', variant_id: 'standard'};
+    const proposal = {...selection, hypothesis: 'Check catalog visibility.', expected: 'visible=false', explanation: 'Inspect recorded catalog visibility.'};
+    const observation = {
+      id: 'observation-' + sequence, selection, status: 200,
+      expected_behavior: {outcome: 'denied', statuses: [200], json_field: 'visible', equals: 'false', confusing_success: true},
+      observed_behavior: later ? 'visible=false' : 'visible=true', evaluation: later ? 'matched' : 'deviated',
+      explanation: 'Compared the recorded visibility field.', evidence_refs: ['evidence-' + sequence],
+      context: {untrusted: true, content_type: 'text/plain', text: '<img src=x>', sha256: digest, redacted: true, truncated: false},
+    };
+    return {
+      plan: {kind, sequence, explanation: proposal.explanation, selection},
+      policy: {sequence, proposal, allowed: true, reason: 'Within profile.'},
+      activity: {sequence, selection, policy_state: 'allowed', execution: 'executed', observation_id: observation.id},
+      observation,
+      evidence: {id: observation.evidence_refs[0], cell_id: 'cell-' + sequence, kind: 'finding', path: 'cells/cell-' + sequence + '.json', sha256: digest, sequence},
+    };
+  });
+  return {
+    schema: 'investigation.v1', investigation_id: later ? 'retest' : 'baseline',
+    profile_id: 'catalog', profile_sha256: digest, objective: 'Review catalog visibility.',
+    target: {origin: 'https://catalog.example.test', source: 'catalog', revision: 'r' + day},
+    provider: {provider: 'fixture', model: 'recorded-model', adapter: 'fixture', mode: 'recorded'},
+    started_at: '2026-10-' + day + 'T12:00:00Z', finished_at: '2026-10-' + day + 'T12:01:00Z',
+    state: 'completed', plan: steps.map(s => s.plan).reverse(), tool_activity: steps.map(s => s.activity),
+    policy_decisions: steps.map(s => s.policy), observations: steps.map(s => s.observation),
+    evidence: steps.map(s => s.evidence), hypotheses: [], coverage_gaps: [], ruled_out_hypotheses: [], limitations: [],
+    findings: later ? [] : [{
+      id: 'visibility', state: 'confirmed_weakness', title: 'Catalog visible', action: steps[0].plan.selection,
+      evidence_refs: ['evidence-1'], reproduction_evidence_refs: ['evidence-2'], expected_behavior: 'visible=false',
+      observed_behavior: 'visible=true', prerequisites: ['Recorded catalog.'], minimal_reproduction: [steps[0].plan.selection],
+      bounded_impact: 'Catalog visibility.', severity: 'low', severity_rationale: 'Recorded fixture.',
+      remediation: 'Require catalog authorization.', retest_guidance: 'Check catalog visibility.',
+      limitations: ['Recorded fixture only.'], reproduction_verified: true,
+    }],
+    costs: {requests: steps.length, response_bytes: 200, mutations: 0, turns: 1, input_tokens: 10, output_tokens: 10, latency_ms: 1},
+  };
+}
+
+test('review saved decisions, evidence and retests from Bot check', async ({ app }) => {
+  const file = (record: unknown) => ({name: 'investigation.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(record))});
+  const requests: string[] = [];
+  app.on('request', r => { if (r.url().includes('/api/')) requests.push(new URL(r.url()).pathname); });
+  await app.getByRole('button', {name: 'Site checks'}).click();
+  await app.getByRole('button', {name: 'Review a saved investigation'}).click();
+  const picker = app.waitForEvent('filechooser');
+  await app.getByRole('button', {name: 'Import investigation'}).click();
+  await (await picker).setFiles(file(recordedInvestigation()));
+  await expect(app.getByRole('heading', {name: 'https://catalog.example.test'})).toBeVisible();
+  await expect(app.getByText('recorded-model · fixture')).toBeVisible();
+  await app.getByRole('button', {name: 'Next', exact: true}).click();
+  await expect(app.getByText('Decision 2 of 2 · Trusted reproduction')).toBeVisible();
+  await app.getByText('Catalog visible · Confirmed weakness').click();
+  await expect(app.getByText('Require catalog authorization.')).toBeVisible();
+  await app.getByRole('button', {name: 'evidence-1 · Decision 1'}).click();
+  await expect(app.getByText('Decision 1 of 2 · Initial')).toBeVisible();
+  await app.getByText('Recorded response and evidence').click();
+  await expect(app.locator('pre')).toHaveText('<img src=x>');
+  await expect(app.locator('main img')).toHaveCount(0);
+
+  const input = app.getByLabel('Retest file');
+  const later = recordedInvestigation(true);
+  await input.setInputFiles(file(later));
+  await expect(app.getByText('Now meets expectation')).toBeVisible();
+  await expect(app.getByText('Missing from retest')).toBeVisible();
+  await app.getByRole('button', {name: 'Inspect retest'}).click();
+  await expect(app.getByText('No findings were recorded.')).toBeVisible();
+  await input.setInputFiles(file({...later, target: {...later.target, origin: 'https://another.example.test'}}));
+  await expect(app.getByRole('alert')).toContainText('same target');
+  await expect(app.getByText('Now meets expectation')).toBeVisible();
+  await input.setInputFiles(file(recordedInvestigation()));
+  await expect(app.getByRole('alert')).toContainText('distinct run');
+  await input.setInputFiles(file({...later, policy_decisions: []}));
+  await expect(app.getByRole('alert')).toContainText('Invalid investigation');
+  later.observations[0].expected_behavior.equals = 'changed';
+  await input.setInputFiles(file(later));
+  await expect(app.getByText('Expectation changed')).toBeVisible();
+  await app.getByRole('button', {name: 'Site checks'}).click();
+  await app.getByRole('button', {name: 'Investigation review', exact: true}).click();
+  await expect(app.getByText('Expectation changed')).toBeVisible();
+  await app.setViewportSize({width: 360, height: 800});
+  expect(await app.locator('mat-sidenav-content').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await accessible(app);
+  expect([...new Set(requests)]).toEqual(['/api/investigation']);
 });

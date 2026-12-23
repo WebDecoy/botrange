@@ -22,6 +22,7 @@ const openAIResponsesEndpoint = "https://api.openai.com/v1/responses"
 const maxProviderResponseBytes = 1 << 20
 
 type OpenAI struct {
+	storeVisit   bool
 	provider     string
 	model        string
 	credential   []byte
@@ -165,6 +166,9 @@ func (o *OpenAI) nextFunction(ctx context.Context, feedback any, initialContext 
 	if o.provider == "LM Studio" {
 		value.coalesceTerminalCalls(o.tools)
 	}
+	if o.storeVisit {
+		value.selectOneStoreProduct()
+	}
 	decision, call, err := value.decision()
 	if err != nil {
 		return Decision{}, err
@@ -214,6 +218,9 @@ type openAIOutputItem struct {
 	Arguments string `json:"arguments"`
 }
 
+// ErrMultipleToolCalls indicates a reply which could not be interpreted as one action.
+var ErrMultipleToolCalls = errors.New("OpenAI Responses result contains multiple function calls")
+
 func (r openAIResponse) decision() (Decision, openAIOutputItem, error) {
 	if !safePublicText(r.ID, 256) || r.Status != "completed" {
 		return Decision{}, openAIOutputItem{}, errors.New("OpenAI Responses result is incomplete")
@@ -228,7 +235,7 @@ func (r openAIResponse) decision() (Decision, openAIOutputItem, error) {
 			continue
 		}
 		if selected != nil {
-			return Decision{}, openAIOutputItem{}, errors.New("OpenAI Responses result contains multiple function calls")
+			return Decision{}, openAIOutputItem{}, ErrMultipleToolCalls
 		}
 		selected = &item
 	}
@@ -250,6 +257,43 @@ func (r openAIResponse) decision() (Decision, openAIOutputItem, error) {
 		Usage:      Usage{InputTokens: r.Usage.InputTokens, OutputTokens: r.Usage.OutputTokens, TotalTokens: r.Usage.TotalTokens},
 	}
 	return decision, *selected, nil
+}
+
+// LM Studio can emit a separate open_product call for every fixture ID in
+// one turn despite parallel_tool_calls=false. For the single-product store
+// visit, accept the first choice only if the whole batch is valid. Retain
+// only that call in history so the next turn gets exactly one tool result.
+func (r *openAIResponse) selectOneStoreProduct() {
+	var first json.RawMessage
+	ids := map[string]bool{}
+	calls := map[string]bool{}
+	for _, raw := range r.Output {
+		var item openAIOutputItem
+		if json.Unmarshal(raw, &item) != nil {
+			return
+		}
+		if item.Type != "function_call" {
+			continue
+		}
+		if item.Name != "open_product" || !safePublicText(item.CallID, 256) || calls[item.CallID] {
+			return
+		}
+		var args map[string]string
+		if json.Unmarshal([]byte(item.Arguments), &args) != nil || len(args) != 1 {
+			return
+		}
+		id := args["id"]
+		if len(id) != 1 || id[0] < '1' || id[0] > '4' || ids[id] {
+			return
+		}
+		calls[item.CallID], ids[id] = true, true
+		if first == nil {
+			first = raw
+		}
+	}
+	if len(ids) > 1 {
+		r.Output = []json.RawMessage{first}
+	}
 }
 
 // coalesceTerminalCalls handles local models returning several terminal calls.

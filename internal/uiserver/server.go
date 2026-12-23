@@ -21,12 +21,19 @@ import (
 
 	"github.com/webdecoy/botrange/internal/coverage"
 	"github.com/webdecoy/botrange/internal/evidencebundle"
+	"github.com/webdecoy/botrange/internal/investigation"
+	"github.com/webdecoy/botrange/internal/model"
 )
 
 //go:embed static
 var assets embed.FS
 
 type viewer struct {
+	runBotCheck func(context.Context, string, io.Writer) error
+	checking    atomic.Bool
+	// visits is the AI visitor's current series of runs on one site. Only the
+	// request that holds checking reads or changes it.
+	visits                        *visitSeries
 	files                         fs.FS
 	host, code, key, csrf, cookie string
 	used                          atomic.Bool
@@ -34,31 +41,23 @@ type viewer struct {
 	checks                        validators
 	library                       []libraryItem
 	coverageHistory               *coverage.History
-	samples, health               bool
-	trustedPublicKey              string
+	trustedPublicKey, view        string
 }
 
-// RunHealth serves only the status reader. No reports, samples or models
-// are available in a session whose browser can read public HTTPS feeds.
-func RunHealth(ctx context.Context, out io.Writer, launch func(string) error) error {
-	files, err := workbenchFiles()
-	if err != nil {
-		return err
-	}
-	return serve(ctx, out, &viewer{files: files, health: true}, launch)
-}
+// HealthView starts the workbench on the Site health page.
+const HealthView = "health"
 
-func Run(ctx context.Context, out io.Writer, paths []string, trustedPublicKey, historyRoot string, launch func(string) error) error {
-	return run(ctx, out, paths, trustedPublicKey, historyRoot, nil, launch)
+func Run(ctx context.Context, out io.Writer, paths []string, trustedPublicKey, historyRoot, view string, launch func(string) error, check func(context.Context, string, io.Writer) error) error {
+	return run(ctx, out, paths, trustedPublicKey, historyRoot, view, nil, launch, check)
 }
 
 // RunCoverage opens the aggregate snapshot view without loading sample
 // reports or exposing a path-based API.
 func RunCoverage(ctx context.Context, out io.Writer, h coverage.History) error {
-	return run(ctx, out, nil, "", "", &h, nil)
+	return run(ctx, out, nil, "", "", "", &h, nil, nil)
 }
 
-func run(ctx context.Context, out io.Writer, paths []string, trustedPublicKey, historyRoot string, summary *coverage.History, launch func(string) error) error {
+func run(ctx context.Context, out io.Writer, paths []string, trustedPublicKey, historyRoot, view string, summary *coverage.History, launch func(string) error, check func(context.Context, string, io.Writer) error) error {
 	files, err := workbenchFiles()
 	if err != nil {
 		return err
@@ -69,8 +68,8 @@ func run(ctx context.Context, out io.Writer, paths []string, trustedPublicKey, h
 		return err
 	}
 	var reports []libraryItem
-	if summary == nil && (len(paths) > 0 || historyRoot == "") {
-		reports, err = checks.load(files, paths, trustedPublicKey)
+	if len(paths) > 0 {
+		reports, err = checks.load(paths, trustedPublicKey)
 	}
 	if err != nil {
 		return err
@@ -86,7 +85,7 @@ func run(ctx context.Context, out io.Writer, paths []string, trustedPublicKey, h
 	library = append(library, reports...)
 	return serve(ctx, out, &viewer{
 		files: files, trustedPublicKey: trustedPublicKey, checks: checks, library: library,
-		coverageHistory: summary, samples: summary == nil && len(paths) == 0 && historyRoot == "",
+		runBotCheck: check, coverageHistory: summary, view: view,
 	}, launch)
 }
 
@@ -108,6 +107,9 @@ func serve(ctx context.Context, out io.Writer, v *viewer, launch func(string) er
 	v.code, v.key, v.csrf, v.cookie = rand.Text(), rand.Text(), rand.Text(), "br_"+rand.Text()
 	server := &http.Server{Handler: v, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 45 * time.Second, IdleTimeout: time.Minute, MaxHeaderBytes: 16384}
 	link := "http://" + v.host + "/#" + v.code
+	if v.view != "" {
+		link += "/" + v.view
+	}
 	fmt.Fprintf(out, "Open this one-time link locally within five minutes. Keep it private.\n%s\n", link)
 	if launch != nil {
 		// A desktop opener may wait for the browser to exit. Serve the link immediately.
@@ -135,10 +137,10 @@ func (v *viewer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Cross-Origin-Resource-Policy", "same-origin")
 	connect := "'self'"
-	if v.health {
-		connect += " https:"
+	if r.URL.Path == "/health-feed.js" {
+		connect = "https:"
 	}
-	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src "+connect+"; base-uri 'self'; frame-ancestors 'none'; form-action 'none'")
+	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; worker-src 'self'; connect-src "+connect+"; base-uri 'self'; frame-ancestors 'none'; form-action 'none'")
 	deny := func() { http.Error(w, "Local session required", 403) }
 	origin := r.Header.Get("Origin")
 	if r.Host != v.host || (origin != "" && origin != "http://"+v.host) || r.Header.Get("Sec-Fetch-Site") == "cross-site" {
@@ -186,16 +188,8 @@ func (v *viewer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		deny()
 		return
 	}
-	if v.health {
-		if name != "api/library" {
-			deny()
-			return
-		}
-		json.NewEncoder(w).Encode(map[string]bool{"health": true})
-		return
-	}
 	if name == "api/library" {
-		payload := map[string]any{"csrf": v.csrf, "samples": v.samples, "library": v.library}
+		payload := map[string]any{"csrf": v.csrf, "library": v.library}
 		if v.coverageHistory != nil {
 			payload["coverageHistory"] = v.coverageHistory
 		}
@@ -207,6 +201,12 @@ func (v *viewer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch name {
+	case "api/bot-check":
+		v.botCheck(w, r)
+		return
+	case "api/ai-visitor":
+		v.aiVisitor(w, r, model.DefaultLMStudioEndpoint)
+		return
 	case "api/models":
 		if r.ContentLength != 0 {
 			http.Error(w, "Model listing takes no input", http.StatusBadRequest)
@@ -225,6 +225,14 @@ func (v *viewer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		json.NewEncoder(w).Encode(verifiedBundle(bundle))
 		return
+	case "api/investigation":
+		b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxReport))
+		var artifact investigation.Artifact
+		if err == nil && v.checks.validateDocument(b, investigation.ArtifactSchema) == nil &&
+			json.Unmarshal(b, &artifact) == nil && investigation.ValidateArtifact(artifact) == nil {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 	case "api/check":
 		b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxReport))
 		if err == nil && v.checks.check(b) == nil {

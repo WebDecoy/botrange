@@ -1,0 +1,123 @@
+<h1>Investigation review</h1>
+@if (baseline(); as base) {
+  <div class="actions">
+    <button matButton="outlined" (click)="importBaseline.emit()">Replace baseline</button>
+    <button matButton="filled" [disabled]="loading()" (click)="file.click()">{{ loading() ? 'Checking retest…' : 'Import retest' }}</button>
+    <input #file hidden type="file" aria-label="Retest file" accept=".json,application/json" (change)="importRetest(file)" />
+  </div>
+  @if (error()) { <p role="alert">{{ error() }}</p> }
+  @if (retest(); as later) {
+    <section class="panel" aria-labelledby="comparison-title">
+      <h2 id="comparison-title">Retest comparison</h2>
+      <div class="body">
+        <dl>
+          <dt>Baseline</dt><dd>{{ base.investigation_id }} · {{ base.target.revision }} · {{ words(base.state) }}<small>{{ base.provider.model }}</small></dd>
+          <dt>Retest</dt><dd>{{ later.investigation_id }} · {{ later.target.revision }} · {{ words(later.state) }}<small>{{ later.provider.model }}</small></dd>
+        </dl>
+        @if (base.profile_sha256 !== later.profile_sha256) { <p>The profile changed between runs. Compare each recorded expectation below.</p> }
+        <ul class="results">
+          @for (row of comparisons(); track row.key) {
+            <li>
+              <strong>{{ row.outcome }}</strong> · {{ row.plan.selection.action_id }}
+              <small>{{ words(row.plan.kind) }} · {{ row.plan.selection.account_alias }} · {{ row.plan.selection.variant_id }}</small>
+              <small>Baseline {{ row.a ? '#' + row.a.plan.sequence : '—' }} ·
+                @if (row.a?.observation; as o) { HTTP {{ o.status }} · {{ o.observed_behavior }} } @else { No recorded response }
+              </small>
+              <small>Retest {{ row.b ? '#' + row.b.plan.sequence : '—' }} ·
+                @if (row.b?.observation; as o) { HTTP {{ o.status }} · {{ o.observed_behavior }} } @else { No recorded response }
+              </small>
+            </li>
+          } @empty { <li>Neither run recorded a decision.</li> }
+        </ul>
+      </div>
+    </section>
+    <div class="actions" role="group" aria-label="Run to inspect">
+      <button matButton="outlined" [attr.aria-pressed]="side() === 'baseline'" (click)="side.set('baseline')">Inspect baseline</button>
+      <button matButton="outlined" [attr.aria-pressed]="side() === 'retest'" (click)="side.set('retest')">Inspect retest</button>
+    </div>
+  }
+  @if (run(); as r) {
+    <section class="panel" aria-labelledby="target-title">
+      <h2 id="target-title">{{ r.target.origin }}</h2>
+      <div class="body">
+        <p>{{ r.objective }}</p>
+        <dl>
+          <dt>Model</dt><dd>{{ r.provider.model }} · {{ r.provider.provider }}</dd>
+          <dt>Revision</dt><dd>{{ r.target.revision }}</dd>
+          <dt>Run</dt><dd>{{ r.investigation_id }} · {{ words(r.state) }}</dd>
+          <dt>Recorded</dt><dd>{{ r.started_at | date:'medium' }}</dd>
+        </dl>
+      </div>
+    </section>
+    <section class="panel" aria-labelledby="decision-title">
+      <div class="sectiontitle"><h2 id="decision-title" tabindex="-1">Decisions</h2>
+        @if (step()) {
+          <div class="controls">
+            <button matButton [disabled]="position() === 0" (click)="position.set(position()-1)">Previous</button>
+            <button matButton [disabled]="position()+1 >= steps().length" (click)="position.set(position()+1)">Next</button>
+          </div>
+        }
+      </div>
+      <div class="body" aria-live="polite">
+        @if (step(); as s) {
+          <small>Decision {{ position()+1 }} of {{ steps().length }} · {{ words(s.plan.kind) }}</small>
+          <h3>{{ s.plan.selection.action_id }}</h3>
+          <p>{{ s.plan.explanation }}</p>
+          <dl>
+            <dt>Account / variant</dt><dd>{{ s.plan.selection.account_alias }} / {{ s.plan.selection.variant_id }}</dd>
+            <dt>Hypothesis</dt><dd>{{ s.policy.proposal.hypothesis }}</dd>
+            <dt>Expected</dt><dd>{{ s.policy.proposal.expected }}</dd>
+            <dt>Policy decision</dt><dd>{{ words(s.tool.policy_state) }} · {{ s.policy.reason }}</dd>
+            <dt>Execution</dt><dd>{{ words(s.tool.execution) }}</dd>
+            @if (s.observation; as o) {
+              <dt>Response</dt><dd>HTTP {{ o.status }} · {{ o.observed_behavior }}</dd>
+              <dt>Recorded assertion</dt><dd>{{ o.expected_behavior.json_field }} = {{ o.expected_behavior.equals }} · HTTP {{ o.expected_behavior.statuses.join(', ') }}</dd>
+              <dt>Evaluation</dt><dd>{{ words(o.evaluation) }} · {{ o.explanation }}</dd>
+            }
+          </dl>
+          @if (s.observation; as o) {
+            <details><summary>Recorded response and evidence</summary>
+              <pre>{{ o.context.text }}</pre>
+              @if (o.context.redacted || o.context.truncated) { <small>{{ o.context.redacted ? 'Redacted' : '' }} {{ o.context.truncated ? 'Truncated' : '' }}</small> }
+              @for (e of s.evidence; track e.id) { <p>{{ e.id }} · {{ e.path }}<small>SHA-256 {{ e.sha256 }}</small></p> }
+            </details>
+          } @else { <p>No response was recorded for this decision.</p> }
+        } @else { <p>No decisions were recorded.</p> }
+      </div>
+    </section>
+    <section class="panel" aria-labelledby="finding-title">
+      <h2 id="finding-title">Findings ({{ r.findings.length }})</h2>
+      <div class="body">
+        @for (f of r.findings; track f.id) {
+          <details><summary>{{ f.title }} · {{ words(f.state) }}</summary>
+            <dl><dt>Severity</dt><dd>{{ words(f.severity) }}</dd>
+              <dt>Expected</dt><dd>{{ f.expected_behavior }}</dd>
+              <dt>Observed</dt><dd>{{ f.observed_behavior }}</dd>
+              <dt>Remediation</dt><dd>{{ f.remediation }}</dd>
+              <dt>Evidence</dt><dd>
+                @for (id of f.evidence_refs; track id) {
+                  @let index = evidenceSteps().get(id);
+                  @if (index !== undefined) {
+                    <button matButton (click)="inspectEvidence(index)">{{ id }} · Decision {{ index+1 }}</button>
+                  } @else { {{ id }} }
+                }
+              </dd>
+              @if (f.reproduction_evidence_refs.length) {
+                <dt>Reproduction evidence</dt><dd>{{ f.reproduction_evidence_refs.join(', ') }}</dd>
+              }
+            </dl>
+          </details>
+        } @empty { <p>No findings were recorded.</p> }
+      </div>
+    </section>
+    @if (r.coverage_gaps.length || r.limitations.length) {
+      <section class="panel"><h2>Coverage gaps and limitations</h2>
+        <ul>@for (g of r.coverage_gaps; track $index) { <li>{{ g }}</li> }
+            @for (l of r.limitations; track $index) { <li>{{ l }}</li> }</ul>
+      </section>
+    }
+  }
+} @else {
+  <p>Open the CLI’s investigation.json to inspect the model’s decisions, responses and findings.</p>
+  <button matButton="filled" (click)="importBaseline.emit()">Import investigation</button>
+}
