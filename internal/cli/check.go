@@ -349,15 +349,17 @@ func printCheck(out io.Writer, result sitecheck.Result) {
 		}
 		_ = table.Flush()
 	}
-	if rows := browserAPIRows(result); len(rows) > 0 {
+	if api := browserAPIReport(result); api != nil {
 		fmt.Fprintln(out, browserAPIHeading)
-		table := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-		fmt.Fprintln(table, "  ATTEMPT	LOAD	SCRIPT	API	OPERATION	COUNT / STATUS")
-		for _, r := range rows {
-			fmt.Fprintf(table, "  %s	%s	%s	%s	%s	%s\n", r.Attempt, r.Load, r.Script, r.API, r.Operation, r.Count)
+		if len(api.Rows) > 0 {
+			table := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
+			fmt.Fprintln(table, "  ATTEMPT	LOAD	SCRIPT	API	OPERATION	COUNT")
+			for _, r := range api.Rows {
+				fmt.Fprintf(table, "  %s	%s	%s	%s	%s	%s\n", r.Attempt, r.Load, r.Script, r.API, r.Operation, r.Count)
+			}
+			_ = table.Flush()
 		}
-		_ = table.Flush()
-		fmt.Fprintln(out, browserAPINote)
+		fmt.Fprintln(out, api.Summary)
 	}
 	fmt.Fprintln(out, checkVerdict(result))
 	fmt.Fprintln(out)

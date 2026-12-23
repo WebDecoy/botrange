@@ -87,7 +87,7 @@ The report lists decisions in log order for the selected site. An edge allow and
 
 ### Browser API interactions
 
-Every automated-browser attempt includes browser API coverage in the terminal, JSON, Markdown and HTML reports. The script label, API, operation and count come from the page's instrumentation. A count of zero means that the script monitored that operation and recorded no uses. An unlisted API is unmonitored. Merely loading a script supplies no evidence about the APIs it used.
+Every automated-browser attempt includes browser API coverage in the terminal, JSON, Markdown and HTML reports. The script label, API, operation and count come from the page's instrumentation. A count of zero means that the script monitored that operation and recorded no uses. Human-readable reports summarize loads with missing or invalid counters in plain language and show table rows only for recorded counts. JSON retains the status of each load. An unlisted API is unmonitored. Merely loading a script supplies no evidence about the APIs it used.
 
 To try it, serve the included example from the repository root:
 
