@@ -26,7 +26,7 @@ func compileSchemas(dir fs.FS) (validators, error) {
 	c := jsonschema.NewCompiler()
 	v := validators{}
 	ids := map[string]string{}
-	for _, k := range []string{"report", "assessment", "manifest", "verdict"} {
+	for _, k := range []string{"report", "assessment", "manifest", "verdict", "investigation"} {
 		name := k + ".v1.schema.json"
 		b, err := fs.ReadFile(dir, name)
 		if err != nil {
@@ -44,7 +44,7 @@ func compileSchemas(dir fs.FS) (validators, error) {
 		if err := c.AddResource(id, obj); err != nil {
 			return nil, err
 		}
-		if k == "assessment" || k == "report" || k == "manifest" {
+		if k != "verdict" {
 			// Defer compilation until every local reference is registered.
 			ids[k+".v1"] = id
 		}
@@ -114,7 +114,7 @@ func verifiedBundle(result evidencebundle.Result) libraryItem {
 	return item
 }
 
-func (v validators) load(files fs.FS, paths []string, trustedPublicKey string) ([]libraryItem, error) {
+func (v validators) load(paths []string, trustedPublicKey string) ([]libraryItem, error) {
 	if len(paths) > 20 {
 		return nil, errors.New("at most 20 reports can be preloaded")
 	}
@@ -131,17 +131,6 @@ func (v validators) load(files fs.FS, paths []string, trustedPublicKey string) (
 		item.Report = string(b)
 		library = append(library, item)
 		return nil
-	}
-	if len(paths) == 0 {
-		for _, name := range []string{"commerce", "commerce-prior", "scheduling-prior", "matrix"} {
-			b, err := fs.ReadFile(files, "samples/"+name+".json")
-			if err != nil {
-				return nil, err
-			}
-			if err := add(b, libraryItem{}); err != nil {
-				return nil, fmt.Errorf("sample %s: %w", name, err)
-			}
-		}
 	}
 	for _, path := range paths {
 		archive := strings.HasSuffix(strings.ToLower(path), ".brbundle") || strings.HasSuffix(strings.ToLower(path), ".zip")

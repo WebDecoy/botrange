@@ -2,15 +2,13 @@
   display: block;
   font-variant-numeric: tabular-nums;
 }
-.brand {
-  height: 100%;
-  padding: 0;
-  font-size: 1.25rem;
+:host([hidden]) {
+  display: none;
 }
 main {
   max-width: 62rem;
 }
-main > p {
+main > div > p {
   margin-bottom: 1.5rem;
 }
 form {
@@ -25,8 +23,8 @@ form mat-form-field {
   margin: 0;
 }
 form button {
-  flex: 1 0 9rem;
-  max-width: 10rem;
+  flex: 0 0 auto;
+  white-space: nowrap;
   min-height: 2.5rem;
 }
 form svg[matPrefix] {
@@ -38,9 +36,6 @@ form svg[matPrefix] {
 }
 [role='alert'] {
   color: var(--bad);
-}
-.pad > button {
-  margin: 0.5rem 0 0 -0.75rem;
 }
 .empty {
   text-align: center;
@@ -77,4 +72,17 @@ article {
 }
 .detail {
   flex-basis: 100%;
+}
+
+mat-button-toggle-group {
+  margin-bottom: 1rem;
+}
+.bot-result {
+  margin: 1rem 0;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+  h3, p { margin: 0 0 0.5rem; }
+  article { padding: 0.75rem 0; }
+  b { flex: 1 1 10rem; }
+  ul { margin: 0; padding-left: 1.25rem; }
 }

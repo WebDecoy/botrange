@@ -4,7 +4,7 @@ rmSync(to, { recursive: true, force: true });
 cpSync('dist', to, { recursive: true });
 const target = to + '/browser';
 mkdirSync(target + '/schemas');
-for (const kind of ['assessment', 'manifest', 'report', 'verdict']) {
+for (const kind of ['assessment', 'manifest', 'report', 'verdict', 'investigation']) {
   const file = kind + '.v1.schema.json';
   copyFileSync('../schemas/' + file, target + '/schemas/' + file);
 }

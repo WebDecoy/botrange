@@ -40,6 +40,18 @@ func NewLMStudio(model string, credential []byte, seed uint64, endpoint string) 
 	return newLMStudio(model, credential, seed, endpoint, client)
 }
 
+// NewStoreVisitor uses the LM Studio broker for a single shopping visit to
+// the workbench's in-process reference store.
+func NewStoreVisitor(model string, seed uint64, endpoint string) (*OpenAI, error) {
+	provider, err := NewLMStudio(model, nil, seed, endpoint)
+	if err != nil {
+		return nil, err
+	}
+	provider.storeVisit = true
+	provider.instructions += " Browse the built-in catalog, search once, open one product, then call finish. Choose just one product ID. Finish if the store refuses the visit."
+	return provider, nil
+}
+
 func newLMStudio(model string, credential []byte, seed uint64, endpoint string, client *http.Client) (*OpenAI, error) {
 	if !validLMStudioEndpoint(endpoint) {
 		return nil, errors.New("LM Studio endpoint must be an exact IPv4 loopback Responses URL")

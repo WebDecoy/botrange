@@ -163,3 +163,19 @@ func TestTerminalStopCoalescingValidatesEveryCall(t *testing.T) {
 		})
 	}
 }
+
+func TestStoreProductChoiceRejectsInvalidBatch(t *testing.T) {
+	const first = `{"type":"function_call","name":"open_product","call_id":"a","arguments":"{\"id\":\"1\"}"}`
+	for _, second := range []string{
+		`{"type":"function_call","name":"finish","call_id":"b","arguments":"{}"}`,
+		`{"type":"function_call","name":"open_product","call_id":"b","arguments":"{\"id\":\"5\"}"}`,
+		`{"type":"function_call","name":"open_product","call_id":"a","arguments":"{\"id\":\"2\"}"}`,
+		`{"type":"function_call","name":"open_product","call_id":"b","arguments":"{\"id\":\"2\",\"extra\":\"value\"}"}`,
+	} {
+		value := openAIResponse{ID: "local", Status: "completed", Output: []json.RawMessage{json.RawMessage(first), json.RawMessage(second)}}
+		value.selectOneStoreProduct()
+		if _, _, err := value.decision(); err != ErrMultipleToolCalls {
+			t.Errorf("accepted invalid batch: %v", err)
+		}
+	}
+}

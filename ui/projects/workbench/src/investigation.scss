@@ -1,0 +1,20 @@
+:host {
+  display: block;
+  max-width: 65rem;
+  margin: auto;
+}
+.actions, .controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.actions { margin: 1rem 0; }
+.body { padding: 1rem 1.375rem; }
+.body > p:first-child { margin-top: 0; }
+h3 { margin: 0.3rem 0; }
+summary { padding-inline: 0; }
+.results { list-style: none; padding: 0; margin: 0; }
+.results li { padding: 0.75rem 0; }
+.results li + li, details + details { border-top: 1px solid var(--border); }
+button[aria-pressed='true'] { color: var(--pink); background: var(--tint); }
+dl { padding: 0.5rem 0; }

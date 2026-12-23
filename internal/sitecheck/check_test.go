@@ -579,3 +579,23 @@ func TestRecordedResponsesAreReadTheSameWayOnEveryChange(t *testing.T) {
 		}
 	}
 }
+
+func TestPageLinksAndSearchURL(t *testing.T) {
+	page := Response{URL: "https://shop.example.test/store?ref=1", Body: `
+<a class="x" href="/store?ref=1">self</a><a href="/app.js">js</a><a href='/p/1'>1</a><a href="/p/1#top">again</a>
+<a href="//cdn.example.test/p/2">2</a><a href="https://other.test/p/3">3</a><a href="mailto:a@b.test">m</a><a href="/sign-out">out</a>
+<form method="post" action="/login"><input name="q"></form>
+<form action="/search"><input type="hidden" name="type" value="product"><input name="Q" placeholder="Search"></form>`}
+	if got := strings.Join(PageLinks(page, 10), " "); got != "https://shop.example.test/p/1 https://cdn.example.test/p/2" {
+		t.Fatalf("links: %s", got)
+	}
+	if got := PageLinks(page, 1); len(got) != 1 {
+		t.Fatalf("max not applied: %v", got)
+	}
+	if got, _ := SearchURL(page, "red boots"); got.String() != "https://shop.example.test/search?Q=red+boots&type=product" {
+		t.Fatalf("form search: %s", got)
+	}
+	if got, _ := SearchURL(Response{URL: "https://shop.example.test/store?ref=1#x", Body: "<p>no form</p>"}, "a&b"); got.String() != "https://shop.example.test/store?q=a%26b&ref=1" {
+		t.Fatalf("fallback search: %s", got)
+	}
+}
