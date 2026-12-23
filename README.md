@@ -314,7 +314,7 @@ bin/botrange ui --open
 
 Select **Import report** to inspect a saved `assessment.json` or `report.json`. Choose **Compare** to check two assessments with the CLI comparison engine. Open [**Local models**](docs/workbench.md#choose-a-local-model) to inspect models listed by LM Studio or Ollama and copy a model ID. Selection stays in this tab and leaves reports unchanged.
 
-To [run a live site check](docs/workbench.md#check-a-live-health-feed), run `bin/botrange ui --open`. Open **Site checks → Bot check**, enter a site URL and choose **Run bot check** to see the CLI’s page and visitor results. Open **Site checks → AI visitor** for a model-guided visit to the built-in store, or **Site health** to read a public HTTPS status feed.
+To [run a live site check](docs/workbench.md#run-a-bot-check), run `bin/botrange ui --open`. Open **Site checks → Bot check**, enter a site URL and choose **Run bot check** to see the CLI’s page and visitor results. Open **Site checks → AI visitor** for a model-guided visit to the built-in store, or **Site health** to read a public HTTPS status feed.
 
 [Workbench guide](docs/workbench.md) · [Design system](ui/DESIGN-SYSTEM.md)
 
@@ -328,7 +328,7 @@ The default `compare` mode and local Docker modes `run` and `run-and-compare` re
 
 ## Project status
 
-BotRange 0.91.1 is the stable CLI release. It corrects how `check` reads a browser that a site sends to another site. Version 0.91.0 added owner-supplied integration reports and script-reported browser API interactions, and corrected block and challenge page classification in `check`. The 0.9.0 coverage and compatibility commands remain available. [Check supported versions and exit codes](SUPPORT.md#check-a-build-before-upgrading) before upgrading CI. The GitHub Action and advanced assessment workflows remain in preview. Hosted checks cover the local reference application, assessment Action, workbench and release packaging. Independent adapter validation, unaided user trials and third-party dependency license review are still open. See the [release checklist](docs/release-readiness.md) for details.
+BotRange 0.92.0 is the stable CLI release. It adds live bot checks, an AI visitor and investigation review to the workbench, and explains missing browser API coverage in `check` reports. Version 0.91.1 corrected how `check` reads a browser that a site sends to another site. Version 0.91.0 added owner-supplied integration reports and script-reported browser API interactions, and corrected block and challenge page classification in `check`. The 0.9.0 coverage and compatibility commands remain available. [Check supported versions and exit codes](SUPPORT.md#check-a-build-before-upgrading) before upgrading CI. The GitHub Action and advanced assessment workflows remain in preview. Hosted checks cover the local reference application, assessment Action, workbench and release packaging. Independent adapter validation, unaided user trials and third-party dependency license review are still open. See the [release checklist](docs/release-readiness.md) for details.
 
 ## Documentation
 

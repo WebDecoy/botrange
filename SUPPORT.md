@@ -1,6 +1,6 @@
 # Support and compatibility
 
-**0.91.1 is the current packaged CLI.** A source build may print the same CLI version as the last package. Use its compatibility matrix to check the formats it understands. Record the source revision alongside the CLI version when comparing builds.
+**0.92.0 is the current packaged CLI.** A source build may print the same CLI version as the last package. Use its compatibility matrix to check the formats it understands. Record the source revision alongside the CLI version when comparing builds.
 
 ## Interface status
 
@@ -16,7 +16,7 @@
 | `coverage --report` | Released in 0.9.0 | [coverage-review.v1](schemas/coverage-review.v1.schema.json), HTML and text |
 | `integrations` | Released in 0.91.0 | [owner-integrations.v1](schemas/owner-integrations.v1.schema.json) inventory, enforcement export, and report |
 
-The released page check identifies its JSON as `botrange.check.v1`. Version 0.91.0 adds script-reported browser API interactions and corrects classification of HTTP 200 block pages and browser challenges. Version 0.91.1 stops counting another site's page as an answer from the site being checked. The check has a separate output format outside this offline matrix. The GitHub Action, advanced assessments and experimental workbench views remain in preview. Preview behavior may change before 1.0. The supported machine interface for reports is the versioned JSON document. Terminal wording, column positions and HTML layout can change.
+The released page check identifies its JSON as `botrange.check.v1`. Version 0.91.0 adds script-reported browser API interactions and corrects classification of HTTP 200 block pages and browser challenges. Version 0.91.1 stops counting another site's page as an answer from the site being checked. Version 0.92.0 explains missing browser API coverage in the terminal, Markdown and HTML reports and leaves the JSON unchanged. The check has a separate output format outside this offline matrix. The GitHub Action, advanced assessments and experimental workbench views remain in preview. Preview behavior may change before 1.0. The supported machine interface for reports is the versioned JSON document. Terminal wording, column positions and HTML layout can change.
 
 ## Check a build before upgrading
 
