@@ -9,13 +9,13 @@
     "test": "playwright test"
   },
   "dependencies": {
-    "@angular/cdk": "22.3.4",
-    "@angular/common": "22.3.3",
-    "@angular/compiler": "22.3.3",
-    "@angular/core": "22.3.3",
-    "@angular/forms": "22.3.3",
-    "@angular/material": "22.3.4",
-    "@angular/platform-browser": "22.3.3",
+    "@angular/cdk": "22.3.5",
+    "@angular/common": "22.3.4",
+    "@angular/compiler": "22.3.4",
+    "@angular/core": "22.3.4",
+    "@angular/forms": "22.3.4",
+    "@angular/material": "22.3.5",
+    "@angular/platform-browser": "22.3.4",
     "@fontsource-variable/ibm-plex-sans": "5.3.1",
     "@lucide/angular": "1.94.0",
     "rxjs": "7.8.2",
@@ -24,9 +24,9 @@
   "devDependencies": {
     "@angular/build": "22.3.2",
     "@angular/cli": "22.3.2",
-    "@angular/compiler-cli": "22.3.3",
+    "@angular/compiler-cli": "22.3.4",
     "@axe-core/playwright": "4.14.1",
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "typescript": "6.0.3"
   }
 }

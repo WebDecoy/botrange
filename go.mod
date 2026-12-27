@@ -4,13 +4,13 @@ go 1.27
 
 require (
 	github.com/apache/arrow-go/v18 v18.9.0
-	github.com/bogdanfinn/fhttp v0.7.3
+	github.com/bogdanfinn/fhttp v0.7.4
 	github.com/bogdanfinn/tls-client v1.18.1
-	github.com/chromedp/cdproto v0.162.1
+	github.com/chromedp/cdproto v0.162.7
 	github.com/chromedp/chromedp v0.24.8
-	github.com/corazawaf/coraza-coreruleset/coraza/v3 v3.8.2
-	github.com/corazawaf/coraza-coreruleset/crs/v4 v4.31.0
-	github.com/corazawaf/coraza/v3 v3.8.2
+	github.com/corazawaf/coraza-coreruleset/coraza/v3 v3.9.0
+	github.com/corazawaf/coraza-coreruleset/crs/v4 v4.32.0
+	github.com/corazawaf/coraza/v3 v3.9.0
 	github.com/jcchavezs/mergefs v0.1.1
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
@@ -29,7 +29,7 @@ require (
 	github.com/bdandy/go-errors v1.2.2 // indirect
 	github.com/bdandy/go-socks4 v1.2.3 // indirect
 	github.com/bogdanfinn/quic-go-utls v1.0.13-utls // indirect
-	github.com/bogdanfinn/utls v1.8.2-barnius // indirect
+	github.com/bogdanfinn/utls v1.8.3-barnius // indirect
 	github.com/bogdanfinn/websocket v1.5.9-barnius // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/corazawaf/libinjection-go v0.3.7 // indirect
