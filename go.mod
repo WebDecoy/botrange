@@ -9,7 +9,7 @@ require (
 	github.com/chromedp/cdproto v0.162.1
 	github.com/chromedp/chromedp v0.24.8
 	github.com/corazawaf/coraza-coreruleset/coraza/v3 v3.8.2
-	github.com/corazawaf/coraza-coreruleset/crs/v4 v4.31.0
+	github.com/corazawaf/coraza-coreruleset/crs/v4 v4.32.0
 	github.com/corazawaf/coraza/v3 v3.8.2
 	github.com/jcchavezs/mergefs v0.1.1
 	github.com/modelcontextprotocol/go-sdk v1.9.1
