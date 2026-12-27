@@ -24,7 +24,7 @@
   "devDependencies": {
     "@angular/build": "22.3.2",
     "@angular/cli": "22.3.2",
-    "@angular/compiler-cli": "22.3.3",
+    "@angular/compiler-cli": "22.3.4",
     "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.66.0",
     "typescript": "6.0.3"
