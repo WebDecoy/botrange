@@ -69,10 +69,18 @@ function rewriteTarget(target, sourceDirectory) {
 }
 
 function removeFirstHeading(markdown) {
-  return markdown.replace(/^(?:<p[\s\S]*?<\/p>\s*)*#\s+[^\n]+\n+/, (match) => {
-    const heading = match.lastIndexOf('# ');
-    return heading === -1 ? match : match.slice(0, heading);
-  });
+  let start = 0;
+  while (markdown.startsWith('<p', start)) {
+    const end = markdown.indexOf('</p>', start + 2);
+    if (end === -1) return markdown;
+    start = end + 4;
+    while (start < markdown.length && /\s/.test(markdown[start])) start++;
+  }
+  if (!markdown.startsWith('# ', start)) return markdown;
+  let end = markdown.indexOf('\n', start + 2);
+  if (end < 0) return markdown;
+  while (markdown[end] === '\n') end++;
+  return markdown.slice(0, start) + markdown.slice(end);
 }
 
 await rm(outputRoot, { recursive: true, force: true });

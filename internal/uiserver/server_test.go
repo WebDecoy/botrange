@@ -97,7 +97,7 @@ func TestLoopbackSession(t *testing.T) {
 		}
 		if cs := w.Result().Cookies(); len(cs) > 0 {
 			cookie = cs[0]
-			if !cookie.HttpOnly || cookie.SameSite != http.SameSiteStrictMode {
+			if !cookie.Secure || !cookie.HttpOnly || cookie.SameSite != http.SameSiteStrictMode {
 				t.Fatal("weak cookie")
 			}
 		}

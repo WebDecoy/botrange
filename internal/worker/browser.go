@@ -21,6 +21,7 @@ import (
 	"github.com/chromedp/cdproto/fetch"
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/cdproto/page"
+	"github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/chromedp"
 	"github.com/chromedp/chromedp/kb"
 	"github.com/webdecoy/botrange/internal/authflow"
@@ -613,8 +614,7 @@ func (b *browserExecutor) Do(ctx context.Context, spec requestSpec) model.HTTPOb
 		headers["Content-Type"] = "application/x-www-form-urlencoded"
 		body = spec.Form.Encode()
 	}
-	expression := browserFetchExpression(target.String(), spec.Method, headers, body)
-	result, err := chromedp.Run(b.ctx, chromedp.Evaluate[browserFetchResult](expression, chromedp.EvalAwaitPromise))
+	result, err := browserFetch(b.ctx, target.String(), spec.Method, headers, body)
 	if b.signer != nil && b.signer.Err() != nil {
 		err = b.signer.Err()
 	}
@@ -656,12 +656,53 @@ func (b *browserExecutor) Do(ctx context.Context, spec requestSpec) model.HTTPOb
 	return observation
 }
 
-func browserFetchExpression(targetURL, method string, headers map[string]string, body string) string {
-	urlJSON, _ := json.Marshal(targetURL)
-	methodJSON, _ := json.Marshal(method)
-	headersJSON, _ := json.Marshal(headers)
-	bodyJSON, _ := json.Marshal(body)
-	return fmt.Sprintf(`(async()=>{const started=performance.now();try{const response=await fetch(%s,{method:%s,headers:%s,body:%s===""?undefined:%s,redirect:"manual",cache:"no-store"});let bytes=0;if(response.body){const reader=response.body.getReader();for(;;){const part=await reader.read();if(part.done)break;bytes+=part.value.byteLength;if(bytes>%d){await reader.cancel();return {status:response.status,headers:Object.fromEntries(response.headers.entries()),bytes:bytes,duration:performance.now()-started,error:"decompressed response exceeded the 1048576-byte browser safety cap"};}}}else{const data=await response.arrayBuffer();bytes=data.byteLength;if(bytes>%d)return {status:response.status,headers:Object.fromEntries(response.headers.entries()),bytes:bytes,duration:performance.now()-started,error:"decompressed response exceeded the 1048576-byte browser safety cap"};}return {status:response.status,headers:Object.fromEntries(response.headers.entries()),bytes:bytes,duration:performance.now()-started,error:""};}catch(error){return {status:0,headers:{},bytes:0,duration:performance.now()-started,error:String(error)}}})()`, urlJSON, methodJSON, headersJSON, bodyJSON, bodyJSON, maxBrowserResponseBytes, maxBrowserResponseBytes)
+// Keep the JavaScript source constant. CDP serializes request data separately.
+const browserFetchFunction = `async function(url, method, headers, body, maxBytes) {
+  const started = performance.now();
+  try {
+    const response = await fetch(url, {method, headers, body: body === "" ? undefined : body, redirect: "manual", cache: "no-store"});
+    let bytes = 0;
+    if (response.body) {
+      const reader = response.body.getReader();
+      for (;;) {
+        const part = await reader.read();
+        if (part.done) break;
+        bytes += part.value.byteLength;
+        if (bytes > maxBytes) {
+          await reader.cancel();
+          break;
+        }
+      }
+    } else {
+      bytes = (await response.arrayBuffer()).byteLength;
+    }
+    return {
+      status: response.status, headers: Object.fromEntries(response.headers.entries()),
+      bytes, duration: performance.now() - started,
+      error: bytes > maxBytes ? "decompressed response exceeded the 1048576-byte browser safety cap" : ""
+    };
+  } catch (error) {
+    return {status: 0, headers: {}, bytes: 0, duration: performance.now() - started, error: String(error)};
+  }
+}`
+
+func browserFetch(ctx context.Context, targetURL, method string, headers map[string]string, body string) (browserFetchResult, error) {
+	receiver, err := chromedp.Run(ctx, chromedp.Evaluate[*runtime.RemoteObject]("globalThis"))
+	if err != nil {
+		return browserFetchResult{}, err
+	}
+	if receiver == nil || receiver.ObjectID == "" {
+		return browserFetchResult{}, errors.New("browser context unavailable")
+	}
+	defer func() {
+		_, _ = chromedp.Call(ctx, runtime.ReleaseObject, runtime.ReleaseObjectParams{ObjectID: receiver.ObjectID})
+	}()
+	opts := func(p *runtime.CallFunctionOnParams) {
+		p.ObjectID = receiver.ObjectID
+		await := true
+		p.AwaitPromise = &await
+	}
+	return chromedp.Run(ctx, chromedp.CallFunctionOn[browserFetchResult](browserFetchFunction, opts, targetURL, method, headers, body, maxBrowserResponseBytes))
 }
 
 // ProbeBrowserDecompression runs the production streaming fetch expression in
@@ -703,7 +744,7 @@ func ProbeBrowserDecompression(parent context.Context, targetURL string) (int64,
 	if _, err := chromedp.Run(ctx, chromedp.Navigate(origin.String())); err != nil {
 		return 0, fmt.Errorf("start Chromium conformance page: %w", err)
 	}
-	result, err := chromedp.Run(ctx, chromedp.Evaluate[browserFetchResult](browserFetchExpression(targetURL, http.MethodGet, map[string]string{}, ""), chromedp.EvalAwaitPromise))
+	result, err := browserFetch(ctx, targetURL, http.MethodGet, map[string]string{}, "")
 	if err != nil {
 		return 0, fmt.Errorf("run Chromium decompression probe: %w", err)
 	}
