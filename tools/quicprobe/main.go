@@ -7,6 +7,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/base64"
 	"encoding/pem"
 	"errors"
 	"flag"
@@ -44,6 +45,7 @@ func run() error {
 		return serve(*listen)
 	case "probe":
 		flags := flag.NewFlagSet("probe", flag.ContinueOnError)
+		cert := flags.String("cert", "", "trusted fixture certificate (base64 DER)")
 		address := flags.String("address", "", "local QUIC fixture address")
 		expect := flags.String("expect", "reachable", "reachable or denied")
 		timeout := flags.Duration("timeout", 3*time.Second, "handshake timeout")
@@ -53,7 +55,7 @@ func run() error {
 		if *address == "" || (*expect != "reachable" && *expect != "denied") {
 			return errors.New("probe requires an address and a reachable or denied expectation")
 		}
-		return probe(*address, *expect, *timeout)
+		return probe(*address, *expect, *timeout, *cert)
 	default:
 		return fmt.Errorf("unsupported command %q", os.Args[1])
 	}
@@ -71,7 +73,7 @@ func serve(address string) error {
 	defer listener.Close()
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer cancel()
-	_, _ = fmt.Fprintf(os.Stdout, "quic_fixture_ready=true listen=%s\n", address)
+	_, _ = fmt.Fprintf(os.Stdout, "quic_fixture_ready=true listen=%s cert=%s\n", address, base64.StdEncoding.EncodeToString(certificate.Certificate[0]))
 	for {
 		connection, err := listener.Accept(ctx)
 		if err != nil {
@@ -99,10 +101,32 @@ func echo(ctx context.Context, connection *quic.Conn) {
 	_, _ = stream.Write(payload)
 }
 
-func probe(address, expect string, timeout time.Duration) error {
+func fixtureTLS(encoded string) (*tls.Config, error) {
+	der, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil {
+		return nil, fmt.Errorf("decode fixture certificate: %w", err)
+	}
+	cert, err := x509.ParseCertificate(der)
+	if err != nil {
+		return nil, fmt.Errorf("parse fixture certificate: %w", err)
+	}
+	roots := x509.NewCertPool()
+	roots.AddCert(cert)
+	return &tls.Config{RootCAs: roots, ServerName: "botrange-local-quic-fixture", NextProtos: []string{protocol}, MinVersion: tls.VersionTLS13}, nil
+}
+
+func probe(address, expect string, timeout time.Duration, encoded string) error {
+	config, err := fixtureTLS(encoded)
+	if err != nil {
+		return err
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	connection, err := quic.DialAddr(ctx, address, &tls.Config{InsecureSkipVerify: true, NextProtos: []string{protocol}, MinVersion: tls.VersionTLS13}, &quic.Config{}) // #nosec G402: purpose-built local fixture
+	connection, err := quic.DialAddr(ctx, address, config, &quic.Config{})
+	var certErr *tls.CertificateVerificationError
+	if errors.As(err, &certErr) {
+		return fmt.Errorf("QUIC fixture certificate verification failed: %w", err)
+	}
 	if err != nil {
 		if expect == "denied" {
 			_, _ = fmt.Fprintf(os.Stdout, "quic_handshake=denied address=%s error=%q\n", address, err.Error())

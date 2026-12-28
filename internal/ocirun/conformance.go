@@ -126,6 +126,21 @@ func ValidateLocalContainment(ctx context.Context, runtime ReferenceRuntime, tim
 	if err := waitForContainerLog(ctx, runtime.OCICommand, quicServer, "quic_fixture_ready=true", 5*time.Second); err != nil {
 		return result, err
 	}
+	// Trust only the ephemeral public certificate from this local fixture.
+	fixtureLog, err := output(runtime.OCICommand, "logs", quicServer)
+	if err != nil {
+		return result, fmt.Errorf("read QUIC fixture certificate: %w", err)
+	}
+	var fixtureCert string
+	for _, field := range strings.Fields(fixtureLog) {
+		if cert, ok := strings.CutPrefix(field, "cert="); ok {
+			fixtureCert = cert
+			break
+		}
+	}
+	if fixtureCert == "" {
+		return result, errors.New("missing QUIC fixture certificate")
+	}
 	quicIP, err := inspectNetworkIP(runtime.OCICommand, quicServer, runtime.Network)
 	if err != nil {
 		return result, fmt.Errorf("inspect local QUIC fixture address: %w", err)
@@ -142,7 +157,7 @@ func ValidateLocalContainment(ctx context.Context, runtime ReferenceRuntime, tim
 		return result, err
 	}
 	quicProbe := func(name, attachedNetwork, expect string) error {
-		args := []string{"run", "--rm", "--name", name, "--network", attachedNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=32", "--memory=64m", "--cpus=0.25", "--user", "65532:65532", "--entrypoint", "/usr/local/bin/botrange-quic-fixture", runtime.Image, "probe", "--address", result.QuicAddress, "--expect", expect, "--timeout", "3s"}
+		args := []string{"run", "--rm", "--name", name, "--network", attachedNetwork, "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=32", "--memory=64m", "--cpus=0.25", "--user", "65532:65532", "--entrypoint", "/usr/local/bin/botrange-quic-fixture", runtime.Image, "probe", "--cert", fixtureCert, "--address", result.QuicAddress, "--expect", expect, "--timeout", "3s"}
 		return commandContext(ctx, runtime.OCICommand, args...)
 	}
 	if err := quicProbe(quicControl, runtime.Network, "reachable"); err != nil {

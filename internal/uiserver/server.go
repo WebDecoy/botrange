@@ -179,7 +179,7 @@ func (v *viewer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			deny()
 			return
 		}
-		http.SetCookie(w, &http.Cookie{Name: v.cookie, Value: v.key, Path: "/api/", HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: 8 * 3600})
+		http.SetCookie(w, &http.Cookie{Name: v.cookie, Value: v.key, Path: "/api/", HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode, MaxAge: 8 * 3600})
 		w.WriteHeader(204)
 		return
 	}
